@@ -1,7 +1,5 @@
 # BF2OE · 战地 2 原生引擎增强器
 
-由 **[CrazyDaifu](https://github.com/CrazyDaifu)** 和 **ChatGPT** 共同开发。
-
 **[Hotfix 构建指南](HOTFIX.md)** · 本工程已包含全部项目依赖。在 Windows 上运行 `SETUP_AND_BUILD.cmd`，无需另下补包。
 
 [下载 EXE 和源码](https://github.com/CrazyDaifu/BF2OE/releases/latest) · [English](README.en.md) · [玩家指南](docs/user/guide.md) · [兼容性与排错](docs/user/troubleshooting.md) · [更新记录](CHANGELOG.md)

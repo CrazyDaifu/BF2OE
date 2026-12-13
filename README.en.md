@@ -1,7 +1,5 @@
 # BF2OE · Battlefield 2 Original Engine Enhancer
 
-Developed by **[CrazyDaifu](https://github.com/CrazyDaifu)** and **ChatGPT**.
-
 [Download EXE and source](https://github.com/CrazyDaifu/BF2OE/releases/latest) · [简体中文](README.md) · [Player guide](docs/user/guide.en.md) · [Changelog](CHANGELOG.md)
 
 BF2OE is a Windows configuration tool for **Battlefield 2 1.5 B420 x86 single-player**. It supports first-person animation and aiming changes, movement, scopes, widescreen HUD adjustments, bots, kits and audio. For the bilingual interface and localization reference project, use [R168 English & Chinese](https://github.com/CrazyDaifu/BF2OE/releases/tag/R168). It defaults to English. Regular development is in Chinese and does not require translations.
