@@ -77,7 +77,7 @@ AI Python 更新后，按仓库相对路径的 UTF-8 字典序逐文件累加路
 
 ## GitHub Release 附件
 
-从 R168 起，R168 的配套输入通过 BuildInputs.zip 补齐。此后的源码 ZIP 与公开主线均须包含全部项目依赖。每次发布在 Assets 单独提供已构建的主程序、源码 ZIP 和 SHA256SUMS.txt。R167 保留为首次源码发布。
+R168 Hotfix 已包含项目依赖和离线 wheels。旧版 R168 源码可通过 BuildInputs.zip 补齐。此后的源码 ZIP 与公开主线均须包含全部项目依赖。每次发布在 Assets 单独提供已构建的主程序、源码 ZIP 和 SHA256SUMS.txt。R167 保留为首次源码发布。
 
 核对构建分支与公开分支的产品差异。使用同轮构建的原始 result.json 和 EXE，在公开标签对应的干净克隆中执行（路径按实际调整）。
 

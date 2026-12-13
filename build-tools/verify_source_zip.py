@@ -12,6 +12,7 @@ import release_metadata
 import source_inputs
 
 REQUIRED = (
+    'SETUP_AND_BUILD.cmd', 'build-tools/setup_build.py', 'HOTFIX.md',
     'build-tools/test_default_projection.py', 'build-tools/verify_source_zip.py',
     'build-tools/generate_settings_map.py', 'START_HERE.md', 'AGENTS.md', 'BUILD.cmd', 'VERIFY.cmd', 'requirements-build.txt',
     'build-tools/select_python.cmd', 'build-tools/prepare_inputs.py', 'build-tools/verify_buildkit.py',
@@ -133,6 +134,8 @@ def check_contents(files, read):
             raise ValueError('Input mismatch: ' + name)
     generate_settings_map.check(read)
     for name in REQUIRED:
+        if source_only and name in ('SETUP_AND_BUILD.cmd', 'build-tools/setup_build.py', 'HOTFIX.md'):
+            continue
         if not (source_only and external_input(name)) and not read(name):
             raise ValueError('Empty input: ' + name)
     for row in json.loads(read('docs/github-development/recovery-inputs.json'))['packagedInputs']:

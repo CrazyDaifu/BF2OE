@@ -1,14 +1,16 @@
 # 构建与恢复
 
+**[Hotfix 构建指南](../../HOTFIX.md)** · 本工程已包含全部项目依赖。在 Windows 上运行 `SETUP_AND_BUILD.cmd`，无需另下补包。
+
 适用轮次见[开发基线](current-state.md)。从下载得到的源码目录重建，另准备一份受支持的 BF2 1.5 原版安装作为只读输入。
 
 ## 下载与检查
 
 - 当前 `main` 已包含游戏侧 CPython 2.7、AI Python 3.12.14、OpenAL、PresentMon 及音频和 AI 处理数据。无需另找这些文件或安装这两套运行时。
-- 只有 R168 标签和 Release 源码需要额外下载 [BuildInputs.zip](https://github.com/CrazyDaifu/BF2OE/releases/download/R168/BF2OE_R168_BuildInputs.zip)。解压到 `BUILD.cmd` 所在目录，合并 `build-tools`、`diagnostics`、`work`。确认 `build-tools/audio_frontend_recipe.json` 已就位。R167 是历史源码快照。
+- 只有原 R168 标签和旧版源码包需要额外下载 [BuildInputs.zip](https://github.com/CrazyDaifu/BF2OE/releases/download/R168/BF2OE_R168_BuildInputs.zip)。解压到 `BUILD.cmd` 所在目录，合并 `build-tools`、`diagnostics`、`work`。确认 `build-tools/audio_frontend_recipe.json` 已就位。R167 是历史源码快照。
 - [输入清单](recovery-inputs.json)列出原版身份与工具版本。仅做源码检查时运行 `python -X utf8 -B build-tools/check_development.py source`。
 
-**English** · Clone main for all project dependencies. For the R168 tag or source ZIP, extract [BuildInputs.zip](https://github.com/CrazyDaifu/BF2OE/releases/download/R168/BF2OE_R168_BuildInputs.zip) next to `BUILD.cmd`. Install Python 3.14.3 x64, Visual Studio Desktop development with C++ (x86/x64), Windows SDK including x86 FXC and .NET Framework. Run the commands below in cmd.exe with the path to your unmodified BF2 installation. After verification, run `BUILD.cmd` to compile.
+**English** · Clone main for all project dependencies. For the original R168 tag or old source ZIP, extract [BuildInputs.zip](https://github.com/CrazyDaifu/BF2OE/releases/download/R168/BF2OE_R168_BuildInputs.zip) next to `BUILD.cmd`. Install Python 3.14.3 x64, Visual Studio Desktop development with C++ (x86/x64), Windows SDK including x86 FXC and .NET Framework. Run the commands below in cmd.exe with the path to your unmodified BF2 installation. After verification, run `BUILD.cmd` to compile.
 
 ## 快速开始
 

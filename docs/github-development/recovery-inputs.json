@@ -94,6 +94,24 @@
       "role": "Optional Intel PresentMon diagnostics in the complete package",
       "bytes": 421312,
       "sha256": "364e5d98d4d134bd54dd25c22ed2ca2f4883f8bc3ed6502bee0c151e3436d30c"
+    },
+    {
+      "path": "build-tools/wheels/capstone-5.0.7-py3-none-win_amd64.whl",
+      "role": "Offline Windows x64 build dependency",
+      "bytes": 1272204,
+      "sha256": "4ab8bcb7da8f221ff45926ca168ca33e76f7237d06fbf3c10780002faa2670e1"
+    },
+    {
+      "path": "build-tools/wheels/pefile-2024.8.26-py3-none-any.whl",
+      "role": "Offline Windows x64 build dependency",
+      "bytes": 74766,
+      "sha256": "76f8b485dcd3b1bb8166f1128d395fa3d87af26360c2358fb75b80019b957c6f"
+    },
+    {
+      "path": "build-tools/wheels/unicorn-2.1.4-cp37-abi3-win_amd64.whl",
+      "role": "Offline Windows x64 build dependency",
+      "bytes": 15943079,
+      "sha256": "d7107500c64ce5c168fbff6bef9485b5db1350050036f4cea568650cf8bdbdf5"
     }
   ]
 }
