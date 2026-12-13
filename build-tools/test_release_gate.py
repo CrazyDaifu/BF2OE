@@ -71,6 +71,20 @@ class ReleaseTests(unittest.TestCase):
             digest, name = line.split('  ')
             self.assertEqual(digest, gate.digest(args.out/name))
 
+    def test_source_only_release(self):
+        args = SimpleNamespace(source=self.source, player=None, report=None, out=self.root/'public')
+        notes = '# BF2OE R900\n\n## 本版改动\n\nShort summary\n\n## 此前版本\n\nOlder release'
+        with patch.object(repo, 'tree', return_value={'SOURCE_ONLY.md': 'blob'}), patch.object(repo, 'verify') as verify:
+            gate.prepare(args, self.revision, self.commit, notes)
+            verify.assert_called_once_with(self.source, self.commit)
+            self.assertEqual((args.out/'RELEASE.md').read_text(encoding='utf8'), 'Short summary\n')
+            self.assertEqual((args.out/'SHA256SUMS.txt').read_text().strip(),
+                             gate.digest(self.source) + '  ' + self.source.name)
+            self.assertEqual(len(list(args.out.iterdir())), 3)
+            args.player = self.player
+            with self.assertRaisesRegex(ValueError, 'on hold'):
+                gate.prepare(args, self.revision, self.commit, notes)
+
     def test_mismatched_build(self):
         for changes in (dict(buildRound='R899'), dict(sourceCommit=None), dict(status='BUILD_FAILED'),
                         dict(passedChecks=[]), dict(sourceCommit='b'*40)):

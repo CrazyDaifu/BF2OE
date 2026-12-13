@@ -1,6 +1,6 @@
 # BF2OE · Battlefield 2 Original Engine Enhancer
 
-[简体中文](README.md) · [Player guide](docs/user/guide.en.md) · [Changelog in Chinese](CHANGELOG.md)
+[Download source](https://github.com/CrazyDaifu/BF2OE/releases/latest) · [简体中文](README.md) · [Player guide](docs/user/guide.en.md) · [Changelog in Chinese](CHANGELOG.md)
 
 BF2OE is a Windows configuration tool for **Battlefield 2 1.5 B420 x86 single-player**. It supports first-person animation and aiming changes, movement, scopes, widescreen HUD adjustments, bots, kits and audio. The desktop interface is in Chinese.
 

@@ -1,5 +1,11 @@
 # 更新记录
 
+## R167
+
+**首次公开源码** · 收录 BF2 单人增强源码、项目素材和离线测试，新增 GitHub 协作指南。完整构建需另备输入，本次不含玩家程序。
+
+**First source release** · BF2 single-player enhancements, project assets, offline tests and a contribution guide. Extra inputs are required for a full build. No playable build is included.
+
 ## R166
 
 - 独立烟雾遮蔽从公共 `BF2OE/resources/Smoke.zip` 加载网格，通过 BF2 虚拟目录 `bf2oe_fog_v1` 挂载。设置仍保存在 `smoke-v1/settings.bin`，旧散文件留存。新版的手持烟、换图及 Bot 视线遮挡待实机复测，可查看 `BF2OE/logs/BF2OE.Smoke.log`。

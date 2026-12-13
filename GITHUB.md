@@ -40,7 +40,7 @@ python -X utf8 -B build-tools/check_development.py plan --original-zip ..\BF2OE-
 git --version
 gh auth status --hostname github.com
 $Me = gh api user --jq .login
-$Repo = 'OWNER/REPO'
+$Repo = 'CrazyDaifu/BF2OE'
 gh repo view $Repo --json nameWithOwner,url,parent,defaultBranchRef,viewerPermission
 $Base = gh repo view $Repo --json defaultBranchRef --jq .defaultBranchRef.name
 ```

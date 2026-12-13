@@ -1,6 +1,6 @@
 # BF2OE · 战地 2 原生引擎增强器
 
-[English](README.en.md) · [玩家指南](docs/user/guide.md) · [兼容性与排错](docs/user/troubleshooting.md) · [更新记录](CHANGELOG.md)
+[下载源码](https://github.com/CrazyDaifu/BF2OE/releases/latest) · [English](README.en.md) · [玩家指南](docs/user/guide.md) · [兼容性与排错](docs/user/troubleshooting.md) · [更新记录](CHANGELOG.md)
 
 BF2OE 为 **《战地 2》1.5 B420 x86 单人游戏**提供第一人称动作、移动、镜片、HUD、AI 和音频增强。使用 Windows 图形界面选择功能，应用后按平时的方式启动游戏。
 

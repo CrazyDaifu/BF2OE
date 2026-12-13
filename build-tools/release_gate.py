@@ -181,27 +181,37 @@ def identity(tag):
 
 
 def prepare(args, revision, commit, notes):
-    if 'SOURCE_ONLY.md' in repo.tree(commit):
-        raise ValueError('Player release is on hold for the public source-only repository')
-    report = json.loads(args.report.read_bytes())
-    check_report(report, revision, commit)
+    source_only = 'SOURCE_ONLY.md' in repo.tree(commit)
+    if source_only:
+        if args.player or args.report:
+            raise ValueError('Player release is on hold for the public source-only repository')
+    else:
+        if not args.player or not args.report:
+            raise ValueError('Use the public source-only checkout for source releases')
+        report = json.loads(args.report.read_bytes())
+        check_report(report, revision, commit)
     if args.source.name != 'BF2OE_' + revision + '_Source.zip':
         raise ValueError('Source ZIP name mismatch')
     with ZipFile(args.source) as z:
         if z.comment != commit.encode() or not all(n.startswith('BF2OE_' + revision + '/') for n in z.namelist()):
             raise ValueError('Source ZIP commit or root mismatch')
     repo.verify(args.source, commit)
-    with ZipFile(args.source) as source:
-        check_player(args.player, report, revision, commit, notes, player_inputs(source))
-    checksums = ''.join(digest(p) + '  ' + p.name + '\n' for p in (args.player, args.source))
-    body = notes.split('## 此前版本', 1)[0].rstrip()
-    skipped = '、'.join(report['skippedChecks']) or '无'
-    body += (f"\n\n## 验证范围\n\n提交 {commit}"
-             f"。通过 {len(report['passedChecks'])} 项构建检查，未运行项目为 {skipped}。"
-             "构建检查不包含游戏内表现。\n\n"
-             "玩家下载 Full，开发者下载 Source。用 SHA256SUMS.txt 核对同名附件。\n")
+    if source_only:
+        assets = (args.source,)
+        body = notes.split('## 此前版本', 1)[0].partition('## 本版改动')[2].strip() + '\n'
+        if not body.strip():
+            raise ValueError('Missing current changelog section')
+    else:
+        with ZipFile(args.source) as source:
+            check_player(args.player, report, revision, commit, notes, player_inputs(source))
+        assets = (args.player, args.source)
+        skipped = '、'.join(report['skippedChecks']) or '无'
+        body = notes.split('## 此前版本', 1)[0].rstrip()
+        body += (f"\n\n提交 {commit}。通过 {len(report['passedChecks'])} 项构建检查，"
+                 f"未运行项目为 {skipped}。构建检查不包含游戏内表现。\n")
+    checksums = ''.join(digest(p) + '  ' + p.name + '\n' for p in assets)
     args.out.mkdir(parents=True, exist_ok=False)
-    for p in (args.player, args.source):
+    for p in assets:
         copy = args.out / p.name
         shutil.copyfile(p, copy)
         if digest(copy) + '  ' + p.name + '\n' not in checksums:
@@ -218,11 +228,11 @@ def main():
         parser.add_argument('--' + name, type=Path)
     args = parser.parse_args()
     assets = (args.source, args.player, args.report, args.out)
-    if any(assets) and (not all(assets) or not args.tag):
-        parser.error('Preparing attachments requires --tag --source --player --report --out')
+    if any(assets) and not (args.source and args.out and args.tag):
+        parser.error('Preparing attachments requires --tag --source --out')
     revision, commit, notes = identity(args.tag)
     print('Source identity:', revision, commit, 'tag checked' if args.tag else 'tag not checked')
-    if all(assets):
+    if args.out:
         prepare(args, revision, commit, notes)
     else:
         print('No player package or build result checked.')

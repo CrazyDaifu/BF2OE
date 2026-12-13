@@ -1,13 +1,13 @@
-# BF2OE R166 开发基线
+# BF2OE R167 开发基线
 
 本页由 [release_metadata.py](../../build-tools/release_metadata.py) 生成。修改配置后运行 `python -X utf8 -B build-tools/source_package.py sync`。
 
 | 项目 | 当前值 |
 | --- | --- |
-| 窗口版本、测试回执、标签及 Release 标题 | R166 |
-| 玩家包 | dist/BF2OE_R166/BF2OE_R166_Full.zip |
-| 包内程序 | BF2OE_R166/BF2OE_R166.exe |
-| 开发归档 | BF2OE_R166_Source.zip |
+| 窗口版本、测试回执、标签及 Release 标题 | R167 |
+| 玩家包（仅本地构建） | dist/BF2OE_R167/BF2OE_R167_Full.zip |
+| 包内程序 | BF2OE_R167/BF2OE_R167.exe |
+| 开发归档 | BF2OE_R167_Source.zip |
 | 内部 ProgramVersion | 5.2.0 |
 | 设置语义版本 | 30 |
 | 持久键 | 204 |

@@ -73,6 +73,17 @@ python -X utf8 -B build-tools/source_package.py export
 3. 从裸仓库克隆到新的空目录，确认公开副本有 `SOURCE_ONLY.md` 且不含旧提交，再在公开副本运行 `public_check.py --history` 和 `check_development.py source`。初始提交号与内部仓库不同。后续沿用公开历史，按已审阅的文件差异同步，避免合并旧的私有历史或反复重建初始提交。
 4. 首次上传前确认要使用的 GitHub 目标，在非公开环境先验证 Actions。只从公开副本选择要推送的分支及标签。不要整库镜像内部仓库。
 
+## 仅发布源码
+
+在带 `SOURCE_ONLY.md` 的公开克隆中，从同一提交导出并核对标签。以 R167 为例：
+
+```cmd
+python -X utf8 -B build-tools/source_package.py export
+python -X utf8 -B build-tools/release_gate.py --tag R167 --source ../BF2OE_R167_Source.zip --out ../release-R167
+```
+
+标题只用 R 编号。正文取 `RELEASE.md`，对应更新记录的当轮中英文简述。附件仅上传源代码 ZIP 和 `SHA256SUMS.txt`。
+
 ## 配对玩家包与源码包
 
 R166 及更早版本已交付，保留原件。新发布检查要求使用后续 R 编号。下面以 R167 为示例，实际编号按最后交付情况顺延。

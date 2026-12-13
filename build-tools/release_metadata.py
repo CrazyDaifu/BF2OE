@@ -72,7 +72,7 @@ def render(read):
 | 项目 | 当前值 |
 | --- | --- |
 | 窗口版本、测试回执、标签及 Release 标题 | {revision} |
-| 玩家包 | dist/{base}/{base}_Full.zip |
+| 玩家包（仅本地构建） | dist/{base}/{base}_Full.zip |
 | 包内程序 | {base}/{base}.exe |
 | 开发归档 | {base}_Source.zip |
 | 内部 ProgramVersion | {project['ProgramVersion']} |
