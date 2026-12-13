@@ -2,6 +2,13 @@
 $ErrorActionPreference='Stop'
 $stub=@'
 namespace BF2Patcher {
+ internal sealed class ClickToEditNumericUpDown : System.Windows.Forms.NumericUpDown {}
+ internal sealed class ClickToEditComboBox : System.Windows.Forms.ComboBox {}
+ internal static class AiPerformanceText {internal static string Get(string text){return text;}}
+ internal static class UiLanguage {
+  internal static bool IsEnglish {get{return false;}}
+  internal static System.Windows.Forms.DialogResult MessageBox(System.Windows.Forms.IWin32Window owner,string text,string caption,System.Windows.Forms.MessageBoxButtons buttons,System.Windows.Forms.MessageBoxIcon icon){return System.Windows.Forms.DialogResult.OK;}
+ }
  internal static class CollisionDiagnosticInfo {internal const int Rva=1,RawOffset=2;}
  internal static class CollisionCandidateDiagnosticInfo {internal const int Rva=3,RawOffset=4;}
  internal sealed class StubTarget {internal int Id {get{return 1;}}internal long StartTicks {get{return 1;}}}

@@ -13,6 +13,7 @@ param(
     [int]$CollisionImageSize = 0,
     [int]$CollisionCandidateRva = 0,
     [int]$CollisionCandidateRawOffset = 0,
+    [ValidateSet('en','zh')][string]$ReportLanguage = 'zh',
     [switch]$Stacks,
     [switch]$Frames
 )
@@ -62,7 +63,7 @@ try {
         $trace = Start-BF2AIStackCapture -OutputDirectory $OutputDirectory
         $record.stacks = $trace
     }
-    if($Frames){$frameCapture=Start-Bf2FrameCapture -TargetPid $TargetPid -ExpectedCreation $ExpectedCreation -OutputDirectory $OutputDirectory -Seconds $Seconds;$record.frames=$frameCapture}
+    if($Frames){$frameCapture=Start-Bf2FrameCapture -TargetPid $TargetPid -ExpectedCreation $ExpectedCreation -OutputDirectory $OutputDirectory -Seconds $Seconds -ReportLanguage $ReportLanguage;$record.frames=$frameCapture}
     if($CollisionRva -gt 0 -and -not [string]::IsNullOrWhiteSpace($CollisionExePath)){
         try {$collisionCapture=Start-Bf2CollisionCapture -TargetPid $TargetPid -ExpectedCreation $ExpectedCreation -ExePath $CollisionExePath -Rva $CollisionRva -RawOffset $CollisionRawOffset -ImageSize $CollisionImageSize -CandidateRva $CollisionCandidateRva -CandidateRawOffset $CollisionCandidateRawOffset;$record.collision=$collisionCapture}
         catch {$record.collision=[pscustomobject]@{status='unavailable';reason=$_.Exception.Message}}

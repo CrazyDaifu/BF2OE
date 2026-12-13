@@ -18,8 +18,13 @@ function Quote-Bf2FrameArgument([string]$Value) {
     if($Value.Contains('"')){throw 'Invalid quote in frame capture path.'}
     return '"'+$Value+'"'
 }
+function Add-Bf2FrameLossWarning([string]$Html,[ValidateSet('en','zh')][string]$ReportLanguage='zh') {
+    if($ReportLanguage -eq 'en'){$heading='<h1>BF2OE frame time</h1>';$warning='<p style="color:#ffb889">ETW events were lost or the queue overflowed. Frame samples are incomplete; FPS, Low and percentiles cannot represent the full window. See presentmon.log.</p>'}
+    else{$heading='<h1>BF2OE 帧时间</h1>';$warning='<p style="color:#ffb889">ETW 事件丢失或队列溢出：以下帧样本不完整，FPS / Low / 分位数不可用作完整窗口结论。详情见 presentmon.log。</p>'}
+    return $Html.Replace($heading,$heading+$warning)
+}
 function Start-Bf2FrameCapture {
-    param([int]$TargetPid,[long]$ExpectedCreation,[string]$OutputDirectory,[int]$Seconds)
+    param([int]$TargetPid,[long]$ExpectedCreation,[string]$OutputDirectory,[int]$Seconds,[ValidateSet('en','zh')][string]$ReportLanguage='zh')
     $record=[pscustomobject]@{schema='BF2OE_FRAME_CAPTURE_V1';status='unavailable';reason=$null;
         targetPid=$TargetPid;targetCreationTicks=[string]$ExpectedCreation;version='2.3.1';
         sessionName=('BF2OE_Frames_'+[Guid]::NewGuid().ToString('N'));startedUtc=$null;endedUtc=$null;
@@ -52,7 +57,7 @@ function Start-Bf2FrameCapture {
         $stdout=$process.StandardOutput.ReadToEndAsync();$stderr=$process.StandardError.ReadToEndAsync()
         $record.startedUtc=[DateTime]::UtcNow.ToString('o');$record.status='recording'
         $record.recoveryCommand='"'+$executable+'" --session_name '+$record.sessionName+' --terminate_existing_session'
-        $script:Bf2FrameCaptures[$record.sessionName]=[pscustomobject]@{record=$record;process=$process;target=$target;executable=$executable;stdout=$stdout;stderr=$stderr;stopped=$false}
+        $script:Bf2FrameCaptures[$record.sessionName]=[pscustomobject]@{record=$record;process=$process;target=$target;executable=$executable;stdout=$stdout;stderr=$stderr;stopped=$false;reportLanguage=$ReportLanguage}
     } catch {$record.reason=$_.Exception.Message}
     return $record
 }
@@ -85,13 +90,13 @@ function Stop-Bf2FrameCapture {
         if($log -match '(\d+) overflowed present events'){$record.overflowedPresents=[long]$matches[1]}
         if($record.exitCode -ne 0){$record.reason='PresentMon failed; see presentmon.log (for example ETW access denied). CPU capture is independent.'}
         if(Test-Path -LiteralPath $record.csvPath){
-            $record.summary=ConvertFrom-Bf2PresentMonCsv -CsvPath $record.csvPath -CpuSamplesPath $CpuSamplesPath -TargetPid $record.targetPid -ExpectedCreation ([long]$record.targetCreationTicks) -OutputDirectory ([IO.Path]::GetDirectoryName($record.csvPath))
+            $record.summary=ConvertFrom-Bf2PresentMonCsv -CsvPath $record.csvPath -CpuSamplesPath $CpuSamplesPath -TargetPid $record.targetPid -ExpectedCreation ([long]$record.targetCreationTicks) -OutputDirectory ([IO.Path]::GetDirectoryName($record.csvPath)) -ReportLanguage $owned.reportLanguage
             if($record.eventsLost -or $record.buffersLost -or $record.overflowedPresents){
                 $record.status='partial';$record.summary.status='partial';$record.summary.reason='PresentMon reported lost/overflowed ETW events; frame populations are incomplete. See capture.json and presentmon.log.'
                 $record.summary|ConvertTo-Json -Depth 10|Set-Content -LiteralPath (Join-Path ([IO.Path]::GetDirectoryName($record.csvPath)) 'frame-summary.json') -Encoding UTF8
                 if(Test-Path -LiteralPath $record.summary.reportPath){
                     $html=[IO.File]::ReadAllText($record.summary.reportPath)
-                    $html=$html.Replace('<h1>BF2OE 帧时间</h1>','<h1>BF2OE 帧时间</h1><p style="color:#ffb889">ETW 事件丢失或队列溢出：以下帧样本不完整，FPS / Low / 分位数不可用作完整窗口结论。详情见 presentmon.log。</p>')
+                    $html=Add-Bf2FrameLossWarning $html $owned.reportLanguage
                     [IO.File]::WriteAllText($record.summary.reportPath,$html,(New-Object Text.UTF8Encoding($false)))
                 }
             }
@@ -128,7 +133,7 @@ function Get-Bf2FrameAiState($Sample) {
 }
 function ConvertFrom-Bf2PresentMonCsv {
     [CmdletBinding()]
-    param([string]$CsvPath,[string]$CpuSamplesPath,[int]$TargetPid,[long]$ExpectedCreation,[string]$OutputDirectory)
+    param([string]$CsvPath,[string]$CpuSamplesPath,[int]$TargetPid,[long]$ExpectedCreation,[string]$OutputDirectory,[ValidateSet('en','zh')][string]$ReportLanguage='zh')
     Set-StrictMode -Off
     $summary=[pscustomobject]@{schema='BF2OE_FRAME_SUMMARY_V1';status='unknown';reason=$null;targetPid=$TargetPid;
         targetCreationTicks=[string]$ExpectedCreation;source='Intel PresentMon 2.3.1 standalone ETW CSV';
@@ -210,17 +215,20 @@ function ConvertFrom-Bf2PresentMonCsv {
         })
         if($curves.Count){$summary.status='measured';$curves.ToArray()|Export-Csv -LiteralPath $summary.curvePath -NoTypeInformation -Encoding UTF8}
         else{$summary.reason='No complete valid present intervals inside the matching CPU window; FPS/low/CPU frame metrics remain unknown.'}
-        Write-Bf2FrameReport $summary $curves.ToArray()
+        Write-Bf2FrameReport $summary $curves.ToArray() $ReportLanguage
     }
     $summary|ConvertTo-Json -Depth 10|Set-Content -LiteralPath (Join-Path $OutputDirectory 'frame-summary.json') -Encoding UTF8
     return $summary
 }
-function Write-Bf2FrameReport($Summary,[object[]]$Points) {
+function Write-Bf2FrameReport($Summary,[object[]]$Points,[ValidateSet('en','zh')][string]$ReportLanguage='zh') {
     $html=New-Object Text.StringBuilder
-    $null=$html.Append('<!doctype html><meta charset="utf-8"><title>BF2OE frame capture</title><style>body{font:15px system-ui;margin:24px;background:#141a21;color:#e1e8ee}svg{background:#202a35;max-width:100%}table{border-collapse:collapse}td,th{padding:8px;border:1px solid #516071}</style><h1>BF2OE 帧时间</h1><p>应用提交 FPS；各 swapchain 独立。Low = 最慢 1% / 0.1% 帧时间平均值的倒数；不足 100 / 1000 个间隔显示 unknown。CPU 字段为 PresentMon 的墙钟估计，非纯 CPU 执行时间。DXVK / Vulkan 的 Other 路径 CPU 字段显示 unknown。</p>')
+    $null=$html.Append('<!doctype html><meta charset="utf-8"><title>BF2OE frame capture</title><style>body{font:15px system-ui;margin:24px;background:#141a21;color:#e1e8ee}svg{background:#202a35;max-width:100%}table{border-collapse:collapse}td,th{padding:8px;border:1px solid #516071}</style>')
+    if($ReportLanguage -eq 'en'){$null=$html.Append('<h1>BF2OE frame time</h1><p>Application-submitted FPS; each swapchain is measured separately. Low is the reciprocal of the average of the slowest 1% / 0.1% frame times; fewer than 100 / 1000 intervals is unknown. CPU fields are PresentMon wall-clock estimates, not pure CPU execution time. CPU fields for the DXVK / Vulkan Other path are unknown.</p>')}
+    else{$null=$html.Append('<h1>BF2OE 帧时间</h1><p>应用提交 FPS；各 swapchain 独立。Low = 最慢 1% / 0.1% 帧时间平均值的倒数；不足 100 / 1000 个间隔显示 unknown。CPU 字段为 PresentMon 的墙钟估计，非纯 CPU 执行时间。DXVK / Vulkan 的 Other 路径 CPU 字段显示 unknown。</p>')}
     foreach($stream in @($Summary.streams|Where-Object{$_.segment -eq -1})){
         $stats=$stream.present;$title=[Security.SecurityElement]::Escape($stream.swapchain+' / '+$stream.runtime)
-        $null=$html.Append('<h2>'+ $title+'</h2><table><tr><th>平均 FPS</th><th>1% Low</th><th>0.1% Low</th><th>P50 / P95 / P99 / P99.9 ms</th></tr><tr>')
+        $average=if($ReportLanguage -eq 'en'){'Average FPS'}else{'平均 FPS'}
+        $null=$html.Append('<h2>'+ $title+'</h2><table><tr><th>'+$average+'</th><th>1% Low</th><th>0.1% Low</th><th>P50 / P95 / P99 / P99.9 ms</th></tr><tr>')
         foreach($value in @($stats.averageFps,$stats.low1Fps,$stats.low01Fps)){$display=if($null -eq $value){'unknown'}else{([double]$value).ToString('F2',[Globalization.CultureInfo]::InvariantCulture)};$null=$html.Append('<td>'+$display+'</td>')}
         $quantiles=(@($stats.p50Ms,$stats.p95Ms,$stats.p99Ms,$stats.p999Ms)|ForEach-Object{([double]$_).ToString('F2',[Globalization.CultureInfo]::InvariantCulture)}) -join ' / '
         $null=$html.Append('<td>'+$quantiles)
@@ -230,8 +238,10 @@ function Write-Bf2FrameReport($Summary,[object[]]$Points) {
         # Peak-per-bin envelope preserves spikes in a bounded 1200 point preview; CSV retains every frame.
         $bins=@{};foreach($point in $selected){$bin=[int][Math]::Min(1199,[Math]::Floor($point.timeSeconds/$xmax*1200));if(-not $bins.ContainsKey($bin) -or $point.frameMs -gt $bins[$bin].frameMs){$bins[$bin]=$point}}
         $coords=@(foreach($point in ($bins.Values|Sort-Object timeSeconds)){(40+($point.timeSeconds/$xmax)*920).ToString('F2',[Globalization.CultureInfo]::InvariantCulture)+','+(250-($point.frameMs/$ymax)*220).ToString('F2',[Globalization.CultureInfo]::InvariantCulture)}) -join ' '
-        $null=$html.Append('<p>曲线：0–'+$xmax.ToString('F2',[Globalization.CultureInfo]::InvariantCulture)+' s；纵轴 0–'+$ymax.ToString('F2',[Globalization.CultureInfo]::InvariantCulture)+' ms。预览每 bin 保留峰值，原始逐帧见 frame-times.csv。</p><svg viewBox="0 0 1000 280" role="img" aria-label="Frame time in milliseconds"><path d="M40 20V250H980" fill="none" stroke="#899bad"/><polyline points="'+$coords+'" fill="none" stroke="#72cef5" stroke-width="1"/></svg>')
+        $range=if($ReportLanguage -eq 'en'){'Chart: 0–'+$xmax.ToString('F2',[Globalization.CultureInfo]::InvariantCulture)+' s; vertical axis 0–'+$ymax.ToString('F2',[Globalization.CultureInfo]::InvariantCulture)+' ms. The preview retains each bin peak; see frame-times.csv for every frame.'}else{'曲线：0–'+$xmax.ToString('F2',[Globalization.CultureInfo]::InvariantCulture)+' s；纵轴 0–'+$ymax.ToString('F2',[Globalization.CultureInfo]::InvariantCulture)+' ms。预览每 bin 保留峰值，原始逐帧见 frame-times.csv。'}
+        $null=$html.Append('<p>'+$range+'</p><svg viewBox="0 0 1000 280" role="img" aria-label="Frame time in milliseconds"><path d="M40 20V250H980" fill="none" stroke="#899bad"/><polyline points="'+$coords+'" fill="none" stroke="#72cef5" stroke-width="1"/></svg>')
     }
-    $null=$html.Append('<p>按 AI 状态 / generation 分段的指标见 frame-summary.json；原始 PresentMon CSV 和 CPU JSONL 一同保留。</p>')
+    if($ReportLanguage -eq 'en'){$null=$html.Append('<p>Metrics segmented by AI state / generation are in frame-summary.json; the original PresentMon CSV and CPU JSONL are retained.</p>')}
+    else{$null=$html.Append('<p>按 AI 状态 / generation 分段的指标见 frame-summary.json；原始 PresentMon CSV 和 CPU JSONL 一同保留。</p>')}
     [IO.File]::WriteAllText($Summary.reportPath,$html.ToString(),(New-Object Text.UTF8Encoding($false)))
 }

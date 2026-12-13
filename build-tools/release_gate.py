@@ -78,6 +78,10 @@ def check_report(report, revision, commit):
     if not commit or (report.get('buildRound'), report.get('outputSubdirectory'),
                       report.get('sourceCommit')) != (revision, prefix, commit):
         raise ValueError('Build revision or clean source commit differs from the release')
+    check_components(report)
+
+
+def check_components(report):
     profile = report.get('validationProfile')
     if profile not in ('core', 'full') or report.get('status') != 'COMPILED_' + profile.upper() + '_CHECKS_PASSED_GAMEPLAY_PENDING':
         raise ValueError('A successful full product build is required')
@@ -182,10 +186,25 @@ def identity(tag):
 
 def prepare(args, revision, commit, notes):
     source_only = 'SOURCE_ONLY.md' in repo.tree(commit)
+    exe = getattr(args, 'exe', None)
+    rehearsal = getattr(args, 'source_check_only', False)
     if source_only:
-        if args.player or args.report:
-            raise ValueError('Player release is on hold for the public source-only repository')
+        if args.player or (rehearsal and (exe or args.report)):
+            raise ValueError('Unexpected public release inputs')
+        if not rehearsal:
+            if not exe or not args.report:
+                raise ValueError('Public release requires --exe and --report')
+            report = json.loads(args.report.read_bytes().decode('utf-8-sig'))
+            check_components(report)
+            prefix = 'BF2OE_' + revision
+            project = json.loads(repo.git('show', commit + ':' + meta.PROJECT))
+            if (report['buildRound'] != revision or report['outputSubdirectory'] != prefix
+                    or report['nativeSha256'] != project['NativeSHA256']
+                    or exe.name != prefix + '.exe' or digest(exe) != report['hostSha256']):
+                raise ValueError('Executable or build identity mismatch')
     else:
+        if exe or rehearsal:
+            raise ValueError('Public options require the public checkout')
         if not args.player or not args.report:
             raise ValueError('Use the public source-only checkout for source releases')
         report = json.loads(args.report.read_bytes())
@@ -197,10 +216,13 @@ def prepare(args, revision, commit, notes):
             raise ValueError('Source ZIP commit or root mismatch')
     repo.verify(args.source, commit)
     if source_only:
-        assets = (args.source,)
+        assets = (args.source,) if rehearsal else (exe, args.source)
         body = notes.split('## 此前版本', 1)[0].partition('## 本版改动')[2].strip() + '\n'
         if not body.strip():
             raise ValueError('Missing current changelog section')
+        if not rehearsal:
+            body = (f'**Windows · BF2 1.5 B420 x86 · 单人 / Single-player**\n\n'
+                    f'玩家请下载 / Download `{exe.name}` from Assets.\n\n' + body)
     else:
         with ZipFile(args.source) as source:
             check_player(args.player, report, revision, commit, notes, player_inputs(source))
@@ -224,10 +246,11 @@ def prepare(args, revision, commit, notes):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--tag', help='Require a local tag matching the revision and commit')
-    for name in ('source', 'player', 'report', 'out'):
+    parser.add_argument('--source-check-only', action='store_true')
+    for name in ('source', 'player', 'report', 'out', 'exe'):
         parser.add_argument('--' + name, type=Path)
     args = parser.parse_args()
-    assets = (args.source, args.player, args.report, args.out)
+    assets = (args.source, args.player, args.report, args.out, args.exe, args.source_check_only)
     if any(assets) and not (args.source and args.out and args.tag):
         parser.error('Preparing attachments requires --tag --source --out')
     revision, commit, notes = identity(args.tag)

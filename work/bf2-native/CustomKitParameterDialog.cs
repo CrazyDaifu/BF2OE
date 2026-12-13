@@ -31,9 +31,9 @@ namespace BF2Patcher {
             var layout=new Button{Text="界面编辑器 / 文字与元素…",Width=280,Height=30};panel.Controls.Add(layout);
             layout.Click+=(sender,e)=>OpenLayoutPreview();
             var unlock=new Button{Text="装备条件…",Width=330,Height=30};panel.Controls.Add(unlock);
-            unlock.Click+=(sender,e)=>{using(var dialog=new CustomKitUnlockDialog(layoutDraft)){if(dialog.ShowDialog(this)==DialogResult.OK)dialog.CopyTo(layoutDraft);}};
+            unlock.Click+=(sender,e)=>{using(var dialog=new CustomKitUnlockDialog(layoutDraft)){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK)dialog.CopyTo(layoutDraft);}};
             var python=new Button{Name="customKitPythonRules",Text="Python 规则…",Width=330,Height=30};panel.Controls.Add(python);
-            python.Click+=(sender,e)=>{using(var dialog=new CustomKitPythonRulesDialog(CustomKitUnlockDocument.Read(layoutDraft.CustomKitUnlockRules))){if(dialog.ShowDialog(this)==DialogResult.OK)layoutDraft.CustomKitUnlockRules=dialog.Result.Write();}};
+            python.Click+=(sender,e)=>{using(var dialog=new CustomKitPythonRulesDialog(CustomKitUnlockDocument.Read(layoutDraft.CustomKitUnlockRules))){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK)layoutDraft.CustomKitUnlockRules=dialog.Result.Write();}};
             var buttons=new FlowLayoutPanel{Width=440,Height=38,Margin=new Padding(0,8,0,0)};panel.Controls.Add(buttons);
             var reset=new Button{Text="恢复默认值",Width=125,Height=30};
             var ok=new Button{Name="saveCustomKitParameters",Text="保存并返回",Width=120,DialogResult=DialogResult.OK,Height=30};
@@ -47,7 +47,7 @@ namespace BF2Patcher {
                 CustomKitLayoutDialog dialog=null;
                 try{
                     diagnostics.Stage="construct-preview";dialog=new CustomKitLayoutDialog(draft,executable);diagnostics.Watch(dialog);
-                    diagnostics.Stage="show-modal-preview";var result=dialog.ShowDialog(owner);
+                    diagnostics.Stage="show-modal-preview";var result=UiLanguage.ShowDialog(dialog,owner);
                     diagnostics.Stage="copy-preview-settings";if(result==DialogResult.OK)dialog.CopyTo(draft);return result==DialogResult.OK;
                 }catch(Exception ex){diagnostics.RecordFailure(ex);throw;}
                 finally{

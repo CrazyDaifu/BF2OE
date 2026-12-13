@@ -44,6 +44,10 @@ internal static class WeaponActionModule {
  internal static string Summary(Settings settings){
   var optional=Keys.Where(key=>!SettingsRegistry.IsFixedFeature(key)).ToArray();
   int count=optional.Count(key=>Enabled(settings,key));
+  if(UiLanguage.IsEnglish){
+   string shown=count==0?"all optional actions off":count==optional.Length?"all optional actions on":"some optional actions on";
+   return "Core actions are always enabled; "+shown+(count==0?"":" ("+count+" / "+optional.Length+")");
+  }
   string summary=count==0?"可选动作全关":(count==optional.Length?"可选动作全开":"可选动作部分开启")+"（"+count+" / "+optional.Length+"）";
   return "基础功能固定开启；"+summary;
  }

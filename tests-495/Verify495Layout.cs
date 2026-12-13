@@ -69,7 +69,8 @@ class Verify495Layout {
   var normalizedSnapshot=Snapshot(normalized);
   var moduleType=a.GetType("BF2Patcher.WeaponActionModule",true);
   var summary=moduleType.GetMethod("Summary",F,null,new[]{settingsType},null);
-  Check(((string)summary.Invoke(null,new[]{normalized})).StartsWith("基础功能固定开启；"),"current settings report fixed capabilities without an upgrade marker");
+  string summaryText=(string)summary.Invoke(null,new[]{normalized});
+  Check(summaryText.StartsWith("基础功能固定开启；",StringComparison.Ordinal)||summaryText.StartsWith("Core actions are always enabled;",StringComparison.Ordinal),"current settings report fixed capabilities without an upgrade marker");
   for(int repeat=0;repeat<2;repeat++)using(var dialog=(Form)Activator.CreateInstance(a.GetType("BF2Patcher.WeaponActionsDialog",true),F,null,new[]{normalized},null)) {
    var controls=Descendants(dialog).ToArray();
    foreach(string key in fixedKeys){var label=controls.Single(c=>c.Name==key);Check(label is Label&&label.Text.EndsWith(" · 内置"),"dialog presents fixed capability as built-in "+key);}

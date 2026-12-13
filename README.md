@@ -1,12 +1,12 @@
 # BF2OE · 战地 2 原生引擎增强器
 
-[下载源码](https://github.com/CrazyDaifu/BF2OE/releases/latest) · [English](README.en.md) · [玩家指南](docs/user/guide.md) · [兼容性与排错](docs/user/troubleshooting.md) · [更新记录](CHANGELOG.md)
+[下载 EXE 和源码](https://github.com/CrazyDaifu/BF2OE/releases/latest) · [English](README.en.md) · [玩家指南](docs/user/guide.md) · [兼容性与排错](docs/user/troubleshooting.md) · [更新记录](CHANGELOG.md)
 
 BF2OE 为 **《战地 2》1.5 B420 x86 单人游戏**提供第一人称动作、移动、镜片、HUD、AI 和音频增强。使用 Windows 图形界面选择功能，应用后按平时的方式启动游戏。
 
 ## 先看这里
 
-当前公开的是**源码和项目素材**，玩家完整包暂缓发布。下载源码可阅读、修改和运行离线检查。完整构建还需[另备输入](docs/github-development/build-and-recovery.md)，源码 ZIP 不能直接启动游戏。
+在 Releases 的 Assets 中下载 **BF2OE_R168.exe**，运行后选择游戏安装目录。首次启动默认英文，点击窗口顶部的“中文”即可切换。开发者下载**BF2OE_R168_Source.zip** 源码包。完整构建还需[另备输入](docs/github-development/build-and-recovery.md)，源码 ZIP 不能直接启动游戏。
 
 在 Git 克隆目录运行以下命令，无需游戏文件：
 
@@ -15,7 +15,7 @@ python -X utf8 -B build-tools/check_development.py source
 python -X utf8 -B build-tools/check_development.py ai
 ```
 
-已有玩家包的用户可查阅[安装、升级与恢复](docs/user/guide.md)。应用会写入所选安装的 `BF2.exe` 及配套资源，工具不保存原有文件的备份。
+应用前请查阅[安装、升级与恢复](docs/user/guide.md)。应用会写入所选安装的 `BF2.exe` 及配套资源，工具不保存原有文件的备份。
 
 ## 可以调整什么
 

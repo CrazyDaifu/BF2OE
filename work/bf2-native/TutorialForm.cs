@@ -54,7 +54,7 @@ namespace BF2Patcher {
    bar.Controls.AddRange(new Control[]{viewSample,copySample,saveSample,viewBlank});
    copySample.Click+=(s,e)=>{if(CopyCode(this,mcx.Code))copySample.Text="已复制 MCX 示例";};
    saveSample.Click+=(s,e)=>SaveProfile(this,mcx);
-   viewBlank.Click+=(s,e)=>{using(var dialog=CreateBlankTemplate(blank))dialog.ShowDialog(this);};
+   viewBlank.Click+=(s,e)=>{using(var dialog=CreateBlankTemplate(blank))UiLanguage.ShowDialog(dialog,this);};
    Browser.Dock=DockStyle.Fill;Browser.ScriptErrorsSuppressed=true;Browser.AllowWebBrowserDrop=false;
    Browser.IsWebBrowserContextMenuEnabled=true;Browser.WebBrowserShortcutsEnabled=true;
    Browser.Navigating+=(s,e)=>{if(!IsLocalPage(e.Url))e.Cancel=true;};
@@ -118,31 +118,31 @@ namespace BF2Patcher {
   }
   static bool CopyCode(IWin32Window owner,string code){
    try{Clipboard.SetText(code);return true;}
-   catch(Exception ex){MessageBox.Show(owner,ex.Message,"复制失败",MessageBoxButtons.OK,MessageBoxIcon.Error);return false;}
+   catch(Exception ex){UiLanguage.MessageBox(owner,ex.Message,"复制失败",MessageBoxButtons.OK,MessageBoxIcon.Error);return false;}
   }
   static void SaveProfile(IWin32Window owner,TutorialCode item){
    using(var dialog=new SaveFileDialog{Filter="BF2OE 逐武器配置 (*.ini)|*.ini",FileName=item.FileName,
     DefaultExt="ini",AddExtension=true}){
-    if(ExportText(owner,dialog,item.Code))MessageBox.Show(owner,"已导出配置。"+LensEffectsDialog.WeaponProfileLocation);
+    if(ExportText(owner,dialog,item.Code))UiLanguage.MessageBox(owner,"已导出配置。"+LensEffectsDialog.WeaponProfileLocation);
    }
   }
   static bool ExportText(IWin32Window owner,SaveFileDialog dialog,string content){
-   if(dialog.ShowDialog(owner)!=DialogResult.OK)return false;
+   if(UiLanguage.ShowDialog(dialog,owner)!=DialogResult.OK)return false;
    try{
     File.WriteAllText(dialog.FileName,content,new UTF8Encoding(false));
     return true;
    }catch(Exception ex){
     if(!(ex is IOException||ex is UnauthorizedAccessException))throw;
-    MessageBox.Show(owner,ex.Message,"导出未完成");
+    UiLanguage.MessageBox(owner,ex.Message,"导出未完成");
     return false;
    }
   }
   void CheckProfileDialog(){
    string profile,graph=null;
-   using(var pick=new OpenFileDialog{Title="选择武器配置（只读）",Filter="BF2OE v2 配置 (*.ini)|*.ini"}){if(pick.ShowDialog(this)!=DialogResult.OK)return;profile=pick.FileName;}
-   using(var pick=new OpenFileDialog{Title="可选：选择实际源动画图；取消则仅检查配置/登记",Filter="动画图 (*.inc)|*.inc|所有文件 (*.*)|*.*"}){if(pick.ShowDialog(this)==DialogResult.OK)graph=pick.FileName;}
-   try{string report=ApplyService.CheckWeaponProfile(profile,graph);using(var dialog=new Form{Text="配置离线预检（游戏绑定尚未测试）",Width=960,Height=650,StartPosition=FormStartPosition.CenterParent}){dialog.Controls.Add(new TextBox{Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Both,WordWrap=false,Font=new Font("Consolas",10),Text=report});dialog.ShowDialog(this);}}
-   catch(Exception ex){MessageBox.Show(this,ex.Message,"配置预检未完成",MessageBoxButtons.OK,MessageBoxIcon.Error);}
+   using(var pick=new OpenFileDialog{Title="选择武器配置（只读）",Filter="BF2OE v2 配置 (*.ini)|*.ini"}){if(UiLanguage.ShowDialog(pick,this)!=DialogResult.OK)return;profile=pick.FileName;}
+   using(var pick=new OpenFileDialog{Title="可选：选择实际源动画图；取消则仅检查配置/登记",Filter="动画图 (*.inc)|*.inc|所有文件 (*.*)|*.*"}){if(UiLanguage.ShowDialog(pick,this)==DialogResult.OK)graph=pick.FileName;}
+   try{string report=ApplyService.CheckWeaponProfile(profile,graph);using(var dialog=new Form{Text="配置离线预检（游戏绑定尚未测试）",Width=960,Height=650,StartPosition=FormStartPosition.CenterParent}){dialog.Controls.Add(new TextBox{Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Both,WordWrap=false,Font=new Font("Consolas",10),Text=report});UiLanguage.ShowDialog(dialog,this);}}
+   catch(Exception ex){UiLanguage.MessageBox(this,ex.Message,"配置预检未完成",MessageBoxButtons.OK,MessageBoxIcon.Error);}
   }
 
  }

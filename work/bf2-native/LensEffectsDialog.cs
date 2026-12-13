@@ -172,7 +172,7 @@ namespace BF2Patcher {
             var picker=new Button{Text="选择颜色",AutoSize=true};
             picker.Click+=(s,e)=>{
                 using(var dialog=new ColorDialog{FullOpen=true,Color=Color.FromArgb(highlightColor|unchecked((int)0xFF000000))})
-                    if(dialog.ShowDialog(this)==DialogResult.OK)enemyColor.Text=FormatColor(dialog.Color.ToArgb()&0xFFFFFF);
+                    if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK)enemyColor.Text=FormatColor(dialog.Color.ToArgb()&0xFFFFFF);
             };
             var colorControls=new FlowLayoutPanel{AutoSize=true,WrapContents=false,Margin=Padding.Empty};
             colorControls.Controls.AddRange(new Control[]{enemyColor,swatch,picker});
@@ -189,7 +189,7 @@ namespace BF2Patcher {
             Note(marker,"3. 把目标镜片材质的 Texture1 改为副本路径，保持 shader、Technique、Alpha Blend 及其它透明设置。","lensMarkerHelpStep3");
             Note(marker,"4. 把副本放进模型实际加载的资源目录或资源包，重启游戏验证。","lensMarkerHelpStep4");
             var help=new Button{Name="lensMarkerHelpOpenImage",Text="查看标记图例",AutoSize=true};
-            EventHandler show=(s,e)=>{using(var dialog=new LensMarkerImageDialog())dialog.ShowDialog(this);};
+            EventHandler show=(s,e)=>{using(var dialog=new LensMarkerImageDialog())UiLanguage.ShowDialog(dialog,this);};
             help.Click+=show;
             AddSpanning(marker,help);
             markerImage=LensMarkerIllustration.Read();

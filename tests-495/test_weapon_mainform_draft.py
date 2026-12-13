@@ -114,7 +114,7 @@ class WeaponMainformDraft(unittest.TestCase):
             'settingsDraft=value.Clone();',
             'WeaponActionModule.Keys.Any(k=>Pending(FeatureUiRows.Index(k)))',
             'if(r==12||r==13||IsWeaponActionMember(r))continue;',
-            'if(dialog.ShowDialog(this)!=DialogResult.OK)return;\n                dialog.CopyTo(value);\n                ApplyWeaponActions(value);',
+            'if(UiLanguage.ShowDialog(dialog,this)!=DialogResult.OK)return;\n                dialog.CopyTo(value);\n                ApplyWeaponActions(value);',
         ]:
             self.assertIn(marker,self.main)
         keys=validate_rows(self.rows,self.main,self.module)

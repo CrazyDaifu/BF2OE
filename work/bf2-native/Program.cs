@@ -16,10 +16,10 @@ namespace BF2Patcher {static class Program {
    if(unlockPreview){using(var editor=new CustomKitUnlockDialog(new Settings()))Application.Run(editor);return 0;}
    string startupReport=null;
    using(var form=fullscreen||startup?new MainForm(FeatureEngine.Embedded(),fullscreen&&args.Length==2?args[1]:null):new MainForm(null,startupTiming)){
-    if(fullscreen)form.Shown+=(s,e)=>{try{form.OpenFullscreenError();}catch(Exception ex){MessageBox.Show(form,ex.Message,"无法打开全屏报错",MessageBoxButtons.OK,MessageBoxIcon.Error);}};
+    if(fullscreen)form.Shown+=(s,e)=>{try{form.OpenFullscreenError();}catch(Exception ex){UiLanguage.MessageBox(form,ex.Message,"无法打开全屏报错",MessageBoxButtons.OK,MessageBoxIcon.Error);}};
     if(startup)form.Shown+=(s,e)=>{startupReport=PatchEngine.Serializer().Serialize(new{Status="PASS",Title=form.Text,MainWindowHandle=form.Handle.ToInt64(),IconPresent=form.Icon!=null,Width=form.Width,Height=form.Height,Executable=Application.ExecutablePath,Scope="Actual final-path Program.Main and MainForm; no game launch or writes"});form.BeginInvoke(new Action(()=>form.Close()));};
     Application.Run(form);
    }if(startup){if(startupReport==null)throw new InvalidOperationException("主界面未完成启动。");File.WriteAllText(args[1],startupReport);}return 0;
-  }catch(Exception ex){MessageBox.Show(FailureHelp.Describe(ex,"启动修改器",null),"BF2 修改器",MessageBoxButtons.OK,MessageBoxIcon.Error);return 1;}
+  }catch(Exception ex){UiLanguage.MessageBox(FailureHelp.Describe(ex,"启动修改器",null),"BF2 修改器",MessageBoxButtons.OK,MessageBoxIcon.Error);return 1;}
  }
 }}

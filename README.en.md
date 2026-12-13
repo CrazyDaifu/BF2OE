@@ -1,12 +1,12 @@
 # BF2OE · Battlefield 2 Original Engine Enhancer
 
-[Download source](https://github.com/CrazyDaifu/BF2OE/releases/latest) · [简体中文](README.md) · [Player guide](docs/user/guide.en.md) · [Changelog in Chinese](CHANGELOG.md)
+[Download EXE and source](https://github.com/CrazyDaifu/BF2OE/releases/latest) · [简体中文](README.md) · [Player guide](docs/user/guide.en.md) · [Changelog](CHANGELOG.md)
 
-BF2OE is a Windows configuration tool for **Battlefield 2 1.5 B420 x86 single-player**. It supports first-person animation and aiming changes, movement, scopes, widescreen HUD adjustments, bots, kits and audio. The desktop interface is in Chinese.
+BF2OE is a Windows configuration tool for **Battlefield 2 1.5 B420 x86 single-player**. It supports first-person animation and aiming changes, movement, scopes, widescreen HUD adjustments, bots, kits and audio. The interface defaults to English. Use the language button at the top to switch to Chinese.
 
-## Source and project assets
+## Downloads
 
-The public repository contains source and project assets. The player package is on hold. The source archive alone cannot build the full product. See [external inputs](docs/github-development/build-and-recovery.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+Under Release assets, download **BF2OE_R168.exe** for Windows and select your game installation. Developers can download the **BF2OE_R168_Source.zip** archive. The source archive alone cannot build the full product. See [external inputs](docs/github-development/build-and-recovery.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
 Run these offline checks in a Git clone without installing the game:
 
@@ -15,7 +15,7 @@ python -X utf8 -B build-tools/check_development.py source
 python -X utf8 -B build-tools/check_development.py ai
 ```
 
-If you already have a player package, see the [player guide](docs/user/guide.en.md) before applying changes.
+See the [player guide](docs/user/guide.en.md) before applying changes.
 
 ## Where to look
 

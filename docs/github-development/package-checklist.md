@@ -73,18 +73,20 @@ python -X utf8 -B build-tools/source_package.py export
 3. 从裸仓库克隆到新的空目录，确认公开副本有 `SOURCE_ONLY.md` 且不含旧提交，再在公开副本运行 `public_check.py --history` 和 `check_development.py source`。初始提交号与内部仓库不同。后续沿用公开历史，按已审阅的文件差异同步，避免合并旧的私有历史或反复重建初始提交。
 4. 首次上传前确认要使用的 GitHub 目标，在非公开环境先验证 Actions。只从公开副本选择要推送的分支及标签。不要整库镜像内部仓库。
 
-## 仅发布源码
+## GitHub Release 附件
 
-在带 `SOURCE_ONLY.md` 的公开克隆中，从同一提交导出并核对标签。以 R167 为例：
+从 R168 起，公开 Git 历史只保留源码和素材。每次发布在 Assets 单独提供已构建的主程序、源码 ZIP 和 SHA256SUMS.txt。R167 保留为首次源码发布。
+
+核对构建分支与公开分支的产品差异。使用同轮构建的原始 result.json 和 EXE，在公开标签对应的干净克隆中执行（路径按实际调整）。
 
 ```cmd
-python -X utf8 -B build-tools/source_package.py export
-python -X utf8 -B build-tools/release_gate.py --tag R167 --source ../BF2OE_R167_Source.zip --out ../release-R167
+python -X utf8 -B build-tools/source_package.py export --output-dir ../source-R168
+python -X utf8 -B build-tools/release_gate.py --tag R168 --source ../source-R168/BF2OE_R168_Source.zip --exe ../BF2OE_R168.exe --report ../result.json --out ../release-R168
 ```
 
-标题只用 R 编号。正文取 `RELEASE.md`，对应更新记录的当轮中英文简述。附件仅上传源代码 ZIP 和 `SHA256SUMS.txt`。
+公开检查按轮次、组件构建结果、原生指纹和主程序哈希配对。公开提交与内部构建提交各自保留，不能据此认定两者提交号相同。工作流的 --source-check-only 只演练源码导出。标题用 R 编号，正文取 RELEASE.md。上传 EXE、Source ZIP 和校验文件，发布前核对附件，发布后下载回验。构建报告及诊断包留在本地。
 
-## 配对玩家包与源码包
+## 内部完整包校验
 
 R166 及更早版本已交付，保留原件。新发布检查要求使用后续 R 编号。下面以 R167 为示例，实际编号按最后交付情况顺延。
 
@@ -96,7 +98,7 @@ R166 及更早版本已交付，保留原件。新发布检查要求使用后续
 python -X utf8 -B build-tools/release_gate.py --tag R167 --source ../BF2OE_R167_Source.zip --player dist/BF2OE_R167/BF2OE_R167_Full.zip --report build-logs/result.json --out ../release-R167
 ```
 
-检查器核对本地标签、HEAD、源码成员及提交、构建结果、主程序和配置检查器哈希、诊断布局、包内身份与更新说明。玩家包的静态成员按已核验源码逐项比对，缺件、多余文件、说明或模板过期都会中止。通过和跳过的测试不可重复或相互矛盾。目标目录必须尚不存在。发布标题用同一 R 编号，正文使用生成的 `RELEASE.md` 并补充实机结果和已知问题。只上传 Full ZIP、Source ZIP、`SHA256SUMS.txt` 三个附件。不要上传内部构建报告、诊断 ZIP、暂存文件或本地路径。
+检查器核对本地标签、HEAD、源码成员及提交、构建结果、主程序和配置检查器哈希、诊断布局、包内身份与更新说明。玩家包的静态成员按已核验源码逐项比对，缺件、多余文件、说明或模板过期都会中止。通过和跳过的测试不可重复或相互矛盾。目标目录必须尚不存在。发布标题用同一 R 编号，正文使用生成的 `RELEASE.md` 并补充实机结果和已知问题。内部 Full ZIP 留在本地。不要上传内部构建报告、诊断 ZIP、暂存文件或本地路径。
 
 [标签检查工作流](../../.github/workflows/release-check.yml)只核对源码、公开历史、标签与模拟数据，不上传成品。手动在分支上运行时跳过标签核对。真实玩家包必须在本地完成配对检查。
 

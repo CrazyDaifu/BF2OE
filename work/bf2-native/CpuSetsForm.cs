@@ -25,14 +25,14 @@ namespace BF2Patcher {
             var reports=new Button{Text="打开报告目录",AutoSize=true};buttons.Controls.Add(reports);layout.Controls.Add(buttons,0,3);Controls.Add(layout);
             inspect.Click+=(s,e)=>Run(controller.Inspect);on.Click+=(s,e)=>Run(controller.Enable);off.Click+=(s,e)=>Run(controller.Restore);
             reports.Click+=(s,e)=>Process.Start(new ProcessStartInfo(controller.ReportRoot){UseShellExecute=true});
-            FormClosing+=(s,e)=>{if(busy){e.Cancel=true;MessageBox.Show(this,"正在等待工具完成，请稍候。活动收据会保留。");}};
+            FormClosing+=(s,e)=>{if(busy){e.Cancel=true;UiLanguage.MessageBox(this,"正在等待工具完成，请稍候。活动收据会保留。");}};
             Shown+=(s,e)=>{if(controller.HasSession)Run(controller.Inspect);};Render();
         }
         void Render(){status.Text="实际状态："+controller.State;detail.Text=controller.Detail;inspect.Enabled=!busy;on.Enabled=!busy&&controller.CanEnable;off.Enabled=!busy&&controller.CanRestore;}
         void Run(Action action) {
             if(busy)return;busy=true;Render();status.Text="正在核验 / 操作，请等待工具报告……";
             var worker=new BackgroundWorker();worker.DoWork+=(s,e)=>action();worker.RunWorkerCompleted+=(s,e)=>{
-                busy=false;Render();if(e.Error!=null)MessageBox.Show(this,e.Error.Message,"CPU Sets 状态未确认",MessageBoxButtons.OK,MessageBoxIcon.Warning);worker.Dispose();
+                busy=false;Render();if(e.Error!=null)UiLanguage.MessageBox(this,e.Error.Message,"CPU Sets 状态未确认",MessageBoxButtons.OK,MessageBoxIcon.Warning);worker.Dispose();
             };worker.RunWorkerAsync();
         }
     }

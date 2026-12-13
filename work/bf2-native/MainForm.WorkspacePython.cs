@@ -172,7 +172,7 @@ namespace BF2Patcher {
                 SyncWorkspaceCatalogRow(WorkspacePythonRow);
                 dialog=new PythonRuntimeUpgradeDialog(executable,MakePythonRouteBuilder(reader,executable,false),
                     MakePythonRouteBuilder(reader,executable,true),install);
-                dialog.ShowDialog(this);
+                UiLanguage.ShowDialog(dialog,this);
             }catch(Exception ex){error=ex;}
             finally{
                 bool attempted=dialog!=null&&dialog.WriteAttempted;

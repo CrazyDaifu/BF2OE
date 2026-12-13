@@ -44,7 +44,7 @@ namespace BF2Patcher {
         void UpdateButtons(){bool running=controller.IsRunning;start.Enabled=!closing&&!running;stop.Enabled=!closing&&running;}
         public void StartMonitoring(){if(closing||IsDisposed)return;try{controller.Start();logPath.Text=controller.LogDirectory;UpdateButtons();}catch(Exception ex){status.Text="启动失败："+ex.Message;log.AppendText(ex+Environment.NewLine);UpdateButtons();}}
         public void StopMonitoring(){if(closing||IsDisposed)return;controller.Stop();UpdateButtons();status.Text=controller.IsRunning?"正在停止监视…":"已停止。";}
-        void OpenRecords(){try{if(!Directory.Exists(controller.LogDirectory))throw new DirectoryNotFoundException("尚未生成记录目录，请先开始监视。");Process.Start(new ProcessStartInfo(controller.LogDirectory){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(this,ex.Message,"打开记录失败",MessageBoxButtons.OK,MessageBoxIcon.Error);}}
+        void OpenRecords(){try{if(!Directory.Exists(controller.LogDirectory))throw new DirectoryNotFoundException("尚未生成记录目录，请先开始监视。");Process.Start(new ProcessStartInfo(controller.LogDirectory){UseShellExecute=true});}catch(Exception ex){UiLanguage.MessageBox(this,ex.Message,"打开记录失败",MessageBoxButtons.OK,MessageBoxIcon.Error);}}
         public void DisplayNotice(FullscreenErrorNotice notice){
             if(notice==null)throw new ArgumentNullException("notice");
             var report=new FullscreenErrorNoticeForm(notice);report.Show();report.Activate();
@@ -78,8 +78,8 @@ namespace BF2Patcher {
             layout.Controls.Add(new Label{Text="这是修改器记录的错误资料。原游戏错误窗口仍由游戏处理。",AutoSize=true},0,0);
             body=new TextBox{Multiline=true,ReadOnly=true,Dock=DockStyle.Fill,ScrollBars=ScrollBars.Both,WordWrap=false,Text=notice.Body+Environment.NewLine+Environment.NewLine+"类型："+notice.Kind+"    PID："+notice.ProcessId+Environment.NewLine+"原窗口：0x"+notice.OriginalDialogHandle.ToString("X")+Environment.NewLine+"记录："+reportPath};layout.Controls.Add(body,0,1);
             var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true};var copy=new Button{Text="复制正文",AutoSize=true};var open=new Button{Text="打开记录",AutoSize=true};var close=new Button{Text="关闭资料窗",AutoSize=true};
-            copy.Click+=(s,e)=>{try{Clipboard.SetText(body.Text);}catch(Exception ex){MessageBox.Show(this,ex.Message,"复制失败");}};
-            open.Click+=(s,e)=>{try{if(String.IsNullOrEmpty(reportPath)||!File.Exists(reportPath))throw new FileNotFoundException("记录文件不存在。",reportPath);Process.Start(new ProcessStartInfo(reportPath){UseShellExecute=true});}catch(Exception ex){MessageBox.Show(this,ex.Message,"打开记录失败");}};
+            copy.Click+=(s,e)=>{try{Clipboard.SetText(body.Text);}catch(Exception ex){UiLanguage.MessageBox(this,ex.Message,"复制失败");}};
+            open.Click+=(s,e)=>{try{if(String.IsNullOrEmpty(reportPath)||!File.Exists(reportPath))throw new FileNotFoundException("记录文件不存在。",reportPath);Process.Start(new ProcessStartInfo(reportPath){UseShellExecute=true});}catch(Exception ex){UiLanguage.MessageBox(this,ex.Message,"打开记录失败");}};
             close.Click+=(s,e)=>Close();actions.Controls.Add(copy);actions.Controls.Add(open);actions.Controls.Add(close);layout.Controls.Add(actions,0,2);
         }
     }

@@ -95,10 +95,17 @@ namespace BF2Patcher {
         Control workspaceFeatureSplit;
         DataGridView workspaceFeatureGrid;
         Label workspaceTaskTitle,workspaceTaskDescription,workspaceFeatureTitle,workspaceDiskChoice,workspaceDraftChoice;
+        Label workspaceProductSubtitle,workspaceFeaturesHeading,workspaceToolsHeading;
         readonly Button[] workspaceTaskButtons=new Button[WorkspaceGroupTitles.Length];
         readonly int[] workspaceTaskSelection=Enumerable.Repeat(-1,WorkspaceGroupTitles.Length).ToArray();
         readonly Dictionary<WorkspaceGroup,Control> workspaceTaskTools=new Dictionary<WorkspaceGroup,Control>();
         bool syncingWorkspaceCatalog;
+        sealed class WorkspaceChoiceOption {
+            public string Value {get;private set;}
+            public string Text {get;private set;}
+            internal WorkspaceChoiceOption(string value){Value=value;Text=UiLanguage.Translate(value);}
+            public override string ToString(){return Text;}
+        }
 #if VERIFICATION
         int workspaceCatalogFullSyncs;
 #endif
@@ -123,9 +130,9 @@ namespace BF2Patcher {
             page.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             page.RowStyles.Add(new RowStyle(SizeType.Percent,100));
             var heading=new TableLayoutPanel{Dock=DockStyle.Fill,Margin=new Padding(0,0,0,8),AutoSize=true,ColumnCount=1,RowCount=2};
-            workspaceTaskTitle=new Label{AutoSize=true,Margin=new Padding(0,0,0,2),ForeColor=WorkspaceCatalogInk,
+            workspaceTaskTitle=new Label{AutoSize=true,Margin=new Padding(0,0,0,2),ForeColor=WorkspaceCatalogInk,UseMnemonic=false,
                 Font=new Font(Font.FontFamily,19,FontStyle.Bold)};
-            workspaceTaskDescription=new Label{AutoSize=true,Margin=Padding.Empty,ForeColor=WorkspaceCatalogMuted};
+            workspaceTaskDescription=new Label{AutoSize=true,Margin=Padding.Empty,ForeColor=WorkspaceCatalogMuted,UseMnemonic=false};
             heading.Controls.Add(workspaceTaskTitle,0,0);
             heading.Controls.Add(workspaceTaskDescription,0,1);
             page.Controls.Add(heading,0,0);
@@ -150,17 +157,21 @@ namespace BF2Patcher {
             links.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
             links.Controls.Add(new Label{Text="BF2OE",AutoSize=true,ForeColor=Color.FromArgb(211,232,175),
                 Font=new Font("Arial",23,FontStyle.Bold|FontStyle.Italic),Margin=new Padding(7,4,0,1)},0,links.RowCount++);
-            links.Controls.Add(new Label{Text="原生修改器 · "+ReleaseInfo.CandidateRevision,AutoSize=true,ForeColor=Color.FromArgb(193,210,196),
-                Margin=new Padding(8,0,0,9)},0,links.RowCount++);
+            workspaceProductSubtitle=new Label{Text=UiLanguage.Translate("原生修改器 · ")+ReleaseInfo.CandidateRevision,AutoSize=true,ForeColor=Color.FromArgb(193,210,196),
+                Margin=new Padding(8,0,0,9)};
+            links.Controls.Add(workspaceProductSubtitle,0,links.RowCount++);
             var iconFont=new Font("Segoe UI Symbol",11);
             navigation.Disposed+=(s,e)=>iconFont.Dispose();
             for(int i=0;i<workspaceTaskButtons.Length;i++){
-                if(i==0||i==(int)WorkspaceGroup.Observe)
-                    links.Controls.Add(new Label{AutoSize=true,Text=i==0?"功能配置":"安装工具",
-                        ForeColor=Color.FromArgb(193,210,196),Margin=new Padding(8,i==0?2:11,0,3)},0,links.RowCount++);
+                if(i==0||i==(int)WorkspaceGroup.Observe){
+                    var section=new Label{AutoSize=true,Text=i==0?UiLanguage.Translate("功能配置"):UiLanguage.Translate("安装工具"),
+                        ForeColor=Color.FromArgb(193,210,196),Margin=new Padding(8,i==0?2:11,0,3)};
+                    if(i==0)workspaceFeaturesHeading=section;else workspaceToolsHeading=section;
+                    links.Controls.Add(section,0,links.RowCount++);
+                }
                 var group=(WorkspaceGroup)i;
                 var button=new Button{Name="workspaceTask"+group,TabIndex=i,Height=34,Dock=DockStyle.Top,Margin=new Padding(0,1,0,1),
-                    Padding=new Padding(30,0,4,0),FlatStyle=FlatStyle.Flat,TextAlign=ContentAlignment.MiddleLeft,UseVisualStyleBackColor=false};
+                    Padding=new Padding(30,0,4,0),FlatStyle=FlatStyle.Flat,TextAlign=ContentAlignment.MiddleLeft,UseVisualStyleBackColor=false,UseMnemonic=false};
                 button.FlatAppearance.BorderSize=0;
                 button.Paint+=(s,e)=>{
                     int inset=button.Padding.Left/5;
@@ -197,7 +208,7 @@ namespace BF2Patcher {
             var header=new TableLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,Margin=new Padding(0,0,0,5),ColumnCount=1,RowCount=3};
             header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
             foreach(int height in new[]{27,23,23})header.RowStyles.Add(new RowStyle(SizeType.Absolute,height));
-            workspaceFeatureTitle=new Label{Dock=DockStyle.Fill,AutoEllipsis=true,ForeColor=WorkspaceCatalogInk,
+            workspaceFeatureTitle=new Label{Dock=DockStyle.Fill,AutoEllipsis=true,ForeColor=WorkspaceCatalogInk,UseMnemonic=false,
                 Font=new Font(Font.FontFamily,11,FontStyle.Bold),TextAlign=ContentAlignment.MiddleLeft,Margin=Padding.Empty};
             workspaceDiskChoice=new Label{Dock=DockStyle.Fill,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft,
                 ForeColor=WorkspaceCatalogMuted,Margin=Padding.Empty};
@@ -250,9 +261,9 @@ namespace BF2Patcher {
             grid.RowTemplate.Height=40;
             grid.RowTemplate.MinimumHeight=34;
             grid.AutoSizeRowsMode=DataGridViewAutoSizeRowsMode.DisplayedCellsExceptHeaders;
-            grid.Columns.Add(new DataGridViewTextBoxColumn{Name="feature",HeaderText="功能",ReadOnly=true,FillWeight=33,MinimumWidth=66});
-            grid.Columns.Add(new DataGridViewTextBoxColumn{Name="disk",HeaderText="磁盘方案",ReadOnly=true,FillWeight=32,MinimumWidth=66});
-            grid.Columns.Add(new DataGridViewTextBoxColumn{Name="draft",HeaderText="草稿方案",FillWeight=35,MinimumWidth=72});
+            grid.Columns.Add(new DataGridViewTextBoxColumn{Name="feature",HeaderText=UiLanguage.Translate("功能"),ReadOnly=true,FillWeight=33,MinimumWidth=66});
+            grid.Columns.Add(new DataGridViewTextBoxColumn{Name="disk",HeaderText=UiLanguage.Translate("磁盘方案"),ReadOnly=true,FillWeight=32,MinimumWidth=66});
+            grid.Columns.Add(new DataGridViewTextBoxColumn{Name="draft",HeaderText=UiLanguage.Translate("草稿方案"),FillWeight=35,MinimumWidth=72});
             foreach(DataGridViewColumn column in grid.Columns)column.SortMode=DataGridViewColumnSortMode.NotSortable;
             grid.CurrentCellChanged+=(s,e)=>{
                 if(!syncingWorkspaceCatalog&&grid.CurrentRow!=null)SelectWorkspaceCatalogRow((int)grid.CurrentRow.Tag);
@@ -306,9 +317,9 @@ namespace BF2Patcher {
             bool groupChanged=workspaceGroup!=group;
             int groupIndex=(int)group;
             workspaceGroup=group;
-            workspaceTaskTitle.Text=WorkspaceGroupTitles[groupIndex];
-            workspaceTaskDescription.Text=WorkspaceGroupDescriptions[groupIndex];
-            workspaceFeatureGrid.Columns[2].HeaderText=group==WorkspaceGroup.Resource||group==WorkspaceGroup.Prerequisites?"选项":"草稿方案";
+            workspaceTaskTitle.Text=UiLanguage.Translate(WorkspaceGroupTitles[groupIndex]);
+            workspaceTaskDescription.Text=UiLanguage.Translate(WorkspaceGroupDescriptions[groupIndex]);
+            workspaceFeatureGrid.Columns[2].HeaderText=group==WorkspaceGroup.Resource||group==WorkspaceGroup.Prerequisites?UiLanguage.Translate("选项"):UiLanguage.Translate("草稿方案");
             UpdateWorkspaceTaskTools();
 
             syncingWorkspaceCatalog=true;
@@ -348,8 +359,8 @@ namespace BF2Patcher {
         DataGridViewCell CreateWorkspaceDraftCell(int index){
             if(SettingsRegistry.IsFixedFeature(uiRows[index].Key))return new DataGridViewTextBoxCell();
             if(FeatureUiRows.IsAudio(index))return new DataGridViewCheckBoxCell{ThreeState=false};
-            var cell=new DataGridViewComboBoxCell{FlatStyle=FlatStyle.Flat};
-            cell.Items.AddRange(choices[index]);
+            var cell=new DataGridViewComboBoxCell{FlatStyle=FlatStyle.Flat,DisplayMember="Text",ValueMember="Value"};
+            cell.DataSource=choices[index].Select(choice=>new WorkspaceChoiceOption(choice)).ToArray();
             return cell;
         }
 
@@ -405,6 +416,38 @@ namespace BF2Patcher {
             RefreshWorkspaceNavigation();
         }
 
+        // Recreate only the presentation cells: draft values and per-group selections
+        // remain in settingsDraft and workspaceTaskSelection.
+        void RefreshWorkspaceLanguage(){
+            if(workspaceFeatureGrid==null)return;
+            workspaceFeatureGrid.EndEdit();
+            if(workspaceProductSubtitle!=null)workspaceProductSubtitle.Text=UiLanguage.Translate("原生修改器 · ")+ReleaseInfo.CandidateRevision;
+            if(workspaceFeaturesHeading!=null)workspaceFeaturesHeading.Text=UiLanguage.Translate("功能配置");
+            if(workspaceToolsHeading!=null)workspaceToolsHeading.Text=UiLanguage.Translate("安装工具");
+            workspaceTaskTitle.Text=UiLanguage.Translate(WorkspaceGroupTitles[(int)workspaceGroup]);
+            workspaceTaskDescription.Text=UiLanguage.Translate(WorkspaceGroupDescriptions[(int)workspaceGroup]);
+            workspaceFeatureGrid.Columns[0].HeaderText=UiLanguage.Translate("功能");
+            workspaceFeatureGrid.Columns[1].HeaderText=UiLanguage.Translate("磁盘方案");
+            workspaceFeatureGrid.Columns[2].HeaderText=UiLanguage.Translate(workspaceGroup==WorkspaceGroup.Resource||workspaceGroup==WorkspaceGroup.Prerequisites?"选项":"草稿方案");
+            syncingWorkspaceCatalog=true;
+            try{
+                foreach(DataGridViewRow row in workspaceFeatureGrid.Rows){
+                    int index=(int)row.Tag;
+                    if(index>=0)row.Cells[2]=CreateWorkspaceDraftCell(index);
+                    SyncWorkspaceFeatureRow(row,index);
+                }
+            }finally{syncingWorkspaceCatalog=false;}
+            if(workspaceReviewList!=null){
+                string[] headings={"项目","磁盘已读值","应用草稿值","说明"};
+                for(int i=0;i<headings.Length;i++)workspaceReviewList.Columns[i].Text=UiLanguage.Translate(headings[i]);
+                workspaceReviewList.AccessibleName=UiLanguage.Translate("磁盘与待应用项差异");
+                workspaceReviewLocate.Text=UiLanguage.Translate("定位到功能");
+                workspaceReviewUndo.Text=UiLanguage.Translate("撤销所选草稿");
+            }
+            RefreshWorkspaceReview();
+            SyncWorkspaceCatalog();
+        }
+
         void SyncWorkspaceCatalogRow(int index){
             if(workspaceFeatureGrid==null||syncingWorkspaceCatalog||IsDisposed||Disposing)return;
             syncingWorkspaceCatalog=true;
@@ -420,49 +463,49 @@ namespace BF2Patcher {
             if(index==WorkspacePythonRow){SyncWorkspacePythonRow(row);return;}
             if(index==WorkspaceLensRegionRow||index==WorkspaceLensPostProcessRow||index==WorkspaceQuickEquipmentRow){
                 bool pending=WorkspaceSettingsPending(index);
-                row.Cells[0].Value=WorkspaceSettingsName(index)+(pending?"（待应用）":"");
-                row.Cells[1].Value=Ready?WorkspaceSettingsSummary(index,inspection.Config):"待读取";
+                row.Cells[0].Value=WorkspaceSettingsName(index)+(pending?UiLanguage.Translate("（待应用）"):"");
+                row.Cells[1].Value=Ready?WorkspaceSettingsSummary(index,inspection.Config):UiLanguage.Translate("待读取");
                 var draftCell=row.Cells[2];
                 draftCell.Value=WorkspaceSettingsSummary(index,settingsDraft);
                 draftCell.ReadOnly=true;
-                draftCell.ToolTipText="使用右侧设置按钮编辑。";
+                draftCell.ToolTipText=UiLanguage.Translate("使用右侧设置按钮编辑。");
                 draftCell.Style.BackColor=pending?WorkspaceCatalogDraft:Color.White;
                 draftCell.Style.ForeColor=draftCell.Style.SelectionForeColor=pending?WorkspaceCatalogAmber:WorkspaceCatalogInk;
                 draftCell.Style.SelectionBackColor=pending?WorkspaceCatalogDraft:WorkspaceCatalogSelection;
                 return;
             }
             if(index==WorkspaceAiFlashbangRow){
-                row.Cells[0].Value=WorkspaceAiFlashbangName;
+                row.Cells[0].Value=UiLanguage.Translate(WorkspaceAiFlashbangName);
                 row.Cells[1].Value=AiFlashbangDiskText();
                 row.Cells[2].Value=AiFlashbangDraftText();
                 row.Cells[2].ReadOnly=true;
-                row.Cells[2].ToolTipText="随 AI 增强总开关启用。";
+                row.Cells[2].ToolTipText=UiLanguage.Translate("随 AI 增强总开关启用。");
                 return;
             }
             if(index<=FirstPrerequisiteRow){
                 var mechanism=PrerequisiteInfo.Mechanisms[FirstPrerequisiteRow-index];
-                row.Cells[0].Value=mechanism.Key;
-                row.Cells[1].Value="基础机制";
-                row.Cells[2].Value="只读说明";
+                row.Cells[0].Value=UiLanguage.Translate(mechanism.Key);
+                row.Cells[1].Value=UiLanguage.Translate("基础机制");
+                row.Cells[2].Value=UiLanguage.Translate("只读说明");
                 row.Cells[2].ReadOnly=true;
                 return;
             }
             bool fixedChoice=SettingsRegistry.IsFixedFeature(uiRows[index].Key);
             bool changed=Ready&&(Pending(index));
-            string name=uiRows[index].Name;
+            string name=UiLanguage.Translate(uiRows[index].Name);
             string disk=WorkspaceDiskStatus(index);
             Color diskColor=WorkspaceDiskStatusColor(index);
-            row.Cells[0].Value=changed?name+"（待应用）":name;
-            row.Cells[0].ToolTipText=changed?name+" · 有待应用更改":name;
+            row.Cells[0].Value=changed?name+UiLanguage.Translate("（待应用）"):name;
+            row.Cells[0].ToolTipText=changed?name+UiLanguage.Translate(" · 有待应用更改"):name;
             row.Cells[1].Value=disk;
             row.Cells[1].ToolTipText=disk;
             for(int column=0;column<2;column++)row.Cells[column].Style.ForeColor=row.Cells[column].Style.SelectionForeColor=diskColor;
             var draft=row.Cells[2];
-            object value=fixedChoice?"固定开启":FeatureUiRows.SelectionValue(index,Choice(index));
+            object value=fixedChoice?UiLanguage.Translate("固定开启"):FeatureUiRows.SelectionValue(index,Choice(index));
             if(!Object.Equals(draft.Value,value))draft.Value=value;
             bool lensUnavailable=uiRows[index].Key==WorkspaceLensMagnificationKey&&!settingsDraft.LensRegionRecognitionEnabled;
             draft.ReadOnly=fixedChoice||!Ready||lensUnavailable;
-            draft.ToolTipText=lensUnavailable?"需开启镜片区域识别。":fixedChoice?"应用后固定开启。":WorkspaceDraftText(index);
+            draft.ToolTipText=lensUnavailable?UiLanguage.Translate("需开启镜片区域识别。"):fixedChoice?UiLanguage.Translate("应用后固定开启。"):WorkspaceDraftText(index);
             Color accent=Ready&&!CompatibleChoice(index,Choice(index))?WorkspaceStatusBlocked:changed?WorkspaceCatalogAmber:WorkspaceCatalogInk;
             draft.Style.BackColor=changed?WorkspaceCatalogDraft:Color.White;
             draft.Style.ForeColor=accent;
@@ -478,33 +521,33 @@ namespace BF2Patcher {
         }
 
         string WorkspaceDiskStatus(int index){
-            if(!Ready)return "待读取";
+            if(!Ready)return UiLanguage.Translate("待读取");
             int actual=Actual(index);
-            string status=index==WeaponActionsRow?WeaponActionModule.Summary(inspection.Config):
-                FeatureUiRows.IsAudio(index)?AudioSettingStatus(actual==1):choices[index][actual];
+            string status=UiLanguage.Translate(index==WeaponActionsRow?WeaponActionModule.Summary(inspection.Config):
+                FeatureUiRows.IsAudio(index)?AudioSettingStatus(actual==1):choices[index][actual]);
             Color color=StatusColor(index);
-            if(color==Color.Red&&!status.Contains("不兼容"))return "不兼容 / "+status;
-            if(index==InfantryVaultRow&&inspection.RequiresRebuild&&color!=Color.Red)return "本版设置待写入";
-            if(color==Color.DarkGoldenrod&&!status.Contains("待更新"))return status+" · 待更新";
+            if(color==Color.Red&&!status.Contains(UiLanguage.Translate("不兼容")))return UiLanguage.Translate("不兼容 / ")+status;
+            if(index==InfantryVaultRow&&inspection.RequiresRebuild&&color!=Color.Red)return UiLanguage.Translate("本版设置待写入");
+            if(color==Color.DarkGoldenrod&&!status.Contains(UiLanguage.Translate("待更新")))return status+UiLanguage.Translate(" · 待更新");
             return status;
         }
 
 
         string WorkspaceDraftText(int index){
-            if(!Ready)return "待读取";
-            if(SettingsRegistry.IsFixedFeature(uiRows[index].Key))return "固定开启";
+            if(!Ready)return UiLanguage.Translate("待读取");
+            if(SettingsRegistry.IsFixedFeature(uiRows[index].Key))return UiLanguage.Translate("固定开启");
             int choice=Choice(index);
-            return choice>=0&&choice<choices[index].Length?choices[index][choice]:"未选择";
+            return choice>=0&&choice<choices[index].Length?UiLanguage.Translate(choices[index][choice]):UiLanguage.Translate("未选择");
         }
 
         string AiFlashbangDiskText(){
-            if(!Ready)return "待读取";
-            if(inspection.RequiresRebuild)return "应用新版后可用";
-            return inspection.Config.AiEnhancementEnabled?"随 AI 增强启用":"随 AI 增强关闭";
+            if(!Ready)return UiLanguage.Translate("待读取");
+            if(inspection.RequiresRebuild)return UiLanguage.Translate("应用新版后可用");
+            return inspection.Config.AiEnhancementEnabled?UiLanguage.Translate("随 AI 增强启用"):UiLanguage.Translate("随 AI 增强关闭");
         }
 
         string AiFlashbangDraftText(){
-            return !Ready?"待读取":settingsDraft.AiEnhancementEnabled?"随 AI 增强启用":"随 AI 增强关闭";
+            return !Ready?UiLanguage.Translate("待读取"):settingsDraft.AiEnhancementEnabled?UiLanguage.Translate("随 AI 增强启用"):UiLanguage.Translate("随 AI 增强关闭");
         }
 
         bool WorkspaceSettingsPending(int index){
@@ -514,17 +557,17 @@ namespace BF2Patcher {
         }
 
         static string WorkspaceSettingsName(int index){
-            if(index==WorkspaceLensRegionRow)return WorkspaceLensRegionName;
-            if(index==WorkspaceLensPostProcessRow)return WorkspaceLensPostProcessName;
-            return WorkspaceQuickEquipmentName;
+            if(index==WorkspaceLensRegionRow)return UiLanguage.Translate(WorkspaceLensRegionName);
+            if(index==WorkspaceLensPostProcessRow)return UiLanguage.Translate(WorkspaceLensPostProcessName);
+            return UiLanguage.Translate(WorkspaceQuickEquipmentName);
         }
 
         static string WorkspaceSettingsSummary(int index,Settings settings){
             if(index==WorkspaceLensRegionRow)
-                return !settings.LensRegionRecognitionEnabled?"关闭":"开启 · 准星裁剪"+(settings.LensAdsReticleClipEnabled?"开":"关");
+                return !settings.LensRegionRecognitionEnabled?UiLanguage.Translate("关闭"):UiLanguage.Translate("开启 · 准星裁剪")+(settings.LensAdsReticleClipEnabled?UiLanguage.Translate("开"):UiLanguage.Translate("关"));
             if(index==WorkspaceLensPostProcessRow)
-                return settings.LensRegionRecognitionEnabled?"按武器配置 · "+LensEffectsDialog.ThermalPaletteName(settings.LensThermalPalette):"需开启区域识别";
-            return QuickEquipmentDialog.Summary(settings);
+                return settings.LensRegionRecognitionEnabled?UiLanguage.Translate("按武器配置 · ")+UiLanguage.Translate(LensEffectsDialog.ThermalPaletteName(settings.LensThermalPalette)):UiLanguage.Translate("需开启区域识别");
+            return UiLanguage.Translate(QuickEquipmentDialog.Summary(settings));
         }
 
         void RefreshWorkspaceFeatureDetails(){
@@ -532,49 +575,49 @@ namespace BF2Patcher {
             workspacePythonRefresh.Visible=index==WorkspacePythonRow;
             string lensFeature=WorkspaceLensFeatureAt(index);
             lensEffectsSettings.Visible=lensFeature!=null;
-            if(lensFeature!=null)lensEffectsSettings.Text=(index>=0?uiRows[index].Name:WorkspaceSettingsName(index))+"设置…";
+            if(lensFeature!=null)lensEffectsSettings.Text=(index>=0?UiLanguage.Translate(uiRows[index].Name):WorkspaceSettingsName(index))+UiLanguage.Translate("设置…");
             quickEquipmentSettings.Visible=index==WorkspaceQuickEquipmentRow;
             lensEffectsSettings.Enabled=quickEquipmentSettings.Enabled=Ready&&!applyInProgress;
             if(index==WorkspaceLensRegionRow||index==WorkspaceLensPostProcessRow||index==WorkspaceQuickEquipmentRow){
                 SetWorkspaceDetailHeader(WorkspaceSettingsName(index),
-                    Ready?"磁盘方案 · "+WorkspaceSettingsSummary(index,inspection.Config):"待读取",
-                    "草稿方案 · "+WorkspaceSettingsSummary(index,settingsDraft),WorkspaceCatalogMuted,
+                    Ready?UiLanguage.Translate("磁盘方案 · ")+WorkspaceSettingsSummary(index,inspection.Config):UiLanguage.Translate("待读取"),
+                    UiLanguage.Translate("草稿方案 · ")+WorkspaceSettingsSummary(index,settingsDraft),WorkspaceCatalogMuted,
                     WorkspaceSettingsPending(index)?WorkspaceCatalogAmber:WorkspaceCatalogMuted);
                 if(index==WorkspaceLensRegionRow)
-                    details.Text="识别镜片范围，供镜内放大、ADS 准星裁剪和镜内后处理使用。可调整区域、遮罩和手动标记。";
+                    details.Text=UiLanguage.Translate("识别镜片范围，供镜内放大、ADS 准星裁剪和镜内后处理使用。可调整区域、遮罩和手动标记。");
                 else if(index==WorkspaceLensPostProcessRow)
-                    details.Text=LensEffectsDialog.WeaponProfileLocation+" Lens.PostProcess 留空或填 0 关闭，1 为热成像，2 为敌人高亮。可单独设置热成像是否只高亮敌方。";
+                    details.Text=LensEffectsDialog.WeaponProfileLocation+UiLanguage.Translate(" Lens.PostProcess 留空或填 0 关闭，1 为热成像，2 为敌人高亮。可单独设置热成像是否只高亮敌方。");
                 else
-                    details.Text="快速投雷跟随手雷键，快速近战跟随装备栏 1 的近战键。两项分别设置，动作结束后自动切回原装备。";
+                    details.Text=UiLanguage.Translate("快速投雷跟随手雷键，快速近战跟随装备栏 1 的近战键。两项分别设置，动作结束后自动切回原装备。");
                 return;
             }
             if(index==WorkspacePythonRow){RefreshWorkspacePythonDetails();return;}
             if(index==WorkspaceAiFlashbangRow){
-                SetWorkspaceDetailHeader(WorkspaceAiFlashbangName,"磁盘方案 · "+AiFlashbangDiskText(),
-                    "草稿方案 · "+AiFlashbangDraftText(),WorkspaceCatalogMuted,WorkspaceCatalogMuted);
-                details.Text="开启并应用 AI 增强，下次启动游戏时自动启用。\r\n\r\n"
-                    +"武器模板名含小写 flashbang，例如 my_flashbang。随后为武器绑定有效的 AI 模板。\r\n\r\n"
-                    +"武器 tweak 中填写\r\n"
+                SetWorkspaceDetailHeader(UiLanguage.Translate(WorkspaceAiFlashbangName),UiLanguage.Translate("磁盘方案 · ")+AiFlashbangDiskText(),
+                    UiLanguage.Translate("草稿方案 · ")+AiFlashbangDraftText(),WorkspaceCatalogMuted,WorkspaceCatalogMuted);
+                details.Text=UiLanguage.Translate("开启并应用 AI 增强，下次启动游戏时自动启用。\r\n\r\n")
+                    +UiLanguage.Translate("武器模板名含小写 flashbang，例如 my_flashbang。随后为武器绑定有效的 AI 模板。\r\n\r\n")
+                    +UiLanguage.Translate("武器 tweak 中填写\r\n")
                     +"ObjectTemplate.aiTemplate my_flashbang_AI\r\n\r\n"
-                    +"在模组加载的 ai/Weapons.ai 中定义同名模板\r\n"
+                    +UiLanguage.Translate("在模组加载的 ai/Weapons.ai 中定义同名模板\r\n")
                     +"weaponTemplate.create my_flashbang_AI\r\n"
                     +"weaponTemplate.setExplosionRadius 10.0\r\n\r\n"
-                    +"受闪范围填正数，单位为米。Bot 会结合该范围和朝向判定，投射物的爆炸半径另行设置。"
-                    +"weaponTemplate.isThrown 可省略，也可按装备的实际用法设置。\r\n\r\n"
-                    +"要禁用 Bot 主动选用这把武器，把各目标类型的 weaponTemplate.setStrength 权重设为 0。";
+                    +UiLanguage.Translate("受闪范围填正数，单位为米。Bot 会结合该范围和朝向判定，投射物的爆炸半径另行设置。")
+                    +UiLanguage.Translate("weaponTemplate.isThrown 可省略，也可按装备的实际用法设置。\r\n\r\n")
+                    +UiLanguage.Translate("要禁用 Bot 主动选用这把武器，把各目标类型的 weaponTemplate.setStrength 权重设为 0。");
                 return;
             }
             if(index<=FirstPrerequisiteRow){
                 var mechanism=PrerequisiteInfo.Mechanisms[FirstPrerequisiteRow-index];
-                SetWorkspaceDetailHeader(mechanism.Key,"基础机制","只读说明",WorkspaceStatusDisabled,WorkspaceCatalogMuted);
-                details.Text=mechanism.Value;
+                SetWorkspaceDetailHeader(UiLanguage.Translate(mechanism.Key),UiLanguage.Translate("基础机制"),UiLanguage.Translate("只读说明"),WorkspaceStatusDisabled,WorkspaceCatalogMuted);
+                details.Text=UiLanguage.Translate(mechanism.Value);
                 return;
             }
             if(index<0)return;
             bool changed=Ready&&(Pending(index));
-            SetWorkspaceDetailHeader(uiRows[index].Name,"磁盘方案 · "+WorkspaceDiskStatus(index),
-                (workspaceGroup==WorkspaceGroup.Resource||workspaceGroup==WorkspaceGroup.Prerequisites?"选项 · ":"草稿方案 · ")+
-                WorkspaceDraftText(index)+(changed?"（待应用）":""),WorkspaceDiskStatusColor(index),changed?WorkspaceCatalogAmber:WorkspaceCatalogMuted);
+            SetWorkspaceDetailHeader(UiLanguage.Translate(uiRows[index].Name),UiLanguage.Translate("磁盘方案 · ")+WorkspaceDiskStatus(index),
+                (workspaceGroup==WorkspaceGroup.Resource||workspaceGroup==WorkspaceGroup.Prerequisites?UiLanguage.Translate("选项 · "):UiLanguage.Translate("草稿方案 · "))+
+                WorkspaceDraftText(index)+(changed?UiLanguage.Translate("（待应用）"):""),WorkspaceDiskStatusColor(index),changed?WorkspaceCatalogAmber:WorkspaceCatalogMuted);
         }
 
         void SetWorkspaceDetailHeader(string title,string disk,string option,Color diskColor,Color optionColor){
@@ -596,8 +639,8 @@ namespace BF2Patcher {
                 int changes=WorkspaceGroupChangeCount(group);
                 bool smoke=group==WorkspaceGroup.Ai&&Ready&&observedSmokePending;
                 bool selected=group==workspaceGroup;
-                button.Text=WorkspaceGroupTitles[i]+(changes>0?" · "+changes:"")+(smoke?" !":"");
-                button.AccessibleName=WorkspaceGroupTitles[i]+(changes>0?"，"+changes+" 个草稿字段":"")+(smoke?"，烟雾资源待处理":"");
+                button.Text=UiLanguage.Translate(WorkspaceGroupTitles[i])+(changes>0?" · "+changes:"")+(smoke?" !":"");
+                button.AccessibleName=UiLanguage.Translate(WorkspaceGroupTitles[i])+(changes>0?", "+changes+UiLanguage.Translate(" 个草稿字段"):"")+(smoke?UiLanguage.Translate("，烟雾资源待处理"):"");
                 button.BackColor=selected?WorkspaceCatalogSelection:WorkspaceCatalogNav;
                 button.ForeColor=selected?WorkspaceCatalogInk:Color.FromArgb(242,246,238);
                 button.FlatAppearance.MouseOverBackColor=selected?WorkspaceCatalogSelection:Color.FromArgb(44,70,57);

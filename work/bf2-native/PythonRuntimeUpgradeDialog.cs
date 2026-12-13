@@ -101,7 +101,7 @@ namespace BF2Patcher {
             string expectedHash=current.ExecutableSha256;
             string warning="Install the optional private CPython 2.7 runtime in the BF2OE.CPython27 SxS assembly folder and add its dependency to BF2.exe.manifest. Other manifest entries are preserved. The EXE sys.path source receives a path shim based on the loaded private dice_py.dll. BF2.exe and all mods inside that process will use CPython 2.7. The game-root dice_py.dll and sqlite3.dll remain unchanged."+Environment.NewLine+Environment.NewLine+PythonRuntimeUpgradeService.CompatibilityDetails+Environment.NewLine+Environment.NewLine+
                 "Target: "+physicalPath+Environment.NewLine+Environment.NewLine+"Continue with the recoverable file transaction?";
-            if(!requestedInstall.HasValue&&MessageBox.Show(this,warning,"Confirm private game Python upgrade",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            if(!requestedInstall.HasValue&&UiLanguage.MessageBox(this,warning,"Confirm private game Python upgrade",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             StartRuntimeChange("python-install","Installing the private Python runtime…","CPython 2.7","CPython upgrade not completed",
                 ()=>PythonRuntimeUpgradeService.Install(physicalPath,true,expectedHash,rebuildWithPython));
         }
@@ -112,7 +112,7 @@ namespace BF2Patcher {
             string warning="切回游戏自带的 Python 2.3.4？\r\n\r\n目标："+physicalPath+
                 "\r\n\r\nBF2.exe 将按当前设置重建。若清单包含 BF2OE 的 2.7 依赖，恢复事务会停用此依赖并保留其他内容。"+
                 "\r\n私有 2.7 缓存和游戏根目录的运行时文件都会保留。请先正常退出游戏。";
-            if(!requestedInstall.HasValue&&MessageBox.Show(this,warning,"Disable private Python route",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            if(!requestedInstall.HasValue&&UiLanguage.MessageBox(this,warning,"Disable private Python route",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             StartRuntimeChange("python-disable","Disabling the private Python route…","Python runtime disabled","Python restore not completed",
                 ()=>PythonRuntimeUpgradeService.DisablePrivateRoute(physicalPath,rebuildWithoutPython,expectedHash));
         }
@@ -151,9 +151,9 @@ namespace BF2Patcher {
                     return;
                 }
                 if(error!=null)
-                    MessageBox.Show(this,error.Message,errorTitle,MessageBoxButtons.OK,MessageBoxIcon.Error);
+                    UiLanguage.MessageBox(this,error.Message,errorTitle,MessageBoxButtons.OK,MessageBoxIcon.Error);
                 else if(!closeAfterChange)
-                    MessageBox.Show(this,result,successTitle,MessageBoxButtons.OK,MessageBoxIcon.Information);
+                    UiLanguage.MessageBox(this,result,successTitle,MessageBoxButtons.OK,MessageBoxIcon.Information);
                 if(closeAfterChange)Close();
                 else RefreshStatus();
             };

@@ -12,6 +12,7 @@ namespace BF2Patcher {
         static readonly Color WorkspaceAccentColor=Color.FromArgb(48,91,66);
         static readonly Color WorkspaceWarningColor=Color.FromArgb(142,87,15);
         readonly Button workspaceSelectInstall=new Button{Name="workspaceSelectInstall",Text="切换安装",AutoSize=true};
+        readonly Button languageSwitch=new Button{Name="languageSwitch",AutoSize=true,Padding=new Padding(9,1,9,1)};
         readonly Button workspaceBack=new Button{Name="workspaceReturn",Text="返回编辑",AutoSize=true,Visible=false};
         readonly Label workspacePath=new Label{Name="workspacePath",Dock=DockStyle.Fill,AutoEllipsis=true};
         readonly Label workspaceFooterStatus=new Label{Name="workspaceFooterStatus",Dock=DockStyle.Fill,AutoEllipsis=true};
@@ -45,7 +46,7 @@ namespace BF2Patcher {
         void BuildWorkspaceShell(Control catalog,Button help) {
             workspaceEditor=catalog;
             var frame=new TableLayoutPanel{Dock=DockStyle.Fill,BackColor=WorkspacePaperColor,ColumnCount=2,RowCount=3,Margin=Padding.Empty};
-            frame.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,178));
+            frame.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,200));
             frame.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
             frame.RowStyles.Add(new RowStyle(SizeType.Absolute,86));
             frame.RowStyles.Add(new RowStyle(SizeType.Percent,100));
@@ -53,8 +54,9 @@ namespace BF2Patcher {
             workspaceNavigation.Dock=DockStyle.Fill;workspaceNavigation.Margin=Padding.Empty;
             frame.Controls.Add(workspaceNavigation,0,0);frame.SetRowSpan(workspaceNavigation,3);
 
-            var header=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(16,5,16,5),BackColor=Color.FromArgb(250,251,246),ColumnCount=2,RowCount=3,Margin=Padding.Empty};
+            var header=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(16,5,16,5),BackColor=Color.FromArgb(250,251,246),ColumnCount=3,RowCount=3,Margin=Padding.Empty};
             header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             header.RowStyles.Add(new RowStyle(SizeType.Percent,32));
             header.RowStyles.Add(new RowStyle(SizeType.Percent,38));
@@ -69,6 +71,9 @@ namespace BF2Patcher {
             header.Controls.Add(state,0,2);
             workspaceSelectInstall.Anchor=AnchorStyles.None;workspaceSelectInstall.Padding=new Padding(9,1,9,1);
             header.Controls.Add(workspaceSelectInstall,1,0);header.SetRowSpan(workspaceSelectInstall,3);
+            languageSwitch.Anchor=AnchorStyles.None;
+            header.Controls.Add(languageSwitch,2,0);header.SetRowSpan(languageSwitch,3);
+            languageSwitch.Click+=(s,e)=>SwitchLanguage();
             frame.Controls.Add(header,1,0);
             workspaceSelectInstall.Click+=(s,e)=>OpenWorkspaceInstallSelector();
 
@@ -94,7 +99,7 @@ namespace BF2Patcher {
             footer.Controls.Add(workspaceFooterStatus,0,0);footer.Controls.Add(workspaceFooterDetail,0,1);
             workspaceBack.Anchor=AnchorStyles.None;
             footer.Controls.Add(workspaceBack,1,0);footer.SetRowSpan(workspaceBack,2);
-            apply.Name="workspacePrimary";apply.Width=168;apply.Height=37;apply.Anchor=AnchorStyles.None;
+            apply.Name="workspacePrimary";apply.AutoSize=true;apply.MinimumSize=new Size(168,37);apply.Anchor=AnchorStyles.None;
             apply.BackColor=WorkspaceAccentColor;apply.ForeColor=Color.White;apply.UseVisualStyleBackColor=false;
             apply.FlatStyle=FlatStyle.Flat;apply.FlatAppearance.BorderSize=0;
             apply.EnabledChanged+=(s,e)=>apply.BackColor=apply.Enabled?WorkspaceAccentColor:Color.FromArgb(225,231,220);
@@ -121,19 +126,19 @@ namespace BF2Patcher {
         void RefreshWorkspaceHeader() {
             if(workspaceEditor==null)return;
             string path=Ready&&!String.IsNullOrEmpty(inspectedPhysicalPath)?inspectedPhysicalPath:target.Text.Trim();
-            workspacePath.Text=String.IsNullOrEmpty(path)?"尚未选择 BF2.exe":path;
+            workspacePath.Text=String.IsNullOrEmpty(path)?UiLanguage.Translate("尚未选择 BF2.exe"):path;
             uiToolTip.SetToolTip(workspacePath,path);
             uiToolTip.SetToolTip(state,state.Tag as string??state.Text);
             workspaceSelectInstall.Enabled=!applyInProgress&&!pythonManagementOpen;
         }
 
         string WorkspaceApplyBlockReason() {
-            if(targetReadPending||targetReadBusy)return "正在读取所选安装。";
-            if(!Ready)return String.IsNullOrWhiteSpace(target.Text)?"请先选择 BF2.exe。":"请重新读取可用的 BF2.exe。";
-            if(!processKnown||processState.Unknown.Count>0)return "无法确认游戏进程，请重读磁盘状态。";
-            if(processState.Matches.Count>0)return "请正常退出游戏，再提交。";
-            if(workspaceRepairAudio&&!repairAvailable)return "请开启音频修复，并核对当前方案的兼容性。";
-            if(!workspaceRepairAudio&&!WorkspaceReviewRetriesSavedSmoke&&!applyAvailable&&WorkspaceReviewHasApplyWork)return "当前方案不可应用，请核对所选功能的兼容性。";
+            if(targetReadPending||targetReadBusy)return UiLanguage.Translate("正在读取所选安装。");
+            if(!Ready)return UiLanguage.Translate(String.IsNullOrWhiteSpace(target.Text)?"请先选择 BF2.exe。":"请重新读取可用的 BF2.exe。");
+            if(!processKnown||processState.Unknown.Count>0)return UiLanguage.Translate("无法确认游戏进程，请重读磁盘状态。");
+            if(processState.Matches.Count>0)return UiLanguage.Translate("请正常退出游戏，再提交。");
+            if(workspaceRepairAudio&&!repairAvailable)return UiLanguage.Translate("请开启音频修复，并核对当前方案的兼容性。");
+            if(!workspaceRepairAudio&&!WorkspaceReviewRetriesSavedSmoke&&!applyAvailable&&WorkspaceReviewHasApplyWork)return UiLanguage.Translate("当前方案不可应用，请核对所选功能的兼容性。");
             return "";
         }
 
@@ -144,31 +149,35 @@ namespace BF2Patcher {
             workspaceBack.Enabled=true;
             workspaceBack.Visible=workspaceReviewOpen||workspaceActivityPage.Visible;
             if(workspaceReadbackRequired){
-                apply.Text="重读磁盘状态";
+                apply.Text=UiLanguage.Translate("重读磁盘状态");
                 apply.Enabled=!targetReadPending&&!targetReadBusy;
-                workspaceFooterStatus.Text=workspaceOutcome??"磁盘状态需要重新核对";
-                workspaceFooterDetail.Text="读回成功后才可继续编辑和提交。";
+                workspaceFooterStatus.Text=UiLanguage.Translate(workspaceOutcome??"磁盘状态需要重新核对");
+                workspaceFooterDetail.Text=UiLanguage.Translate("读回成功后才可继续编辑和提交。");
+                uiToolTip.SetToolTip(workspaceFooterStatus,workspaceFooterStatus.Text);
+                uiToolTip.SetToolTip(workspaceFooterDetail,workspaceFooterDetail.Text);
                 return;
             }
             bool work=WorkspaceReviewHasApplyWork||workspaceRepairAudio||workspaceSmokeReview;
             bool smokeOnly=WorkspaceReviewRetriesSavedSmoke;
             string blocker=WorkspaceApplyBlockReason();
             if(workspaceReviewOpen){
-                apply.Text=smokeOnly?"确认并重试烟雾资源":"确认并应用";
+                apply.Text=UiLanguage.Translate(smokeOnly?"确认并重试烟雾资源":"确认并应用");
                 apply.Enabled=work&&blocker.Length==0;
             }else{
-                apply.Text=smokeOnly?"重试已保存的烟雾资源":
-                    WorkspaceChangeCount>0?"查看待应用项 "+WorkspaceChangeCount:
-                    work?"查看待处理维护":"查看待应用项";
+                apply.Text=smokeOnly?UiLanguage.Translate("重试已保存的烟雾资源"):
+                    WorkspaceChangeCount>0?(UiLanguage.IsEnglish?"Review changes ("+WorkspaceChangeCount+")":"查看待应用项 "+WorkspaceChangeCount):
+                    UiLanguage.Translate(work?"查看待处理维护":"查看待应用项");
                 apply.Enabled=Ready&&work;
             }
             workspaceFooterStatus.Text=workspaceReviewOpen?
-                (smokeOnly?"核对已保存的烟雾资源":WorkspaceChangeCount>0?"核对待应用的改动":"核对待处理维护"):
-                workspaceActivityPage.Visible&&workspaceOutcome!=null?workspaceOutcome:
-                WorkspaceChangeCount>0?"有 "+WorkspaceChangeCount+" 项草稿字段":work?"有待处理的维护项":"磁盘方案与草稿一致";
+                UiLanguage.Translate(smokeOnly?"核对已保存的烟雾资源":WorkspaceChangeCount>0?"核对待应用的改动":"核对待处理维护"):
+                workspaceActivityPage.Visible&&workspaceOutcome!=null?UiLanguage.Translate(workspaceOutcome):
+                WorkspaceChangeCount>0?(UiLanguage.IsEnglish?WorkspaceChangeCount+" draft fields changed":"有 "+WorkspaceChangeCount+" 项草稿字段"):
+                UiLanguage.Translate(work?"有待处理的维护项":"磁盘方案与草稿一致");
             workspaceFooterDetail.Text=blocker.Length>0?blocker:
-                smokeOnly?"使用当前安装已保存的烟雾设置重试。":observedSmokePending?"有已保存的烟雾资源待处理。":
-                workspaceReviewOpen?"确认后将写入顶部所示的安装。":work?"查看实际改动和维护范围。":"可浏览功能或修改草稿。";
+                UiLanguage.Translate(smokeOnly?"使用当前安装已保存的烟雾设置重试。":observedSmokePending?"有已保存的烟雾资源待处理。":
+                workspaceReviewOpen?"确认后将写入顶部所示的安装。":work?"查看实际改动和维护范围。":"可浏览功能或修改草稿。");
+            uiToolTip.SetToolTip(workspaceFooterStatus,workspaceFooterStatus.Text);
             uiToolTip.SetToolTip(workspaceFooterDetail,workspaceFooterDetail.Text);
         }
 
@@ -216,7 +225,9 @@ namespace BF2Patcher {
             var retained=workspaceRecoveryDraft??CapturePendingTargetDraft();
             int edits=retained==null?0:SettingsRegistry.Fields.Count(field=>!Object.Equals(field.Get(retained.Applied),field.Get(retained.Draft)));
             if(edits==0)return true;
-            return MessageBox.Show(this,"切换安装会丢弃此安装的 "+edits+" 项草稿。是否丢弃并切换？","丢弃草稿并切换",
+            string message=UiLanguage.IsEnglish?"Switching installations will discard "+edits+" draft changes for this installation. Discard and switch?":
+                "切换安装会丢弃此安装的 "+edits+" 项草稿。是否丢弃并切换？";
+            return UiLanguage.MessageBox(this,message,"丢弃草稿并切换",
                 MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
         }
 
@@ -255,13 +266,13 @@ namespace BF2Patcher {
                 };
                 installed.DoubleClick+=(s,e)=>select.PerformClick();
                 scan.Click+=(s,e)=>{
-                    scan.Enabled=false;scan.Text="正在定位…";
+                    scan.Enabled=false;scan.Text=UiLanguage.Translate("正在定位…");
                     var worker=new BackgroundWorker();
                     worker.DoWork+=(sender,args)=>args.Result=GameLocator.Discover();
                     worker.RunWorkerCompleted+=(sender,args)=>{
                         worker.Dispose();if(picker.IsDisposed||picker.Disposing)return;
-                        scan.Enabled=true;scan.Text="自动定位";
-                        if(args.Error!=null){MessageBox.Show(picker,args.Error.Message,"无法定位游戏",MessageBoxButtons.OK,MessageBoxIcon.Error);return;}
+                        scan.Enabled=true;scan.Text=UiLanguage.Translate("自动定位");
+                        if(args.Error!=null){UiLanguage.MessageBox(picker,args.Error.Message,"无法定位游戏",MessageBoxButtons.OK,MessageBoxIcon.Error);return;}
                         var entries=(System.Collections.Generic.List<GameLocation>)args.Result;
                         string path=chosen.Text.Trim();
                         int match=entries.FindIndex(entry=>String.Equals(entry.Path,path,StringComparison.OrdinalIgnoreCase));
@@ -278,28 +289,29 @@ namespace BF2Patcher {
                             installed.EndUpdate();
                             refreshingCandidates=false;
                         }
-                        if(entries.Count==0)MessageBox.Show(picker,"自动定位未找到 BF2.exe，可使用浏览选择。","未找到安装",MessageBoxButtons.OK,MessageBoxIcon.Information);
+                        if(entries.Count==0)UiLanguage.MessageBox(picker,"自动定位未找到 BF2.exe，可使用浏览选择。","未找到安装",MessageBoxButtons.OK,MessageBoxIcon.Information);
                     };
                     worker.RunWorkerAsync();
                 };
                 browse.Click+=(s,e)=>{
-                    using(var dialog=new OpenFileDialog{Title="选择战地2 1.5 的 BF2.exe",Filter="战地2 游戏文件|BF2.exe",CheckFileExists=true})
-                        if(dialog.ShowDialog(picker)==DialogResult.OK)chosen.Text=dialog.FileName;
+                    using(var dialog=new OpenFileDialog{Title=UiLanguage.IsEnglish?"Select Battlefield 2 1.5 BF2.exe":"选择战地2 1.5 的 BF2.exe",
+                        Filter=UiLanguage.IsEnglish?"Battlefield 2 game file|BF2.exe":"战地2 游戏文件|BF2.exe",CheckFileExists=true})
+                        if(UiLanguage.ShowDialog(dialog,picker)==DialogResult.OK)chosen.Text=dialog.FileName;
                 };
                 select.Click+=(s,e)=>{
                     string path=chosen.Text.Trim();
                     if(!File.Exists(path)||!String.Equals(Path.GetFileName(path),"BF2.exe",StringComparison.OrdinalIgnoreCase)){
-                        MessageBox.Show(picker,"请选择实际存在的 BF2.exe。","需要游戏文件",MessageBoxButtons.OK,MessageBoxIcon.Information);return;
+                        UiLanguage.MessageBox(picker,"请选择实际存在的 BF2.exe。","需要游戏文件",MessageBoxButtons.OK,MessageBoxIcon.Information);return;
                     }
                     if(ConfirmWorkspaceSwitch(path))picker.DialogResult=DialogResult.OK;
                 };
-                if(picker.ShowDialog(this)!=DialogResult.OK)return;
+                if(UiLanguage.ShowDialog(picker,this)!=DialogResult.OK)return;
                 string next=chosen.Text.Trim();
                 if(String.Equals(next,target.Text,StringComparison.OrdinalIgnoreCase)){RefreshWorkspaceDisk();return;}
                 workspaceOutcome=null;workspaceRecoveryDraft=null;workspaceReadbackRequired=false;workspaceAiDetails.Visible=false;
                 ReturnToWorkspaceEditor();
                 target.Text=next;
-                location.Text="手动选择";
+                location.Text=UiLanguage.Translate("手动选择");
                 RefreshState();
             }
         }
@@ -331,19 +343,19 @@ namespace BF2Patcher {
                 picker.Controls.Add(layout);picker.AcceptButton=proceed;picker.CancelButton=cancel;
                 path.TextChanged+=(s,e)=>proceed.Enabled=!String.IsNullOrWhiteSpace(path.Text);
                 browse.Click+=(s,e)=>{
-                    using(var folders=new FolderBrowserDialog{Description="选择 BF2 安装目录",ShowNewFolderButton=false}){
+                    using(var folders=new FolderBrowserDialog{Description=UiLanguage.Translate("选择 BF2 安装目录"),ShowNewFolderButton=false}){
                         var typed=path.Text.Trim();
                         if(Directory.Exists(typed))folders.SelectedPath=typed;
-                        if(folders.ShowDialog(picker)==DialogResult.OK)path.Text=folders.SelectedPath;
+                        if(UiLanguage.ShowDialog(folders,picker)==DialogResult.OK)path.Text=folders.SelectedPath;
                     }
                 };
-                return picker.ShowDialog(this)==DialogResult.OK?path.Text.Trim():null;
+                return UiLanguage.ShowDialog(picker,this)==DialogResult.OK?path.Text.Trim():null;
             }
         }
 
         bool ConfirmWorkspaceOverwrite(string[] paths) {
             RecordWorkspaceProgress("等待资源覆盖确认",0,0);
-            return MessageBox.Show(this,"本次会替换或移除下列自定义资源。确认后才会开始写入。"+Environment.NewLine+
+            return UiLanguage.MessageBox(this,UiLanguage.Translate("本次会替换或移除下列自定义资源。确认后才会开始写入。")+Environment.NewLine+
                 Environment.NewLine+String.Join(Environment.NewLine,paths),"确认覆盖安装资源",MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
         }
@@ -353,15 +365,15 @@ namespace BF2Patcher {
             workspaceCompletedSteps.Clear();workspaceCurrentStep=null;workspaceOutcome=null;
             workspaceEditor.Visible=false;workspaceReviewPage.Visible=false;
             workspaceActivityPage.Visible=true;workspaceActivityPage.BringToFront();
-            workspaceActivityHeading.Text=title;SetWorkspaceActivityTarget(selectedTarget);
+            workspaceActivityHeading.Text=UiLanguage.Translate(title);SetWorkspaceActivityTarget(selectedTarget);
             workspaceProgress.Visible=true;workspaceProgress.Style=ProgressBarStyle.Marquee;
             workspaceBack.Visible=true;workspaceBack.Enabled=false;
-            workspaceFooterStatus.Text=title;workspaceFooterDetail.Text=workspaceActivityTarget;
+            workspaceFooterStatus.Text=UiLanguage.Translate(title);workspaceFooterDetail.Text=workspaceActivityTarget;
         }
 
         void SetWorkspaceActivityTarget(string selectedTarget) {
             workspaceActivityTarget=selectedTarget??target.Text;
-            workspaceActivityDetail.Text="目标："+workspaceActivityTarget;
+            workspaceActivityDetail.Text=UiLanguage.Translate("目标：")+workspaceActivityTarget;
             workspaceFooterDetail.Text=workspaceActivityTarget;
         }
 
@@ -371,24 +383,25 @@ namespace BF2Patcher {
                     workspaceCompletedSteps.Add(workspaceCurrentStep);
                 workspaceCurrentStep=step;
             }
-            string progress=total>0?step+"（"+participant+" / "+total+"）":step;
+            string shownStep=UiLanguage.Translate(step);
+            string progress=total>0?shownStep+" ("+participant+" / "+total+")":shownStep;
             workspaceActivityHeading.Text=progress;workspaceFooterStatus.Text=progress;
-            workspaceActivityDetail.Text="目标："+workspaceActivityTarget+Environment.NewLine+Environment.NewLine+
-                String.Join(Environment.NewLine,workspaceCompletedSteps.Select(x=>"✓ "+x))+
-                Environment.NewLine+"进行中："+progress;
+            workspaceActivityDetail.Text=UiLanguage.Translate("目标：")+workspaceActivityTarget+Environment.NewLine+Environment.NewLine+
+                String.Join(Environment.NewLine,workspaceCompletedSteps.Select(x=>"✓ "+UiLanguage.Translate(x)))+
+                Environment.NewLine+UiLanguage.Translate("进行中：")+progress;
             workspaceProgress.Style=total>0?ProgressBarStyle.Continuous:ProgressBarStyle.Marquee;
             if(total>0){workspaceProgress.Maximum=total;workspaceProgress.Value=Math.Min(total,Math.Max(0,participant));}
         }
 
         void ShowWorkspaceResult(string title,string message) {
             workspaceOutcome=title;
-            workspaceActivityHeading.Text=title;workspaceActivityDetail.Text=message;
+            workspaceActivityHeading.Text=UiLanguage.Translate(title);workspaceActivityDetail.Text=UiLanguage.TranslateError(message);
             workspaceProgress.Visible=false;
             RefreshWorkspaceFooter();
         }
 
         string WorkspaceObservationText(string text) {
-            string pid=processState.Matches.Count>0?String.Join(", ",processState.Matches.Select(p=>p.Id.ToString())):"未确认";
+            string pid=processState.Matches.Count>0?String.Join(", ",processState.Matches.Select(p=>p.Id.ToString())):UiLanguage.Translate("未确认");
             return (inspectedPhysicalPath??target.Text)+" · PID "+pid+" · "+DateTime.Now.ToString("HH:mm:ss")+Environment.NewLine+text;
         }
     }

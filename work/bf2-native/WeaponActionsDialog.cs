@@ -60,7 +60,7 @@ internal sealed class WeaponActionsDialog:Form {
   fastReloadReuseRow.Controls.Add(new Label{Text=WeaponActionModule.FastReloadReuseLabel,AutoSize=true,Padding=new Padding(0,5,0,0)});
   fastReloadReuseRow.Controls.Add(fastReloadReuse);
   var ads=new Button{Text="ADS 换弹参数…",AutoSize=true,Height=32,Margin=new Padding(22,0,0,8)};
-  ads.Click+=(s,e)=>{using(var dialog=new AdsReloadParameterDialog(draft)){if(dialog.ShowDialog(this)==DialogResult.OK)dialog.CopyTo(draft);}};
+  ads.Click+=(s,e)=>{using(var dialog=new AdsReloadParameterDialog(draft)){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK)dialog.CopyTo(draft);}};
   var sideDefaults=new Settings();
   defaultSideHorizontal.Value=draft.DefaultSideHorizontalMm;var horizontalRow=new FlowLayoutPanel{AutoSize=true,Margin=new Padding(22,0,0,8)};
   horizontalRow.Controls.Add(new Label{Text="默认侧瞄水平移动（mm，右正左负；默认"+sideDefaults.DefaultSideHorizontalMm+"）",AutoSize=true,Padding=new Padding(0,5,0,0)});horizontalRow.Controls.Add(defaultSideHorizontal);

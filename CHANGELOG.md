@@ -1,5 +1,11 @@
 # 更新记录
 
+## R168
+
+中英双语测试版。首次运行默认英文，点击窗口顶部的“中文”即可切换，保留安装路径和待应用设置。常见错误和 AI 性能报告也有英文说明。
+
+Bilingual test build. Switch between English and Chinese without losing pending changes. English is the default and now covers common errors and AI performance reports.
+
 ## R167
 
 **首次公开源码** · 收录 BF2 单人增强源码、项目素材和离线测试，新增 GitHub 协作指南。完整构建需另备输入，本次不含玩家程序。

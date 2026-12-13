@@ -72,7 +72,7 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(digest, gate.digest(args.out/name))
 
     def test_source_only_release(self):
-        args = SimpleNamespace(source=self.source, player=None, report=None, out=self.root/'public')
+        args = SimpleNamespace(source=self.source, player=None, report=None, source_check_only=True, out=self.root/'public')
         notes = '# BF2OE R900\n\n## 本版改动\n\nShort summary\n\n## 此前版本\n\nOlder release'
         with patch.object(repo, 'tree', return_value={'SOURCE_ONLY.md': 'blob'}), patch.object(repo, 'verify') as verify:
             gate.prepare(args, self.revision, self.commit, notes)
@@ -81,8 +81,23 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual((args.out/'SHA256SUMS.txt').read_text().strip(),
                              gate.digest(self.source) + '  ' + self.source.name)
             self.assertEqual(len(list(args.out.iterdir())), 3)
+            args.source_check_only = False
+            with self.assertRaisesRegex(ValueError, 'requires --exe'):
+                gate.prepare(args, self.revision, self.commit, notes)
+            args.exe = self.root/'BF2OE_R900.exe'
+            args.exe.write_bytes(b'fixture')
+            args.report = self.root/'result.json'
+            args.report.write_text(json.dumps(self.report))
+            args.out = self.root/'with-exe'
+            with patch.object(repo, 'git', return_value=json.dumps({'NativeSHA256': self.report['nativeSha256']})):
+                gate.prepare(args, self.revision, self.commit, notes)
+                self.assertEqual((args.out/args.exe.name).read_bytes(), b'fixture')
+                self.assertIn(gate.digest(args.exe), (args.out/'SHA256SUMS.txt').read_text())
+                args.exe.write_bytes(b'changed')
+                with self.assertRaisesRegex(ValueError, 'identity mismatch'):
+                    gate.prepare(args, self.revision, self.commit, notes)
             args.player = self.player
-            with self.assertRaisesRegex(ValueError, 'on hold'):
+            with self.assertRaisesRegex(ValueError, 'Unexpected'):
                 gate.prepare(args, self.revision, self.commit, notes)
 
     def test_mismatched_build(self):

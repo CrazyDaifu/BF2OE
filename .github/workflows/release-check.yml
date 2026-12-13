@@ -31,6 +31,6 @@ jobs:
       - name: Verify source release notes and checksum
         if: github.ref_type == 'tag' && hashFiles('SOURCE_ONLY.md') != ''
         run: |
-          python3 -X utf8 -B build-tools/release_gate.py --tag "$GITHUB_REF_NAME" --source "$RUNNER_TEMP/release-check/BF2OE_${GITHUB_REF_NAME}_Source.zip" --out "$RUNNER_TEMP/staged"
+          python3 -X utf8 -B build-tools/release_gate.py --tag "$GITHUB_REF_NAME" --source-check-only --source "$RUNNER_TEMP/release-check/BF2OE_${GITHUB_REF_NAME}_Source.zip" --out "$RUNNER_TEMP/staged"
           cd "$RUNNER_TEMP/staged"
           sha256sum -c SHA256SUMS.txt

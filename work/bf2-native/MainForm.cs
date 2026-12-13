@@ -142,7 +142,7 @@ namespace BF2Patcher {
             if(engine!=null)FeatureUiRows.Validate(engine.Catalog.Modules.Select(x=>x.Id));
             startupTiming=timing;
             backgroundTargets=timing!=null;
-            this.engine=engine;Text="BF2OE 原生修改器研究测试 "+ReleaseInfo.CandidateRevision+" — BF2 Original Engine Enhancer by 思圣生灵灭 & ChatGPT";
+            this.engine=engine;Text=WorkspaceWindowTitle();
             Font=new Font("Microsoft YaHei UI",10);
             AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
             Size=new Size(1280,720);MinimumSize=new Size(900,560);StartPosition=FormStartPosition.CenterScreen;
@@ -169,8 +169,8 @@ namespace BF2Patcher {
             parameters.Controls.Add(weaponActionsParameters);parameters.SetFlowBreak(weaponActionsParameters,true);
             parameters.Controls.Add(weaponActionsHelp);parameters.Controls.Add(weaponActionsTemplate);
             weaponActionsParameters.Click+=(sender,args)=>ShowWeaponActionsParameters(null);
-            weaponActionsHelp.Click+=(sender,args)=>{using(var view=new TutorialForm())view.ShowDialog(this);};
-            weaponActionsTemplate.Click+=(sender,args)=>{using(var view=TutorialForm.CreateBlankTemplate())view.ShowDialog(this);};
+            weaponActionsHelp.Click+=(sender,args)=>{using(var view=new TutorialForm())UiLanguage.ShowDialog(view,this);};
+            weaponActionsTemplate.Click+=(sender,args)=>{using(var view=TutorialForm.CreateBlankTemplate())UiLanguage.ShowDialog(view,this);};
             parameters.Controls.Add(audioRepair);parameters.SetFlowBreak(audioRepair,true);
             uiToolTip.SetToolTip(audioRepair,"应用当前选择，并以官方 AudioRedux 1.3.0 完整三件替换私有组件。普通应用不会替换兼容的自定义组件。");
             audioRepair.Click+=(sender,args)=>OpenWorkspaceReview(true);
@@ -187,8 +187,8 @@ namespace BF2Patcher {
             aiAsync.CheckedChanged+=(s,e)=>{if(!syncing){SetAiComputeModeDraft("ai-async",aiAsync.Checked);UpdateActions();}};
             farBotCollisionPrecision.CheckedChanged+=(s,e)=>{if(!syncing){settingsDraft.FarBotCollisionPrecisionEnabled=farBotCollisionPrecision.Checked;UpdateApply();}};
             parameters.Controls.Add(smokeNames);parameters.Controls.Add(smokeRetry);parameters.Controls.Add(smokeResourceStatus);parameters.SetFlowBreak(smokeResourceStatus,true);parameters.Controls.Add(dropParameters);
-            aiPerformance.Click+=(s,e)=>{using(var dialog=new AiPerformanceDialog(target.Text))dialog.ShowDialog(this);};
-            smokeNames.Click+=(s,e)=>{if(!Ready)return;try{string appliedMod=inspection.Config.SmokeEnabled?inspection.Config.SmokeTargetMod:null;using(var dialog=new SmokeNamesDialog(target.Text,settingsDraft.SmokeTargetMod,settingsDraft.SmokeUserNames,settingsDraft.SmokeEnabled,appliedMod,settingsDraft.SmokeMeshRadiusMeters,settingsDraft.SmokeStartDelayMs,settingsDraft.SmokeEndLeadMs,settingsDraft.SmokeMinLifetimeMs,settingsDraft.SmokeMinAxisMm)){if(dialog.ShowDialog(this)==DialogResult.OK){settingsDraft.SmokeEnabled=dialog.ResultEnabled;settingsDraft.SmokeMeshRadiusMeters=dialog.ResultRadius;settingsDraft.SmokeStartDelayMs=dialog.ResultStartDelay;settingsDraft.SmokeEndLeadMs=dialog.ResultEndLead;settingsDraft.SmokeMinLifetimeMs=dialog.ResultMinLifetime;settingsDraft.SmokeMinAxisMm=dialog.ResultMinAxis;settingsDraft.SmokeTargetMod=SmokeResourceService.NormalizeEnabledTarget(settingsDraft.SmokeEnabled,dialog.ResultMod);settingsDraft.SmokeUserNames=dialog.ResultNames;UpdateActions();}}}catch(Exception ex){MessageBox.Show(this,ex.Message,"无法打开烟雾设置",MessageBoxButtons.OK,MessageBoxIcon.Error);}};
+            aiPerformance.Click+=(s,e)=>{using(var dialog=new AiPerformanceDialog(target.Text))UiLanguage.ShowDialog(dialog,this);};
+            smokeNames.Click+=(s,e)=>{if(!Ready)return;try{string appliedMod=inspection.Config.SmokeEnabled?inspection.Config.SmokeTargetMod:null;using(var dialog=new SmokeNamesDialog(target.Text,settingsDraft.SmokeTargetMod,settingsDraft.SmokeUserNames,settingsDraft.SmokeEnabled,appliedMod,settingsDraft.SmokeMeshRadiusMeters,settingsDraft.SmokeStartDelayMs,settingsDraft.SmokeEndLeadMs,settingsDraft.SmokeMinLifetimeMs,settingsDraft.SmokeMinAxisMm)){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){settingsDraft.SmokeEnabled=dialog.ResultEnabled;settingsDraft.SmokeMeshRadiusMeters=dialog.ResultRadius;settingsDraft.SmokeStartDelayMs=dialog.ResultStartDelay;settingsDraft.SmokeEndLeadMs=dialog.ResultEndLead;settingsDraft.SmokeMinLifetimeMs=dialog.ResultMinLifetime;settingsDraft.SmokeMinAxisMm=dialog.ResultMinAxis;settingsDraft.SmokeTargetMod=SmokeResourceService.NormalizeEnabledTarget(settingsDraft.SmokeEnabled,dialog.ResultMod);settingsDraft.SmokeUserNames=dialog.ResultNames;UpdateActions();}}}catch(Exception ex){UiLanguage.MessageBox(this,ex.Message,"无法打开烟雾设置",MessageBoxButtons.OK,MessageBoxIcon.Error);}};
             smokeRetry.Click+=(s,e)=>OpenWorkspaceReview(savedSmoke:true);
             uiToolTip.SetToolTip(aiMonitoringStatus,"异步服务自动记录任务计数、运行状态和错误。性能采样单独读取 CPU，可选调用栈；AI 关闭时也能采样。");
             Action refreshAiService=()=>{
@@ -214,7 +214,7 @@ namespace BF2Patcher {
             hudMonitorRefresh.Click+=(s,e)=>refreshHudMonitor();
             hudRuntimeMonitorTimer.Tick+=(s,e)=>{if(Ready&&inspection.Config.HudWidescreenMode==2)refreshHudMonitor();};
             Disposed+=(s,e)=>{aiServiceMonitor.Dispose();hudRuntimeMonitorTimer.Dispose();};
-            dropParameters.Click+=(sender,args)=>{var draft=DraftSettings();using(var dialog=new EquipmentDropParameterDialog(draft)){if(dialog.ShowDialog(this)==DialogResult.OK){settingsDraft.CopyEquipmentDropParameters(draft);UpdateApply();}}};
+            dropParameters.Click+=(sender,args)=>{var draft=DraftSettings();using(var dialog=new EquipmentDropParameterDialog(draft)){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){settingsDraft.CopyEquipmentDropParameters(draft);UpdateApply();}}};
             aiStatus.Click+=(s,e)=>ReadAiDetails();
             parameters.Controls.Add(parameterName);
             slideParameterRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));slideParameterRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -231,9 +231,9 @@ namespace BF2Patcher {
             parameters.Controls.Add(threshold);parameters.Controls.Add(defaults);
             parameters.Controls.Add(parameterHint);
             parameters.Resize+=(s,e)=>{int width=Math.Max(120,parameters.ClientSize.Width-28);parameterHint.MaximumSize=healthKillSkipDelay.MaximumSize=new Size(width,0);slideParameterRow.MinimumSize=commonMovementRow.MinimumSize=swimParameterRow.MinimumSize=aiParameterRow.MinimumSize=new Size(width,0);};
-            fullscreenError.Click+=(s,e)=>{try{OpenFullscreenError();}catch(Exception ex){MessageBox.Show(this,ex.Message,"无法打开全屏报错",MessageBoxButtons.OK,MessageBoxIcon.Error);}};
+            fullscreenError.Click+=(s,e)=>{try{OpenFullscreenError();}catch(Exception ex){UiLanguage.MessageBox(this,ex.Message,"无法打开全屏报错",MessageBoxButtons.OK,MessageBoxIcon.Error);}};
             uiToolTip.SetToolTip(runtimeDiagnostics,"退出监测 / Alt+Tab 输入诊断；开始后请保持修改器运行。");
-            runtimeDiagnostics.Click+=(s,e)=>{try{OpenRuntimeDiagnostics();}catch(Exception ex){MessageBox.Show(this,ex.Message,"无法打开 BF2状态监测",MessageBoxButtons.OK,MessageBoxIcon.Error);}};
+            runtimeDiagnostics.Click+=(s,e)=>{try{OpenRuntimeDiagnostics();}catch(Exception ex){UiLanguage.MessageBox(this,ex.Message,"无法打开 BF2状态监测",MessageBoxButtons.OK,MessageBoxIcon.Error);}};
             var help=new Button{Text="运行环境 / 故障帮助",Width=170,Height=32};
             help.Click+=(s,e)=>ShowHelp();
             restoreStock.Click+=(s,e)=>RestoreStock(false);
@@ -253,23 +253,23 @@ namespace BF2Patcher {
             healthDelay.ValueChanged+=(s,e)=>{if(!syncing){settingsDraft.HealthRegenDelayMs=(int)(healthDelay.Value*1000m);UpdateApply();}};
             healthSegment.ValueChanged+=(s,e)=>{if(!syncing){settingsDraft.HealthRegenSegmentMs=(int)(healthSegment.Value*1000m);UpdateApply();}};
             healthKillSkipDelay.CheckedChanged+=(s,e)=>{if(!syncing){settingsDraft.HealthRegenKillSkipDelayEnabled=healthKillSkipDelay.Checked;UpdateApply();}};
-            diveParameters.Click+=(s,e)=>{if(!Ready||Row!=23)return;using(var dialog=new DiveParameterDialog(settingsDraft.Clone())){if(dialog.ShowDialog(this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
+            diveParameters.Click+=(s,e)=>{if(!Ready||Row!=23)return;using(var dialog=new DiveParameterDialog(settingsDraft.Clone())){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
             vaultParameters.Click+=(s,e)=>{
                 if(!Ready||applyInProgress||Row!=InfantryVaultRow)return;
                 using(var dialog=new VaultParameterDialog(settingsDraft.Clone())){
-                    if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+                    if(UiLanguage.ShowDialog(dialog,this)!=DialogResult.OK)return;
                     settingsDraft.CopyVaultParameters(dialog.Result);
                     UpdateApply();
                 }
             };
-            jetpackParameters.Click+=(s,e)=>{if(!Ready||Row!=25)return;using(var dialog=new JetpackParameterDialog(settingsDraft.Clone())){if(dialog.ShowDialog(this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
-            parameters.Controls.Add(gestureParameters);gestureParameters.Click+=(sender,e)=>{using(var dialog=new GestureParameterDialog(settingsDraft.RadialGestureEnterPercent,settingsDraft.RadialGestureExitPercent,settingsDraft.RadialGestureOffsetXMm,settingsDraft.RadialGestureOffsetYMm,settingsDraft.RadialGestureOffsetZMm)){if(dialog.ShowDialog(this)==DialogResult.OK){settingsDraft.RadialGestureEnterPercent=dialog.EnterPercent;settingsDraft.RadialGestureExitPercent=dialog.ExitPercent;settingsDraft.RadialGestureOffsetXMm=dialog.XMm;settingsDraft.RadialGestureOffsetYMm=dialog.YMm;settingsDraft.RadialGestureOffsetZMm=dialog.ZMm;UpdateApply();}}};
-            parameters.Controls.Add(crawlParameters);crawlParameters.Click+=(sender,e)=>{using(var dialog=new CrawlParameterDialog(settingsDraft.Clone())){if(dialog.ShowDialog(this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
-            parameters.Controls.Add(customKitParameters);customKitParameters.Click+=(sender,e)=>{if(!Ready||Row!=32)return;using(var dialog=new CustomKitParameterDialog(settingsDraft.Clone()){GameExecutablePath=target.Text}){if(dialog.ShowDialog(this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
+            jetpackParameters.Click+=(s,e)=>{if(!Ready||Row!=25)return;using(var dialog=new JetpackParameterDialog(settingsDraft.Clone())){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
+            parameters.Controls.Add(gestureParameters);gestureParameters.Click+=(sender,e)=>{using(var dialog=new GestureParameterDialog(settingsDraft.RadialGestureEnterPercent,settingsDraft.RadialGestureExitPercent,settingsDraft.RadialGestureOffsetXMm,settingsDraft.RadialGestureOffsetYMm,settingsDraft.RadialGestureOffsetZMm)){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){settingsDraft.RadialGestureEnterPercent=dialog.EnterPercent;settingsDraft.RadialGestureExitPercent=dialog.ExitPercent;settingsDraft.RadialGestureOffsetXMm=dialog.XMm;settingsDraft.RadialGestureOffsetYMm=dialog.YMm;settingsDraft.RadialGestureOffsetZMm=dialog.ZMm;UpdateApply();}}};
+            parameters.Controls.Add(crawlParameters);crawlParameters.Click+=(sender,e)=>{using(var dialog=new CrawlParameterDialog(settingsDraft.Clone())){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
+            parameters.Controls.Add(customKitParameters);customKitParameters.Click+=(sender,e)=>{if(!Ready||Row!=32)return;using(var dialog=new CustomKitParameterDialog(settingsDraft.Clone()){GameExecutablePath=target.Text}){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
             parameters.Controls.Add(customKitLayout);customKitLayout.Click+=(sender,e)=>{if(!Ready||Row!=32)return;var value=DraftSettings();if(CustomKitParameterDialog.EditLayout(this,value,target.Text)){settingsDraft.CopyCustomKitParameters(value);UpdateApply();}};
-            parameters.Controls.Add(customKitEquipmentRules);customKitEquipmentRules.Click+=(sender,e)=>{if(!Ready||Row!=32)return;using(var dialog=new CustomKitUnlockDialog(settingsDraft.Clone())){if(dialog.ShowDialog(this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
+            parameters.Controls.Add(customKitEquipmentRules);customKitEquipmentRules.Click+=(sender,e)=>{if(!Ready||Row!=32)return;using(var dialog=new CustomKitUnlockDialog(settingsDraft.Clone())){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
             parameters.Controls.Add(customKitPythonRules);parameters.SetFlowBreak(customKitPythonRules,true);parameters.Controls.Add(customKitRuleHint);parameters.SetFlowBreak(customKitRuleHint,true);parameters.SizeChanged+=(s,e)=>customKitRuleHint.MaximumSize=new Size(Math.Max(120,parameters.ClientSize.Width-12),0);
-            customKitPythonRules.Click+=(sender,e)=>{if(!Ready||Row!=32)return;using(var dialog=new CustomKitPythonRulesDialog(CustomKitUnlockDocument.Read(settingsDraft.CustomKitUnlockRules))){if(dialog.ShowDialog(this)==DialogResult.OK){settingsDraft.CustomKitUnlockRules=dialog.Result.Write();UpdateApply();}}};
+            customKitPythonRules.Click+=(sender,e)=>{if(!Ready||Row!=32)return;using(var dialog=new CustomKitPythonRulesDialog(CustomKitUnlockDocument.Read(settingsDraft.CustomKitUnlockRules))){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){settingsDraft.CustomKitUnlockRules=dialog.Result.Write();UpdateApply();}}};
             defaults.Click+=(s,e)=>{
                 if(!Ready||Row<0)return;
                 if(Row==WeaponActionsRow){var value=DraftSettings();WeaponActionModule.ResetDefaults(value);ApplyWeaponActions(value);return;}
@@ -281,6 +281,8 @@ namespace BF2Patcher {
             refresh.Click+=(s,e)=>RefreshWorkspaceDisk();
             apply.Click+=(s,e)=>WorkspacePrimaryAction();
             BuildWorkspaceShell(BuildWorkspaceCatalog(detailsArea,parameterPanel),help);
+            UiLanguage.Bind(this);
+            languageSwitch.Text=UiLanguage.IsEnglish?"中文":"English";
             terminate.Click+=(s,e)=>TerminateGame();processTimer.Tick+=(s,e)=>UpdateRuntimeObservations();
             if(backgroundTargets){
                 if(!String.IsNullOrEmpty(initialPath))target.Text=initialPath;
@@ -299,6 +301,27 @@ namespace BF2Patcher {
                 Size=new Size(Math.Min(Width,area.Width),Math.Min(Height,area.Height));
                 Location=new Point(area.Left+(area.Width-Width)/2,area.Top+(area.Height-Height)/2);
             };
+        }
+        void SwitchLanguage() {
+            bool saved=UiLanguage.SetEnglish(!UiLanguage.IsEnglish);
+            UiLanguage.Refresh(this);
+            foreach(Form openForm in Application.OpenForms.Cast<Form>().ToArray())
+                if(openForm!=this)UiLanguage.Refresh(openForm);
+            Text=WorkspaceWindowTitle();
+            languageSwitch.Text=UiLanguage.IsEnglish?"中文":"English";
+            if(languageTargetState!=null)state.Text=languageTargetState();
+            if(languageTargetHelp!=null)state.Tag=languageTargetHelp();
+            if(languageProcessState!=null)running.Text=languageProcessState();
+            if(inspection!=null&&inspectedPhysicalPath!=null)location.Text=UiLanguage.Translate("实际写入文件：")+inspectedPhysicalPath;
+            RefreshWorkspaceLanguage();
+            UpdateActions();
+            RefreshWorkspaceHeader();
+            RefreshWorkspaceFooter();
+            if(!saved)UiLanguage.MessageBox(this,"无法保存语言选择，下次启动将使用之前保存的语言或默认英语。","语言设置",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        }
+        static string WorkspaceWindowTitle() {
+            return UiLanguage.IsEnglish?"BF2OE Native Modifier "+ReleaseInfo.CandidateRevision+" — BF2 Original Engine Enhancer by 思圣生灵灭 & ChatGPT":
+                "BF2OE 原生修改器研究测试 "+ReleaseInfo.CandidateRevision+" — BF2 Original Engine Enhancer by 思圣生灵灭 & ChatGPT";
         }
         static void AddMovementParameter(TableLayoutPanel table,Label name,NumericUpDown value) {
             int row=table.RowCount++;table.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -325,7 +348,7 @@ namespace BF2Patcher {
             var value=DraftSettings();
             using(var dialog=new WeaponActionsDialog(value)){
                 if(capability!=null)dialog.LocateCapability(capability);
-                if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+                if(UiLanguage.ShowDialog(dialog,this)!=DialogResult.OK)return;
                 dialog.CopyTo(value);
                 ApplyWeaponActions(value);
             }
@@ -497,7 +520,9 @@ namespace BF2Patcher {
             internal List<GameLocation> Locations;
             internal bool ExplicitLocation;
         }
+        Func<string> languageTargetState,languageTargetHelp,languageProcessState;
         void TargetTextChanged(){
+            languageTargetState=languageTargetHelp=null;
             targetReadGeneration++;
             workspacePythonChange=null;
             queuedTargetRead=null;
@@ -521,7 +546,7 @@ namespace BF2Patcher {
             syncing=true;
             target.Items.Clear();target.Items.AddRange(found.Cast<object>().ToArray());
             if(explicitPath){target.Text=selectedPath;location.Text="指定路径";}
-            else if(found.Count>0){target.SelectedIndex=0;location.Text="定位来源："+found[0].Source+(found.Count>1?"；发现多处安装，可下拉选择。":"");}
+            else if(found.Count>0){target.SelectedIndex=0;location.Text=UiLanguage.Translate("定位来源：")+UiLanguage.Translate(found[0].Source)+(found.Count>1?UiLanguage.Translate("；发现多处安装，可下拉选择。"):"");}
             else {target.Text="";location.Text="未找到 BF2.exe。可切换安装，或选择安装目录恢复内置原版。";}
             syncing=false;
         }
@@ -533,6 +558,7 @@ namespace BF2Patcher {
             PublishTargetReadWithDraft(ReadTarget(engine,target.Text,ProcessInspector),pendingDraft);
         }
         void ShowTargetLoading(string message){
+            languageTargetState=languageTargetHelp=null;
             inspection=null;
             identity.Text="";
             state.Text=message;state.Tag=null;
@@ -582,8 +608,11 @@ namespace BF2Patcher {
                     targetReadPending=false;
                     if(args.Error!=null){
                         outcome="failed";
-                        state.Text="无法读取："+args.Error.Message;
-                        state.Tag=FailureHelp.Describe(args.Error,"初始化修改器或定位游戏文件",request.SelectedPath);
+                        var readError=args.Error;
+                        languageTargetState=()=>UiLanguage.Translate("无法读取：")+UiLanguage.TranslateError(readError.Message);
+                        state.Text=languageTargetState();
+                        languageTargetHelp=()=>FailureHelp.Describe(readError,"初始化修改器或定位游戏文件",request.SelectedPath);
+                        state.Tag=languageTargetHelp();
                         PublishProcessObservation(new ProcessReadResult());
                         UpdateActions();
                     }else{
@@ -644,21 +673,30 @@ namespace BF2Patcher {
             inspectedPath=result.SelectedPath;inspectedPhysicalPath=result.PhysicalPath;
             inspection=result.Error==null?result.Inspection:null;
             identity.Text=result.Version??"";
-            state.Tag=null;syncing=true;
+            state.Tag=null;languageTargetHelp=null;syncing=true;
             if(result.Error==null&&inspection!=null&&inspection.Supported){
                 workspaceReadbackRequired=false;
                 workspaceRecoveryDraft=null;
             }
-            if(inspectedPhysicalPath!=null)location.Text="实际写入文件："+inspectedPhysicalPath;
+            if(inspectedPhysicalPath!=null)location.Text=UiLanguage.Translate("实际写入文件：")+inspectedPhysicalPath;
             if(result.Error!=null){
-                state.Text="无法读取："+result.Error.Message;
-                state.Tag=FailureHelp.Describe(result.Error,"读取游戏文件",result.SelectedPath);
+                languageTargetState=()=>UiLanguage.Translate("无法读取：")+UiLanguage.TranslateError(result.Error.Message);
+                state.Text=languageTargetState();
+                languageTargetHelp=()=>FailureHelp.Describe(result.Error,"读取游戏文件",result.SelectedPath);
+                state.Tag=languageTargetHelp();
             }else{
-                state.Text=(inspection.Supported?"可应用：":"无法应用：")+inspection.Message;
-                if(!inspection.Supported)state.Tag="无法操作："+inspection.Message+"\r\n\r\n"+FailureHelp.GameHint+"\r\n可点击“运行环境 / 故障帮助”查看排查说明。";
+                var shownInspection=inspection;
+                languageTargetState=()=>UiLanguage.Translate(shownInspection.Supported?"可应用：":"无法应用：")+
+                    UiLanguage.TranslateError(shownInspection.Message)+(result.LayoutError!=null?UiLanguage.Translate("；资源目录状态未能核对。"):"");
+                state.Text=languageTargetState();
+                if(!inspection.Supported){
+                    languageTargetHelp=()=>UiLanguage.Translate("无法操作：")+UiLanguage.TranslateError(shownInspection.Message)+"\r\n\r\n"+
+                        UiLanguage.Translate(FailureHelp.GameHint)+"\r\n"+UiLanguage.Translate("可点击“运行环境 / 故障帮助”查看排查说明。");
+                    state.Tag=languageTargetHelp();
+                }
                 else if(result.LayoutError!=null){
-                    state.Text+="；资源目录状态未能核对。";
-                    state.Tag=FailureHelp.Describe(result.LayoutError,"检查资源目录",result.SelectedPath);
+                    languageTargetHelp=()=>FailureHelp.Describe(result.LayoutError,"检查资源目录",result.SelectedPath);
+                    state.Tag=languageTargetHelp();
                 }
             }
             observedLayoutPending=result.LayoutPending;
@@ -846,16 +884,28 @@ namespace BF2Patcher {
             processState=result.State??new GameProcessState();
             processKnown=result.State!=null;
             terminate.Enabled=false;
-            if(result.Error!=null){running.Text="无法查询游戏状态："+result.Error.Message;running.ForeColor=Color.Firebrick;}
+            languageProcessState=()=>{
+                if(result.Error!=null)return UiLanguage.Translate("无法查询游戏状态：")+UiLanguage.TranslateError(result.Error.Message);
+                if(result.State==null)return UiLanguage.Translate(targetReadPending?"正在检查所选游戏的运行状态…":"请先定位游戏文件。");
+                if(result.State.Matches.Count>0){
+                    string ids=String.Join(", ",result.State.Matches.Select(x=>x.Id.ToString()));
+                    return UiLanguage.IsEnglish?"Game is running (PID "+ids+"). Exit the game normally before applying changes.":
+                        "游戏正在运行（PID "+ids+"），请正常退出游戏后应用修改。";
+                }
+                return UiLanguage.Translate(result.State.Unknown.Count>0?"游戏状态无法确认，请先退出游戏后再修改。":"所选游戏未运行，可以修改。");
+            };
+            if(result.Error!=null){running.Text=UiLanguage.Translate("无法查询游戏状态：")+UiLanguage.TranslateError(result.Error.Message);running.ForeColor=Color.Firebrick;}
             else if(result.State==null){
                 running.Text=targetReadPending?"正在检查所选游戏的运行状态…":"请先定位游戏文件。";
                 running.ForeColor=Color.DimGray;
             }
             else if(processState.Matches.Count>0){
-                running.Text="游戏正在运行（PID "+String.Join(", ",processState.Matches.Select(x=>x.Id.ToString()))+"），请正常退出游戏后应用修改。";
+                running.Text=UiLanguage.IsEnglish?"Game is running (PID "+String.Join(", ",processState.Matches.Select(x=>x.Id.ToString()))+"). Exit the game normally before applying changes.":
+                    "游戏正在运行（PID "+String.Join(", ",processState.Matches.Select(x=>x.Id.ToString()))+"），请正常退出游戏后应用修改。";
                 running.ForeColor=Color.Firebrick;terminate.Enabled=Ready&&!applyInProgress;
             }else if(processState.Unknown.Count>0){running.Text="游戏状态无法确认，请先退出游戏后再修改。";running.ForeColor=Color.DarkOrange;}
             else{running.Text="所选游戏未运行，可以修改。";running.ForeColor=Color.FromArgb(20,100,65);}
+            running.Text=languageProcessState();
             monitorProcessIdentity=MonitorObservation.ProcessIdentity(result.State);
             if(!syncing&&!IsDisposed&&!Disposing)SynchronizeMonitorOwners();
             UpdateProcessButtons();
@@ -866,9 +916,10 @@ namespace BF2Patcher {
             var request=CaptureApplyRequest(false,FileOperationKind.TerminateGame);
             request.ConfirmedProcesses=processState.Matches.Select(p=>new GameProcessEntry{Id=p.Id,StartTicks=p.StartTicks}).ToArray();
             request.TerminateProcesses=ProcessTerminator;request.InspectProcesses=ProcessInspector;
-            if(MessageBox.Show(this,"强行终止将立即结束当前对局，未保存进度会丢失。"+Environment.NewLine+request.PhysicalPath+Environment.NewLine+"确定终止此游戏进程？","强行终止游戏",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            string terminateMessage=(UiLanguage.IsEnglish?"Force termination immediately ends the current match and loses unsaved progress.":"强行终止将立即结束当前对局，未保存进度会丢失。")+Environment.NewLine+request.PhysicalPath+Environment.NewLine+(UiLanguage.IsEnglish?"Terminate this game process?":"确定终止此游戏进程？");
+            if(UiLanguage.MessageBox(this,terminateMessage,"强行终止游戏",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             if(applyInProgress||!Ready||request.TargetGeneration!=TargetReadGeneration||target.Text!=request.SelectedPath){
-                MessageBox.Show(this,"所选目标已改变，请重新确认终止。","未能终止游戏",MessageBoxButtons.OK,MessageBoxIcon.Error);
+                UiLanguage.MessageBox(this,"所选目标已改变，请重新确认终止。","未能终止游戏",MessageBoxButtons.OK,MessageBoxIcon.Error);
                 return;
             }
             StartFileOperation(request,FileOperationTiming("terminate-game"));
@@ -920,7 +971,7 @@ namespace BF2Patcher {
                     BeginInvoke(new Action(Close));
                     return;
                 }
-                if(current&&error!=null)hudRuntimeStatus.Text="HUD 监控会话结束失败："+error.Message;
+                if(current&&error!=null)hudRuntimeStatus.Text=UiLanguage.Translate("HUD 监控会话结束失败：")+UiLanguage.TranslateError(error.Message);
                 EndChangedHudSession();
                 UpdateMonitorButton(hudObservation,hudMonitorRefresh);
             };
@@ -998,7 +1049,7 @@ namespace BF2Patcher {
                 UpdateObservationButtons();
                 if(!applyInProgress&&ShowingAiObservation&&ReferenceEquals(observed,inspection)&&generation==TargetReadGeneration&&selected==target.Text&&monitorProcessIdentity==processIdentity)
                 {
-                    workspaceAiDetails.Text=WorkspaceObservationText(args.Error==null?Convert.ToString(args.Result):"只读诊断失败："+args.Error.Message);
+                    workspaceAiDetails.Text=WorkspaceObservationText(args.Error==null?UiLanguage.Translate(Convert.ToString(args.Result)):UiLanguage.Translate("只读诊断失败：")+UiLanguage.TranslateError(args.Error.Message));
                     workspaceAiDetails.Visible=true;
                 }
             };
@@ -1007,14 +1058,14 @@ namespace BF2Patcher {
         void ShowLensEffectsParameters(string feature){
             if(!Ready||applyInProgress||feature==null)return;
             using(var dialog=new LensEffectsDialog(settingsDraft,feature)){
-                if(dialog.ShowDialog(this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateActions();}
+                if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateActions();}
             }
         }
 
         void ShowQuickEquipmentParameters(string feature){
             if(!Ready||applyInProgress)return;
             using(var dialog=new QuickEquipmentDialog(settingsDraft,feature)){
-                if(dialog.ShowDialog(this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateActions();}
+                if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateActions();}
             }
         }
 
@@ -1106,7 +1157,7 @@ namespace BF2Patcher {
             if(fovTiming)parameterHint.Text="默认 40%，范围 0–75%。";
             if(nativeError)parameterHint.Text="应用后持续生效，无需修改器常驻。";
             if(swim)parameterHint.Text="眼睛入水后开始消耗体力，可潜时间随剩余体力按比例缩短。浮出水面后恢复体力，从零恢复至满约需 2 秒；奔跑时沿用原版体力规则。本地模拟中体力耗尽后每秒扣一次 10 HP。";
-            if(lens)parameterHint.Text=String.Format("当前草稿：内镜 {0:0.0}× · 触发 {1:0.0}× · FOV {2}\r\n在设置窗口确认后，仍需点击主窗口应用保存。",settingsDraft.LensMagnificationPermille/1000m,settingsDraft.LensMinimumMagnificationPermille/1000m,settingsDraft.LensFovCouplingEnabled?(settingsDraft.LensMinimumMagnificationPermille<settingsDraft.LensMagnificationPermille?"停用（触发值较低）":"开启"):"关闭");
+            if(lens)parameterHint.Text=String.Format(UiLanguage.Translate("当前草稿：内镜 {0:0.0}× · 触发 {1:0.0}× · FOV {2}\r\n在设置窗口确认后，仍需点击主窗口应用保存。"),settingsDraft.LensMagnificationPermille/1000m,settingsDraft.LensMinimumMagnificationPermille/1000m,UiLanguage.Translate(settingsDraft.LensFovCouplingEnabled?(settingsDraft.LensMinimumMagnificationPermille<settingsDraft.LensMagnificationPermille?"停用（触发值较低）":"开启"):"关闭"));
             if(ai)parameterHint.Text="AI \u589e\u5f3a\u9ed8\u8ba4\u5f00\u542f\uff1bAI \u8fd0\u7b97\u5206\u79bb\u9ed8\u8ba4\u5173\u95ed\uff0cAI \u591a\u6838\u5f02\u6b65\u6cbf\u7528\u73b0\u6709\u9ed8\u8ba4\u5173\u95ed\u3002\u4e24\u79cd\u8ba1\u7b97\u6a21\u5f0f\u4e92\u65a5\uff0c\u5f00\u542f\u4e00\u79cd\u4f1a\u81ea\u52a8\u5173\u95ed\u53e6\u4e00\u79cd\uff1b\u5207\u6362 AI \u589e\u5f3a\u603b\u5f00\u5173\u4e0d\u4f1a\u81ea\u52a8\u5f00\u542f\u5176\u4ed6\u6a21\u5f0f\u3002";
             syncing=false;
             if(r>=0){
@@ -1117,7 +1168,7 @@ namespace BF2Patcher {
                 else if(r==12&&c==0)text="快捷投雷保留原版前摇、投掷后恢复和回切取出时序。";
                 else if(r==13&&c==0)text="快捷出刀保留原版前摇、攻击后恢复和回切取出时序。";
                 else if(c==0&&r<3)text=r==0?"原版瞄准：单击切换开镜 / 退镜。":"原版操作：按住执行，松开结束。";
-                else if((r==10||r==11)&&c>0)text=(r==10?"快速投雷：使用手雷快捷键投掷，完成后自动回切原装备。":"快速近战：使用装备栏 1（近战武器）的快捷键攻击，完成后自动回切原装备。快捷键跟随游戏按键设置。")+"开启时默认采用利落动作节奏；可在右侧切换原版节奏或分别调整前摇、后摇和回切倍率。";
+                else if((r==10||r==11)&&c>0)text=UiLanguage.Translate(r==10?"快速投雷：使用手雷快捷键投掷，完成后自动回切原装备。":"快速近战：使用装备栏 1（近战武器）的快捷键攻击，完成后自动回切原装备。快捷键跟随游戏按键设置。")+UiLanguage.Translate("开启时默认采用利落动作节奏；可在右侧切换原版节奏或分别调整前摇、后摇和回切倍率。");
                 else if(r==11&&c==0)text="按近战栏位快捷键只切换装备，攻击和再次切换沿用原版操作。";
                 else if(r==10&&c==0)text="原版投雷：先切换手雷；左键立即投掷，右键可短按低抛、长按准备后松开投掷。";
                 else if(r==9&&c==0)text="下一把武器：按原版顺序循环全部可用装备。此项不改变滚轮或武器槽快捷键。";
@@ -1132,37 +1183,37 @@ namespace BF2Patcher {
                 else if(r==24&&c==1)text="四段式回血：真实受伤并等待设定时间后，只恢复到当前 25/50/75/100 段的上限；再次受伤重新计时。原版医疗可跨段，倒地和死亡不回血。";
                 else if(r==24&&c==2)text="COD式完全回血：真实受伤并等待设定时间后，以同一回血速度持续恢复直到满血；再次受伤重新计时。原版医疗、倒地、死亡和复活规则保持原版。";
                 else if(r==22&&c>0)text="BF2 原版没有奔跑接蹲的滑铲。开启后，本地玩家在真实奔跑中触发蹲下会进入短时滑铲；保留原生碰撞、姿态和物理，只覆盖滑铲期间的水平移动目标。滑铲支持碰墙快速停止、坡度阻力，并在跳跃／离地、游泳或死亡等情况下退出；切换武器或装备不会主动结束滑铲。滑铲默认使用通用侧瞄姿态，不再提供原持枪姿态选项；有专用侧瞄动作的武器也使用通用滑铲姿态。滑铲退出平滑恢复当前瞄准目标；资源或安全条件不满足时保留原生。滑铲中可以继续 ADS、开火和换弹；WASD 按当前视角提供即时平行方向分量，不改变滑铲标量速度。当前仅支持本地玩家第一人称；BOT、LAN / dedicated 暂不适配。";
-                else if(r==InfantrySwimRow)text="默认开启。入水后沿用原版的水面游动。按住下蹲或卧倒潜水，按住跳跃上浮。"+
-                    "潜水时随视角穿过水线渐变显示水下效果。原版 BF2 渲染器支持此效果，镜片效果可单独设置。";
+                else if(r==InfantrySwimRow)text=UiLanguage.Translate("默认开启。入水后沿用原版的水面游动。按住下蹲或卧倒潜水，按住跳跃上浮。")+
+                    UiLanguage.Translate("潜水时随视角穿过水线渐变显示水下效果。原版 BF2 渲染器支持此效果，镜片效果可单独设置。");
                 else if(r==SmokeRow)text="根据烟雾效果模板和公共网格动态遮挡 Bot 视线，可独立于 AI 增强开启。";
                 else if(FeatureUiRows.IsAudio(r))text=AudioEnhancementReadiness.Description;
                 else if(holster)text=WeaponActionModule.Capabilities.Single(x=>x.Key=="generic-holster").Hint;
                 else text=engine.Catalog.Modules.Single(x=>x.Id==Module(r,c)).Description;
-                if(Ready&&r!=WeaponActionsRow&&!CompatibleChoice(r,c==0?1:c))text="此方案不兼容："+ChoiceBlockReason(r)+Environment.NewLine+text;
-                details.Text=text+Environment.NewLine+Environment.NewLine+(r==22&&c>0?"滑铲时间决定最长持续时间；速度倍率以入滑前实际水平奔跑速度为基准；FOV 为相对扩张率并保留 1.50 rad 内部安全上限；视角高度 0=趴下、1=蹲下；速度伤害阈值会把四个相关 BF2 阈值一起设置为同一个 7–50 m/s 数值。":r==24&&c==1?"四段式模式固定 4 段；再次真实掉血重置等待。原版有效医疗可跨段，但不会让新出生/刚复活角色凭空启动被动回血。":r==24&&c==2?"完全回血模式在延迟结束后不再使用分段 cap，会持续恢复到 maxHP；仍必须先有一次真实伤害事务才会启动。":r==14&&hybrid?"短按松开时换弹；长按达到阈值触发空闲动作，松开不补换弹。":r==6&&hybrid?"1.00× = 当前武器原本 ADS 移速；按同姿态普通移速封顶。":r==21&&hybrid?"1.00× = 保留 BF2 当前 FOV 比例并移除武器 mouseSpeedMod；X/Y 同倍率，不影响 hipfire。":crawl?"点击「设置匍匐栏位」可调整整体方案及各装备栏位。":reloadReuse?WeaponActionModule.FastReloadReuseHint:r==FeatureUiRows.Index("equipment-lifecycle")||holster||r==FeatureUiRows.Index("mcx-chamber")?"点击「配置武器动作」可调整本项参数。":swim?"满体力耗尽时间可设为 1–120 秒，默认 15 秒。":hybrid?"短于阈值：切换锁定；达到阈值：按住模式。按下立即响应。":"此方案没有可调参数。")+Environment.NewLine+"点击按钮将统一应用所有行的待修改方案和参数；黄色表示尚未应用。";
+                if(Ready&&r!=WeaponActionsRow&&!CompatibleChoice(r,c==0?1:c))text=UiLanguage.Translate("此方案不兼容：")+UiLanguage.Translate(ChoiceBlockReason(r))+Environment.NewLine+UiLanguage.Translate(text);
+                details.Text=UiLanguage.Translate(text)+Environment.NewLine+Environment.NewLine+UiLanguage.Translate(r==22&&c>0?"滑铲时间决定最长持续时间；速度倍率以入滑前实际水平奔跑速度为基准；FOV 为相对扩张率并保留 1.50 rad 内部安全上限；视角高度 0=趴下、1=蹲下；速度伤害阈值会把四个相关 BF2 阈值一起设置为同一个 7–50 m/s 数值。":r==24&&c==1?"四段式模式固定 4 段；再次真实掉血重置等待。原版有效医疗可跨段，但不会让新出生/刚复活角色凭空启动被动回血。":r==24&&c==2?"完全回血模式在延迟结束后不再使用分段 cap，会持续恢复到 maxHP；仍必须先有一次真实伤害事务才会启动。":r==14&&hybrid?"短按松开时换弹；长按达到阈值触发空闲动作，松开不补换弹。":r==6&&hybrid?"1.00× = 当前武器原本 ADS 移速；按同姿态普通移速封顶。":r==21&&hybrid?"1.00× = 保留 BF2 当前 FOV 比例并移除武器 mouseSpeedMod；X/Y 同倍率，不影响 hipfire。":crawl?"点击「设置匍匐栏位」可调整整体方案及各装备栏位。":reloadReuse?WeaponActionModule.FastReloadReuseHint:r==FeatureUiRows.Index("equipment-lifecycle")||holster||r==FeatureUiRows.Index("mcx-chamber")?"点击「配置武器动作」可调整本项参数。":swim?"满体力耗尽时间可设为 1–120 秒，默认 15 秒。":hybrid?"短于阈值：切换锁定；达到阈值：按住模式。按下立即响应。":"此方案没有可调参数。")+Environment.NewLine+UiLanguage.Translate("点击按钮将统一应用所有行的待修改方案和参数；黄色表示尚未应用。");
             }
             if(nativeError)details.Text="全屏报错弹窗：默认开启。应用后，原生报错时让出全屏以显示错误弹窗；同时开启缺失贴图容错，用紫黑方格替代已支持路径中的缺失贴图，让游戏可以继续运行，并保留首次缺图提醒和缺失清单。关闭此项会同时关闭报错显示增强和缺图容错。";
-            if(health)details.Text+=Environment.NewLine+Environment.NewLine+"击杀后跳过回血等待：默认关闭；开启后，仅本地玩家击杀敌人时跳过当前受伤后的回血等待，按所选模式及设定速度开始回血。不会直接补满生命值；再次受伤重新等待。关闭呼吸回血时保留此选项，但不生效。";
+            if(health)details.Text+=Environment.NewLine+Environment.NewLine+UiLanguage.Translate("击杀后跳过回血等待：默认关闭；开启后，仅本地玩家击杀敌人时跳过当前受伤后的回血等待，按所选模式及设定速度开始回血。不会直接补满生命值；再次受伤重新等待。关闭呼吸回血时保留此选项，但不生效。");
             if(lens){details.Text=engine.Catalog.Modules.Single(x=>x.Id=="lens-magnification-prototype").Description;}
             if(fovTiming)details.Text="进入瞄准时先保持原视野，随后平滑缩放。退出时按同一曲线反向恢复，保留武器原倍率和动作总时长。瞬时瞄准和武器显式 FOV 延迟沿用原版。";
             if(ammoCounting)details.Text="默认按子弹总数计数。受支持的弹匣武器按实际补入量扣除备用子弹；逐发装填显示实际备用发数。共享弹药和不支持的装备沿用原版规则。";
             if(r==FeatureUiRows.Index("hud-widescreen"))details.Text=HudWidescreenHelp;
-            if(r>=0&&FeatureUiRows.IsAudio(r))details.Text=AudioEnhancementReadiness.Description+(Ready&&inspection.Snapshot!=null&&inspection.Snapshot.Audio!=null?"\r\n\r\n"+inspection.Snapshot.Audio.Status:"");
+            if(r>=0&&FeatureUiRows.IsAudio(r))details.Text=UiLanguage.Translate(AudioEnhancementReadiness.Description)+(Ready&&inspection.Snapshot!=null&&inspection.Snapshot.Audio!=null?"\r\n\r\n"+UiLanguage.Translate(inspection.Snapshot.Audio.Status):"");
             if(ai)details.Text="AI 增强默认开启；更新预算因子默认 0.30，Bot 增强跟随默认开启。应用后下次启动游戏生效。\r\n\r\nAI 运算分离和实验性 AI 异步寻路默认关闭，二者互斥，开启一项会关闭另一项。异步寻路需要开启 AI 增强；运算分离可独立使用。\r\n\r\n远距 Bot 碰撞精度优化默认关闭，可独立于 AI 增强和异步寻路使用。";
-            if(r==25&&Choice(r)>0)details.Text=engine.Catalog.Modules.Single(x=>x.Id=="jetpack").Description+Environment.NewLine+Environment.NewLine+"点击「设置喷气背包参数」可调燃料、回充、升力、水平速度、转向响应和速降力度；修改后点击「确认并应用」写入。";
+            if(r==25&&Choice(r)>0)details.Text=UiLanguage.Translate(engine.Catalog.Modules.Single(x=>x.Id=="jetpack").Description)+Environment.NewLine+Environment.NewLine+UiLanguage.Translate("点击「设置喷气背包参数」可调燃料、回充、升力、水平速度、转向响应和速降力度；修改后点击「确认并应用」写入。");
             if(vault){
-                details.Text="默认开启。在单人模式中，站立面向合适的低障碍时按原跳跃键翻越；普通跳跃刚起升时也可再按一次接翻越。开镜时先退镜。适用于支持的第一人称装备。"
-                    +"没有合适的障碍或落脚点时照常跳跃。关闭时保留参数。";
+                details.Text=UiLanguage.Translate("默认开启。在单人模式中，站立面向合适的低障碍时按原跳跃键翻越；普通跳跃刚起升时也可再按一次接翻越。开镜时先退镜。适用于支持的第一人称装备。")
+                    +UiLanguage.Translate("没有合适的障碍或落脚点时照常跳跃。关闭时保留参数。");
             }
             if(!Ready && state.Tag is string)details.Text=(string)state.Tag;
             if(r==WeaponActionsRow){
                 if(Ready){
-                    details.Text=WeaponActionModule.Description+"\r\n\r\n当前草稿："+WeaponActionModule.Summary(DraftSettings())+"\r\n\r\n"+WeaponActionModule.Help;
-                }else if(!(state.Tag is string))details.Text=WeaponActionModule.Description+"\r\n\r\n请先定位游戏文件。";
+                    details.Text=UiLanguage.Translate(WeaponActionModule.Description)+"\r\n\r\n"+UiLanguage.Translate("当前草稿：")+UiLanguage.Translate(WeaponActionModule.Summary(DraftSettings()))+"\r\n\r\n"+UiLanguage.Translate(WeaponActionModule.Help);
+                }else if(!(state.Tag is string))details.Text=UiLanguage.Translate(WeaponActionModule.Description)+"\r\n\r\n"+UiLanguage.Translate("请先定位游戏文件。");
                 parameterHint.Text="基础功能固定开启；其余动作可独立选择，参数和按键绑定继续保留。";
             }
-            if(reloadReuse&&Ready)details.Text+="\r\n\r\n空仓换弹使用 BF2 原生的动作、声音和时长。已登记武器可在 INI 配置非空仓和快换。";
-            if(fixedChoice)details.Text="基础功能 · 固定开启（应用后生效，不提供关闭项）。\r\n\r\n"+details.Text;
+            if(reloadReuse&&Ready)details.Text+=UiLanguage.Translate("\r\n\r\n空仓换弹使用 BF2 原生的动作、声音和时长。已登记武器可在 INI 配置非空仓和快换。");
+            if(fixedChoice)details.Text=UiLanguage.Translate("基础功能 · 固定开启（应用后生效，不提供关闭项）。\r\n\r\n")+details.Text;
             parameterPanel.Visible=!plainDetails||audioSelected;
             UpdateApply();
         }
@@ -1170,7 +1221,7 @@ namespace BF2Patcher {
             using(var dialog=new Form{Text="运行环境与故障帮助",Size=new Size(760,580),StartPosition=FormStartPosition.CenterParent,Font=Font,MinimizeBox=false,MaximizeBox=false})
             {
                 var text=new TextBox{Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill,Text=(state.Tag is string?(string)state.Tag+"\r\n\r\n":"")+FailureHelp.Help};
-                dialog.Controls.Add(text);dialog.ShowDialog(this);
+                dialog.Controls.Add(text);UiLanguage.ShowDialog(dialog,this);
             }
         }
         enum FileOperationKind { Apply,Restore,RetrySmoke,TerminateGame }
@@ -1244,11 +1295,11 @@ namespace BF2Patcher {
             if(request.TargetGeneration!=TargetReadGeneration||target.Text!=request.SelectedPath)
                 throw new IOException("所选安装已改变，请重新选择恢复目标。");
             SetWorkspaceActivityTarget(preview.Target);
-            string action=preview.CreatesFile?"创建缺失的 BF2.exe":"替换现有的 BF2.exe";
-            string draft=request.DiscardDraftCount>0?Environment.NewLine+"确认恢复后将丢弃当前安装的 "+request.DiscardDraftCount+" 项草稿。":"";
+            string action=UiLanguage.Translate(preview.CreatesFile?"创建缺失的 BF2.exe":"替换现有的 BF2.exe");
+            string draft=request.DiscardDraftCount>0?Environment.NewLine+(UiLanguage.IsEnglish?"Restoring will discard "+request.DiscardDraftCount+" draft changes for this installation.":"确认恢复后将丢弃当前安装的 "+request.DiscardDraftCount+" 项草稿。"):"";
             string message=action+Environment.NewLine+preview.Target+Environment.NewLine+Environment.NewLine+
-                "将写入内置原版。请先正常退出游戏。"+draft;
-            if(MessageBox.Show(this,message,"恢复原版 BF2.exe",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return false;
+                UiLanguage.Translate("将写入内置原版。请先正常退出游戏。")+draft;
+            if(UiLanguage.MessageBox(this,message,"恢复原版 BF2.exe",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return false;
             if(request.TargetGeneration!=TargetReadGeneration||target.Text!=request.SelectedPath)
                 throw new IOException("所选安装已改变，请重新选择恢复目标。");
             return !closeAfterApply;
@@ -1391,7 +1442,7 @@ namespace BF2Patcher {
             if(busy){
                 smokeObservationGeneration++;
                 apply.Enabled=audioRepair.Enabled=restoreStock.Enabled=restoreOtherDirectory.Enabled=terminate.Enabled=false;
-                apply.Text=busyText;
+                apply.Text=UiLanguage.Translate(busyText);
             }
         }
         void ShowApplyProgress(string phase,int participant,int total){
@@ -1409,7 +1460,7 @@ namespace BF2Patcher {
                 case "rollback":step="恢复本次写入前的文件";break;
                 default:step="写入与校验";break;
             }
-            apply.Text=total>0?step+"（"+participant+"/"+total+"）":step+"…";
+            apply.Text=total>0?UiLanguage.Translate(step)+" ("+participant+"/"+total+")":UiLanguage.Translate(step)+"…";
             RecordWorkspaceProgress(step,participant,total);
         }
         void ApplyDraftWithResources(ApplyRequest request,ApplyCompletion completed){
@@ -1591,7 +1642,7 @@ namespace BF2Patcher {
             ApplyRequest request;
             try{request=CaptureApplyRequest(repairAudio);}
             catch(Exception ex){
-                MessageBox.Show(this,FailureHelp.Describe(ex,"读取修改草稿",target.Text),"操作未完成",MessageBoxButtons.OK,MessageBoxIcon.Error);return;
+                UiLanguage.MessageBox(this,FailureHelp.Describe(ex,"读取修改草稿",target.Text),"操作未完成",MessageBoxButtons.OK,MessageBoxIcon.Error);return;
             }
             StartFileOperation(request,timing);
         }
@@ -1634,7 +1685,7 @@ namespace BF2Patcher {
             if(hudMonitorClosing)return;
             hudMonitorClosing=true;
             hudRuntimeMonitorTimer.Stop();
-            state.Text="正在结束 HUD 实时监控…";
+            languageTargetState=languageTargetHelp=null;state.Text="正在结束 HUD 实时监控…";
             Enabled=false;
             EndChangedHudSession();
         }
@@ -1643,7 +1694,7 @@ namespace BF2Patcher {
             processTimer.Stop();
             aiServiceMonitor.Stop();
             hudRuntimeMonitorTimer.Stop();
-            state.Text="正在结束诊断监测…";
+            languageTargetState=languageTargetHelp=null;state.Text="正在结束诊断监测…";
             Enabled=false;
             // Request independent closes after Windows finishes walking the forms owned by this window.
             BeginInvoke(new Action(()=>{
@@ -1670,7 +1721,7 @@ namespace BF2Patcher {
                 runtimeDiagnosticsDialog.Show();runtimeDiagnosticsDialog.Activate();return runtimeDiagnosticsDialog;
             }
             string outputRoot=Path.Combine(Path.GetDirectoryName(path),"BF2OE","logs","state-monitor");
-            runtimeDiagnosticsDialog=new RuntimeDiagnosticsDialog(path,outputRoot);runtimeDiagnosticsDialog.Show(this);return runtimeDiagnosticsDialog;
+            runtimeDiagnosticsDialog=new RuntimeDiagnosticsDialog(path,outputRoot);UiLanguage.Bind(runtimeDiagnosticsDialog);runtimeDiagnosticsDialog.Show(this);return runtimeDiagnosticsDialog;
         }
         PendingTargetDraft CapturePendingTargetDraft(){
             if(!Ready||inspection.Snapshot==null)return null;
@@ -1682,7 +1733,7 @@ namespace BF2Patcher {
             string path=target.Text.Trim();if(String.IsNullOrWhiteSpace(path))throw new InvalidOperationException("请先选择需要监视的游戏 EXE。");
             path=Path.GetFullPath(path);if(!File.Exists(path)||!String.Equals(Path.GetExtension(path),".exe",StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("请选择实际存在的游戏 EXE。");
             string outputRoot=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BF2OE","FullscreenError");
-            fullscreenErrorForm=new FullscreenErrorForm(path,outputRoot);fullscreenErrorForm.Show(this);return fullscreenErrorForm;
+            fullscreenErrorForm=new FullscreenErrorForm(path,outputRoot);UiLanguage.Bind(fullscreenErrorForm);fullscreenErrorForm.Show(this);return fullscreenErrorForm;
         }
         public FullscreenErrorForm FullscreenErrorWindow {get{return fullscreenErrorForm;}}
         public void ClickFullscreenErrorButton(){fullscreenError.PerformClick();}

@@ -15,6 +15,7 @@ namespace BF2Patcher {
         }
         internal static bool IsMelee(string key){return key=="quick-melee"||key=="melee-fast";}
         internal static string Summary(Settings value){
+            if(UiLanguage.IsEnglish)return "Grenade "+(value.QuickGrenade?"on":"off")+" · Melee "+(value.QuickMelee?"on":"off");
             return "投雷 "+(value.QuickGrenade?"开启":"关闭")+" · 近战 "+(value.QuickMelee?"开启":"关闭");
         }
         internal static bool Pending(Settings before,Settings draft){
@@ -83,7 +84,7 @@ namespace BF2Patcher {
                 layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
                 layout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
                 Page.Controls.Add(layout);
-                Active=new CheckBox{Name=prefix+"Enabled",Text="启用"+name,AutoSize=true,Checked=grenade?value.QuickGrenade:value.QuickMelee};
+                Active=new CheckBox{Name=prefix+"Enabled",Text=UiLanguage.IsEnglish?(grenade?"Enable quick grenade":"Enable quick melee"):"启用"+name,AutoSize=true,Checked=grenade?value.QuickGrenade:value.QuickMelee};
                 layout.Controls.Add(Active,0,0);layout.SetColumnSpan(Active,2);
                 Rhythm=new ClickToEditComboBox{Name=prefix+"Rhythm",DropDownStyle=ComboBoxStyle.DropDownList,Width=140,Enabled=Active.Checked};
                 Rhythm.Items.AddRange(new object[]{"原版节奏","利落节奏"});
@@ -104,7 +105,7 @@ namespace BF2Patcher {
                 Add(layout,"前摇 · 拿出到持握（倍）",Draw,row++);
                 Add(layout,"后摇 · 动作后恢复（倍）",Recover,row++);
                 Add(layout,"回切 · 原装备取出（倍）",Return,row++);
-                var hint=new Label{Text=(grenade?"短按松开投掷；按住达到判定时间后进入准备，松开投掷。\r\n":"")+"利落节奏的阶段倍率：0 跳过，1–3 倍调整速度。普通手动操作沿用原节奏。",AutoSize=true,MaximumSize=new Size(375,0),Margin=new Padding(3,8,3,6)};
+                var hint=new Label{Text=UiLanguage.IsEnglish?(grenade?"Tap and release to throw; hold to prepare, then release to throw.\r\n":"")+"For quick timing, 0 skips a phase and 1–3 scales its speed. Manual actions retain their original timing.":(grenade?"短按松开投掷；按住达到判定时间后进入准备，松开投掷。\r\n":"")+"利落节奏的阶段倍率：0 跳过，1–3 倍调整速度。普通手动操作沿用原节奏。",AutoSize=true,MaximumSize=new Size(375,0),Margin=new Padding(3,8,3,6)};
                 layout.Controls.Add(hint,0,row++);layout.SetColumnSpan(hint,2);
                 var restore=new Button{Name=prefix+"Defaults",Text="恢复本页参数默认",AutoSize=true};
                 restore.Click+=(s,e)=>{
