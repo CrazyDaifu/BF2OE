@@ -1,0 +1,1 @@
+PASS route patch applies to normalized copy of baseline; original not modified

@@ -1,0 +1,48 @@
+{
+  "passed": true,
+  "source_run": "G:\\Battlefield2\\BF2AIDLLModifier\\temp\\runs\\ai-joint-batch-20261024\\1792773893517712900\\round-1\\local",
+  "publications": 1202,
+  "nodes": 19189,
+  "selected_wordchecks": 295090,
+  "all_plan_fields_equal": true,
+  "original_packet_nodes_equal": true,
+  "selected_wordchecks_equal": true,
+  "interleaved_ns": {
+    "reference_total": 176269100,
+    "native_total": 114947000,
+    "reference_median": 108750.0,
+    "native_median": 74450.0
+  },
+  "warm_build_plus_spans_ns": {
+    "reference": [
+      225271300,
+      218529100,
+      224279500
+    ],
+    "native": [
+      145077500,
+      136273000,
+      142880700
+    ]
+  },
+  "warm_median_ratio": 0.6370653581803063,
+  "metrics": {
+    "plan_calls": 4808,
+    "native_build_ns": 24177200,
+    "geometry_loads": 1,
+    "geometry_load_ns": 1433600,
+    "context_cache_hits": 75814,
+    "context_cache_misses": 942,
+    "span_cache_hits": 95003,
+    "span_cache_misses": 942,
+    "span_cache_entries": 942
+  },
+  "scope": "OFFLINE_SAVED_INPUT_REPLAY_NOT_GAME_PERFORMANCE",
+  "identity": {
+    "plan.py": "41b0e6b203896a9adca60474ddfa8daf9230445bc1d48c0b3528206be025cb3f",
+    "native_plan.cpp": "a3904dc11f2053aad7e40b6b81858fe207fdef3a68c11b6171c4f20e722c54cd",
+    "native_plan.dll": "7d90c49df5f9586c579189f1ea32aef68af430b69a37a05e7d968a4b6cdfd898",
+    "test_replay.py": "97570734345476460ac241231a3474514032c59a16ce72de1317c2402bf6928b",
+    "test_boundaries.py": "0ed098b52e91db55ed22f41846198ce5227a1d188380a876c527fc58ded206a9"
+  }
+}

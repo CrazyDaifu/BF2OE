@@ -1,0 +1,2892 @@
+{
+  "passed": true,
+  "cases": 269,
+  "details": [
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": true,
+        "alternate": true,
+        "configured": true,
+        "scale": 320.5298553588124
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 138.76805329039885
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 19378.00941297352
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 14.231717455024203
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 12.791750364204024
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 0.5298124761999037
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 14859.587165734549
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": false,
+        "configured": false,
+        "scale": 5.931822960285126
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 106.41653727621213
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 1.4724231775449275
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 0.010942156607295696
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 83485.28514456503
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.0016244825752301365
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 3569.7306749737522
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": false,
+        "configured": false,
+        "scale": 189.75453828549163
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": true,
+        "scale": 4823.978009423709
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 26.80105190568486
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 5.469897020339183
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.435806630241266
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 247.8269023874259
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 0.001255991492368424
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": false,
+        "configured": true,
+        "scale": 4.47311997222023
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 25525.413675304164
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.041881084702669456
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 18.01133187675135
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 28249.146393459894
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 37.892662839879215
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.028840308009098287
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.3863586929051194
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 2.6307756639362494
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": true,
+        "scale": 12.071639148401502
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.043823971615213946
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 7.909289824460089
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 1054.4259004950477
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 332.3081210426577
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": true,
+        "alternate": true,
+        "configured": false,
+        "scale": 87.63231879400597
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.0034208944785783114
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.395984394819712
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.02677284776350307
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.040524893501341565
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 0.028877656726058968
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 198878.49307267778
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": true,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.2552351913636328
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 14954.679656337483
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 96.99462686343713
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": true,
+        "scale": 400.3166026431955
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 8.048616258706154
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 747.5029859336018
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 37.72078987869597
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": true,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.585206808732904
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 0.005792870377650543
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 3.7958188701688997
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.12880777682408118
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 6.73698003413484
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.019692301885755464
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 626.7216651101016
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": true,
+        "alternate": false,
+        "configured": false,
+        "scale": 26359.808746951072
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 210064.25562887156
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 68822.47001483347
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.0015395299863397952
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": true,
+        "scale": 40.79256841052564
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 3527.006026175443
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.09252250542021562
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": false,
+        "configured": true,
+        "scale": 2.7811536553017753
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.0011720785399885263
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 37694.28287182754
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 21.754604388502134
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.039317515216060965
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.02439511493063864
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.004029355828408383
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": true,
+        "configured": false,
+        "scale": 0.062212583220477374
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 193.14242314271195
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.0048071477598588255
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.051330637798019996
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 1.1417217756359987
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": true,
+        "scale": 5.699711154526772
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 191097.45728329307
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.01156939820040555
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 19778.532408339255
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.34139433759236754
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 777.1557170295399
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.1178696703370441
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 32.04183277528553
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 14148.985010998756
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": false,
+        "configured": true,
+        "scale": 4.958833639662166
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 0.06711910178427051
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 10230.069182508869
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 550.7654571097306
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.35019356620202363
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.03618393904916813
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": true,
+        "scale": 163227.55397073014
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": true,
+        "alternate": false,
+        "configured": false,
+        "scale": 316.99618128693913
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 471.4427877516769
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.01453544059322838
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.07057435646064616
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 11.732978113611034
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.12736371576124034
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 7068.5397233771755
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": true,
+        "alternate": false,
+        "configured": false,
+        "scale": 882.359768953805
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.016738779238587412
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 217.40485663171285
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 1.1896714271316826
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 19699.029078199404
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 116.75485337617216
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.0013153099435553627
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": true,
+        "alternate": true,
+        "configured": true,
+        "scale": 0.0022693156700171143
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 409.8127945022629
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 12.638522688607535
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 137076.23707838118
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.17607153185668678
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 27480.01765563535
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.0938310364971093
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": true,
+        "alternate": false,
+        "configured": false,
+        "scale": 34891.747413399615
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 16.994242774476863
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 6400.553519559603
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 2755.850385278961
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 27358.387300709048
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.21751156036122324
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.0027353380010602096
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": false,
+        "configured": false,
+        "scale": 216.17924902131406
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": true,
+        "scale": 0.007775015186372956
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 29740.634288638703
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 11.073298116971825
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 15.41143858967945
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 118036.99295992477
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 86.36529262487453
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.1356372140177451
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 19450.407652076796
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 1357.3838690787734
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 9003.675763880026
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 2747.7938934609288
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 2988.901164743096
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.029771728812580868
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": false,
+        "configured": false,
+        "scale": 52345.513235180944
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 9.54244822111661
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": true,
+        "scale": 0.5650485023959456
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 9.628646487014198
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 4980.017433161602
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 55771.80132465655
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.007506173850693779
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": true,
+        "configured": false,
+        "scale": 32756.210433448043
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 36.86598024951717
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 60740.0536737931
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 4.652512685596387
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.003617219304524362
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 12606.51111318985
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 14.980857916196973
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": true,
+        "alternate": false,
+        "configured": true,
+        "scale": 1.0886561107489214
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 68.10187540162745
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 1.1780254150396274
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": true,
+        "scale": 872.5269908040126
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.008749428290340696
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.13580341380669503
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.26522145933716595
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": true,
+        "alternate": false,
+        "configured": false,
+        "scale": 32.69161731544575
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 15411.860621091651
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.17801543615862306
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 133.29893928280902
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 5109.078693141635
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 39562.08102111817
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 5507.17010470309
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": true,
+        "alternate": false,
+        "configured": false,
+        "scale": 19974.7990558832
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 969.8628523476671
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.10573179939300474
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 5775.201734775748
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": true,
+        "scale": 190021.26701819207
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 138.6764482001204
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 32664.22255640725
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": true,
+        "alternate": false,
+        "configured": true,
+        "scale": 252040.27230897688
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 5.268403299285365
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 0.0158259323499355
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 7.714105248634443
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 202935.13449441092
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.1867862140177343
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 78216.95698042019
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": true,
+        "configured": false,
+        "scale": 0.005830578466840756
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 2.789541022966208
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 6.6284504996057105
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 50326.74865840921
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.09656434083719338
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": true,
+        "scale": 5750.943479797631
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 2.1689413557535326
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": false,
+        "configured": false,
+        "scale": 28.97070078280431
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.0896197276511805
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 59577.10974045506
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 0.9230657879787001
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.012267483915699422
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.0028250673085204515
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 28.864644021565617
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": false,
+        "configured": true,
+        "scale": 563.7670752615185
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 0.7982194247447719
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 1341.8409298307142
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.0010609634299624119
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 557.2532626944804
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 30.861675181098637
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": true,
+        "scale": 9.234941116933205
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": false,
+        "configured": false,
+        "scale": 35.78469902738961
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 9.53760483872043
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.8408361323967716
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 109.57462580455943
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 12.965519702252223
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.1394416640243311
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 589.7980007785883
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": true,
+        "alternate": false,
+        "configured": false,
+        "scale": 35539.519119952936
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 315.3870512191678
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 282.1980057322175
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 4960.238975346945
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 21254.198762699172
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.10968727080491229
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.5731685415166834
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": true,
+        "alternate": true,
+        "configured": true,
+        "scale": 13767.682239557984
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.028941411857227907
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.0038374286321187843
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 216805.12316912596
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.003204557152544233
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 72.8697507238133
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 169.1722206600157
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": true,
+        "alternate": false,
+        "configured": false,
+        "scale": 22.600894062596787
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.006610011723293894
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 20.349010281824466
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 75161.07255783177
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 5.204358660152205
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 263.14462607649546
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.04465659800708439
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": true,
+        "alternate": false,
+        "configured": false,
+        "scale": 83.73796407592144
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": true,
+        "scale": 47.08516917454181
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 5.21195908750511
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 30280.934226331097
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.10103141134217918
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 132.6423120039728
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 36264.20657317686
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": false,
+        "configured": true,
+        "scale": 235081.51507752153
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 30266.120221974394
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 2606.7783343559277
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 229.4543999006055
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 0.002046402020486568
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 2412.8039979491678
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 174.76059921622587
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.0418334937965166
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 1.4971327095872191
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": true,
+        "scale": 1474.6785279868575
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.001010181453006218
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.10337999969717805
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 6032.400717851762
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 995.6897495981784
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": true,
+        "configured": false,
+        "scale": 205.7030752531783
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 607.3792485356464
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 357.56216702502473
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.09305696854935899
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": true,
+        "scale": 15.246083636581522
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": true,
+        "configured": false,
+        "scale": 0.38337503610116225
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 0,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.002030993121836252
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 0,
+        "mode": 1,
+        "negative_start": true,
+        "alternate": false,
+        "configured": true,
+        "scale": 0.16653802533428932
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 1,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.4115706505944212
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 255,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": false,
+        "configured": false,
+        "scale": 0.0013050354872661022
+      }
+    },
+    {
+      "kind": "valid",
+      "options": {
+        "flag": 256,
+        "mode": 1,
+        "negative_start": false,
+        "alternate": true,
+        "configured": true,
+        "scale": 1.6272579789704793
+      }
+    },
+    {
+      "kind": "reject",
+      "label": "generation"
+    },
+    {
+      "kind": "reject",
+      "label": "node_alignment"
+    },
+    {
+      "kind": "reject",
+      "label": "node_overflow"
+    },
+    {
+      "kind": "reject",
+      "label": "worker_echo"
+    },
+    {
+      "kind": "reject",
+      "label": "status"
+    },
+    {
+      "kind": "reject",
+      "label": "bad_endpoint"
+    },
+    {
+      "kind": "reject",
+      "label": "bad_ordinal"
+    },
+    {
+      "kind": "reject",
+      "label": "step_extra_field"
+    },
+    {
+      "kind": "reject",
+      "label": "ready_cost"
+    },
+    {
+      "kind": "reject",
+      "label": "blocked_destination"
+    },
+    {
+      "kind": "reject",
+      "label": "nonfinite_cost"
+    },
+    {
+      "kind": "reject",
+      "label": "nonfinite_vertex"
+    },
+    {
+      "kind": "geometry_replaced_and_returned_plan_mutation"
+    }
+  ],
+  "metrics": {
+    "plan_calls": 271,
+    "native_build_ns": 754400,
+    "geometry_loads": 263,
+    "geometry_load_ns": 2838800,
+    "context_cache_hits": 3,
+    "context_cache_misses": 786,
+    "span_cache_hits": 0,
+    "span_cache_misses": 771,
+    "span_cache_entries": 771
+  },
+  "identity": {
+    "plan.py": "41b0e6b203896a9adca60474ddfa8daf9230445bc1d48c0b3528206be025cb3f",
+    "native_plan.cpp": "a3904dc11f2053aad7e40b6b81858fe207fdef3a68c11b6171c4f20e722c54cd",
+    "native_plan.dll": "7d90c49df5f9586c579189f1ea32aef68af430b69a37a05e7d968a4b6cdfd898",
+    "test_replay.py": "97570734345476460ac241231a3474514032c59a16ce72de1317c2402bf6928b",
+    "test_boundaries.py": "0ed098b52e91db55ed22f41846198ce5227a1d188380a876c527fc58ded206a9"
+  },
+  "scope": "ARTIFICIAL_OWNED_INPUT_NOT_GAME_RUNTIME"
+}

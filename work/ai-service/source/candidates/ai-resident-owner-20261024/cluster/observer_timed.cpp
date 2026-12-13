@@ -1,0 +1,4 @@
+#define PUBLISHER_VARIANT_VALUE 30
+#define BF2OE_MAILBOX_ALLOC_SIZE 0xA70000
+#define BF2OE_MAILBOX_SLOT_STRIDE 0xCC000
+#include "../owner_main.cpp"

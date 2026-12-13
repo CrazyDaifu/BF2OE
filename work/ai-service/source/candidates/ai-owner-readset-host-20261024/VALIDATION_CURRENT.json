@@ -1,0 +1,233 @@
+{
+  "passed": true,
+  "scope": "FINITE_SAVED_PACKETS_HOST_PROTOCOL_MODEL_AND_ACTUAL_RPM_PRIVATE_X86_FIXTURE_NOT_NATIVE_OWNER_OR_GAME",
+  "samples": [
+    {
+      "request_id": 21,
+      "node_count": 22,
+      "word_count": 330,
+      "old_packet_bytes_equal_except_new_32byte_descriptor": true,
+      "first_256_bytes_equal": true,
+      "read_trace": [
+        [
+          1816772608,
+          2048
+        ],
+        [
+          85354048,
+          16
+        ],
+        [
+          661792724,
+          36
+        ],
+        [
+          83929788,
+          68
+        ]
+      ],
+      "stage_metrics": {
+        "reader_calls": 4,
+        "reader_bytes": 2168,
+        "generation_read_calls": 1,
+        "generation_read_bytes": 2048,
+        "cost_object_read_calls": 1,
+        "cost_object_read_bytes": 16,
+        "cost_pointer_read_calls": 1,
+        "cost_pointer_read_bytes": 36,
+        "cost_record_read_calls": 1,
+        "cost_record_read_bytes": 68,
+        "virtual_query_ex_calls": 0
+      },
+      "derived_old_geometry_page_reads": 84
+    },
+    {
+      "request_id": 7699,
+      "node_count": 116,
+      "word_count": 1646,
+      "old_packet_bytes_equal_except_new_32byte_descriptor": true,
+      "first_256_bytes_equal": true,
+      "read_trace": [
+        [
+          1816772608,
+          2048
+        ],
+        [
+          85354048,
+          16
+        ],
+        [
+          661792724,
+          36
+        ],
+        [
+          83929788,
+          68
+        ]
+      ],
+      "stage_metrics": {
+        "reader_calls": 4,
+        "reader_bytes": 2168,
+        "generation_read_calls": 1,
+        "generation_read_bytes": 2048,
+        "cost_object_read_calls": 1,
+        "cost_object_read_bytes": 16,
+        "cost_pointer_read_calls": 1,
+        "cost_pointer_read_bytes": 36,
+        "cost_record_read_calls": 1,
+        "cost_record_read_bytes": 68,
+        "virtual_query_ex_calls": 0
+      },
+      "derived_old_geometry_page_reads": 358
+    },
+    {
+      "request_id": 16963,
+      "node_count": 5,
+      "word_count": 92,
+      "old_packet_bytes_equal_except_new_32byte_descriptor": true,
+      "first_256_bytes_equal": true,
+      "read_trace": [
+        [
+          1816772608,
+          2048
+        ],
+        [
+          85354048,
+          16
+        ],
+        [
+          661792724,
+          36
+        ],
+        [
+          83929788,
+          68
+        ]
+      ],
+      "stage_metrics": {
+        "reader_calls": 4,
+        "reader_bytes": 2168,
+        "generation_read_calls": 1,
+        "generation_read_bytes": 2048,
+        "cost_object_read_calls": 1,
+        "cost_object_read_bytes": 16,
+        "cost_pointer_read_calls": 1,
+        "cost_pointer_read_bytes": 36,
+        "cost_record_read_calls": 1,
+        "cost_record_read_bytes": 68,
+        "virtual_query_ex_calls": 0
+      },
+      "derived_old_geometry_page_reads": 24
+    },
+    {
+      "request_id": 34437,
+      "node_count": 16,
+      "word_count": 246,
+      "old_packet_bytes_equal_except_new_32byte_descriptor": true,
+      "first_256_bytes_equal": true,
+      "read_trace": [
+        [
+          1816772608,
+          2048
+        ],
+        [
+          85354048,
+          16
+        ],
+        [
+          661792724,
+          36
+        ],
+        [
+          83929788,
+          68
+        ]
+      ],
+      "stage_metrics": {
+        "reader_calls": 4,
+        "reader_bytes": 2168,
+        "generation_read_calls": 1,
+        "generation_read_bytes": 2048,
+        "cost_object_read_calls": 1,
+        "cost_object_read_bytes": 16,
+        "cost_pointer_read_calls": 1,
+        "cost_pointer_read_bytes": 36,
+        "cost_record_read_calls": 1,
+        "cost_record_read_bytes": 68,
+        "virtual_query_ex_calls": 0
+      },
+      "derived_old_geometry_page_reads": 60
+    }
+  ],
+  "boundaries": [
+    "adopted_metadata_input_descriptor_and_diagnostic_dword_mutations_rejected",
+    "adopted_cookie_identity_and_first_last_actual_mutations_rejected",
+    "comparison_stream_order_mutation_rejected",
+    "unadopted_empty_snapshot_is_not_verified",
+    "unadopted_mismatch_fault_unsafe_descriptor_diagnostics_are_not_verified",
+    "unadopted_diagnostics_bind_the_original_generation",
+    "copied_words_followed_by_later_owner_gate_rejection_are_incomplete",
+    "unadopted_cannot_claim_complete_snapshot",
+    "actual_proof_cannot_be_reused_as_expected_input_packet",
+    "generation_is_fresh_on_every_packet",
+    "full_cost_stays_fresh_and_enabled",
+    "unreadable_cost_batch_rejected",
+    "original_reader_exception_is_preserved"
+  ],
+  "actual_rpm": [
+    {
+      "request_id": 21,
+      "actual_rpm_calls": 4,
+      "actual_rpm_requested_bytes": 2168,
+      "actual_virtual_query_ex_calls": 1,
+      "generation_read_is_fixture_rpm_not_formal_shared": true,
+      "geometry_read_calls": 0,
+      "cost_read_calls": 3
+    },
+    {
+      "request_id": 7699,
+      "actual_rpm_calls": 4,
+      "actual_rpm_requested_bytes": 2168,
+      "actual_virtual_query_ex_calls": 1,
+      "generation_read_is_fixture_rpm_not_formal_shared": true,
+      "geometry_read_calls": 0,
+      "cost_read_calls": 3
+    },
+    {
+      "request_id": 16963,
+      "actual_rpm_calls": 4,
+      "actual_rpm_requested_bytes": 2168,
+      "actual_virtual_query_ex_calls": 1,
+      "generation_read_is_fixture_rpm_not_formal_shared": true,
+      "geometry_read_calls": 0,
+      "cost_read_calls": 3
+    },
+    {
+      "request_id": 34437,
+      "actual_rpm_calls": 4,
+      "actual_rpm_requested_bytes": 2168,
+      "actual_virtual_query_ex_calls": 1,
+      "generation_read_is_fixture_rpm_not_formal_shared": true,
+      "geometry_read_calls": 0,
+      "cost_read_calls": 3
+    }
+  ],
+  "identity": {
+    "ai-owner-readset-host-20261024\\mailbox.py": "0a4bdc510d50d3033f2e129f718d0595376b860908b9dd7f8850d3927ba77218",
+    "ai-owner-readset-host-20261024\\backend.py": "b4fcfb3b8578aceae568fb92db30f635cd923a7226bbadb0bf534ead881c591e",
+    "ai-owner-readset-host-20261024\\native_mailbox.cpp": "b5da1e674981fba83c49844ff25fee6fa8a2f87a2525396de4d8f6f2b7569bf9",
+    "ai-owner-readset-host-20261024\\native_mailbox.dll": "fa49fef64a1394d96e3f2426c976ec2065f150b534eb3bac5d447c5860c1f7d9",
+    "ai-owner-readset-host-20261024\\test_host.py": "a68c8d802c9993d3ee6efa30e91160966402fb7e612bea9c09d8c98564c83a6e",
+    "ai-owner-readset-host-20261024\\qualification.py": "cffb30188fafa9b15607c03c100984281bcdc26d8d4cefc400af25aca283a58d",
+    "ai-local-read-batch-20261024\\fixtures.py": "94a980d9cf7a41f5fc591c776917cc16845aac0080e91ac3dbbc4818b9a00796",
+    "ai-local-read-batch-20261024\\fixture_memory.exe": "4ffe47914eeece264e908c5408b077fca8cf1749a2278ef31eaa10ec6f8aa607",
+    "ai-native-mailbox-20261024\\fixtures.py": "26519a18b38ac7782be3c3e39db7835eb1eaeb0539707959c2dcfb17660b6962",
+    "ai-native-plan-20261024\\plan.py": "41b0e6b203896a9adca60474ddfa8daf9230445bc1d48c0b3528206be025cb3f",
+    "ai-native-plan-20261024\\native_plan.dll": "7d90c49df5f9586c579189f1ea32aef68af430b69a37a05e7d968a4b6cdfd898"
+  },
+  "limitations": [
+    "Protocol proof model reads actual values from owned source; it does not execute the owner or SEH.",
+    "Original owner producer and joint qualification must validate pre-adoption compares and faults.",
+    "Formal GEN is shared; private-fixture GEN is RPM. No old pack/oracle replay, game, CPU or FPS claim."
+  ]
+}

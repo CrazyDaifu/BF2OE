@@ -1,0 +1,15 @@
+{
+  "identity": {
+    "source/candidates/ai-worker-transport-20261024/service.py": "9A994C8888C9D199BEFD069BCE1EF4B3E8FCBDB2B0E821B319F2DBB20DC77416",
+    "source/candidates/ai-worker-transport-20261024/binary.hpp": "B97824EA2543CDA157F5CFB8973CE47DB06E2D982A8E44B62951097CF2700049",
+    "source/candidates/ai-worker-transport-20261024/qualification.py": "B186D625176B6C8C5C4CFDB9334E14FDAE5074C6CCCCF30C486F36DBC8B89FAD",
+    "source/candidates/ai-worker-transport-20261024/local_worker.cpp": "2D2B6B516193303C9433C2276CF1E9019BB8A3058C3653171F23AC89084C4962",
+    "source/candidates/ai-worker-transport-20261024/cluster_worker.cpp": "6BE38DF4153DBB1BD8574AB41B42769630237C0319516021A61295DBDF1D710A",
+    "source/candidates/ai-worker-transport-20261024/local_worker.exe": "1BAC75ACF4F640808303F2087181F03FBF7001E044E02DDB40E469EB0638496E",
+    "source/candidates/ai-worker-transport-20261024/cluster_worker.exe": "2813FEAE2E95F9087CDEFF523317DBB38B3BC517B94766DA1127E8F7D8E123AA",
+    "source/candidates/ai-path-expanded-20261023/worker.cpp": "67C3E17B1E13478006D94C63F16A013B3F3DA1EDCB07A8FD5A856049803707B1",
+    "source/candidates/ai-path-expanded-20261023/clock_bridge.dll": "FA8468ED08AF62884C9D5E85917858B82898DE51995B0779C82EA440ECF69DA4",
+    "source/candidates/ai-cluster-pending-20261023/worker.cpp": "8D0A46EA3F09EA9487195AA0647F57691F4FEB14450D54281CA2AC58E0A79AFA"
+  },
+  "receipt": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-worker-transport-20261024\\fixture-results\\1792773034500841800\\RESULT.json"
+}

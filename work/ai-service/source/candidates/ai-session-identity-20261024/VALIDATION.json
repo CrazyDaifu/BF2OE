@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-24T00:07:08.848060+00:00",
+  "passed": true,
+  "testsRun": 15,
+  "failures": 0,
+  "errors": 0,
+  "elapsedSeconds": 0.0029466999985743314,
+  "tests": [
+    "test_session_identity.SessionIdentityTests.test_identity_tampering_and_old_round_nonce_are_rejected",
+    "test_session_identity.SessionIdentityTests.test_independent_run_same_round_and_restart_have_unique_identity",
+    "test_session_identity.SessionIdentityTests.test_independent_run_same_round_resets_instead_of_negative_rate",
+    "test_session_identity.SessionIdentityTests.test_lane_consumes_same_identity_without_uuid_generation",
+    "test_session_identity.SessionIdentityTests.test_pid_reuse_and_different_pid_reset",
+    "test_session_identity.SessionIdentityTests.test_postrun_malformed_and_noninteger_snapshots_are_rejected",
+    "test_session_identity.SessionIdentityTests.test_rates_use_accepted_sample_interval_and_exclude_gauges",
+    "test_session_identity.SessionIdentityTests.test_retired_memory_is_bounded_and_old_timestamp_still_rejected",
+    "test_session_identity.SessionIdentityTests.test_retired_session_cannot_take_over_with_late_fresh_sample",
+    "test_session_identity.SessionIdentityTests.test_same_session_counter_regression_is_visible_and_keeps_baseline",
+    "test_session_identity.SessionIdentityTests.test_same_tick_forced_final_state_updates_and_freshness",
+    "test_session_identity.SessionIdentityTests.test_sample_time_order_applies_within_and_between_sessions",
+    "test_session_identity.SessionIdentityTests.test_stale_future_and_duplicate_samples_do_not_advance_baseline",
+    "test_session_identity.SessionIdentityTests.test_uint64_decimal_strings_preserve_small_deltas",
+    "test_session_identity.SessionIdentityTests.test_unknown_and_incomplete_snapshots_never_turn_into_zero_rates"
+  ],
+  "identity": {
+    "session_identity.py": "5B2510FBAED10045BA90030A2D3765CE922FD4D9CF13F771852F82C0E6DD5922",
+    "test_session_identity.py": "E1733F43A1906A85381FD9C6B6FE1E075605786F974394CEE89DC6786C4EAEA5",
+    "qualification.py": "D0D00B0AE7D5AEDDF6D73A78F2C4D5C4A1208825DFD530AA4A59ED2A1F852288"
+  },
+  "command": "python -X utf8 -B test_session_identity.py",
+  "scope": "Pure identity and same-host live rate consumption component tests; no game, worker, main joint lifecycle or performance acceptance."
+}

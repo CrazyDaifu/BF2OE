@@ -1,0 +1,13 @@
+{
+  "schema": "BF2OE_HUD_PRODUCT_BINDING_V2",
+  "protocol": 6,
+  "transactionAbi": 3,
+  "productEntry": "HudInstallProduct",
+  "nativeTemplateSHA256": "78d350f3ad40b74e27fe098ce41e735f4e788ff1969a9653c7cb9c35df743da0",
+  "nativeTemplateProvenanceSHA256": "1a2b8c57d8acd37b4376e9d3076b538b45af8f6abbb9763dc55a2e6a80f28d7c",
+  "dllBytes": 1550848,
+  "dllSHA256": "0e87426796d3669e77b739cb41469735fb7e0f4dc2342597e0e0c5d6489240c9",
+  "loaderBytes": 213504,
+  "loaderSHA256": "69866d1b712edf07b6e5c0ade27fb5d1d7b6af428710482351e9d58331a03cca",
+  "visualAcceptance": "UNPERFORMED"
+}

@@ -1,0 +1,153 @@
+"""Reproduce the held lifecycle experiment only after crash capture is armed."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import threading
+import time
+import uuid
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[2]
+ENGINE = HERE.parent/'ai-joint-address-20261023'
+sys.path.insert(0, str(ENGINE))
+import run as joint
+from process_guard import ProcessGuard
+from memory_budget import survey
+
+
+def wait_ready(child, folder):
+    end = time.monotonic() + 15
+    while not (folder/'READY.json').exists():
+        if child.poll() is not None:
+            raise RuntimeError('异常采集器未就绪，未启动AI实验；见debugger输出')
+        if time.monotonic() > end:
+            raise TimeoutError('异常采集器附加超时，未启动AI实验')
+        time.sleep(.02)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--pid', type=int)
+    parser.add_argument('--delay', type=float, default=8)
+    args = parser.parse_args()
+    if not 0 <= args.delay <= 30:
+        raise ValueError('delay bounds')
+    joint.require_validation()
+    qualification = joint.read(HERE/'VALIDATION.json')
+    actual = hashlib.sha256((HERE/'crash_capture.exe').read_bytes()).hexdigest()
+    if not qualification.get('passed') or qualification.get('collector_sha256') != actual:
+        raise RuntimeError('异常采集器缺少匹配的人工验证')
+    out = ROOT/'temp/runs/ai-crash-diagnostic-20261023'/(str(time.time_ns())+'-'+uuid.uuid4().hex[:8])
+    out.mkdir(parents=True)
+    debugger = out/'debugger'
+    debugger.mkdir()
+    stop = out/'STOP_DEBUGGER'
+    guard = None
+    collector = None
+    experiment = None
+    log = None
+    paths = []
+    error = None
+    finished = threading.Event()
+    watcher = None
+    print('Results: ' + str(out), flush=True)
+    try:
+        config = joint.preflight(args.pid)
+        guard = ProcessGuard(config['pid'], config['creation_ticks'])
+        joint.save(out/'MEMORY_BEFORE.json', survey(config['pid'], config['creation_ticks']))
+        joint.save(out/'EXPECTATION.json', dict(target=dict(pid=config['pid'],
+            creation_ticks=config['creation_ticks']), engine_identity=joint.identity(),
+            collector_sha256=actual,
+            scope='Instrumented reproduction of a known game crash; not a crash fix or performance test.'))
+        print(f'{args.delay:g}秒后先附加异常采集器；就绪后重现3轮×10秒正式实验。'
+              '准备时间另计，请保持原地图、BOT和装备设置。', flush=True)
+        time.sleep(args.delay)
+        log = (out/'debugger.stdout.txt').open('w', encoding='utf-8')
+        collector = subprocess.Popen([str(HERE/'crash_capture.exe'), '--pid', str(config['pid']),
+            '--ticks', str(config['creation_ticks']), '--seconds', '150', '--out', str(debugger),
+            '--stop-file', str(stop)], stdout=log, stderr=subprocess.STDOUT,
+            creationflags=subprocess.CREATE_NO_WINDOW)
+        wait_ready(collector, debugger)
+        if collector.poll() is not None:
+            raise RuntimeError('异常采集器已提前退出，未启动AI实验')
+        if not guard.alive():
+            raise RuntimeError('游戏在异常采集器就绪前退出，未启动AI实验')
+        print('异常采集器已就绪，开始重现；异常会交回游戏处理。', flush=True)
+        # The normal public launcher remains held. This diagnostic deliberately
+        # invokes the unchanged engine only after the independent debugger READY.
+        experiment = subprocess.Popen([sys.executable, '-X', 'utf8', '-B', str(ENGINE/'lifecycle.py'),
+            '--pid', str(config['pid']), '--rounds', '3', '--seconds', '10', '--delay', '0'],
+            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding='utf-8')
+        def monitor_capture():
+            while not finished.wait(.05):
+                if collector.poll() is not None and guard.alive() and experiment.poll() is None:
+                    joint.save(out/'CAPTURE_LOST.json', dict(collector_exit=collector.returncode,
+                        reason='Debugger ended while game and AI controller remained alive.'))
+                    for value in list(paths):
+                        root = Path(value)
+                        (root/'STOP').touch()
+                        for session in root.glob('round-*'):
+                            (session/'STOP').touch()
+        watcher = threading.Thread(target=monitor_capture, daemon=True)
+        watcher.start()
+        with (out/'lifecycle.stdout.txt').open('w', encoding='utf-8') as stream:
+            for line in experiment.stdout:
+                print(line, end='', flush=True)
+                stream.write(line)
+                stream.flush()
+                if line.startswith('Results: '):
+                    candidate = line[len('Results: '):].strip()
+                    if candidate not in paths:
+                        paths.append(candidate)
+                    joint.save(out/'LIFECYCLE_RESULTS.json', paths)
+            experiment.wait()
+    except BaseException as exc:
+        error = dict(type=type(exc).__name__, error=str(exc))
+        joint.save(out/'ERROR.json', error)
+        raise
+    finally:
+        if experiment is not None and experiment.poll() is None:
+            # Do not terminate native owners or their controller during retirement.
+            for path in paths:
+                root = Path(path)
+                (root/'STOP').touch()
+                for session in root.glob('round-*'):
+                    (session/'STOP').touch()
+            try:
+                experiment.wait(timeout=45)
+            except subprocess.TimeoutExpired:
+                print('原AI控制器仍在清理，恢复未确认；保留原件。', flush=True)
+        stop.touch()
+        if collector is not None:
+            try:
+                collector.wait(timeout=45)
+            except subprocess.TimeoutExpired:
+                print('异常采集器退出未确认，见debugger目录。', flush=True)
+        if log is not None:
+            log.close()
+        finished.set()
+        if watcher is not None:
+            watcher.join(timeout=2)
+        alive = guard.alive() if guard is not None else None
+        if alive:
+            try:
+                joint.save(out/'MEMORY_AFTER.json', survey(guard.pid, guard.creation_ticks))
+            except (OSError, ValueError, RuntimeError) as exc:
+                joint.save(out/'MEMORY_AFTER_ERROR.json', dict(error=str(exc)))
+        if guard is not None:
+            guard.close()
+        joint.save(out/'RESULT.json', dict(diagnostic_finished=collector is not None and collector.poll() is not None,
+            collector_exit=collector.poll() if collector else None,
+            lifecycle_exit=experiment.poll() if experiment else None,
+            target_alive=alive, lifecycle_results=paths, error=error,
+            capture_lost=(out/'CAPTURE_LOST.json').exists(),
+            scope='Crash evidence only. A reproduced crash is not a successful AI test.'))
+        print('诊断结束，请回传最外层Results；是否捕获异常以debugger记录为准。', flush=True)
+        print('Results: ' + str(out), flush=True)
+
+
+if __name__ == '__main__':
+    main()

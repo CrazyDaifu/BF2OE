@@ -1,0 +1,174 @@
+{
+  "passed": true,
+  "scope": "CONTROLLED_PACKING_BOUNDARIES_NOT_LIVE_MEMORY",
+  "cases": 12,
+  "results": [
+    {
+      "case": "saved_high_address",
+      "rejected": false,
+      "errors": [
+        null,
+        null
+      ]
+    },
+    {
+      "case": "low_address_and_valid_configuration",
+      "rejected": false,
+      "errors": [
+        null,
+        null
+      ]
+    },
+    {
+      "case": "conflicting_selected_words",
+      "rejected": true,
+      "errors": [
+        [
+          "ValueError",
+          "conflicting validation words"
+        ],
+        [
+          "ValueError",
+          "conflicting validation words"
+        ]
+      ]
+    },
+    {
+      "case": "word_capacity",
+      "rejected": true,
+      "errors": [
+        [
+          "ValueError",
+          "path validation word capacity"
+        ],
+        [
+          "ValueError",
+          "path validation word capacity"
+        ]
+      ]
+    },
+    {
+      "case": "encoded_range_byte_capacity",
+      "rejected": true,
+      "errors": [
+        [
+          "ValueError",
+          "path validation byte capacity"
+        ],
+        [
+          "ValueError",
+          "path validation byte capacity"
+        ]
+      ]
+    },
+    {
+      "case": "generation_drift",
+      "rejected": true,
+      "errors": [
+        [
+          "ValueError",
+          "request generation changed before publication"
+        ],
+        [
+          "ValueError",
+          "request generation changed before publication"
+        ]
+      ]
+    },
+    {
+      "case": "nonfinite_node",
+      "rejected": true,
+      "errors": [
+        [
+          "ValueError",
+          "invalid fake node fields"
+        ],
+        [
+          "ValueError",
+          "invalid fake node fields"
+        ]
+      ]
+    },
+    {
+      "case": "cost_record_changed",
+      "rejected": true,
+      "errors": [
+        [
+          "ValueError",
+          "full cost record changed"
+        ],
+        [
+          "ValueError",
+          "full cost record changed"
+        ]
+      ]
+    },
+    {
+      "case": "cost_vector_bounds",
+      "rejected": true,
+      "errors": [
+        [
+          "ValueError",
+          "full cost vector bounds"
+        ],
+        [
+          "ValueError",
+          "full cost vector bounds"
+        ]
+      ]
+    },
+    {
+      "case": "unsorted_configuration",
+      "rejected": true,
+      "errors": [
+        [
+          "ValueError",
+          "invalid owned configuration keys"
+        ],
+        [
+          "ValueError",
+          "invalid owned configuration keys"
+        ]
+      ]
+    },
+    {
+      "case": "reader_exception_exposed",
+      "rejected": true,
+      "errors": [
+        [
+          "RuntimeError",
+          "fixture reader failure retained"
+        ],
+        [
+          "RuntimeError",
+          "fixture reader failure retained"
+        ]
+      ]
+    },
+    {
+      "case": "short_reader_exposed",
+      "rejected": true,
+      "errors": [
+        [
+          "RuntimeError",
+          "short mailbox input read"
+        ],
+        [
+          "RuntimeError",
+          "short mailbox input read"
+        ]
+      ]
+    }
+  ],
+  "high_allocation": 4281991168,
+  "identity": {
+    "ai-native-mailbox-20261024\\mailbox.py": "5896d35e06d15b89a577e0a662c1a4a8da1a64f18defdca30268cffd58204fcb",
+    "ai-native-mailbox-20261024\\backend.py": "af38444c7eb7941123a866b7b6ff1505d888e127fca0a10f9ed8729d06104531",
+    "ai-native-mailbox-20261024\\native_mailbox.cpp": "f1f8a70d5f9ca455127233b5477c0807b5ce4f0762f0491c71469a544dbdc1ef",
+    "ai-native-mailbox-20261024\\native_mailbox.dll": "15a70336008ee0e722a7a66d96e99d3f7fe3563a689dc909bc110a2ccb4be8ca",
+    "ai-native-mailbox-20261024\\fixtures.py": "26519a18b38ac7782be3c3e39db7835eb1eaeb0539707959c2dcfb17660b6962",
+    "ai-native-mailbox-20261024\\test_replay.py": "e686790b85129e26df8fcc4daf95809e6e497818e35fc7488dbc6a8d125589eb",
+    "ai-native-mailbox-20261024\\test_boundaries.py": "2e44ad744fd066c952e69970c728ce365acca8b67389047f71d0feb37f5bb6f7",
+    "ai-native-plan-20261024\\plan.py": "41b0e6b203896a9adca60474ddfa8daf9230445bc1d48c0b3528206be025cb3f"
+  }
+}

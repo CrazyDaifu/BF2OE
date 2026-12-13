@@ -1,0 +1,138 @@
+"""Select source checks or inspect the impact of changed paths. No EXE builds."""
+import argparse
+import hashlib
+from pathlib import Path
+from zipfile import BadZipFile, ZipFile
+import json
+import runpy
+import subprocess
+import sys
+
+import feature_relations
+import source_package as package
+
+ROOT = package.ROOT
+AI = ROOT / 'work/ai-service'
+
+
+def run(*args, cwd=ROOT):
+    print('+', *args, flush=True)
+    subprocess.run([sys.executable, '-X', 'utf8', '-B', *args], cwd=cwd, check=True)
+
+
+def source():
+    package.check()
+    run('build-tools/test_source_package.py')
+    run('build-tools/test_git_update.py')
+    run('build-tools/test_release_gate.py')
+
+
+def ai():
+    # Only the packaging module is inert. Never import a product controller.
+    recipe = runpy.run_path(str(AI / 'prepare_product_runtime.py'))
+    inputs = recipe['verified_inputs'](AI)
+    print('AI manifest entries:', len(inputs), 'required helpers:', len(recipe['RUNTIME_REQUIRED_SOURCES']))
+    joint = (AI / recipe['ENTRY']).parent
+    run('-m', 'unittest', 'test_session_guard', cwd=joint)
+
+
+def compare_ai(path):
+    """Compare a previous runtime with the current tracked source selection."""
+    recipe = runpy.run_path(str(AI / 'prepare_product_runtime.py'))
+    package.require_checkout()
+    tracked = {p.removeprefix('work/ai-service/') for p in package.paths()
+               if p.startswith('work/ai-service/')}
+    selected = {n for n in tracked if n.startswith(('source/candidates/', 'runtime/python/', 'assets/ai-bridge/'))
+                and recipe['selected'](AI / n, AI)}
+    with ZipFile(path) as archive:
+        members = set(archive.namelist())
+        if len(members) != len(archive.namelist()):
+            raise ValueError('Duplicate AI runtime member')
+        manifest = json.loads(archive.read('PRODUCT_RUNTIME_MANIFEST.json'))
+        index = {item['path']: item for item in manifest['files']}
+        if len(index) != len(manifest['files']) or members != set(index) | {'PRODUCT_RUNTIME_MANIFEST.json'}:
+            raise ValueError('AI runtime manifest membership mismatch')
+        changed = []
+        for name, item in index.items():
+            data = archive.read(name)
+            if len(data) != item['bytes'] or hashlib.sha256(data).hexdigest() != item['sha256']:
+                raise ValueError('AI runtime content mismatch: ' + name)
+            if name in selected and data != (AI / name).read_bytes():
+                changed.append(name)
+    print(json.dumps(dict(entry=manifest['entry'], tracked=len(tracked), selected=len(selected),
+                          runtimeFiles=len(index), changed=sorted(changed),
+                          selectedOnly=sorted(selected-index.keys()),
+                          runtimeOnly=sorted(index.keys()-selected)), indent=2))
+
+
+def build_tests():
+    run('tests-495/test_build_release_report.py')
+    run('tests-495/test_build_validation_tiers.py')
+
+
+def inputs():
+    run('build-tools/verify_buildkit.py')
+    run('build-tools/test_feature_relations.py')
+
+
+def plan(paths, since):
+    layers = {}
+    if not paths:
+        package.require_checkout()
+        staged = package.changed('--cached')
+        unstaged = package.changed()
+        other = package.paths('--others', '--exclude-standard')
+        committed = set()
+        if since:
+            base = package.git('rev-parse', '--verify', '--end-of-options', since + '^{commit}').decode().strip()
+            committed = package.changed(base, 'HEAD')
+        paths = sorted(committed | staged | unstaged | other)
+        layers = dict(committed=sorted(committed), staged=sorted(staged), unstaged=sorted(unstaged),
+                      untracked=sorted(other), partiallyStaged=sorted(staged & unstaged))
+    manifest = feature_relations.read(ROOT / 'build-tools/feature-relations.json')
+    report = feature_relations.impact(manifest, paths)
+    groups = ['source'] if paths else []
+    for group, prefixes in (
+        ('ai', ('work/ai-service/', 'work/ai-parent-integration/', 'build-tools/prepare_ai_inputs.py')),
+        ('build', ('build-tools/', 'tests-495/test_build_', 'BUILD.cmd', 'VERIFY.cmd',
+                   'CHANGELOG.md', 'work/bf2-native/project.json')),
+        ('inputs', ('work/bf2-native/', 'work/native/', 'work/resource-pack/', 'build-tools/feature')),
+    ):
+        if any(p.replace('\\', '/').removeprefix('./').startswith(prefixes) for p in paths):
+            groups.append(group)
+    print(json.dumps(dict(paths=paths, suggestedGroups=groups, **layers, **report), ensure_ascii=False, indent=2))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest='group', required=True)
+    actions = {
+        'source': (source, 'Git checkout: metadata, package contents and negative fixtures'),
+        'ai': (ai, 'Offline AI manifest, dynamic imports and session guard'),
+        'build': (build_tests, 'Mocked reporting and build tier tests only'),
+        'inputs': (inputs, 'After stock input import: preflight and feature relations'),
+    }
+    for name, (_, help_text) in actions.items():
+        commands.add_parser(name, help=help_text)
+    compare = commands.add_parser('ai-diff', help='Compare a built AIService.runtime.zip to Git inputs')
+    compare.add_argument('archive', type=Path)
+    query = commands.add_parser('plan', help='Suggest checks without executing tests')
+    query.add_argument('paths', nargs='*', help='Explicit repository-relative paths')
+    query.add_argument('--since', help='Compare working files to this commit instead of HEAD')
+    args = parser.parse_args()
+    if args.group == 'ai-diff':
+        compare_ai(args.archive)
+    elif args.group == 'plan':
+        if args.paths and args.since:
+            parser.error('Choose explicit paths or --since')
+        plan(args.paths, args.since)
+    else:
+        actions[args.group][0]()
+        print('PASS', args.group)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except (OSError, KeyError, ValueError, BadZipFile, subprocess.CalledProcessError) as error:
+        raise SystemExit(str(error))

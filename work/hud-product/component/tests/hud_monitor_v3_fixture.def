@@ -1,0 +1,10 @@
+LIBRARY HudMonitorV3Fixture
+EXPORTS
+ HudMonitorPageV1=HudMonitorPageV1 DATA
+ HudMonitorPageV2=HudMonitorPageV2 DATA
+ HudMonitorPageV3=HudMonitorPageV3 DATA
+ HudMonitorFixtureInit=_HudMonitorFixtureInit@4
+ HudMonitorFixtureReject=_HudMonitorFixtureReject@8
+ HudMonitorFixtureWord=_HudMonitorFixtureWord@12
+ HudMonitorFixtureSequence=_HudMonitorFixtureSequence@8
+ HudMonitorFixtureNativeRead=_HudMonitorFixtureNativeRead@0

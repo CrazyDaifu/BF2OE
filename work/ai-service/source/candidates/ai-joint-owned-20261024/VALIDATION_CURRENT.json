@@ -1,0 +1,609 @@
+{
+  "passed": true,
+  "identity": {
+    "ai-joint-owned-20261024\\run.py": "2bfd986dcecddb7075b7d01f15d80e0fa1c722fe3f6930f8f6caa03b499b899a",
+    "ai-joint-owned-20261024\\lane.py": "4226332965c1652e11bc65e215a34cf8eb011556ab939ea9366dbeaecfcfee86",
+    "ai-joint-owned-20261024\\local_capture.py": "e958caf17e228c4d235669c9935d9443d2b2fa85b7ab20466c0ab7c4a91892ec",
+    "ai-joint-owned-20261024\\process_guard.py": "1998d65660543affadb4a9095fb526db467bdee295b881696a7413b79d735747",
+    "ai-joint-owned-20261024\\session_lock.py": "4c431aedf85b4e222487ba8cfa81ab5b4e9864327dc8597cee66d5ea4c5082d8",
+    "ai-joint-owned-20261024\\worker_lifetime.py": "a50aeda154719e2ba51b34f760c9c527dc20ad7b350689ff460198a09570c524",
+    "ai-joint-owned-20261024\\lifecycle.py": "1ed41a01731eb4bd569d859400b8ea6e6000ee75e14cce7b88cc65c1c4d0b576",
+    "ai-joint-owned-20261024\\publisher.py": "2fe8363d5d8c3b3f61c4a9421a74765a310868c9dc28e4e03c81929299b4ab13",
+    "ai-joint-owned-20261024\\publisher_connection.py": "a041455bdfb13222cdf81b58fe7f6e361e81576d140a5453ecda0206df8b4d3e",
+    "ai-joint-owned-20261024\\cluster_runtime.py": "b5f0616973efa0d6052c5802b7cfe48bdf2e797ff07e89615c12f32d87b4b219",
+    "ai-joint-owned-20261024\\coverage.py": "86c371b6b2c468b5deeda5eb144110c778a720902c3d96049f97c038cd7d5a06",
+    "ai-joint-owned-20261024\\diagnose.py": "6884f6a83d7770db73d5b06517eff745e7c18b565487a5e3609b1f1b44f53b01",
+    "ai-joint-owned-20261024\\final_report.py": "a4db5e67d31eeb3bef8daf7dfc4ef2118b4a405045b9965ed208fafca06fb597",
+    "ai-joint-owned-20261024\\qualification.py": "95f863ee88ae20a65ca625c16b634b9aac62a1b4ac38851f500d2eb07dd0e6a8",
+    "ai-joint-owned-20261024\\local_review.py": "16ee0669e34fc4307580efc524f3d8744c1373835197b610ebb01427f2682dd9",
+    "ai-local-controller-20261023\\run.py": "72a17442f73c5d89a06c627e75217103de344c0f8d06388a9be945e976b88596",
+    "ai-path-expanded-20261023\\payload.py": "9f369ae33bab34f2e356f3bdf3de1330cbcadf34023cf51cd9770fe2b9a8e648",
+    "ai-path-expanded-20261023\\mailbox.py": "95ccdc41d672c399e26e577dc10a9dd7d00ebfa0c1a2faf89f6cf7da45a05d7d",
+    "ai-path-expanded-20261023\\plan.py": "e10ea31e5269e9ed54d9bba2f8fa313b57ff1d30bae8e6d0861d5d5740ccfbeb",
+    "ai-cluster-goal-terminal-20261024\\payload.py": "5ae18afbf90a6129b112c1275c09c9f1ef3ecda92d236778672d4e24792fdd82",
+    "ai-cluster-goal-terminal-20261024\\mailbox.py": "96b4d6f6bf568974541153f80965017ee4a8fb4d120b3400cd12888e86132261",
+    "ai-cluster-goal-terminal-20261024\\realtime_reader.py": "a316b3edd4f051149c9e1849e3e0a8b032dca1f3dbba956103dbe4a7b9373386",
+    "ai-cluster-goal-terminal-20261024\\qualification.py": "7e88f9c799177d61258c1f35e5478c5ff736dedf1fff7c19bb9a55c3255b4a78",
+    "ai-cluster-goal-terminal-20261024\\dynamic_overlay.py": "0aabcbd61c5f4b5e02186443fff9a0fb49b731e6b8b35b4ce2bf6346646d419a",
+    "ai-worker-goal-terminal-20261024\\service.py": "19aab3bc9aae6dee15bf63bbd66fee2da180cf45c4881f3332f7d8e970c5825d",
+    "ai-worker-goal-terminal-20261024\\cluster_worker.exe": "b47974d62131311bcaba6bc38adba6786a42d3c70ce7b4a0174f5561e69fb2a9",
+    "ai-worker-goal-terminal-20261024\\qualification.py": "cd22af79d112315f603781ef6be6c92dff94a5eed81cc0116e0450d7e3ec8bbc",
+    "ai-worker-transport-20261024\\service.py": "9a994c8888c9d199befd069bce1ef4b3e8fcbdb2b0e821b319f2dbb20dc77416",
+    "ai-worker-transport-20261024\\local_worker.exe": "1bac75acf4f640808303f2087181f03fbf7001e044e02ddb40e469eb0638496e",
+    "ai-worker-transport-20261024\\cluster_worker.exe": "2813feae2e95f9087cdeff523317dbb38b3bc517b94766da1127e8f7d8e123aa",
+    "ai-worker-transport-20261024\\qualification.py": "b186d625176b6c8c5c4cfdb9334e14fdae5074c6ccccf30c486f36dbc8b89fad",
+    "ai-publisher-batch-20261024\\publisher_connection.py": "f6a9cf49aa2ea4d0f9dc4c41c8cbb88c268a6509e75d224d2efaa8593c6c1158",
+    "ai-publisher-batch-20261024\\packet_codec.dll": "6440abfc8f73f3c012452cfcd2321f47e6b737127d2ea71451f6d72c51b57647",
+    "ai-publisher-batch-20261024\\qualification.py": "f9dbdfbe5ed033c3773478c1839189bcd8c91a927d595a160a60a3ff7dd9ca6d",
+    "ai-native-plan-20261024\\plan.py": "41b0e6b203896a9adca60474ddfa8daf9230445bc1d48c0b3528206be025cb3f",
+    "ai-native-plan-20261024\\native_plan.dll": "7d90c49df5f9586c579189f1ea32aef68af430b69a37a05e7d968a4b6cdfd898",
+    "ai-native-plan-20261024\\qualification.py": "f412e2cf0b86b7df388356345ace121816c91fd08365ac788305efa961813b69",
+    "ai-native-mailbox-20261024\\mailbox.py": "5896d35e06d15b89a577e0a662c1a4a8da1a64f18defdca30268cffd58204fcb",
+    "ai-native-mailbox-20261024\\backend.py": "af38444c7eb7941123a866b7b6ff1505d888e127fca0a10f9ed8729d06104531",
+    "ai-native-mailbox-20261024\\native_mailbox.dll": "15a70336008ee0e722a7a66d96e99d3f7fe3563a689dc909bc110a2ccb4be8ca",
+    "ai-native-mailbox-20261024\\qualification.py": "22911b2824416f3bfb16c07b09575d6bfe7a40f2e5f9d2d51d0dc67b51c40784",
+    "ai-local-read-batch-20261024\\mailbox.py": "ec1a489a8c0db9a3678be8d6f162bbffb49f2629cae6a2448e702b7526dcfb5f",
+    "ai-local-read-batch-20261024\\backend.py": "e2d1bd7a5cef84e91c899ee4eab21c6bb71dc3f84b144fae86c7db991e3f1676",
+    "ai-local-read-batch-20261024\\native_mailbox.dll": "2c42e9d2ca86829d51a0a15c5d2fa2d8868592c6f8f73f1c1346a3980cf4d880",
+    "ai-local-read-batch-20261024\\qualification.py": "1003dbb21296424a0e7aabdaa20ea40b8e8a4dd985bbe63195a3e556dde0e826",
+    "ai-local-terminal-20261024\\payload.py": "d2fb9269977d37e11260cb2e6f2161541c15535d34bfacac0761df8c65f24bda",
+    "ai-local-terminal-20261024\\terminal_mailbox.py": "99f9b80e5980b7b7dc16776d4526cc57b44a658d2a8ff7faffbb7d2e6803bdc6",
+    "ai-local-terminal-20261024\\qualification.py": "328915df4173a20390bf504f6cc9635894a684b2898780739f540ab79d1543c5",
+    "ai-worker-local-terminal-20261024\\service.py": "1d7af2a7603036c19d92edcd90ef428e92b0c8a354724a3865097feff4e3e4b3",
+    "ai-worker-local-terminal-20261024\\local_worker.exe": "4e1d96ba7e6c7a4234d663060c7b22e13fc578d4f0170cd4f4bc84cb67ef9f4b",
+    "ai-worker-local-terminal-20261024\\qualification.py": "273b3c2f48ef9040d684855da3c056160723f9819f8665e25d90ead58264761b",
+    "ai-native-io-20261024\\publisher_connection.py": "9a6bb20f110258837198e1278a56b59621d486f439db58264e58762a2432c073",
+    "ai-native-io-20261024\\packet_codec.dll": "6440abfc8f73f3c012452cfcd2321f47e6b737127d2ea71451f6d72c51b57647",
+    "ai-native-io-20261024\\qualification.py": "b905abf730bb6956af4da70e059bf94966e2867592c869e901c79ab6402e7ead",
+    "ai-failure-owned-20261024\\failure_summarize.py": "8d1553e2ee6bd410e0507ac7fdd33f235245af0aa239e308f0716d935a9f9a6e",
+    "ai-preparation-address-20261023\\warmup.py": "a0983b4595ed678b873dddef64cfc94999417f8c7bbd22c78edb948864ea630f",
+    "ai-preparation-address-20261023\\observe.py": "bb0e9ce065c5b1a831c8a77a70d7efcd079fa7b9fce627d9d539741b716a939e",
+    "ai-preparation-address-20261023\\payload.py": "4c449dd18b8185f2e5a78afb46aa0a03fbf8d0678646acff26eca1bf995e0607",
+    "ai-preparation-address-20261023\\observer_timed.exe": "46ab294ad0f57cecdff9d3b5cf734e58be514bbaec3a9dcb6af6ce83493298b8",
+    "ai-cluster-preparation-small-20261023\\preparation.py": "f8c0875ffaa93f10bd1f68187f2cb6320ec73d20216950ca5d7beda3ea959671",
+    "ai-cluster-preparation-small-20261023\\prepare_cli.py": "6588f361a76a231c8b86d4910bb539072d2c3a68d9d6e7d6bc1cc77957f59936",
+    "ai-cluster-preparation-small-20261023\\run.py": "d81903cf0e39c2e9179547ad57c7b1c73445707e104cc6130a7e9767b62f5e37",
+    "ai-cluster-preparation-small-20261023\\payload.py": "0f2cf4b7a184201bf219e4cf5962bdbe01842fd4b2e89187eea9c9ee4ce7fd40",
+    "ai-cluster-preparation-small-20261023\\observe.py": "b2dd03715af74ab9d4aef5f759a30da3c3650122e72ffbdce443da1b3c0d3508",
+    "ai-cluster-preparation-small-20261023\\realtime_reader.py": "d86f548ba7f1f55e3f79b896ee75747889715da985a22625199ba1dc3eea69bb",
+    "ai-cluster-preparation-small-20261023\\connection.py": "a054453accd397635327411fc2d98cb9164d65d9aaf37fb9fa129ab70f7f5355",
+    "ai-cluster-preparation-small-20261023\\observer_timed.exe": "370a5a3074646cc1b8e57687ddbcfbe7a5df528dd533c7a44539a7bcea50303a",
+    "ai-cluster-preparation-small-20261023\\mailbox.py": "9c49a64aab006a19776009ba7a94a4595fee57020c639ccf9c60adb3515d42a1",
+    "ai-cluster-preparation-small-20261023\\service.py": "110a1e7a8f175631b9579b46f8a3418e6589804aad4a51ddc0839956023c5cab",
+    "ai-cluster-preparation-small-20261023\\identity_gate.py": "5fa4c58cd764bfecb018a4eb8f019c487fdf44801d58053240cd52aabe5345c7",
+    "ai-joint-owned-20261024\\bridge_support.py": "6998f63d86f848d547317f6161e8f27cb824e4fa30de552d2bf9126d866410b3",
+    "ai-joint-owned-20261024\\local_runtime.py": "2ffd86a76d70c2bfe3e4963ee10c9e82c6a70150e4f345c30e15c291a8a4cb4d",
+    "ai-bridge-owner-20261024\\local\\observer_timed.exe": "c05ac8685467f3cb7dd5f2fb00089beca8ea73295555f25aecd2f3b534d4cf0e",
+    "ai-bridge-owner-20261024\\cluster\\observer_timed.exe": "ec0f8c7e466586505d6245bacc87436a071e8caf40849873abcebbdbf18fb053",
+    "ai-shared-mailbox-20261024\\shared_mapping.py": "c2ed35aa101adf5fdfdd4c1449a855ee5e5ba279082dc4f00d44cf4bb5efc0fa",
+    "ai-shared-mailbox-20261024\\publisher_connection.py": "35d8baa0ff6702fba0bab58e32f1b268fa64cd566c2d97ffeaf6663d1dbf302f",
+    "ai-shared-mailbox-20261024\\shared_access.dll": "01c47d76d8bb825fabf5b9051bbb83c2e1c3a5d244f02281cd79ccf0e9453a7e",
+    "ai-aidll-bridge-20261024\\output\\AIDLL.dll": "004e741d33c452be91eb0a2320c218b168013e0bbe07582012ad6a54fb48d291",
+    "ai-aidll-bridge-20261024\\output\\ABI.json": "d5a75291f8b79b48800367b9da4cab5fd4a9be7c99f6995d4241abf3b3f86ee8"
+  },
+  "qualification": {
+    "joint": {
+      "normal": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-owned-20261024\\fixture-results\\1792788554842295500-9ad3bdcf\\RESULT.json",
+      "stop": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-owned-20261024\\fixture-results\\1792788554821919700-c38de28f\\RESULT.json",
+      "local_terminal": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-owned-20261024\\fixture-results\\1792788516033412000-6c22929c\\RESULT.json"
+    },
+    "components": {
+      "ai-native-mailbox-20261024": {
+        "REPLAY_RESULT.json": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-native-mailbox-20261024\\REPLAY_RESULT.json",
+        "BOUNDARY_RESULT.json": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-native-mailbox-20261024\\BOUNDARY_RESULT.json"
+      },
+      "ai-native-io-20261024": {
+        "passed": true,
+        "identity": {
+          "local/observer_timed.cpp": "A98AB4E0FD856AAD4FF816BCF11C5D01291B5A896D836B772EBACA07204EF981",
+          "local/observer_timed.exe": "42CC323CCF4E1496AD41ECC31D6FD79641C834EAFFC024305BE7EB3EC6D24995",
+          "cluster/observer_timed.cpp": "D90FCD4EE61074745405BFFD5F68F17E719A087E124717EDA68933EF8ACE95B1",
+          "cluster/observer_timed.exe": "0A472C5318511772AEECC7A01A8AC81E188EE191D92E673A501129F2A0C5E8EE",
+          "publisher_connection.py": "9A6BB20F110258837198E1278A56B59621D486F439DB58264E58762A2432C073",
+          "publisher_wire.hpp": "7EABDBA85B492376FA436EF7BB53E0972F3281F3A426C6C316A6EF374020AB04",
+          "packet_codec.hpp": "74D2AAAFB77D686834CCEDCD8CA223871980DD1D101C28A2D2B17022C045A988",
+          "packet_codec.dll": "6440ABFC8F73F3C012452CFCD2321F47E6B737127D2EA71451F6D72C51B57647",
+          "batch_service.inc": "34139CAE4CD5320B6823B36F09372FD60DB32DDAC4392506900FF40AB6FBFF46",
+          "coalesced_io.hpp": "8A7A1BF2BF7758AFB4C385124306777B354FEC19D3A67261554035CC482D3907",
+          "fixture_allocation.cpp": "E3EEA5AB19FFA4C807B59A2ED329C4AF87E5DC929B8AF49ED82E423B6B04991A",
+          "fixture_allocation.exe": "72DDEDC929157F66067DD0FC7DE59CDDA787C35208439F1CFBF589E314026911",
+          "test_transport.py": "652BDEC844A643885CAB27A855BC5964B43BB979CF33D1B6E52799337C2E6141",
+          "test_remote_io.py": "FE35BB40C46452B1DBB7B4DED766DAE8A320EC6221CFCCE7362C7165991B883D",
+          "qualification.py": "B905ABF730BB6956AF4DA70E059BF94966E2867592C869E901C79AB6402E7EAD"
+        },
+        "scope": "x86 artificial allocation and exact PWB2 boundary tests; not game acceptance"
+      },
+      "ai-shared-mailbox-20261024": {
+        "passed": true,
+        "identity": {
+          "shared_mapping.py": "C2ED35AA101ADF5FDFDD4C1449A855EE5E5BA279082DC4F00D44CF4BB5EFC0FA",
+          "publisher_connection.py": "35D8BAA0FF6702FBA0BAB58E32F1B268FA64CD566C2D97FFEAF6663D1DBF302F",
+          "shared_access.cpp": "D0F01FCF6008C971617C3339B3F3ECAE2866DA352245514E070590053826B891",
+          "shared_access.dll": "01C47D76D8BB825FABF5B9051BBB83C2E1C3A5D244F02281CD79CCF0E9453A7E",
+          "fixture_mapping.cpp": "156505987A13BEB0877236A14AFCA9B916199E3D6635CD1A9B31FF46E8E445F6",
+          "fixture_mapping.exe": "35442FDEE7B455B864D9047BED8190FEEF6A4B391638BB78037DF84BBE09348C",
+          "test_shared.py": "50941EE7F1E7F5B0916ADAA7B6D4F341C90DE965692E0BC731842A97666C5122",
+          "qualification.py": "840E3A8E1CBF0111EFA27D8B5366F02EB648B09B3F4C2B52FE99A808511B2FE4"
+        },
+        "receipt": "fixture-results/1792782682783175300/RESULT.json",
+        "scope": "x86/x64 named mapping artificial check; not AIDLL game acceptance"
+      },
+      "ai-cluster-goal-terminal-20261024": {
+        "fixture": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-cluster-goal-terminal-20261024\\fixture-results\\1792786526517991700\\RESULT.json",
+        "identity": {
+          "payload.py": "5ae18afbf90a6129b112c1275c09c9f1ef3ecda92d236778672d4e24792fdd82",
+          "mailbox.py": "96b4d6f6bf568974541153f80965017ee4a8fb4d120b3400cd12888e86132261",
+          "realtime_reader.py": "a316b3edd4f051149c9e1849e3e0a8b032dca1f3dbba956103dbe4a7b9373386",
+          "dynamic_overlay.py": "0aabcbd61c5f4b5e02186443fff9a0fb49b731e6b8b35b4ce2bf6346646d419a",
+          "qualification.py": "7e88f9c799177d61258c1f35e5478c5ff736dedf1fff7c19bb9a55c3255b4a78"
+        },
+        "scope": "Focused native x86 owner overlay/typed-validation fixture; game acceptance remains separate."
+      },
+      "ai-worker-goal-terminal-20261024": {
+        "passed": true,
+        "identity": {
+          "cluster_model.cpp": "34E61AE0850D7F817B7AADC6B56894E171F23963DE61F9DED84A0BE2C6521088",
+          "cluster_worker.cpp": "780349679B60EF8883DA1C7B42190DC24BCF33EB3A893249B33FC745CBD7A121",
+          "cluster_worker.exe": "B47974D62131311BCABA6BC38ADBA6786A42D3C70CE7B4A0174F5561E69FB2A9",
+          "binary.hpp": "B97824EA2543CDA157F5CFB8973CE47DB06E2D982A8E44B62951097CF2700049",
+          "service.py": "19AAB3BC9AAE6DEE15BF63BBD66FEE2DA180CF45C4881F3332F7D8E970C5825D",
+          "test_terminal.py": "CC2EFCA2AB61CDBE3EF500D866853C054471CCAF49BC2EA18117511F04E54D1D",
+          "qualification.py": "CD22AF79D112315F603781EF6BE6C92DFF94A5EED81CC0116E0450D7E3EC8BBC",
+          "build.cmd": "2B7E7C60CA90F2B7333A4A9EB2584D2443965C881FE1F75A7983367C9825555B",
+          "../ai-worker-transport-20261024/service.py": "9A994C8888C9D199BEFD069BCE1EF4B3E8FCBDB2B0E821B319F2DBB20DC77416"
+        },
+        "receipt": "fixture-results\\1792786319126128600\\RESULT.json",
+        "scope": "owned disabled-goal certificate and offline replay; not game acceptance"
+      },
+      "ai-local-read-batch-20261024": {
+        "receipt": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-local-read-batch-20261024\\VALIDATION_CURRENT.json",
+        "scope": "FINITE_SAVED_GAME_PACKET_MODEL_AND_REAL_READPROCESSMEMORY_ON_OWNED_FIXTURE_NOT_GAME",
+        "real_rpm": {
+          "samples": [
+            {
+              "request_id": 21,
+              "reference": {
+                "rpm_calls": 96,
+                "rpm_requested_bytes": 6012,
+                "virtual_query_ex_calls": 0,
+                "query_handle_open_calls": 0,
+                "query_identity_api_calls": 0
+              },
+              "batched": {
+                "rpm_calls": 88,
+                "rpm_requested_bytes": 6044,
+                "virtual_query_ex_calls": 1,
+                "query_handle_open_calls": 1,
+                "query_identity_api_calls": 3
+              },
+              "exact_packet_equal": true
+            },
+            {
+              "request_id": 7699,
+              "reference": {
+                "rpm_calls": 370,
+                "rpm_requested_bytes": 112484,
+                "virtual_query_ex_calls": 0,
+                "query_handle_open_calls": 0,
+                "query_identity_api_calls": 0
+              },
+              "batched": {
+                "rpm_calls": 362,
+                "rpm_requested_bytes": 112516,
+                "virtual_query_ex_calls": 1,
+                "query_handle_open_calls": 1,
+                "query_identity_api_calls": 3
+              },
+              "exact_packet_equal": true
+            },
+            {
+              "request_id": 16963,
+              "reference": {
+                "rpm_calls": 36,
+                "rpm_requested_bytes": 2540,
+                "virtual_query_ex_calls": 0,
+                "query_handle_open_calls": 0,
+                "query_identity_api_calls": 0
+              },
+              "batched": {
+                "rpm_calls": 28,
+                "rpm_requested_bytes": 2572,
+                "virtual_query_ex_calls": 1,
+                "query_handle_open_calls": 1,
+                "query_identity_api_calls": 3
+              },
+              "exact_packet_equal": true
+            },
+            {
+              "request_id": 34437,
+              "reference": {
+                "rpm_calls": 72,
+                "rpm_requested_bytes": 11364,
+                "virtual_query_ex_calls": 0,
+                "query_handle_open_calls": 0,
+                "query_identity_api_calls": 0
+              },
+              "batched": {
+                "rpm_calls": 64,
+                "rpm_requested_bytes": 11396,
+                "virtual_query_ex_calls": 1,
+                "query_handle_open_calls": 1,
+                "query_identity_api_calls": 3
+              },
+              "exact_packet_equal": true
+            }
+          ],
+          "reference_rpm_calls": 574,
+          "batched_rpm_calls": 542,
+          "virtual_query_ex_calls": 4,
+          "steady_state_read_and_query_calls_saved": 28,
+          "reference_requested_bytes": 132400,
+          "batched_requested_bytes": 132528,
+          "limitation": "Actual API counters on a private x86 fixture. Formal generation is RPM here but shared memory in game. One-time query-handle/identity calls shown separately. No game CPU, latency, or FPS claim."
+        }
+      },
+      "ai-local-terminal-20261024": {
+        "fixture": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-local-terminal-20261024\\fixture-results\\1792788323962019200\\RESULT.json",
+        "identity": {
+          "payload.py": "d2fb9269977d37e11260cb2e6f2161541c15535d34bfacac0761df8c65f24bda",
+          "terminal_mailbox.py": "99f9b80e5980b7b7dc16776d4526cc57b44a658d2a8ff7faffbb7d2e6803bdc6",
+          "qualification.py": "328915df4173a20390bf504f6cc9635894a684b2898780739f540ab79d1543c5",
+          "fixture_owner.exe": "59e7d0c965286d43db1c5e98fbd7874f17cc132ea1c5531527762156b0a253cf",
+          "test_native.py": "73f119e23d35ec9ea96f214ce08254cfa08ac97825674a7d48dc9e335ad11aef"
+        }
+      },
+      "ai-worker-local-terminal-20261024": {
+        "passed": true,
+        "identity": {
+          "local_model.cpp": "9A5D025B224BF8D46B787CCFA72F39B10736A36E4B82932D9897FA68E76C6A64",
+          "local_worker.cpp": "5D5D8ACD75BAC3981CBE75232752DB13EE8447DD51E8524848DC4B9FB390C48C",
+          "local_worker.exe": "4E1D96BA7E6C7A4234D663060C7B22E13FC578D4F0170CD4F4BC84CB67EF9F4B",
+          "binary.hpp": "B97824EA2543CDA157F5CFB8973CE47DB06E2D982A8E44B62951097CF2700049",
+          "service.py": "1D7AF2A7603036C19D92EDCD90EF428E92B0C8A354724A3865097FEFF4E3E4B3",
+          "test_terminal.py": "C73D25F0CB1CA21BCBDDF92600FDC65DB1C7025B7E8A289938C0E206EA891B36",
+          "qualification.py": "273B3C2F48EF9040D684855DA3C056160723F9819F8665E25D90EAD58264761B",
+          "build.cmd": "EE871D3FF993273F196EDEBFE161593AA98F3B412EE353F1E5F7E009E460A1DC",
+          "../ai-worker-transport-20261024/service.py": "9A994C8888C9D199BEFD069BCE1EF4B3E8FCBDB2B0E821B319F2DBB20DC77416"
+        },
+        "receipt": "fixture-results\\1792787793042204100\\RESULT.json",
+        "scope": "owned current-snapshot negative-goal certificate; not future native equivalence or game acceptance"
+      }
+    },
+    "reused_baseline": {
+      "joint": {
+        "normal": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-terminal-20261024\\fixture-results\\1792786588524197600-43567857\\RESULT.json",
+        "stop": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-terminal-20261024\\fixture-results\\1792786588523201200-64d69fa0\\RESULT.json",
+        "goal_terminal": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-terminal-20261024\\fixture-results\\1792786588521207900-5d5c4f37\\RESULT.json"
+      },
+      "components": {
+        "ai-native-mailbox-20261024": {
+          "REPLAY_RESULT.json": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-native-mailbox-20261024\\REPLAY_RESULT.json",
+          "BOUNDARY_RESULT.json": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-native-mailbox-20261024\\BOUNDARY_RESULT.json"
+        },
+        "ai-native-io-20261024": {
+          "passed": true,
+          "identity": {
+            "local/observer_timed.cpp": "A98AB4E0FD856AAD4FF816BCF11C5D01291B5A896D836B772EBACA07204EF981",
+            "local/observer_timed.exe": "42CC323CCF4E1496AD41ECC31D6FD79641C834EAFFC024305BE7EB3EC6D24995",
+            "cluster/observer_timed.cpp": "D90FCD4EE61074745405BFFD5F68F17E719A087E124717EDA68933EF8ACE95B1",
+            "cluster/observer_timed.exe": "0A472C5318511772AEECC7A01A8AC81E188EE191D92E673A501129F2A0C5E8EE",
+            "publisher_connection.py": "9A6BB20F110258837198E1278A56B59621D486F439DB58264E58762A2432C073",
+            "publisher_wire.hpp": "7EABDBA85B492376FA436EF7BB53E0972F3281F3A426C6C316A6EF374020AB04",
+            "packet_codec.hpp": "74D2AAAFB77D686834CCEDCD8CA223871980DD1D101C28A2D2B17022C045A988",
+            "packet_codec.dll": "6440ABFC8F73F3C012452CFCD2321F47E6B737127D2EA71451F6D72C51B57647",
+            "batch_service.inc": "34139CAE4CD5320B6823B36F09372FD60DB32DDAC4392506900FF40AB6FBFF46",
+            "coalesced_io.hpp": "8A7A1BF2BF7758AFB4C385124306777B354FEC19D3A67261554035CC482D3907",
+            "fixture_allocation.cpp": "E3EEA5AB19FFA4C807B59A2ED329C4AF87E5DC929B8AF49ED82E423B6B04991A",
+            "fixture_allocation.exe": "72DDEDC929157F66067DD0FC7DE59CDDA787C35208439F1CFBF589E314026911",
+            "test_transport.py": "652BDEC844A643885CAB27A855BC5964B43BB979CF33D1B6E52799337C2E6141",
+            "test_remote_io.py": "FE35BB40C46452B1DBB7B4DED766DAE8A320EC6221CFCCE7362C7165991B883D",
+            "qualification.py": "B905ABF730BB6956AF4DA70E059BF94966E2867592C869E901C79AB6402E7EAD"
+          },
+          "scope": "x86 artificial allocation and exact PWB2 boundary tests; not game acceptance"
+        },
+        "ai-shared-mailbox-20261024": {
+          "passed": true,
+          "identity": {
+            "shared_mapping.py": "C2ED35AA101ADF5FDFDD4C1449A855EE5E5BA279082DC4F00D44CF4BB5EFC0FA",
+            "publisher_connection.py": "35D8BAA0FF6702FBA0BAB58E32F1B268FA64CD566C2D97FFEAF6663D1DBF302F",
+            "shared_access.cpp": "D0F01FCF6008C971617C3339B3F3ECAE2866DA352245514E070590053826B891",
+            "shared_access.dll": "01C47D76D8BB825FABF5B9051BBB83C2E1C3A5D244F02281CD79CCF0E9453A7E",
+            "fixture_mapping.cpp": "156505987A13BEB0877236A14AFCA9B916199E3D6635CD1A9B31FF46E8E445F6",
+            "fixture_mapping.exe": "35442FDEE7B455B864D9047BED8190FEEF6A4B391638BB78037DF84BBE09348C",
+            "test_shared.py": "50941EE7F1E7F5B0916ADAA7B6D4F341C90DE965692E0BC731842A97666C5122",
+            "qualification.py": "840E3A8E1CBF0111EFA27D8B5366F02EB648B09B3F4C2B52FE99A808511B2FE4"
+          },
+          "receipt": "fixture-results/1792782682783175300/RESULT.json",
+          "scope": "x86/x64 named mapping artificial check; not AIDLL game acceptance"
+        },
+        "ai-cluster-goal-terminal-20261024": {
+          "fixture": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-cluster-goal-terminal-20261024\\fixture-results\\1792786526517991700\\RESULT.json",
+          "identity": {
+            "payload.py": "5ae18afbf90a6129b112c1275c09c9f1ef3ecda92d236778672d4e24792fdd82",
+            "mailbox.py": "96b4d6f6bf568974541153f80965017ee4a8fb4d120b3400cd12888e86132261",
+            "realtime_reader.py": "a316b3edd4f051149c9e1849e3e0a8b032dca1f3dbba956103dbe4a7b9373386",
+            "dynamic_overlay.py": "0aabcbd61c5f4b5e02186443fff9a0fb49b731e6b8b35b4ce2bf6346646d419a",
+            "qualification.py": "7e88f9c799177d61258c1f35e5478c5ff736dedf1fff7c19bb9a55c3255b4a78"
+          },
+          "scope": "Focused native x86 owner overlay/typed-validation fixture; game acceptance remains separate."
+        },
+        "ai-worker-goal-terminal-20261024": {
+          "passed": true,
+          "identity": {
+            "cluster_model.cpp": "34E61AE0850D7F817B7AADC6B56894E171F23963DE61F9DED84A0BE2C6521088",
+            "cluster_worker.cpp": "780349679B60EF8883DA1C7B42190DC24BCF33EB3A893249B33FC745CBD7A121",
+            "cluster_worker.exe": "B47974D62131311BCABA6BC38ADBA6786A42D3C70CE7B4A0174F5561E69FB2A9",
+            "binary.hpp": "B97824EA2543CDA157F5CFB8973CE47DB06E2D982A8E44B62951097CF2700049",
+            "service.py": "19AAB3BC9AAE6DEE15BF63BBD66FEE2DA180CF45C4881F3332F7D8E970C5825D",
+            "test_terminal.py": "CC2EFCA2AB61CDBE3EF500D866853C054471CCAF49BC2EA18117511F04E54D1D",
+            "qualification.py": "CD22AF79D112315F603781EF6BE6C92DFF94A5EED81CC0116E0450D7E3EC8BBC",
+            "build.cmd": "2B7E7C60CA90F2B7333A4A9EB2584D2443965C881FE1F75A7983367C9825555B",
+            "../ai-worker-transport-20261024/service.py": "9A994C8888C9D199BEFD069BCE1EF4B3E8FCBDB2B0E821B319F2DBB20DC77416"
+          },
+          "receipt": "fixture-results\\1792786319126128600\\RESULT.json",
+          "scope": "owned disabled-goal certificate and offline replay; not game acceptance"
+        },
+        "tracker": {
+          "passed": true,
+          "tests_run": 12,
+          "receipt": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-terminal-20261024\\fixture-results\\tracker-1792786588653205900\\RESULT.json",
+          "code_identities": {
+            "test_tracker.py": "48A86C732A7B43DFD4FB05CDE143BF8C5D1CD80AAAE503051CCE6EC2C40579C0",
+            "cluster_runtime.py": "B5F0616973EFA0D6052C5802B7CFE48BDF2E797FF07E89615C12F32D87B4B219"
+          }
+        }
+      },
+      "reused_baseline": {
+        "joint": {
+          "normal": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-refresh-20261024\\fixture-results\\1792785528690547700-8d249d18\\RESULT.json",
+          "stop": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-refresh-20261024\\fixture-results\\1792785528690547700-4ae21510\\RESULT.json"
+        },
+        "components": {
+          "ai-native-mailbox-20261024": {
+            "REPLAY_RESULT.json": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-native-mailbox-20261024\\REPLAY_RESULT.json",
+            "BOUNDARY_RESULT.json": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-native-mailbox-20261024\\BOUNDARY_RESULT.json"
+          },
+          "ai-native-io-20261024": {
+            "passed": true,
+            "identity": {
+              "local/observer_timed.cpp": "A98AB4E0FD856AAD4FF816BCF11C5D01291B5A896D836B772EBACA07204EF981",
+              "local/observer_timed.exe": "42CC323CCF4E1496AD41ECC31D6FD79641C834EAFFC024305BE7EB3EC6D24995",
+              "cluster/observer_timed.cpp": "D90FCD4EE61074745405BFFD5F68F17E719A087E124717EDA68933EF8ACE95B1",
+              "cluster/observer_timed.exe": "0A472C5318511772AEECC7A01A8AC81E188EE191D92E673A501129F2A0C5E8EE",
+              "publisher_connection.py": "9A6BB20F110258837198E1278A56B59621D486F439DB58264E58762A2432C073",
+              "publisher_wire.hpp": "7EABDBA85B492376FA436EF7BB53E0972F3281F3A426C6C316A6EF374020AB04",
+              "packet_codec.hpp": "74D2AAAFB77D686834CCEDCD8CA223871980DD1D101C28A2D2B17022C045A988",
+              "packet_codec.dll": "6440ABFC8F73F3C012452CFCD2321F47E6B737127D2EA71451F6D72C51B57647",
+              "batch_service.inc": "34139CAE4CD5320B6823B36F09372FD60DB32DDAC4392506900FF40AB6FBFF46",
+              "coalesced_io.hpp": "8A7A1BF2BF7758AFB4C385124306777B354FEC19D3A67261554035CC482D3907",
+              "fixture_allocation.cpp": "E3EEA5AB19FFA4C807B59A2ED329C4AF87E5DC929B8AF49ED82E423B6B04991A",
+              "fixture_allocation.exe": "72DDEDC929157F66067DD0FC7DE59CDDA787C35208439F1CFBF589E314026911",
+              "test_transport.py": "652BDEC844A643885CAB27A855BC5964B43BB979CF33D1B6E52799337C2E6141",
+              "test_remote_io.py": "FE35BB40C46452B1DBB7B4DED766DAE8A320EC6221CFCCE7362C7165991B883D",
+              "qualification.py": "B905ABF730BB6956AF4DA70E059BF94966E2867592C869E901C79AB6402E7EAD"
+            },
+            "scope": "x86 artificial allocation and exact PWB2 boundary tests; not game acceptance"
+          },
+          "ai-shared-mailbox-20261024": {
+            "passed": true,
+            "identity": {
+              "shared_mapping.py": "C2ED35AA101ADF5FDFDD4C1449A855EE5E5BA279082DC4F00D44CF4BB5EFC0FA",
+              "publisher_connection.py": "35D8BAA0FF6702FBA0BAB58E32F1B268FA64CD566C2D97FFEAF6663D1DBF302F",
+              "shared_access.cpp": "D0F01FCF6008C971617C3339B3F3ECAE2866DA352245514E070590053826B891",
+              "shared_access.dll": "01C47D76D8BB825FABF5B9051BBB83C2E1C3A5D244F02281CD79CCF0E9453A7E",
+              "fixture_mapping.cpp": "156505987A13BEB0877236A14AFCA9B916199E3D6635CD1A9B31FF46E8E445F6",
+              "fixture_mapping.exe": "35442FDEE7B455B864D9047BED8190FEEF6A4B391638BB78037DF84BBE09348C",
+              "test_shared.py": "50941EE7F1E7F5B0916ADAA7B6D4F341C90DE965692E0BC731842A97666C5122",
+              "qualification.py": "840E3A8E1CBF0111EFA27D8B5366F02EB648B09B3F4C2B52FE99A808511B2FE4"
+            },
+            "receipt": "fixture-results/1792782682783175300/RESULT.json",
+            "scope": "x86/x64 named mapping artificial check; not AIDLL game acceptance"
+          },
+          "ai-cluster-refresh-20261024": {
+            "fixture": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-cluster-refresh-20261024\\fixture-results\\1792785534726143700\\RESULT.json",
+            "identity": {
+              "payload.py": "7ea98fbabf296d04505d9d05e5b0dcbf6c95d7081f5fbf7a52fe92f0d4653bd9",
+              "mailbox.py": "1e3e77a95467276882b9de065ee4495271ebf3ac8acee9617abf574c109f21c4",
+              "realtime_reader.py": "a316b3edd4f051149c9e1849e3e0a8b032dca1f3dbba956103dbe4a7b9373386",
+              "dynamic_overlay.py": "0aabcbd61c5f4b5e02186443fff9a0fb49b731e6b8b35b4ce2bf6346646d419a",
+              "qualification.py": "7e88f9c799177d61258c1f35e5478c5ff736dedf1fff7c19bb9a55c3255b4a78"
+            },
+            "scope": "Focused native x86 owner overlay/typed-validation fixture; game acceptance remains separate."
+          },
+          "ai-worker-overlay-20261024": {
+            "passed": true,
+            "identity": {
+              "cluster_model.cpp": "67F3A02C8B055611E1A87EDABB69EDE0A08D25ABF899FE6761D7B0292A98BB19",
+              "cluster_worker.cpp": "780349679B60EF8883DA1C7B42190DC24BCF33EB3A893249B33FC745CBD7A121",
+              "cluster_worker.exe": "7896A94C9B66127414E71595B49F8A456D294D8D1B818B58A04BE20679DC8860",
+              "binary.hpp": "B97824EA2543CDA157F5CFB8973CE47DB06E2D982A8E44B62951097CF2700049",
+              "service.py": "19AAB3BC9AAE6DEE15BF63BBD66FEE2DA180CF45C4881F3332F7D8E970C5825D",
+              "test_overlay.py": "24A784F763A590AE0B614D775110710FFB643C911E42F71E8A06B1DC5EC07077",
+              "qualification.py": "4E3BB8C5AD63F87B172D105A9D4535E62E949876201896DC78391387A16E99DD",
+              "../ai-worker-transport-20261024/service.py": "9A994C8888C9D199BEFD069BCE1EF4B3E8FCBDB2B0E821B319F2DBB20DC77416"
+            },
+            "receipt": "fixture-results/1792784963790950800/RESULT.json",
+            "scope": "owned artificial overlay worker; not game acceptance"
+          },
+          "tracker": {
+            "passed": true,
+            "tests_run": 12,
+            "receipt": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-refresh-20261024\\fixture-results\\tracker-1792785518311887000\\RESULT.json",
+            "code_identities": {
+              "test_tracker.py": "48A86C732A7B43DFD4FB05CDE143BF8C5D1CD80AAAE503051CCE6EC2C40579C0",
+              "cluster_runtime.py": "5AC77ACDD2D8E07BE9B593EEC1D655D7CBCC0C0CA245F43C62FBC7436C106312"
+            }
+          }
+        },
+        "reused_baseline": {
+          "joint": {
+            "restart": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-bridge-20261024\\fixture-results\\1792783122219981000-83d581dc\\RESULT.json",
+            "normal": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-bridge-20261024\\fixture-results\\1792783122207819400-6640a8f7\\RESULT.json",
+            "stop": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-bridge-20261024\\fixture-results\\1792783122207819400-6607b832\\RESULT.json",
+            "controller_loss_active": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-bridge-20261024\\fixture-results\\1792783122207819400-2abc7196\\RESULT.json",
+            "prepare": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-bridge-20261024\\fixture-results\\1792783105676804300-708ff455\\RESULT.json"
+          },
+          "components": {
+            "ai-native-mailbox-20261024": {
+              "REPLAY_RESULT.json": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-native-mailbox-20261024\\REPLAY_RESULT.json",
+              "BOUNDARY_RESULT.json": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-native-mailbox-20261024\\BOUNDARY_RESULT.json"
+            },
+            "ai-native-io-20261024": {
+              "passed": true,
+              "identity": {
+                "local/observer_timed.cpp": "A98AB4E0FD856AAD4FF816BCF11C5D01291B5A896D836B772EBACA07204EF981",
+                "local/observer_timed.exe": "42CC323CCF4E1496AD41ECC31D6FD79641C834EAFFC024305BE7EB3EC6D24995",
+                "cluster/observer_timed.cpp": "D90FCD4EE61074745405BFFD5F68F17E719A087E124717EDA68933EF8ACE95B1",
+                "cluster/observer_timed.exe": "0A472C5318511772AEECC7A01A8AC81E188EE191D92E673A501129F2A0C5E8EE",
+                "publisher_connection.py": "9A6BB20F110258837198E1278A56B59621D486F439DB58264E58762A2432C073",
+                "publisher_wire.hpp": "7EABDBA85B492376FA436EF7BB53E0972F3281F3A426C6C316A6EF374020AB04",
+                "packet_codec.hpp": "74D2AAAFB77D686834CCEDCD8CA223871980DD1D101C28A2D2B17022C045A988",
+                "packet_codec.dll": "6440ABFC8F73F3C012452CFCD2321F47E6B737127D2EA71451F6D72C51B57647",
+                "batch_service.inc": "34139CAE4CD5320B6823B36F09372FD60DB32DDAC4392506900FF40AB6FBFF46",
+                "coalesced_io.hpp": "8A7A1BF2BF7758AFB4C385124306777B354FEC19D3A67261554035CC482D3907",
+                "fixture_allocation.cpp": "E3EEA5AB19FFA4C807B59A2ED329C4AF87E5DC929B8AF49ED82E423B6B04991A",
+                "fixture_allocation.exe": "72DDEDC929157F66067DD0FC7DE59CDDA787C35208439F1CFBF589E314026911",
+                "test_transport.py": "652BDEC844A643885CAB27A855BC5964B43BB979CF33D1B6E52799337C2E6141",
+                "test_remote_io.py": "FE35BB40C46452B1DBB7B4DED766DAE8A320EC6221CFCCE7362C7165991B883D",
+                "qualification.py": "B905ABF730BB6956AF4DA70E059BF94966E2867592C869E901C79AB6402E7EAD"
+              },
+              "scope": "x86 artificial allocation and exact PWB2 boundary tests; not game acceptance"
+            },
+            "ai-shared-mailbox-20261024": {
+              "passed": true,
+              "identity": {
+                "shared_mapping.py": "C2ED35AA101ADF5FDFDD4C1449A855EE5E5BA279082DC4F00D44CF4BB5EFC0FA",
+                "publisher_connection.py": "35D8BAA0FF6702FBA0BAB58E32F1B268FA64CD566C2D97FFEAF6663D1DBF302F",
+                "shared_access.cpp": "D0F01FCF6008C971617C3339B3F3ECAE2866DA352245514E070590053826B891",
+                "shared_access.dll": "01C47D76D8BB825FABF5B9051BBB83C2E1C3A5D244F02281CD79CCF0E9453A7E",
+                "fixture_mapping.cpp": "156505987A13BEB0877236A14AFCA9B916199E3D6635CD1A9B31FF46E8E445F6",
+                "fixture_mapping.exe": "35442FDEE7B455B864D9047BED8190FEEF6A4B391638BB78037DF84BBE09348C",
+                "test_shared.py": "50941EE7F1E7F5B0916ADAA7B6D4F341C90DE965692E0BC731842A97666C5122",
+                "qualification.py": "840E3A8E1CBF0111EFA27D8B5366F02EB648B09B3F4C2B52FE99A808511B2FE4"
+              },
+              "receipt": "fixture-results/1792782682783175300/RESULT.json",
+              "scope": "x86/x64 named mapping artificial check; not AIDLL game acceptance"
+            }
+          },
+          "reused_baseline": {
+            "joint": {
+              "controller_loss_active": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-pipeline-20261024\\fixture-results\\1792778575870490000-6034f0c4\\RESULT.json",
+              "controller_loss_armed": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-pipeline-20261024\\fixture-results\\1792778575861982100-bf868a4c\\RESULT.json",
+              "peer_failure_local": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-pipeline-20261024\\fixture-results\\1792778575858992400-0bbd443c\\RESULT.json",
+              "normal": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-pipeline-20261024\\fixture-results\\1792778575851837700-d2a19e15\\RESULT.json",
+              "restart": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-pipeline-20261024\\fixture-results\\1792778575847349300-7fb9a86d\\RESULT.json",
+              "stop": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-pipeline-20261024\\fixture-results\\1792778575844659400-d45a2607\\RESULT.json",
+              "peer_failure_cluster": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-pipeline-20261024\\fixture-results\\1792778575841640200-6bdee414\\RESULT.json",
+              "empty": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-pipeline-20261024\\fixture-results\\1792778575833656300-635ba8a0\\RESULT.json",
+              "grow": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-pipeline-20261024\\fixture-results\\1792778575827968000-c1f72dbf\\RESULT.json"
+            },
+            "components": {
+              "ai-worker-transport-20261024": {
+                "passed": true,
+                "receipt": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-worker-transport-20261024\\fixture-results\\1792773034500841800\\RESULT.json",
+                "saved_game_requests": 2336,
+                "cluster512_nodes": 512,
+                "identity": {
+                  "source/candidates/ai-worker-transport-20261024/service.py": "9A994C8888C9D199BEFD069BCE1EF4B3E8FCBDB2B0E821B319F2DBB20DC77416",
+                  "source/candidates/ai-worker-transport-20261024/binary.hpp": "B97824EA2543CDA157F5CFB8973CE47DB06E2D982A8E44B62951097CF2700049",
+                  "source/candidates/ai-worker-transport-20261024/qualification.py": "B186D625176B6C8C5C4CFDB9334E14FDAE5074C6CCCCF30C486F36DBC8B89FAD",
+                  "source/candidates/ai-worker-transport-20261024/local_worker.cpp": "2D2B6B516193303C9433C2276CF1E9019BB8A3058C3653171F23AC89084C4962",
+                  "source/candidates/ai-worker-transport-20261024/cluster_worker.cpp": "6BE38DF4153DBB1BD8574AB41B42769630237C0319516021A61295DBDF1D710A",
+                  "source/candidates/ai-worker-transport-20261024/local_worker.exe": "1BAC75ACF4F640808303F2087181F03FBF7001E044E02DDB40E469EB0638496E",
+                  "source/candidates/ai-worker-transport-20261024/cluster_worker.exe": "2813FEAE2E95F9087CDEFF523317DBB38B3BC517B94766DA1127E8F7D8E123AA",
+                  "source/candidates/ai-path-expanded-20261023/worker.cpp": "67C3E17B1E13478006D94C63F16A013B3F3DA1EDCB07A8FD5A856049803707B1",
+                  "source/candidates/ai-path-expanded-20261023/clock_bridge.dll": "FA8468ED08AF62884C9D5E85917858B82898DE51995B0779C82EA440ECF69DA4",
+                  "source/candidates/ai-cluster-pending-20261023/worker.cpp": "8D0A46EA3F09EA9487195AA0647F57691F4FEB14450D54281CA2AC58E0A79AFA"
+                }
+              },
+              "ai-compute-batch-20261024": {
+                "identity": {
+                  "payload.py": "f46fbde0ba4f989895ab1f8602a8d38495488129a72db0fe7c39a3dc239b06e2",
+                  "observer_timed.exe": "77a2a0b80cbcaeb6e20c141d1b413bf8b8f44ca25070685059d1cfe5826adccf",
+                  "mailbox.py": "a4c0f868fd522f70c90047c72ef679ff0d037956ddb1bc3709cc0f79b1a93802",
+                  "worker.exe": "63ef42102294c99be95acd332d7cc9359489a5f8cdaf4ceb17ab4495df84d690"
+                },
+                "native_receipts": {
+                  "normal-512-normal": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792773192819462100-normal-512-normal\\RESULT.json",
+                  "truncated_stream": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772995254607100-truncated_stream-512-normal\\RESULT.json",
+                  "word_overflow": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772995236904800-word_overflow-512-normal\\RESULT.json",
+                  "word_mismatch": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772995236394600-word_mismatch-512-normal\\RESULT.json",
+                  "range_overflow": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772989875697700-range_overflow-512-normal\\RESULT.json",
+                  "zero_block": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772989847766300-zero_block-512-normal\\RESULT.json",
+                  "bytes_overflow": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772989847766300-bytes_overflow-512-normal\\RESULT.json",
+                  "bad_parent": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772984512759900-bad_parent-512-normal\\RESULT.json",
+                  "over_nodes": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772984498752900-over_nodes-512-normal\\RESULT.json",
+                  "changed_word": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772984497406000-changed_word-512-normal\\RESULT.json",
+                  "normal-201-normal": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772972024723000-normal-201-normal\\RESULT.json",
+                  "normal-512-empty": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772972023726300-normal-512-empty\\RESULT.json",
+                  "normal-512-grow": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772972009344500-normal-512-grow\\RESULT.json",
+                  "normal-320-normal": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772972009344500-normal-320-normal\\RESULT.json",
+                  "normal-202-normal": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772972009344500-normal-202-normal\\RESULT.json"
+                },
+                "fp_configurations": [
+                  [
+                    "0",
+                    "0"
+                  ],
+                  [
+                    "0",
+                    "1"
+                  ],
+                  [
+                    "2",
+                    "0"
+                  ],
+                  [
+                    "2",
+                    "1"
+                  ],
+                  [
+                    "3",
+                    "0"
+                  ],
+                  [
+                    "3",
+                    "1"
+                  ]
+                ],
+                "saved_replay": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\replay-results\\1792773135545047200\\RESULT.json"
+              },
+              "ai-native-plan-20261024": {
+                "REPLAY_RESULT.json": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-native-plan-20261024\\REPLAY_RESULT.json",
+                "BOUNDARY_RESULT.json": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-native-plan-20261024\\BOUNDARY_RESULT.json"
+              },
+              "ai-publisher-batch-20261024": {
+                "passed": true,
+                "identity": {
+                  "local/observer_timed.exe": "FECC2689D097713AAFBB9CF52975F7373F8F5EB40091348B8763617A80E5E44E",
+                  "cluster/observer_timed.exe": "75DD9FC11991DEA6A2862716BC82ADB2A115A6E61874A5FAC9A0E659800939D6",
+                  "local/observer_timed.cpp": "0A3B69CCF5434C20369359ACAA66A05DBDEF1471910BCDB413325C9A0CA5A150",
+                  "cluster/observer_timed.cpp": "DD3622B0C7CAE3CAB38AD6D17EECA5245228507F88AEE683FCB91C7036E2D759",
+                  "packet_codec.dll": "6440ABFC8F73F3C012452CFCD2321F47E6B737127D2EA71451F6D72C51B57647",
+                  "packet_codec.cpp": "FCB1CA2F7927E4A4B49774A006567F3D31BAC7CA81896F04DC467ADCD660A8A4",
+                  "packet_codec.hpp": "74D2AAAFB77D686834CCEDCD8CA223871980DD1D101C28A2D2B17022C045A988",
+                  "publisher_wire.hpp": "7EABDBA85B492376FA436EF7BB53E0972F3281F3A426C6C316A6EF374020AB04",
+                  "publisher_connection.py": "F6A9CF49AA2EA4D0F9DC4C41C8CBB88C268A6509E75D224D2EFAA8593C6C1158",
+                  "batch_service.inc": "57679F259C42E9F463901A669C581B170445E83744D9C21AF0EF837C0A3FB40F",
+                  "fixture_allocation.exe": "72DDEDC929157F66067DD0FC7DE59CDDA787C35208439F1CFBF589E314026911",
+                  "fixture_allocation.cpp": "E3EEA5AB19FFA4C807B59A2ED329C4AF87E5DC929B8AF49ED82E423B6B04991A",
+                  "test_transport.py": "652BDEC844A643885CAB27A855BC5964B43BB979CF33D1B6E52799337C2E6141",
+                  "benchmark_packets.py": "F3977EC99B8E05128475E205D2993A5FFFA29C86A3775174ED6AF52F000A6E8B",
+                  "qualification.py": "F9DBDFBE5ED033C3773478C1839189BCD8C91A927D595A160A60A3FF7DD9CA6D"
+                },
+                "transport": "fixture-results/1792775079258212200/RESULT.json",
+                "benchmark": "PACKET_BENCHMARK.json",
+                "scope": "component artificial IPC and offline codec; not game acceptance"
+              }
+            }
+          },
+          "scope": "Static bridge/shared mapping normal, stop and restart; unchanged search/collector evidence reused."
+        },
+        "scope": "Owned enabled overlay joint normal/stop; unchanged bridge restart, prepare, controller-loss and collector gates reused."
+      },
+      "scope": "Owner-validated disabled-goal terminal plus joint success/stop; unchanged bridge restart, prepare, controller-loss and collector gates reused."
+    },
+    "scope": "Local finite negative-goal terminal and fresh cost batch reads; baseline cluster, restart, prepare, controller-loss and collector gates reused."
+  },
+  "scope": "New local terminal and cost batching; finite fixture acceptance only; pending gameplay"
+}

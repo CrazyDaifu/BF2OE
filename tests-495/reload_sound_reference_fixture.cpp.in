@@ -1,0 +1,627 @@
+// Production header is included unchanged. Only native engine boundaries are mocked.
+#include <cstdint>
+#include <cstring>
+#include <cstdio>
+#include <cstdlib>
+#include <cmath>
+#include <stdexcept>
+#include <initializer_list>
+#include <string>
+#define __cdecl
+#define __stdcall
+#define __fastcall
+#define __thiscall
+using u32=unsigned int;using u8=unsigned char;
+#include "WeaponProfileParser.h"
+@@SELECTORS@@
+#include "ReloadTimingPlan.h"
+static_assert(WeaponProfile::SoundCount==3,"the retired sound slot keeps the stable branch indices");
+static struct {WeaponProfile::Profile profile;u32 generation;} WeaponProfiles[2];
+static const u32 WeaponProfileCount=2;
+static struct {u32 modernReload,fastReloadReusePercent;} RuntimeConfig;
+static struct {u32 capabilityReason;} McxReloadAdmissionDebug;
+static struct {u32 captures,boundActor,boundWeapon,attempts,reason,accepted,empty,variant,start,commit,end,rateBits,originalCommit,originalEnd,fast,profileTicks,soundComponent,fastSoundHandle,soundSelections,duplicates,denied,tempoApplied,plays,instance;} McxReloadDebug;
+static int checks;static const char* error="";
+static void check(bool b,const char* s){++checks;if(!b){error=s;throw std::runtime_error(s);}}
+static u8 weaponBytes[512],componentBytes[128],animationBytes[32],contextBytes[128],actorBytes[16],ammoBytes[128],ammoTemplateBytes[128],bundleBytes[128],instanceBytes[128],triggerBytes[64];
+static u8 moduleBytes[0x55000],soundBytes[ReloadSoundNative+1][128],definitionBytes[ReloadSoundNative+1][256],templateBytes[ReloadSoundNative][256],managerBytes[16],audioBytes[16],vtableBytes[256],providerBytes[16],otherBytes[32],templateEnvelopeBytes[16];
+static void* currentActor=actorBytes;static void* currentWeapon=weaponBytes;
+struct Cell{void* object;int offset;std::uintptr_t value;};static Cell cells[1024];static u32 cellCount;
+template<class T>static void put(void* o,int off,T v){
+ std::uintptr_t bits=0;std::memcpy(&bits,&v,sizeof(v));
+ for(u32 i=0;i<cellCount;++i)if(cells[i].object==o&&cells[i].offset==off){cells[i].value=bits;return;}
+ if(cellCount>=1024)throw std::runtime_error("cell bound");cells[cellCount++]={o,off,bits};
+}
+template<class T>static T field(void* o,int off){
+ T result={};
+ if((o==componentBytes&&off==0x28)||(o==ammoBytes&&(off==0x1c||off==0x20))||(o==instanceBytes&&off==0x38)){
+  std::memcpy(&result,(u8*)o+off,sizeof(T));return result;
+ }
+ for(u32 i=0;i<cellCount;++i)if(cells[i].object==o&&cells[i].offset==off){std::memcpy(&result,&cells[i].value,sizeof(T));return result;}
+ return result;
+}
+template<class T>static void write(void* o,int off,T v){std::memcpy((u8*)o+off,&v,sizeof(v));}
+@@ACTION_FADES@@
+static void* local_actor(){return currentActor;}
+static void* inspect_weapon(void*){return currentWeapon;}
+static void* reload_ammo(void* w){return w==weaponBytes?ammoBytes:0;}
+static bool magazineEmpty;
+static bool reload_empty(void*,bool& empty){empty=magazineEmpty;return true;}
+static u32 testTick;
+static u32 clock_ms(){return 100;}
+static u32 engineTick(){return testTick;}
+static int registered=0,binding=0;
+static int WeaponProfileIndex(void*){return registered;}
+static int WeaponProfileBinding(void*,void*){return binding;}
+static int WeaponProfileContextIndex(void*){return binding;}
+static u32 profileIndex(){return binding<0?0:(u32)binding;}
+static void* reload_fast_actor;static void* reload_fast_weapon;static u32 reload_fast_at;
+struct ReloadTicketNative{void *actor,*weapon,*ammo;u32 start,end,ticks,applied,empty,fast;};static ReloadTicketNative ModernReloadState;
+struct ReloadPathNative{void* context;void* trigger;float seconds;};
+static bool namedPathAvailable;
+static bool reload_path(void*,bool,bool,ReloadPathNative&){return namedPathAvailable;}
+static bool McxTacticalSoundTicket(void*);
+using EventMethod=void (*)(void*,u32);using VoidMethod=void (*)(void*);
+static bool dedicated,missingManager,missingAudio,missingModule,missingDefinition,missingResource,emptyResource,wrongType,createFails;
+static bool legacyPresent[WeaponProfile::SoundCount],explicitPresent[ReloadSoundNative];
+static int lookupCalls,legacyCalls,createCalls,providerCalls,pitchCalls,nativeCalls,stopCalls,destroyCalls;
+static char lookupName[96],bfName[96];static void* lastCreatedOwner;static void* lastPlayed;
+static int wantedSlot;
+static void stringCreate(void*,const char* n){std::snprintf(bfName,sizeof bfName,"%s",n);}
+static void stringDestroy(void*){}
+static bool isDedicated(){return dedicated;}
+static void* getModule(const char*){return missingModule?0:moduleBytes;}
+static void* manager=managerBytes;static void* audio=audioBytes;
+static void* findTyped(void*,void*,u32 type){
+ ++lookupCalls;check(type==0x985fd1,"native Sound typed lookup");std::snprintf(lookupName,sizeof lookupName,"%s",bfName);
+ const auto& profile=WeaponProfiles[profileIndex()].profile;
+ for(u32 i=0;i<ReloadSoundNative;i++){const auto& ref=i<ReloadSoundAlternateFirst?profile.sounds[i]:profile.alternateReloadSounds[i-ReloadSoundAlternateFirst];
+  if(explicitPresent[i]&&std::strcmp(bfName,ref.name)==0){wantedSlot=i;return templateBytes[i];}}
+ return 0;
+}
+static u32 objectType(void*){return wrongType?0x1234:0x985fd1;}
+static void* templateDefinition(void* t){for(u32 i=0;i<ReloadSoundNative;i++)if(t==templateBytes[i]+0x60)return missingDefinition?0:definitionBytes[i];return 0;}
+static const char* resourceName(void*){return missingResource?0:emptyResource?"":"authored.wav";}
+static void* createSound(void*,void* d,void* owner){++createCalls;lastCreatedOwner=owner;if(createFails)return 0;for(u32 i=0;i<ReloadSoundNative;i++)if(d==definitionBytes[i])return soundBytes[i];return 0;}
+static void* makeLegacy(void*,void*,void*){
+ ++legacyCalls;const char* tags[]={"ACReloadNormal","ACReloadEmpty","ACReloadFast"};
+ for(u32 i=0;i<WeaponProfile::SoundCount;i++)if(!std::strcmp(bfName,tags[i]))return legacyPresent[i]?soundBytes[i]:0;return 0;
+}
+static void setProvider(void*,void* provider){++providerCalls;check(provider==providerBytes,"current component provider");}
+static void* soundDefinition(void* s){for(u32 i=0;i<=ReloadSoundNative;i++)if(s==soundBytes[i])return definitionBytes[i];return 0;}
+static void* authoredEnvelope(void* d){return field<void*>(d,0x44);}
+static void setPitch(void* s,void* e,void* t){++pitchCalls;put(s,0x1c,e);put(s,0x20,t);}
+static void nativeEvent(void* c,u32){++nativeCalls;lastPlayed=field<void*>(c,0x28);}
+static void nativeStop(void* c){++stopCalls;lastPlayed=field<void*>(c,0x28);}
+static void destroySound(void*){++destroyCalls;}
+static void nativeDestroy(void*){}
+static void (*stringCreatePtr)(void*,const char*)=&stringCreate;static void (*stringDestroyPtr)(void*)=&stringDestroy;static void* (*modulePtr)(const char*)=&getModule;
+template<class T>static T engine(u32 a){
+ if(a==0x87f46c)return (T)&stringCreatePtr;if(a==0x87f228)return (T)&stringDestroyPtr;if(a==0x87f148)return (T)&modulePtr;
+ if(a==0xa08f5c){manager=missingManager?0:managerBytes;return (T)&manager;}if(a==0xa23dc0){audio=missingAudio?0:audioBytes;return (T)&audio;}
+ if(a==0x440510)return (T)&isDedicated;if(a==0x624a20)return (T)&makeLegacy;
+ if(a==0x4c4420)return (T)&engineTick;
+ if(a==0x608470)return (T)&nativeEvent;if(a==0x6087d0)return (T)&nativeStop;if(a==0x608160)return (T)&nativeDestroy;
+ return (T)(std::uintptr_t)a;
+}
+template<class T>static T method(void* o,u32 off){
+ if(o==managerBytes&&off==0x30)return (T)&findTyped;if(o==audioBytes&&off==0x1c)return (T)&createSound;
+ for(u32 i=0;i<ReloadSoundNative;i++){if(o==templateBytes[i]&&off==0x10)return (T)&objectType;if(o==templateBytes[i]+0x60&&off==0x78)return (T)&templateDefinition;}
+ for(u32 i=0;i<=ReloadSoundNative;i++){
+  if(o==definitionBytes[i]){if(off==0xc)return (T)&resourceName;if(off==0x44)return (T)&authoredEnvelope;}
+  if(o==soundBytes[i]){if(off==0x70)return (T)&soundDefinition;if(off==0x3c)return (T)&setProvider;if(off==0x4c)return (T)&setPitch;if(off==0x34||off==4)return (T)&destroySound;}
+ }
+ throw std::runtime_error("unexpected method boundary");
+}
+@@RECEIPT@@
+struct ActionOwnerSession{u32 live;};static ActionOwnerSession mcx_reload_owner;
+static bool ActionOwnerCapture(ActionOwnerSession& s,void*,void*){s.live=1;return true;}
+static void ActionOwnerClear(ActionOwnerSession& s){s.live=0;}
+static bool McxMechanicalOwnerBound(void*,void*){return true;}
+static bool ReloadReceiptGenerationLive(){return binding>=0&&mcx_reload.generation==WeaponProfiles[binding].generation&&mcx_reload.profileIndex==(u32)binding;}
+#define McxOrdinaryReloadMode (RuntimeConfig.modernReload)
+#define McxTacticalTempoMode (RuntimeConfig.modernReload)
+#define McxDoubleReloadMode (RuntimeConfig.modernReload)
+#define McxReloadContinuityMode 1
+static struct {u32 actor,weapon;} pose_binding;
+static struct {u32 stage;} mcx_m3;
+static bool mcx_template(void*){return binding==0;}
+static u32 mcx_variant(void*){return 0;}
+static bool playedOkay=true;
+static void* RootResolveReload(void*){return triggerBytes;}
+static void* RootSingleBundle(void*){return bundleBytes;}
+static void* RootSingleAnimation(void*){return otherBytes;}
+static const char* lastClip;
+static u8 alternateBundles[3][128];
+static void* mcx_named(void*,const char* name){
+ lastClip=name;
+ for(u32 i=0;i<3;i++)if(std::strcmp(name,i==0?"NormalB":i==1?"EmptyB":"FastB")==0)return alternateBundles[i];
+ return bundleBytes;
+}
+static u32 variantDraws,variantPick;
+static u32 WeaponVariantIndex(u32 count){if(count<2)return 0;++variantDraws;return variantPick%count;}
+static u32 playbackProofs;
+static void* instanceTrigger;
+static bool RootPlayedMember(void* context,void* bundle,void* instance,void*& actual){
+ ++playbackProofs;
+ if(!playedOkay||!context||!bundle||!instance)return false;
+ actual=instanceTrigger;put(instance,8,bundle);put(instance,0xc,actual);return true;
+}
+@@SOUND_REFERENCE@@
+static void EquipmentDeploySoundCancel(void*){}
+#include "ReloadSound.h"
+@@TRANSACTIONS@@
+static bool confirmPlayback(void* bundle){
+ if(mcx_reload.tempoPending&&mcx_reload.bundle==bundle)write(instanceBytes,0x38,mcx_reload.rate);
+ void* actual=nullptr;
+ return ReloadPlaybackResult(contextBytes,bundle,instanceBytes,actual);
+}
+static void reset(){
+ cellCount=0;std::memset(reload_sounds,0,sizeof reload_sounds);std::memset(&WeaponProfiles,0,sizeof WeaponProfiles);std::memset(&mcx_reload,0,sizeof mcx_reload);std::memset(&ModernReloadState,0,sizeof ModernReloadState);
+ reload_pitch_count=0;std::memset(reload_pitch_envelopes,0,sizeof reload_pitch_envelopes);RuntimeConfig.modernReload=1;WeaponProfiles[0].generation=WeaponProfiles[1].generation=7;registered=binding=0;currentActor=actorBytes;currentWeapon=weaponBytes;
+ dedicated=missingManager=missingAudio=missingModule=missingDefinition=missingResource=emptyResource=wrongType=createFails=false;
+ lookupCalls=legacyCalls=createCalls=providerCalls=pitchCalls=nativeCalls=stopCalls=destroyCalls=0;lastPlayed=lastCreatedOwner=0;lookupName[0]=0;
+ playedOkay=true;instanceTrigger=triggerBytes;playbackProofs=0;magazineEmpty=false;namedPathAvailable=false;lastClip=0;testTick=100;mcx_reload_owner.live=1;
+ WeaponActionFadeState(instanceBytes)={};
+ variantDraws=0;variantPick=1;
+ RuntimeConfig.fastReloadReusePercent=150;
+ for(int p=0;p<2;p++)for(u32 slot:{u32(WeaponProfile::ReloadNormal),u32(WeaponProfile::ReloadFast)}){
+  WeaponProfiles[p].profile.actions[slot].mode=WeaponProfile::Explicit;
+  std::strcpy(WeaponProfiles[p].profile.actions[slot].base,"AuthoredReload");
+ }
+ write(componentBytes,0x28,(void*)soundBytes[ReloadSoundNative]);write(ammoBytes,0x1c,160u);write(ammoBytes,0x20,200u);write(instanceBytes,0x38,2.0f);
+ put(weaponBytes,0x14,(void*)otherBytes);put(weaponBytes,0x190,(void*)componentBytes);put(weaponBytes,0x1a4,(void*)animationBytes);put(animationBytes,4,(void*)contextBytes);put(animationBytes,0,(void*)0x8f6ca0);put(weaponBytes,0x18c,(void*)otherBytes);
+ put(componentBytes,0,(void*)0x8f5f30);put(componentBytes,-4,(void*)weaponBytes);put(componentBytes,0x3c,(void*)providerBytes);
+ put(triggerBytes,0,(void*)0x941408);put(triggerBytes,0x30,2u);put(contextBytes,8,2u);
+ put(ammoBytes,0x3c,3u);put(ammoBytes,0x4c,(void*)ammoTemplateBytes);put(ammoTemplateBytes,0x10,100u);put(ammoTemplateBytes,0xc,4.0f);put(bundleBytes,0x1c,2.0f);
+ for(u32 i=0;i<3;i++)put(alternateBundles[i],0x1c,6.0f);
+ put(moduleBytes,0,(unsigned short)0x5a4d);put(moduleBytes,0x3c,0xf0u);put(moduleBytes,0xf0,0x4550u);put(moduleBytes,0xf8,0x49d09828u);put(moduleBytes,0x140,0x55000u);
+ void* table=moduleBytes+0x3b128;put(table,0x4c,(void*)(moduleBytes+0x15950));put(table,0x50,(void*)(moduleBytes+0x15970));put(table,0x6c,(void*)(moduleBytes+0x16dd0));put(table,0x70,(void*)(moduleBytes+0x15a00));
+ const u8 bytes[]={0x55,0x8b,0xec,0x8b,0x45,0x08,0x8b,0x55,0x0c,0x89,0x41,0x1c,0x89,0x51,0x20,0x5d,0xc2,0x08,0x00};for(int i=0;i<19;i++)put(moduleBytes,0x15950+i,bytes[i]);
+ put(managerBytes,0,(void*)vtableBytes);put(audioBytes,0,(void*)vtableBytes);
+ for(int i:{0x30,0x1c,0x10,0x78,0xc})put(vtableBytes,i,(void*)1);
+ for(u32 i=0;i<=ReloadSoundNative;i++){
+  put(soundBytes[i],0,table);put(soundBytes[i],0xc,(void*)definitionBytes[i]);put(definitionBytes[i],0,(void*)(moduleBytes+0x3b1a0));put(moduleBytes+0x3b1a0,0xc,(void*)1);
+  put(definitionBytes[i],0x7c,1000u);put(definitionBytes[i],0x80,1004u);put(definitionBytes[i],8,1u);put(definitionBytes[i],0x2c,1.0f);
+  if(i<WeaponProfile::SoundCount)legacyPresent[i]=true;
+  if(i<ReloadSoundNative){explicitPresent[i]=true;put(templateBytes[i],0,(void*)vtableBytes);put(templateBytes[i]+0x60,0,(void*)vtableBytes);}
+ }
+ mcx_reload.actor=actorBytes;mcx_reload.weapon=weaponBytes;mcx_reload.ammo=ammoBytes;mcx_reload.context=contextBytes;mcx_reload.start=100;mcx_reload.profileIndex=0;mcx_reload.generation=7;
+}
+static void explicitSlot(int i,const char* name){WeaponProfiles[profileIndex()].profile.sounds[i].mode=WeaponProfile::Explicit;std::snprintf(WeaponProfiles[profileIndex()].profile.sounds[i].name,96,"%s",name);}
+static bool prepare(u32 slot=0,u32 requested=0,u32 ordinary=0,float seconds=2,float source=4,float old=4,float native=4){u32 index=99;float rate=0;return ReloadSoundPrepare(weaponBytes,slot,requested,ordinary,seconds,source,old,native,index,rate,mcx_reload.audio);}
+static void expectNativeFailure(const char* why){
+ McxReloadAccepted();check(!mcx_reload.actor&&!mcx_reload.accepted&&!mcx_reload.tempoPending&&!mcx_reload.timingApplied,why);
+ check(field<u32>(ammoBytes,0x1c)==160&&field<u32>(ammoBytes,0x20)==200,"rejection retains native ammo clocks");
+ check(field<void*>(componentBytes,0x28)==soundBytes[ReloadSoundNative]&&pitchCalls==0,"rejection retains native audio/pitch");
+ check(McxReloadDebug.reason==11,"explicit/capability rejection has sound-admission reason");
+}
+static void referenceCases(){
+ reset();explicitSlot(0,"Completely_Custom_Sound");check(prepare(),"arbitrary full name succeeds");check(!std::strcmp(lookupName,"Completely_Custom_Sound"),"author name unchanged, no prefix/suffix");check(lookupCalls==1&&legacyCalls==1,"only fast tries legacy naming, retired empty sound is not requested");check(lastCreatedOwner==weaponBytes,"new sound bound to current weapon");check(reload_sounds[0].selected==soundBytes[0],"explicit chosen");
+ reset();explicitSlot(0,"off");check(prepare(),"quoted off resource remains explicit");check(!std::strcmp(lookupName,"off"),"literal off name looked up");
+ reset();explicitSlot(2,"SharedFastSound");check(prepare(2,ReloadSoundNative,ReloadSoundNative),"explicit sound works independently of Base animation");check(reload_sounds[0].selected==soundBytes[2],"explicit fast slot independent of animation choice");
+ reset();legacyPresent[2]=false;u32 selected=99;float rate=0;check(ReloadSoundPrepare(weaponBytes,2,2,0,2,1,4,5,selected,rate,mcx_reload.audio),"Base fast reuses ordinary");check(selected==0&&rate==2,"ordinary timing used on fallback");
+ reset();legacyPresent[0]=legacyPresent[2]=false;check(ReloadSoundPrepare(weaponBytes,2,2,0,2,1,4,3,selected,rate,mcx_reload.audio),"Base fast final native fallback");check(selected==ReloadSoundNative&&rate==1.5f,"native timing used on fallback");
+ reset();check(prepare(0,ReloadSoundNative,ReloadSoundNative),"Base animation/native sound legacy semantics");check(reload_sounds[0].selected==soundBytes[ReloadSoundNative],"Base legacy requested native retained");
+ reset();explicitSlot(0,"Missing");explicitPresent[0]=false;expectNativeFailure("missing explicit rejects enhancement");check(McxReloadAdmissionDebug.capabilityReason==712,"no silent missing-name fallback");
+ reset();explicitSlot(2,"MissingFast");explicitPresent[2]=false;mcx_reload.fast=1;expectNativeFailure("missing explicit fast never ordinary fallback");
+ reset();explicitSlot(0,"WrongType");wrongType=true;expectNativeFailure("wrong typed result rejects");check(createCalls==0,"wrong type not passed to sound interface");
+ reset();explicitSlot(0,"Custom");dedicated=true;
+ check(prepare(),"a dedicated-server label alone does not reject a usable local sound path");
+ for(int i=0;i<6;i++){reset();explicitSlot(0,"Custom");switch(i){case 0:missingManager=true;break;case 1:missingAudio=true;break;case 2:missingDefinition=true;break;case 3:missingResource=true;break;case 4:emptyResource=true;break;case 5:createFails=true;break;}expectNativeFailure("missing native creation dependency rejects");}
+ reset();explicitSlot(0,"Objects/NotATemplate.wav");explicitPresent[0]=false;expectNativeFailure("WAV path is not opened or resolved as file");check(!std::strcmp(lookupName,"Objects/NotATemplate.wav"),"only typed template lookup attempted");
+ reset();explicitSlot(WeaponProfile::SoundReloadFast,"UnusedMissing");explicitPresent[WeaponProfile::SoundReloadFast]=false;check(prepare(),"unrelated explicit branch does not reject current normal reload");
+}
+static void constraintsAndLifecycle(){
+ for(int i=0;i<9;i++){
+  reset();explicitSlot(0,"Custom");switch(i){case 0:missingModule=true;break;case 1:put(soundBytes[0],0,(void*)otherBytes);break;case 2:put(definitionBytes[0],0x80,1008u);break;case 3:put(definitionBytes[0],8,2u);break;case 4:put(definitionBytes[0],0x2c,.1f);break;case 5:put(definitionBytes[0],0x2c,2.1f);break;case 6:put(definitionBytes[0],0x44,(void*)templateEnvelopeBytes);break;case 7:put(soundBytes[0],0x1c,(void*)templateEnvelopeBytes);break;case 8:reload_pitch_count=128;break;}
+  expectNativeFailure("unsupported sound timing capability rejects precommit");
+ }
+ reset();explicitSlot(0,"Custom");McxReloadAccepted();check(mcx_reload.accepted&&mcx_reload.tempoPending&&!mcx_reload.timingApplied,"admission prepares, never commits ammo early");check(field<u32>(ammoBytes,0x1c)==160&&field<u32>(ammoBytes,0x20)==200,"before Play ammo remains native");
+ confirmPlayback(bundleBytes);check(mcx_reload.applied&&mcx_reload.timingApplied,"verified Play commits transaction");check(field<u32>(ammoBytes,0x1c)==130&&field<u32>(ammoBytes,0x20)==150,"commit only at verified Play");ModernReloadSound(componentBytes,0,3);check(lastPlayed==soundBytes[0],"live ticket chooses explicit sound");ModernReloadSoundStop(componentBytes,0);check(lastPlayed==soundBytes[0]&&field<void*>(componentBytes,0x28)==soundBytes[ReloadSoundNative],"stop chosen handle then restore native");check(field<void*>(soundBytes[0],0x1c)==0,"owned pitch restored");
+ reset();explicitSlot(0,"Custom");McxReloadAccepted();playedOkay=false;confirmPlayback(bundleBytes);check(!mcx_reload.actor&&field<u32>(ammoBytes,0x1c)==160,"failed Play retains native clocks");check(field<void*>(soundBytes[0],0x1c)==0,"failed Play abandons prepared sound");
+ reset();explicitSlot(0,"Custom");check(prepare(),"ownership setup");put(soundBytes[0],0x20,(void*)otherBytes);ReloadSoundAbandon(mcx_reload.audio);check(field<void*>(soundBytes[0],0x20)==otherBytes,"abandon never overwrites newer sound owner clock");
+ reset();explicitSlot(0,"Custom");check(prepare(),"generation setup");++WeaponProfiles[0].generation;check(!prepare(),"stale profile generation cache cannot be reused");
+ reset();explicitSlot(0,"Custom");check(prepare(),"destroy setup");ModernReloadSoundDestroy(componentBytes-0x10,0);check(destroyCalls==4,"destroy releases the two nonempty handles and retains native original");check(reload_sounds[0].component==0&&reload_sounds[0].generation==0&&reload_sounds[0].profileIndex==-1,"destroy clears profile-generation cache identity");check(field<void*>(componentBytes,0x28)==soundBytes[ReloadSoundNative]&&field<void*>(soundBytes[0],0x1c)==0,"destroy first restores native binding and owned pitch");
+ reset();registered=0;binding=-1;check(!prepare(),"invalid registered profile does not use legacy fallback");
+}
+static void cancellationCases(){
+ reset();explicitSlot(0,"Owned");McxReloadAccepted();
+ check(mcx_reload.audio.serial&&field<void*>(soundBytes[0],0x1c),"prepare an owned sound override");
+ currentWeapon=otherBytes;
+ void* bundle=0;float rate=0;
+ check(!McxReloadSelection(contextBytes,bundle,rate)&&!mcx_reload.actor&&!mcx_reload_owner.live,"reject playback after selecting a different weapon");
+ check(!field<void*>(soundBytes[0],0x1c)&&!reload_sounds[0].selectionSerial,"selection rejection restores the old sound without reading the new weapon");
+ check(field<u32>(ammoBytes,0x20)==200,"selection rejection leaves native reload timing");
+
+ reset();explicitSlot(0,"Owned");McxReloadAccepted();testTick=109;
+ check(!McxReloadVisual(triggerBytes,contextBytes)&&!mcx_reload.actor&&!field<void*>(soundBytes[0],0x1c),"expired visual ticket restores prepared sound");
+ check(field<u32>(ammoBytes,0x20)==200,"expired visual ticket leaves native clocks");
+
+ reset();explicitSlot(0,"Owned");McxReloadAccepted();McxReloadFinalizeAdmission();
+ check(!mcx_reload.actor&&!mcx_reload.tempoPending&&!field<void*>(soundBytes[0],0x1c),"no matched animation restores prepared sound at finalization");
+
+ reset();explicitSlot(0,"Owned");McxReloadAccepted();
+ const ReloadSoundReceipt old=mcx_reload.audio;
+ ReloadSoundReceipt newer={};u32 index=99;float newRate=0;
+ check(ReloadSoundPrepare(weaponBytes,0,0,0,4,4,4,4,index,newRate,newer)&&old.serial!=newer.serial,"prepare a newer sound selection on the same component");
+ McxReloadCancel();
+ check(reload_sounds[0].selectionSerial==newer.serial&&field<void*>(soundBytes[0],0x1c),"old transaction cannot restore a newer sound selection");
+ ReloadSoundAbandon(newer);
+ check(!field<void*>(soundBytes[0],0x1c),"newer transaction can restore its own selection");
+
+ reset();explicitSlot(0,"Owned");McxReloadAccepted();
+ ModernReloadSoundDestroy(componentBytes-0x10,0);const int restored=pitchCalls;
+ McxReloadCancel();
+ check(pitchCalls==restored&&!reload_sounds[0].component,"retirement ignores a component whose native destructor ran");
+}
+static void offCases(){
+ reset();WeaponProfiles[0].profile.sounds[0].mode=WeaponProfile::Off;missingModule=missingAudio=missingManager=true;McxReloadAccepted();check(mcx_reload.accepted&&mcx_reload.tempoPending,"off explicitly allows animation transaction");check(lookupCalls==0&&legacyCalls==0&&pitchCalls==0,"off needs no override sound or backend");confirmPlayback(bundleBytes);ModernReloadSound(componentBytes,0,3);check(lastPlayed==soundBytes[ReloadSoundNative],"off still plays native sound, not silence");check(mcx_reload.timingApplied&&field<u32>(ammoBytes,0x20)==150,"off does not disable authored timing");
+ reset();explicitSlot(0,"Custom");check(prepare(),"prior override setup");WeaponProfiles[0].profile.sounds[0].mode=WeaponProfile::Off;check(prepare(),"off can abandon owned prior override");check(field<void*>(soundBytes[0],0x1c)==0&&reload_sounds[0].selected==0,"off restores pitch and selection");
+ reset();legacyPresent[2]=false;WeaponProfiles[0].profile.sounds[0].mode=WeaponProfile::Off;check(prepare(2,2,0),"Base fast fallback to Off ordinary honors optout");check(pitchCalls==0&&reload_sounds[0].selected==0,"fallback Off never scales native");
+}
+static void adapterCases(){
+ for(int adapter=0;adapter<2;adapter++){
+  reset();registered=binding=adapter;mcx_reload.profileIndex=adapter;explicitSlot(0,"SharedReloadTemplate");
+  put(ammoBytes,0x3c,0u);McxReloadCapture(actorBytes,weaponBytes,ammoBytes,100);
+  check(mcx_reload.actor==actorBytes&&mcx_reload.profileIndex==(u32)adapter,"both adapters enter actual production capture");
+  put(ammoBytes,0x3c,3u);McxReloadAccepted();check(mcx_reload.accepted&&reload_sounds[0].selected==soundBytes[0],"both adapters consume explicit sound through actual Source/Plan/Accepted");
+  confirmPlayback(bundleBytes);ModernReloadSound(componentBytes,0,3);check(lastPlayed==soundBytes[0]&&mcx_reload.timingApplied,"both adapter audio/animation/ammo transaction commits together");
+  reset();registered=binding=adapter;mcx_reload.profileIndex=adapter;explicitSlot(0,"BadExplicit");explicitPresent[0]=false;expectNativeFailure("both adapters reject bad explicit sound");
+  reset();registered=binding=adapter;mcx_reload.profileIndex=adapter;WeaponProfiles[adapter].profile.sounds[0].mode=WeaponProfile::Off;McxReloadAccepted();check(mcx_reload.accepted&&pitchCalls==0,"both adapters honor Off");
+ }
+}
+static void emptyBranchCases(){
+ using namespace WeaponProfile;
+ for(int adapter=0;adapter<2;++adapter){
+  reset();registered=binding=adapter;
+  // Even stale in-memory profile data and a stale fast gesture must not
+  // expose the retired branch. This fixture does not rely on the parser.
+  Profile& profile=WeaponProfiles[adapter].profile;
+  profile.actions[ReloadEmpty].mode=Explicit;
+  std::strcpy(profile.actions[ReloadEmpty].base,"EmptyReload");
+  std::strcpy(profile.actions[ReloadFast].base,"FastReload");
+  explicitSlot(SoundReloadEmpty,"EmptySound");
+  ReloadPlannedCandidate plans[2]={};u32 reused=0;
+  check(!ReloadProfilePlans(contextBytes,true,true,0,100,4,60,plans,reused)&&!lastClip&&!variantDraws,
+        "empty plans do not resolve or draw authored candidates");
+  magazineEmpty=true;
+  put(ammoBytes,0x3c,0u);
+  McxReloadCapture(actorBytes,weaponBytes,ammoBytes,100,true);
+  check(!mcx_reload.actor&&!mcx_reload.fast&&!mcx_reload_owner.live,"empty capture leaves no override receipt");
+  put(ammoBytes,0x3c,3u);
+  McxReloadAccepted();
+  ModernReloadSound(componentBytes,0,3);
+  check(!mcx_reload.accepted&&!mcx_reload.timingApplied&&field<u32>(ammoBytes,0x1c)==160&&
+        field<u32>(ammoBytes,0x20)==200&&nativeCalls==1&&lastPlayed==soundBytes[ReloadSoundNative]&&
+        !lookupCalls&&!legacyCalls&&!pitchCalls,"empty accepted reload keeps native clocks and sound");
+ }
+
+ reset();explicitSlot(SoundReloadNormal,"PriorSound");McxReloadAccepted();
+ confirmPlayback(bundleBytes);ModernReloadSound(componentBytes,0,3);
+ check(lastPlayed==soundBytes[SoundReloadNormal]&&field<void*>(soundBytes[SoundReloadNormal],0x1c),
+       "previous tactical reload owns an audio override");
+ magazineEmpty=true;put(ammoBytes,0x3c,0u);
+ McxReloadCapture(actorBytes,weaponBytes,ammoBytes,200,true);
+ check(!mcx_reload.actor&&field<void*>(componentBytes,0x28)==soundBytes[ReloadSoundNative]&&
+       !field<void*>(soundBytes[SoundReloadNormal],0x1c),"empty start restores prior sound before native playback");
+
+ reset();registered=binding=-1;magazineEmpty=true;namedPathAvailable=true;
+ ModernReloadSound(componentBytes,0,3);
+ check(nativeCalls==1&&lastPlayed==soundBytes[ReloadSoundNative]&&!legacyCalls,
+       "ordinary empty reload keeps native sound even with a named legacy branch");
+}
+static void setupReloadVariants(const char* commands){
+ const std::string profile=commands;
+ WeaponProfile::Parser parser;
+ check(parser.Read(profile.data(),(u32)profile.size(),WeaponProfiles[profileIndex()].profile),"published alternate fields parse");
+ put(bundleBytes,0x1c,4.f);
+}
+static void variantCases(){
+ reset();setupReloadVariants("Candidate.reload.normal.1 AuthoredReload\nCandidate.reload.normal.2 NormalB\n");
+ void* bundle=0;float rate=0;u32 reused=0;ReloadPlannedCandidate plans[2]={};ReloadProfileCandidate candidates[2]={};
+ check(ReloadProfileCandidates(contextBytes,false,false,0,candidates,reused)==2&&candidates[0].bundle==bundleBytes&&!variantDraws,"capability lookups never draw");
+ McxReloadAccepted();
+ check(mcx_reload.accepted&&mcx_reload.bundle==alternateBundles[0]&&variantDraws==1,"accepted reload draws second candidate once");
+ check(mcx_reload.seconds==6&&mcx_reload.profileTicks==150&&mcx_reload.profileCommit==90&&mcx_reload.rate==1.f&&
+       std::fabs(mcx_reload.soundRate-4.f/6.f)<.001f,
+       "selected alternative keeps its own duration and scales the shared sound");
+ variantPick=0;McxReloadAccepted();
+ check(McxReloadSelection(contextBytes,bundle,rate)&&bundle==alternateBundles[0]&&rate==1.f&&variantDraws==1,"dispatch reuses accepted recipe instead of rerolling");
+ confirmPlayback(bundle);
+ check(mcx_reload.timingApplied&&field<u32>(ammoBytes,0x1c)==190&&field<u32>(ammoBytes,0x20)==250,"selected variant commits once on its own clock at the original fill ratio");
+
+ reset();setupReloadVariants("Candidate.reload.fast.2 FastB\n");
+ check(!ReloadProfilePlans(contextBytes,true,true,0,100,4,60,plans,reused)&&!variantDraws,
+       "empty never draws a configured candidate despite a stale fast intent");
+ check(ReloadProfilePlans(contextBytes,false,true,0,100,4,60,plans,reused)==1&&plans[0].bundle==alternateBundles[2]&&!variantDraws&&!reused&&
+       plans[0].timing.ticks==150,"only the dedicated fast alternate participates and does not inherit the reuse multiplier");
+
+ reset();setupReloadVariants("Candidate.reload.normal.1 AuthoredReload\nCandidate.reload.normal.2 NormalB EmptyB\nCandidate.reload.fast.2 off\n");
+ check(ReloadProfilePlans(contextBytes,false,true,1,100,4,60,plans,reused)==2&&plans[0].bundle==alternateBundles[1]&&
+       plans[1].bundle==bundleBytes&&variantDraws==1&&reused&&plans[0].timing.ticks==100&&plans[0].soundIndex==WeaponProfile::SoundReloadNormal,
+       "omitted fast candidate pair inherits nonempty pool and ALT resolution");
+
+ reset();setupReloadVariants("Candidate.reload.normal.1 off\nCandidate.reload.normal.2 NormalB\n");
+ check(!ReloadProfilePlans(contextBytes,false,false,0,100,4,60,plans,reused)&&!variantDraws,"primary off disables its entire branch");
+ reset();setupReloadVariants("Candidate.reload.normal.1 AuthoredReload\nCandidate.reload.normal.2 AuthoredReload\n");
+ check(ReloadProfilePlans(contextBytes,false,false,0,100,4,60,plans,reused)==1&&plans[0].bundle==bundleBytes&&!variantDraws,"same Bundle aliases do not draw");
+ reset();setupReloadVariants("Candidate.reload.normal.2 NormalB\n");put(alternateBundles[0],0x29,(u8)1);
+ check(!ReloadProfilePlans(contextBytes,false,false,0,100,4,60,plans,reused)&&!variantDraws,
+       "unusable alternate alone leaves native timing and sound ownership untouched");
+}
+static void candidateSoundCases(){
+ using namespace WeaponProfile;
+ const char* reloadCommands[]={
+  "Candidate.reload.normal.1 AuthoredReload\nCandidate.reload.normal.2 NormalB\nSound.reload.normal.1 Primary\nSound.reload.normal.2 Backup\n",
+  nullptr, // retired empty slot keeps the stable branch indices
+  "Candidate.reload.fast.1 AuthoredReload\nCandidate.reload.fast.2 FastB\nSound.reload.fast.1 Primary\nSound.reload.fast.2 Backup\n"
+ };
+ const char* combinedCommands[]={
+  "Candidate.reload.normal.1 AuthoredReload | Primary\nCandidate.reload.normal.2 NormalB | Backup\n",
+  nullptr,
+  "Candidate.reload.fast.1 AuthoredReload | Primary\nCandidate.reload.fast.2 FastB | Backup\n"
+ };
+ const char** forms[]={reloadCommands,combinedCommands};
+ for(const char** commands:forms)for(u32 branch:{u32(SoundReloadNormal),u32(SoundReloadFast)})for(u32 draw=0;draw<2;draw++){
+  reset();setupReloadVariants(commands[branch]);variantPick=draw;
+  mcx_reload.fast=branch==SoundReloadFast;
+  McxReloadAccepted();
+  const u32 selected=draw?ReloadSoundAlternateFirst+branch:branch;
+  void* bundle=draw?alternateBundles[branch]:bundleBytes;
+  check(mcx_reload.accepted&&mcx_reload.bundle==bundle&&mcx_reload.soundIndex==selected&&variantDraws==1,"selected visual and audio are one branch-specific pair");
+  check(mcx_reload.soundRate==1.f&&mcx_reload.profileTicks==(draw?150:100)&&mcx_reload.profileCommit==(draw?90:60),
+        "selected audio, animation and mechanical time use the same candidate clock");
+  confirmPlayback(bundle);
+  ModernReloadSound(componentBytes,0,3);
+  check(nativeCalls==1&&lastPlayed==soundBytes[selected]&&variantDraws==1,"native dispatch plays only selected sound and does not redraw");
+  ModernReloadSoundStop(componentBytes,0);
+  check(stopCalls==1&&lastPlayed==soundBytes[selected]&&field<void*>(componentBytes,0x28)==soundBytes[ReloadSoundNative]&&field<void*>(soundBytes[selected],0x1c)==0,"stop restores selected override and the native handle");
+  ModernReloadSoundDestroy(componentBytes-0x10,0);
+  check(destroyCalls==6&&!reload_sounds[0].component,"destroy releases nonempty primaries and the configured alternate");
+ }
+
+ reset();setupReloadVariants("Candidate.reload.normal.1 AuthoredReload\nCandidate.reload.normal.2 AuthoredReload\nSound.reload.normal.1 Primary\nSound.reload.normal.2 Backup\n");
+ McxReloadAccepted();check(mcx_reload.accepted&&mcx_reload.bundle==bundleBytes&&variantDraws==1&&mcx_reload.soundIndex==ReloadSoundAlternateFirst,"same animation can have distinct audio pairs");
+ reset();setupReloadVariants("Candidate.reload.normal.1 AuthoredReload\nCandidate.reload.normal.2 AuthoredReload\nSound.reload.normal.1 Shared\nSound.reload.normal.2 Shared\n");
+ McxReloadAccepted();check(mcx_reload.accepted&&!variantDraws&&mcx_reload.soundIndex==SoundReloadNormal,"same animation and same authored sound deduplicate");
+ reset();setupReloadVariants("Candidate.reload.normal.1 AuthoredReload\nCandidate.reload.normal.2 NormalB\nSound.reload.normal.1 Primary\nSound.reload.normal.2 off\n");
+ missingModule=missingAudio=missingManager=true;McxReloadAccepted();
+ check(mcx_reload.accepted&&mcx_reload.soundIndex==ReloadSoundOff&&!pitchCalls,"alternate off preserves native audio without giving up the chosen animation");
+ confirmPlayback(alternateBundles[0]);ModernReloadSound(componentBytes,0,3);
+ check(nativeCalls==1&&lastPlayed==soundBytes[ReloadSoundNative],"alternate off never layers custom audio on native");
+ for(u32 branch:{u32(SoundReloadNormal),u32(SoundReloadFast)})for(u32 draw=0;draw<2;draw++){
+  reset();setupReloadVariants(combinedCommands[branch]);variantPick=draw;
+  mcx_reload.fast=branch==SoundReloadFast;
+  explicitPresent[draw?ReloadSoundAlternateFirst+branch:branch]=false;
+  const u32 expected=draw?branch:ReloadSoundAlternateFirst+branch;
+  void* bundle=draw?bundleBytes:alternateBundles[branch];
+  McxReloadAccepted();
+  check(mcx_reload.accepted&&mcx_reload.bundle==bundle&&mcx_reload.soundIndex==expected&&variantDraws==1&&pitchCalls==1,
+        "unavailable selected sound retries only the other complete pair without another draw");
+  check(mcx_reload.soundRate==1.f&&mcx_reload.profileTicks==(draw?100:150)&&mcx_reload.profileCommit==(draw?60:90)&&
+        !mcx_reload.timingApplied&&field<u32>(ammoBytes,0x1c)==160&&field<u32>(ammoBytes,0x20)==200,
+        "replacement pair owns its sound clock and still waits for accepted playback");
+  confirmPlayback(bundle);
+  ModernReloadSound(componentBytes,0,3);
+  check(mcx_reload.timingApplied&&lastPlayed==soundBytes[expected]&&nativeCalls==1&&variantDraws==1,
+        "native dispatch commits and plays the replacement pair exactly once");
+ }
+ reset();setupReloadVariants(reloadCommands[0]);explicitPresent[SoundReloadNormal]=explicitPresent[ReloadSoundAlternateFirst]=false;
+ expectNativeFailure("both missing explicit sounds preserve native reload");
+ check(variantDraws==1,"failed complete pool consumes only the original draw");
+ reset();setupReloadVariants(reloadCommands[0]);put(definitionBytes[ReloadSoundAlternateFirst],0x2c,2.1f);
+ McxReloadAccepted();
+ check(mcx_reload.accepted&&mcx_reload.soundIndex==SoundReloadNormal&&mcx_reload.bundle==bundleBytes&&
+       variantDraws==1&&pitchCalls==1,"unusable pitch on one cue does not disable the other pair");
+ reset();setupReloadVariants(reloadCommands[0]);explicitPresent[ReloadSoundAlternateFirst]=false;variantPick=0;
+ McxReloadAccepted();check(mcx_reload.accepted&&mcx_reload.soundIndex==SoundReloadNormal,"missing unchosen alternate does not block the valid selected pair");
+
+ const char* inherit="Candidate.reload.normal.1 AuthoredReload\nCandidate.reload.normal.2 NormalB\nSound.reload.normal.2 Borrowed\n";
+ for(u32 i=0;i<3;i++){
+  reset();setupReloadVariants((std::string(inherit)+(i>0?"Sound.reload.fast.1 FastMain\n":"")+(i>1?"Sound.reload.fast.2 FastAlt\n":"")).c_str());
+  RuntimeConfig.fastReloadReusePercent=125; // Both source clocks fit the native pitch range.
+  mcx_reload.fast=1;McxReloadAccepted();
+  const u32 expected=i==0?ReloadSoundAlternateFirst+SoundReloadNormal:i==1?SoundReloadFast:ReloadSoundAlternateFirst+SoundReloadFast;
+  check(mcx_reload.accepted&&mcx_reload.reusedFast&&mcx_reload.bundle==alternateBundles[0]&&mcx_reload.soundIndex==expected&&
+        mcx_reload.profileTicks==120&&mcx_reload.profileCommit==72,
+        "fast reuse honors explicit fast candidate/default sounds before using borrowed audio");
+  const float soundInterval=mcx_reload.soundRate*mcx_reload.seconds;
+  const float expectedInterval=i==1?4.f:6.f;
+  check(soundInterval>expectedInterval-.001f&&soundInterval<expectedInterval+.001f,
+        "borrowed distinct or authored fast alternate sound follows its own clip; fast default follows primary");
+ }
+
+ reset();setupReloadVariants("Candidate.reload.normal.1 AuthoredReload\nCandidate.reload.normal.2 NormalB\nSound.reload.normal.1 Shared\n");
+ mcx_reload.fast=1;McxReloadAccepted();
+ const float inheritedInterval=mcx_reload.soundRate*mcx_reload.seconds;
+ check(mcx_reload.accepted&&mcx_reload.reusedFast&&mcx_reload.bundle==alternateBundles[0]&&
+       mcx_reload.soundIndex==SoundReloadNormal&&inheritedInterval>3.999f&&inheritedInterval<4.001f,
+       "fast from nonempty alternate keeps a shared normal WAV on the normal primary clock");
+
+ reset();setupReloadVariants(inherit);mcx_reload.fast=1;put(definitionBytes[ReloadSoundAlternateFirst],0x2c,1.6f);McxReloadAccepted();
+ check(mcx_reload.accepted&&mcx_reload.reusedFast&&mcx_reload.bundle==bundleBytes&&variantDraws==1&&
+       mcx_reload.soundIndex==SoundReloadNormal&&mcx_reload.soundRate==1.5f,
+       "global default falls back to another complete pair when an alternate exceeds the native pitch range");
+}
+static void candidateFadeCases(){
+ using namespace WeaponProfile;
+ const char* sameClip="Candidate.reload.normal.1 AuthoredReload\nanimationBundle.fadeInTime 0.12\n"
+                      "Candidate.reload.normal.2 AuthoredReload\nanimationBundle.fadeOutTime 0\n";
+ for(u32 draw=0;draw<2;draw++){
+  reset();setupReloadVariants(sameClip);variantPick=draw;
+  mcx_reload.fast=1;McxReloadAccepted();
+  check(mcx_reload.accepted&&mcx_reload.reusedFast&&variantDraws==1&&
+        mcx_reload.fades.mask==(draw?FadeOut:FadeIn),"fast reuse inherits the drawn source even when both names use the same clip");
+  check(WeaponActionFadeState(instanceBytes).mask==0,"pending choice does not affect another animation");
+  confirmPlayback(bundleBytes);
+  const auto& applied=WeaponActionFadeState(instanceBytes);
+  check(applied.mask==(draw?FadeOut:FadeIn)&&(draw?applied.fadeOut==0.f:applied.fadeIn==.12f),
+        "actual accepted playback receives its own fade mask and values");
+  check(mcx_reload.profileCommit==40&&mcx_reload.profileTicks==67,"fades leave borrowed reload clock unchanged");
+ }
+ reset();setupReloadVariants(sameClip);McxReloadAccepted();playedOkay=false;
+ confirmPlayback(bundleBytes);
+ check(WeaponActionFadeState(instanceBytes).mask==0,"rejected playback never receives an override");
+}
+static void candidateLengthCases(){
+ const char* both=
+     "Candidate.reload.normal.1 AuthoredReload\nanimationManager.length 2.39\nSound.reload.normal.1 NormalCue\n"
+     "Candidate.reload.normal.2 NormalB\nanimationManager.length 4.39\nSound.reload.normal.2 OtherNormalCue\n"
+     "Candidate.reload.fast.1 AuthoredReload\nanimationManager.length 2.41\nSound.reload.fast.1 FastCue\n"
+     "Candidate.reload.fast.2 FastB\nanimationManager.length 3.79\nSound.reload.fast.2 OtherFastCue\n";
+ for(u32 branch=0;branch<2;branch++)for(u32 draw=0;draw<2;draw++){
+  reset();setupReloadVariants(both);variantPick=draw;
+  RuntimeConfig.fastReloadReusePercent=300;
+  mcx_reload.fast=branch;
+  McxReloadAccepted();
+  const u32 endTicks=draw?(branch?95:110):60;
+  const u32 commitTicks=draw?(branch?57:66):36;
+  const float source=draw?6.f:4.f;
+  const float seconds=endTicks*.04f;
+  void* bundle=draw?alternateBundles[branch?2:0]:bundleBytes;
+  check(mcx_reload.accepted&&mcx_reload.retimed&&!mcx_reload.reusedFast&&mcx_reload.bundle==bundle&&variantDraws==1,
+        "only the drawn normal or dedicated fast candidate supplies the clock");
+  check(mcx_reload.profileTicks==endTicks&&mcx_reload.profileCommit==commitTicks&&
+        std::fabs(mcx_reload.seconds-seconds)<.001f&&mcx_reload.sourceSeconds==source,
+        "authored target time shares the rounded native tick clock");
+  check(std::fabs(mcx_reload.rate*seconds-source)<.001f&&std::fabs(mcx_reload.soundRate*seconds-source)<.001f,
+        "animation and authored audio retain their source duration when rescaled");
+  check(field<u32>(ammoBytes,0x1c)==160&&field<u32>(ammoBytes,0x20)==200,
+        "previewed timing waits for an accepted playback instance");
+  put(bundle,0x20,.2f);put(bundle,0x24,.1f);
+  confirmPlayback(bundle);
+  check(mcx_reload.timingApplied&&field<u32>(ammoBytes,0x1c)==100+commitTicks&&field<u32>(ammoBytes,0x20)==100+endTicks,
+        "ammo commit and end both use the selected override");
+  const auto& fade=WeaponActionFadeState(instanceBytes);
+  check((fade.mask&WeaponActionRetimed)&&std::fabs(fade.fadeIn*mcx_reload.rate-.2f)<.001f&&
+        std::fabs(fade.fadeOut*mcx_reload.rate-.1f)<.001f&&fade.fadeOutSource==.1f,
+        "even with no authored fades, actual playback retimes both native fades");
+ }
+ const char* inherit=
+     "Candidate.reload.normal.1 AuthoredReload\nanimationManager.length 4.79\n"
+     "Candidate.reload.normal.2 NormalB\nanimationManager.length 5.99\nSound.reload.normal.2 BorrowedCue\n";
+ const u32 speedPercents[]={125,150,200}, borrowedTicks[][2]={{96,120},{80,100},{60,75}};
+ for(u32 speed=0;speed<3;speed++)for(u32 draw=0;draw<2;draw++){
+  reset();setupReloadVariants(inherit);variantPick=draw;mcx_reload.fast=1;
+  RuntimeConfig.fastReloadReusePercent=speedPercents[speed];
+  McxReloadAccepted();
+  const u32 ticks=borrowedTicks[speed][draw];
+  const float seconds=ticks*.04f,source=draw?6.f:4.f;
+  check(mcx_reload.accepted&&mcx_reload.retimed&&mcx_reload.reusedFast&&mcx_reload.profileTicks==ticks&&
+        std::fabs(mcx_reload.seconds-seconds)<.001f,
+        "borrowed fast uses requested ordinary time before the global multiplier");
+  check(std::fabs(mcx_reload.rate*seconds-source)<.001f&&std::fabs(mcx_reload.soundRate*seconds-source)<.001f,
+        "borrowed motion and audio use the original clip length");
+  confirmPlayback(mcx_reload.bundle);
+  check((WeaponActionFadeState(instanceBytes).mask&WeaponActionRetimed)!=0,
+        "borrowed authored clock marks the actual animation for retimed fades");
+ }
+ reset();setupReloadVariants("Candidate.reload.normal.1 AuthoredReload\nanimationManager.length 3\n"
+                             "Candidate.reload.normal.2 AuthoredReload\nanimationManager.length 4\n");
+ McxReloadAccepted();
+ check(mcx_reload.accepted&&variantDraws==1&&mcx_reload.seconds==4.f,
+       "distinct durations keep two candidates even when they reference one Bundle");
+
+ reset();setupReloadVariants("Candidate.reload.normal.1 AuthoredReload\nanimationManager.length 0.001\nSound.reload.normal.1 off\n");
+ write(ammoBytes,0x1c,110u);
+ McxReloadAccepted();
+ check(mcx_reload.accepted&&mcx_reload.profileTicks==1&&mcx_reload.profileCommit==1&&
+       std::fabs(mcx_reload.seconds-.04f)<.001f&&std::fabs(mcx_reload.rate-100.f)<.001f,
+       "a sub-tick override with native sound keeps a single tick and an in-range commit");
+ confirmPlayback(bundleBytes);
+ check(mcx_reload.timingApplied&&field<u32>(ammoBytes,0x1c)==101&&field<u32>(ammoBytes,0x20)==101,
+       "sub-tick animation cannot get ahead of ammunition");
+ ModernReloadSound(componentBytes,0,3);
+ check(!pitchCalls&&lastPlayed==soundBytes[ReloadSoundNative],
+       "an opted-out sound plays natively while authored timing still takes effect");
+
+ const char* shortClock="Candidate.reload.normal.1 AuthoredReload\nanimationManager.length 0.4\n";
+ for(const char* cue:{"","Sound.reload.normal.1 Custom\n"}){
+  reset();setupReloadVariants((std::string(shortClock)+cue).c_str());
+  expectNativeFailure("unsupported override pitch leaves native visual and mechanical playback");
+ }
+ ReloadPlannedCandidate plans[2]={};u32 reused=0;
+ check(!ReloadProfilePlans(contextBytes,true,true,0,100,4,60,plans,reused),
+       "empty reload never consumes either branch's duration");
+}
+static void fastReuseSpeedCases(){
+ using namespace WeaponProfile;
+ reset();setupReloadVariants("Candidate.reload.normal.1 AuthoredReload\n");
+ mcx_reload.fast=1;
+ McxReloadAccepted();
+ check(mcx_reload.accepted&&!mcx_reload.retimed&&mcx_reload.reusedFast&&mcx_reload.rate==1.5f&&
+       mcx_reload.soundRate==1.5f&&mcx_reload.profileTicks==67&&mcx_reload.profileCommit==40,
+       "global default accelerates reused action, audio and ammo clocks together");
+ confirmPlayback(bundleBytes);
+ check(mcx_reload.timingApplied&&field<u32>(ammoBytes,0x1c)==140&&field<u32>(ammoBytes,0x20)==167,
+       "shared clock commits only after owned playback");
+ check(!(WeaponActionFadeState(instanceBytes).mask&WeaponActionRetimed),
+       "blank length retains its existing native fade behavior during fast reuse");
+
+ reset();setupReloadVariants("Candidate.reload.normal.1 AuthoredReload\n");
+ RuntimeConfig.fastReloadReusePercent=200;
+ ReloadPlannedCandidate plans[2]={};u32 reused=0;
+ check(ReloadProfilePlans(contextBytes,false,true,0,100,4,60,plans,reused)==1&&reused&&
+       plans[0].timing.seconds==2&&plans[0].timing.rate==2&&plans[0].timing.ticks==50,
+       "changed global speed reaches reused fast timing");
+ check(ReloadProfilePlans(contextBytes,false,false,0,100,4,60,plans,reused)==1&&!reused&&
+       plans[0].timing.seconds==4&&plans[0].timing.rate==1,
+       "global speed leaves ordinary reload alone");
+
+ reset();setupReloadVariants("Candidate.reload.normal.1 AuthoredReload\nCandidate.reload.fast.2 FastB\n");
+ put(bundleBytes,0x1c,1.2f);put(alternateBundles[2],0x1c,.90f);
+ RuntimeConfig.fastReloadReusePercent=300;
+ check(ReloadProfilePlans(contextBytes,false,true,0,105,3.5f,73,plans,reused)==1&&!reused&&
+       plans[0].bundle==alternateBundles[2]&&plans[0].timing.seconds==.90f&&plans[0].timing.rate==1&&
+       plans[0].timing.ticks==27&&plans[0].timing.commit==19,
+       "dedicated MCX fast uses its effective .90 second bundle time without the global multiplier");
+ check(!ReloadProfilePlans(contextBytes,true,true,0,100,4,60,plans,reused)&&!variantDraws,
+       "the global fast rate cannot select or scale the empty reload");
+ reset();setupReloadVariants("Candidate.reload.normal.1\nCandidate.reload.fast.1\n");
+ check(!ReloadProfilePlans(contextBytes,false,false,0,100,4,60,plans,reused)&&
+       !ReloadProfilePlans(contextBytes,false,true,0,100,4,60,plans,reused)&&!variantDraws,
+       "empty nonempty and fast config pools leave the native transaction in charge");
+}
+static void playbackReceiptCases(){
+ reset();explicitSlot(0,"Custom");McxReloadAccepted();
+ instanceTrigger=otherBytes;void* actual=nullptr;
+ check(ReloadPlaybackResult(contextBytes,bundleBytes,instanceBytes,actual)&&playbackProofs==1&&
+       actual==otherBytes&&mcx_reload.trigger==actual&&mcx_reload.timingApplied,
+       "one current member scan shares the actual reused trigger with the timing receipt");
+
+ reset();explicitSlot(0,"Custom");McxReloadAccepted();++WeaponProfiles[0].generation;actual=nullptr;
+ check(ReloadPlaybackResult(contextBytes,bundleBytes,instanceBytes,actual)&&playbackProofs==1&&
+       actual==triggerBytes&&!mcx_reload.actor&&field<u32>(ammoBytes,0x20)==200,
+       "stale enhanced receipt keeps native playback and does not commit its timing");
+
+ reset();mcx_reload.actor=nullptr;actual=nullptr;
+ check(ReloadPlaybackResult(contextBytes,bundleBytes,instanceBytes,actual)&&playbackProofs==1&&actual==triggerBytes,
+       "ordinary native Play still returns its proved trigger without an enhanced receipt");
+}
+
+static void backendImageCases(){
+ for(u32 size:{0x4d000u,0x55000u,0x67000u}){
+  reset();put(moduleBytes,0x140,size);check(ReloadSoundBackend(soundBytes[0]),"supported exact frontend size passes with known ABI");
+  put(moduleBytes,0x15950,(u8)0x90);check(!ReloadSoundBackend(soundBytes[0]),"known frontend size still requires original pitch setter bytes");
+ }
+ reset();put(moduleBytes,0x140,0x68000u);check(!ReloadSoundBackend(soundBytes[0]),"unknown frontend size remains rejected");
+}
+extern "C" int sound_reference_run(){checks=0;error="";try{referenceCases();constraintsAndLifecycle();cancellationCases();offCases();adapterCases();emptyBranchCases();variantCases();candidateSoundCases();candidateFadeCases();candidateLengthCases();fastReuseSpeedCases();playbackReceiptCases();backendImageCases();return checks;}catch(const std::exception& e){if(!error[0])error=e.what();return -checks;}}
+extern "C" const char* sound_reference_error(){return error;}
+#ifdef SOUND_REFERENCE_DLL
+#undef __stdcall
+extern "C" __declspec(dllexport) void __stdcall Run(void*,void*,char*,int){
+ const int count=sound_reference_run();
+ FILE* report=std::fopen("fixture-result.txt","wb");if(!report)std::abort();
+ std::fprintf(report,"%d\n%s\n",count,sound_reference_error());std::fclose(report);
+}
+#endif
+#ifdef SOUND_REFERENCE_EXECUTABLE
+int main(){
+ const int count=sound_reference_run();
+ if(count<0){std::fprintf(stderr,"Check %d failed: %s\n",-count,sound_reference_error());return 1;}
+ std::printf("Reload sound production checks=%d; synthetic engine, no gameplay run.\n",count);
+ return count>90?0:2;
+}
+#endif

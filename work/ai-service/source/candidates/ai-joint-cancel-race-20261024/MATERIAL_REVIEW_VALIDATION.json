@@ -1,0 +1,121 @@
+{
+  "passed": true,
+  "identity": {
+    "material_review.py": "6c775071c6aeb40d804cfcba37fe560619781446704a8e6e3f263d24f4ca7a79",
+    "test_material_review.py": "631e69e95e2ebdae1f86cf109321fe3528068ea24ac581935e4b13f9f42c1767"
+  },
+  "cases": [
+    {
+      "case": "explicit_empty_patch_retained_through_request_reply_publication_proof",
+      "passed": true
+    },
+    {
+      "case": "valid_patch_and_both_owner_witnesses",
+      "passed": true
+    },
+    {
+      "case": "same_polygon_baseline_first_changed_second_is_conflict",
+      "passed": true,
+      "error": "ValueError: material review conflicting endpoint observations"
+    },
+    {
+      "case": "missing_explicit_empty_input_cannot_escape_any_submitted_stage",
+      "passed": true,
+      "variants": [
+        {
+          "stage": "dispatched",
+          "error": "ValueError: material review dispatched request missing explicit overlay input"
+        },
+        {
+          "stage": "replied",
+          "error": "ValueError: material review dispatched request missing explicit overlay input"
+        },
+        {
+          "stage": "published",
+          "error": "ValueError: material review dispatched request missing explicit overlay input"
+        }
+      ]
+    },
+    {
+      "case": "nonmaterial_structure_or_selected_cost_change_rejected",
+      "passed": true,
+      "variants": [
+        {
+          "field": "degree",
+          "error": "ValueError: material review relaxed structural or cost gate"
+        },
+        {
+          "field": "region",
+          "error": "ValueError: material review relaxed structural or cost gate"
+        },
+        {
+          "field": "first",
+          "error": "ValueError: material review relaxed structural or cost gate"
+        },
+        {
+          "field": "cost",
+          "error": "ValueError: material review relaxed structural or cost gate"
+        }
+      ]
+    },
+    {
+      "case": "forged_overlay_adoption_without_actual_owner_witnesses_rejected",
+      "passed": true,
+      "variants": [
+        {
+          "kind": "missing",
+          "error": "KeyError: 'owner_snapshot'"
+        },
+        {
+          "kind": "geometry_false",
+          "error": "ValueError: material review adopted overlay lacks owner witnesses"
+        },
+        {
+          "kind": "cost_false",
+          "error": "ValueError: material review adopted overlay lacks owner witnesses"
+        }
+      ]
+    },
+    {
+      "case": "worker_publication_proof_each_bind_exact_patch",
+      "passed": true,
+      "variants": [
+        {
+          "stage": "worker",
+          "error": "ValueError: material review worker echo differs"
+        },
+        {
+          "stage": "publication",
+          "error": "ValueError: material review publication input differs"
+        },
+        {
+          "stage": "proof",
+          "error": "ValueError: material review proof input differs"
+        }
+      ]
+    },
+    {
+      "case": "publication_identity_and_proof_membership",
+      "passed": true,
+      "variants": [
+        {
+          "kind": "duplicate_publication",
+          "error": "ValueError: material review duplicate publication"
+        },
+        {
+          "kind": "orphan_proof",
+          "error": "ValueError: material review proof without publication"
+        }
+      ]
+    },
+    {
+      "case": "unready_never_dispatched_request_may_remain_without_overlay",
+      "passed": true
+    }
+  ],
+  "scope": "OWNED_SMALL_FILE_MODELS_OF_POST_STOP_REVIEW_NO_ENGINE_OR_WORKER_EXECUTION",
+  "limitations": [
+    "The material reviewer consumes prior verified proof metadata; this model does not prove native adoption or full proof journals.",
+    "No full-map material/cost epoch or FPS claim."
+  ]
+}

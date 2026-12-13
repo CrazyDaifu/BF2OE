@@ -1,0 +1,21 @@
+{
+  "product": "BF2OE legacy missing-texture addon migration",
+  "version": "4.8.4 M2",
+  "implementation": "main-exe",
+  "migrationOnly": true,
+  "knownAddonSha256": [
+    "f6d81bb7c6bc9cfb175fef22828b71fb6ece3c5505eae666bca50a987e20114e",
+    "98b238828f8c624e347ab4362fe6010f97945e702d8b9ba50ed51e8f91028713",
+    "7680daf977dbaa265265eeb436396998def3ceaaeb47d1c0192cc714faa080de",
+    "f6d383fafc75ced99b030d7b33ab304396e7a937c50675db8953219c62576379",
+    "13d2e3d8221cffe4a985a8815dd40fef2c950b07e5b4e5d5308ea9ff476ae811",
+    "0520161535da0c9293c7ba1a6c50c90a617e7fb8e0ed5fad5ab149631fcb85a2"
+  ],
+  "activeAddon": "BF2OE.MissingTexture.addon32",
+  "activePolicy": "remove known active and retain exact before image in existing transaction; reject unknown",
+  "untouched": [
+    "BF2OE.MissingTexture.addon32.disabled",
+    "BF2OE.MissingTexture.G1.state.json",
+    "BF2OE.MissingTexture.G1.previous"
+  ]
+}

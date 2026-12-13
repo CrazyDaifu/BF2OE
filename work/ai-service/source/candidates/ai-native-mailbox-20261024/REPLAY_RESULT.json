@@ -1,0 +1,57 @@
+{
+  "passed": true,
+  "scope": "OFFLINE_CONTROLLED_SAVED_PACKET_REPLAY_NO_LIVE_READS",
+  "runs": [
+    {
+      "path": "G:\\Battlefield2\\BF2AIDLLModifier\\temp\\runs\\ai-joint-pipeline-20261024\\1792779327666268700\\round-1\\local",
+      "packets": 2037
+    }
+  ],
+  "packets": 2037,
+  "nodes": 64182,
+  "validation_words": 943359,
+  "full_64k_bytes_equal": true,
+  "reference_saved_generation_table_and_read_order_equal": true,
+  "read_calls": 244697,
+  "benchmark": {
+    "samples": 64,
+    "three_round_total_ns": {
+      "reference": [
+        45184700,
+        45674400,
+        44844800
+      ],
+      "native": [
+        26098700,
+        25737000,
+        25524900
+      ]
+    },
+    "native_to_reference_median_ratio": 0.5695954604102716,
+    "limitation": "Controlled sparse in-memory reader excludes real RPM costs; no game CPU, latency or FPS claim."
+  },
+  "metrics": {
+    "pack_calls": 2229,
+    "pack_succeeded": 2229,
+    "native_call_ns": 609049100,
+    "seed_encode_ns": 269633500,
+    "reader_calls": 267140,
+    "reader_bytes": 43653068,
+    "reader_callback_ns": 316778200,
+    "validation_words": 1029315,
+    "encoded_check_bytes": 6367404,
+    "span_seed_cache_hits": 298670,
+    "span_seed_cache_misses": 3699,
+    "span_seed_cache_entries": 3699
+  },
+  "identity": {
+    "ai-native-mailbox-20261024\\mailbox.py": "5896d35e06d15b89a577e0a662c1a4a8da1a64f18defdca30268cffd58204fcb",
+    "ai-native-mailbox-20261024\\backend.py": "af38444c7eb7941123a866b7b6ff1505d888e127fca0a10f9ed8729d06104531",
+    "ai-native-mailbox-20261024\\native_mailbox.cpp": "f1f8a70d5f9ca455127233b5477c0807b5ce4f0762f0491c71469a544dbdc1ef",
+    "ai-native-mailbox-20261024\\native_mailbox.dll": "15a70336008ee0e722a7a66d96e99d3f7fe3563a689dc909bc110a2ccb4be8ca",
+    "ai-native-mailbox-20261024\\fixtures.py": "26519a18b38ac7782be3c3e39db7835eb1eaeb0539707959c2dcfb17660b6962",
+    "ai-native-mailbox-20261024\\test_replay.py": "e686790b85129e26df8fcc4daf95809e6e497818e35fc7488dbc6a8d125589eb",
+    "ai-native-mailbox-20261024\\test_boundaries.py": "2e44ad744fd066c952e69970c728ce365acca8b67389047f71d0feb37f5bb6f7",
+    "ai-native-plan-20261024\\plan.py": "41b0e6b203896a9adca60474ddfa8daf9230445bc1d48c0b3528206be025cb3f"
+  }
+}

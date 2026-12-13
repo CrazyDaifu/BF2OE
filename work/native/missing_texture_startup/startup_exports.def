@@ -1,0 +1,9 @@
+; Symbols consumed by the actual producer/copier. Not a separate DLL/PE entry.
+EXPORTS
+    BF2OEAiHookFinalBuild=_BF2OEAiHookFinalBuild DATA
+    BF2OEAiSessionSnapshot=_BF2OEAiSessionSnapshot
+    BF2OEAiSessionBindVerified=_BF2OEAiSessionBindVerified
+    MissingTextureWinMain=_MissingTextureWinMain@16
+    BF2OEMissingTextureStartup=_BF2OEMissingTextureStartup
+    MissingTextureObserveLoadA=_MissingTextureObserveLoadA@4
+    MissingTextureObserveLoadExA=_MissingTextureObserveLoadExA@12

@@ -1,0 +1,294 @@
+#include <windows.h>
+#include <cstdio>
+#include <cstring>
+#include <initializer_list>
+using u8=unsigned char;
+using u32=unsigned int;
+static_assert(sizeof(void*)==4, "B420 fixture requires x86 offsets");
+template<class T> static T& field(void* object, int offset) {
+    return *(T*)((u8*)object+offset);
+}
+template<class T> static T engine(u32 address);
+
+struct ActionOwnerSession {void *actor,*weapon,*component,*context;};
+static ActionOwnerSession modern_reload_owner;
+static bool ActionOwnerLive(const ActionOwnerSession& owner,void* actor,void* weapon) {
+    return actor&&weapon&&owner.actor==actor&&owner.weapon==weapon&&
+        field<void*>(weapon,0x1a4)==owner.component&&field<void*>(owner.component,4)==owner.context;
+}
+static bool ActionOwnerCapture(ActionOwnerSession& owner,void* actor,void* weapon){
+    void* component=field<void*>(weapon,0x1a4);
+    owner={actor,weapon,component,field<void*>(component,4)};
+    return true;
+}
+static void ActionOwnerClear(ActionOwnerSession& owner){owner={};}
+static struct {bool modernReload=true,adsReloadEnabled=true,mcxChamberEnabled=false;} RuntimeConfig;
+static void* adsReloadDisabledWeapon;
+static bool WeaponProfileAdsReloadAllowed(void* weapon){return weapon!=adsReloadDisabledWeapon;}
+@@ADS_ENABLED@@
+static void* local_actor();
+static void* inspect_weapon(void*);
+static void* inspect_idle_child(void*);
+static void* reload_ammo(void*);
+static bool reload_empty(void*,bool&);
+static u32 clock_ms(){return 100;}
+static unsigned nativeStarts,rootAccepts,namedDispatches,clearedFast;
+static bool magazineEmpty,rootSawNativeStart;
+static ActionOwnerSession reload_fast_owner;
+static void *reload_fast_actor,*reload_fast_weapon;
+static u32 reload_fast_at;
+static void ReloadFastClear(){++clearedFast;reload_fast_actor=0;ActionOwnerClear(reload_fast_owner);}
+static int WeaponProfileIndex(void*){return -1;}
+static struct {void *actor,*context;bool accepted,applied;} mcx_reload;
+static void McxChamberCapture(void*,void*,void*,u32){}
+static void McxChamberAccepted(){}
+static void McxReloadCapture(void*,void*,void*,u32,bool){}
+static void McxReloadAccepted(){}
+static void McxReloadFinalizeAdmission(){}
+static void RootNativeAccepted(void*,void*,void*,u32){++rootAccepts;rootSawNativeStart=nativeStarts==1;}
+static bool RootDispatch(void*,void*&,void*&,void*&){++namedDispatches;return false;}
+using EventMethod=void (__thiscall*)(void*,u32);
+static void McxChamberRetime(void*,void*,void*,u32,u32,u32,u32,u32);
+static bool McxReloadVisual(void*,void*){return false;}
+static bool RootMechanicalMessage(void*,void*){return false;}
+static void* WeaponNativeFireRoute(void* trigger,void*){return trigger;}
+static void BoltFallbackMessage(void*,void*){}
+
+@@PATH@@
+@@RECEIPT@@
+#include "PlaybackInstanceList.h"
+@@MEMBERSHIP@@
+@@START@@
+@@VISUAL@@
+@@CONSUMERS@@
+@@ADS_EXIT@@
+
+alignas(4) static u8 actor[4],weapon[0x1d0],completeAmmo[0x78],ammoTemplate[0x40],zoom[32],component[24],context[0x70];
+static u8* const ammo=completeAmmo+0x10;
+alignas(4) static u8 factory[16],triggerTable[16],sentinel[16],node[0x30],child[24];
+alignas(4) static u8 body[0x30],pose[0x30],bodyInstance[0x4c],poseInstance[0x4c],foreign[0x4c];
+alignas(4) static u8 namedTrigger[0x34],nativeTrigger[0x34],head[12],nodes[4][12];
+static void* bundles[2];
+static unsigned plays,nativeMessages,retimes,retirements,checks,failures;
+static bool originalClocksDuringPlay;
+static void* selectedWeapon;
+static FILE* report;
+enum PlayFailure {None,BodyUnlisted,BodyWrongTrigger,PoseRejected,PoseWrongTrigger,BodyRemoved,
+                  PoseAlreadyStarted,ClockChanged,SelectionChanged,ContextChanged,NewTicket,NestedMessage};
+static PlayFailure playFailure;
+
+static void* local_actor(){return actor;}
+static void* inspect_weapon(void*){return selectedWeapon;}
+static void* inspect_idle_child(void* trigger){return trigger==namedTrigger?child:0;}
+static void* reload_ammo(void* w){return w==weapon?ammo:0;}
+static bool reload_empty(void*,bool& empty){empty=magazineEmpty;return true;}
+static void McxChamberRetime(void*,void*,void*,u32,u32,u32,u32,u32){++retimes;}
+static u32 __cdecl Tick(){return 102;}
+
+static void SetInstance(void* instance,void* bundle,void* trigger){
+    field<void*>(instance,8)=bundle;
+    field<void*>(instance,0xc)=trigger;
+    field<float>(instance,0x1c)=field<float>(instance,0x28)=1;
+    field<u8>(instance,0x34)=1;
+}
+static void Append(void* instance){
+    u32& count=field<u32>(context,0x64);
+    void* previous=count?nodes[count-1]:head;
+    field<void*>(previous,0)=nodes[count];
+    field<void*>(nodes[count],0)=head;
+    field<void*>(nodes[count++],8)=instance;
+}
+static void ClearList(){
+    field<u32>(context,0x64)=0;
+    field<void*>(head,0)=head;
+}
+static void* __fastcall Play(void*,void*,void* trigger,void* bundle,u32,float,float){
+    ++plays;
+    originalClocksDuringPlay=originalClocksDuringPlay&&retimes==0&&
+        field<u32>(ammo,0x1c)==160&&field<u32>(ammo,0x20)==200;
+    bool isBody=bundle==body;
+    if(isBody&&playFailure==NestedMessage)ModernReloadMessage(nativeTrigger,0,context);
+    if(isBody&&playFailure==BodyUnlisted)return (void*)1;
+    if(!isBody&&playFailure==PoseRejected)return 0;
+    void* instance=isBody?bodyInstance:poseInstance;
+    if((isBody&&playFailure==BodyWrongTrigger)||(!isBody&&playFailure==PoseWrongTrigger))
+        trigger=nativeTrigger;
+    if(!isBody&&playFailure==BodyRemoved)ClearList();
+    SetInstance(instance,bundle,trigger);
+    Append(instance);
+    if(isBody&&playFailure==PoseAlreadyStarted){
+        SetInstance(foreign,pose,trigger);
+        Append(foreign);
+    }
+    if(!isBody&&playFailure==ClockChanged)field<u32>(ammo,0x1c)=170;
+    if(!isBody&&playFailure==SelectionChanged)selectedWeapon=0;
+    if(!isBody&&playFailure==ContextChanged)field<void*>(component,4)=0;
+    if(!isBody&&playFailure==NewTicket){++modern_reload_generation;ModernReloadState.start=1000;}
+    return instance;
+}
+static void __fastcall Active(void* instance,void*,bool active){
+    ++retirements;
+    field<u8>(instance,0x34)=active;
+}
+static bool __fastcall NativeMessage(void*,void*,void*){
+    ++nativeMessages;
+    return true;
+}
+static void __fastcall NativeStart(void* complete,void*,u32){
+    ++nativeStarts;
+    field<u32>((u8*)complete+0x10,0x3c)=3;
+}
+template<class T> static T engine(u32 address){
+    switch(address){
+        case 0x4c4420:return (T)&Tick;
+        case 0x7f7a20:return (T)&Play;
+        case 0x7fdfb0:return (T)&Active;
+        case 0x7ff240:return (T)&NativeMessage;
+        case 0x622080:return (T)&NativeStart;
+        default:return (T)address;
+    }
+}
+
+static void Reset(bool ads=true){
+    ModernReloadState={};
+    RuntimeConfig.adsReloadEnabled=true;adsReloadDisabledWeapon=0;
+    plays=nativeMessages=retimes=retirements=0;
+    nativeStarts=rootAccepts=namedDispatches=clearedFast=0;
+    rootSawNativeStart=magazineEmpty=false;
+    originalClocksDuringPlay=true;
+    playFailure=None;
+    selectedWeapon=weapon;
+    field<void*>(weapon,0x1a4)=component;
+    field<void*>(weapon,0x18c)=zoom;
+    field<u8>(weapon,0x1cc)=1;
+    field<void*>(component,0)=engine<void*>(0x8f6ca0);
+    field<void*>(component,4)=context;
+    field<void*>(context,0x48)=factory;
+    field<void*>(factory,4)=triggerTable;
+    field<void*>(triggerTable,4)=sentinel;
+    field<void*>(sentinel,4)=node;
+    const char* name=ads?"ac_reload_normal_ads":"ac_reload_normal";
+    field<const char*>(node,0x10)=name;
+    field<u32>(node,0x20)=(u32)strlen(name);
+    field<u32>(node,0x24)=32;
+    field<void*>(node,0x28)=namedTrigger;
+    field<void*>(namedTrigger,0)=engine<void*>(0x941408);
+    field<u32>(namedTrigger,0x30)=field<u32>(nativeTrigger,0x30)=2;
+    field<u32>(nativeTrigger,0x24)=150;
+    field<u32>(context,8)=2;
+    bundles[0]=body;bundles[1]=pose;
+    field<void**>(child,8)=bundles;
+    field<void**>(child,0xc)=bundles+(ads?2:1);
+    field<float>(body,0x1c)=field<float>(pose,0x1c)=1.2f;
+    field<u32>(ammo,0x1c)=160;field<u32>(ammo,0x20)=200;field<u32>(ammo,0x3c)=3;
+    field<void*>(ammo,0x4c)=ammoTemplate;
+    field<u32>(ammoTemplate,0x10)=100;field<float>(ammoTemplate,0xc)=4;
+    field<u32>(zoom,0xc)=ads?1:0;
+    field<void*>(context,0x60)=head;ClearList();
+    modern_reload_owner={actor,weapon,component,context};
+    auto& t=ModernReloadState;
+    t.actor=actor;t.weapon=weapon;t.ammo=ammo;t.context=context;t.trigger=namedTrigger;
+    t.start=100;t.commit=160;t.end=200;t.ticks=50;t.ads=ads;
+    t.body=body;t.pose=ads?pose:0;t.seconds=1.2f;
+}
+static void Check(bool value,unsigned line){
+    ++checks;
+    if(!value){++failures;fprintf(report,"Failed at fixture line %u\n",line);}
+}
+#define CHECK(...) Check((__VA_ARGS__),__LINE__)
+static bool Message(){return ModernReloadMessage(nativeTrigger,0,context);}
+static bool Published(){return ModernReloadState.applied&&retimes==1&&field<u32>(ammo,0x1c)==130&&field<u32>(ammo,0x20)==150;}
+static bool FellBack(u32 commit=160){return originalClocksDuringPlay&&nativeMessages==1&&retimes==0&&field<u32>(ammo,0x1c)==commit&&field<u32>(ammo,0x20)==200&&!ModernReloadState.applied;}
+
+static void RunChecks(){
+    for(bool ads:{false,true}){
+        Reset(ads);
+        const char* name=ads?"ac_reload_empty_ads":"ac_reload_empty";
+        field<const char*>(node,0x10)=name;field<u32>(node,0x20)=(u32)strlen(name);
+        magazineEmpty=true;field<u32>(ammo,0x3c)=0;
+        reload_fast_actor=actor;reload_fast_weapon=weapon;reload_fast_at=100;
+        reload_fast_owner={actor,weapon,component,context};
+        ModernReloadStart(completeAmmo,0,100);
+        CHECK(nativeStarts==1&&field<u32>(ammo,0x3c)==3&&clearedFast==1&&!reload_fast_actor);
+        CHECK(rootAccepts==1&&rootSawNativeStart&&!ModernReloadState.actor&&!namedDispatches);
+        CHECK(Message()&&nativeMessages==1&&!plays&&FellBack());
+    }
+
+    for(bool globalOff:{false,true}){
+        Reset();
+        RuntimeConfig.adsReloadEnabled=!globalOff;
+        adsReloadDisabledWeapon=globalOff?0:weapon;
+        ReloadPathNative path={};
+        CHECK(!reload_path_named(weapon,false,false,true,path));
+        ModernReloadStart(completeAmmo,0,100);
+        CHECK(nativeStarts==1&&!ModernReloadState.actor&&Message()&&FellBack());
+
+        Reset(false);
+        RuntimeConfig.adsReloadEnabled=!globalOff;
+        adsReloadDisabledWeapon=globalOff?0:weapon;
+        field<u32>(zoom,0xc)=1;
+        ModernReloadStart(completeAmmo,0,100);
+        CHECK(nativeStarts==1&&ModernReloadState.weapon==weapon&&!ModernReloadState.ads&&!ModernReloadState.zoomKeep);
+        CHECK(Message()&&plays==1&&retimes==1&&ModernReloadState.applied&&!ModernReloadState.poseInstance&&
+              field<u32>(ammo,0x1c)==118&&field<u32>(ammo,0x20)==130);
+    }
+
+    Reset();
+    CHECK(Message()&&plays==2&&nativeMessages==0&&Published());
+    CHECK(originalClocksDuringPlay);
+    CHECK(ModernReloadState.instance==bodyInstance&&ModernReloadState.poseInstance==poseInstance);
+    CHECK(Message()&&plays==2&&nativeMessages==0);
+    SetInstance(foreign,pose,namedTrigger);Append(foreign);
+    field<float>(foreign,0x10)=field<float>(poseInstance,0x10)=.075f;
+    ModernReloadBlend(foreign,context,.01f);ModernReloadBlend(poseInstance,context,.01f);
+    CHECK(field<float>(foreign,0x28)==1&&field<float>(poseInstance,0x28)>.24f&&field<float>(poseInstance,0x28)<.26f);
+    field<u32>(zoom,0xc)=0;
+    ModernReloadAdsUpdate(zoom);ModernReloadAdsUpdate(zoom);
+    CHECK(retirements==1&&!field<u8>(poseInstance,0x34)&&field<u8>(foreign,0x34)&&field<u8>(bodyInstance,0x34));
+    ClearList();Append(foreign);
+    CHECK(Message()&&nativeMessages==1);
+
+    Reset();bundles[1]=body;
+    CHECK(Message()&&plays==0&&FellBack());
+    Reset();field<float>(body,0x1c)=field<float>(pose,0x1c)=1.3f;
+    CHECK(Message()&&plays==0&&FellBack());
+    Reset();SetInstance(foreign,body,nativeTrigger);Append(foreign);
+    CHECK(Message()&&plays==0&&FellBack()&&field<u8>(foreign,0x34));
+    Reset();SetInstance(foreign,pose,namedTrigger);Append(foreign);
+    CHECK(Message()&&plays==0&&FellBack()&&field<u8>(foreign,0x34));
+    Reset();field<void*>(head,0)=0;
+    CHECK(Message()&&plays==0&&FellBack());
+    Reset();playFailure=BodyUnlisted;
+    CHECK(Message()&&plays==1&&FellBack()&&retirements==0);
+    Reset();playFailure=BodyWrongTrigger;
+    CHECK(Message()&&plays==1&&FellBack()&&retirements==0&&field<u8>(bodyInstance,0x34));
+    Reset();playFailure=PoseRejected;
+    CHECK(Message()&&plays==2&&FellBack()&&retirements==1&&!field<u8>(bodyInstance,0x34)&&field<float>(bodyInstance,0x28)==0);
+    Reset();playFailure=PoseWrongTrigger;
+    CHECK(Message()&&plays==2&&FellBack()&&retirements==1&&!field<u8>(bodyInstance,0x34)&&field<u8>(poseInstance,0x34));
+    Reset();playFailure=BodyRemoved;
+    CHECK(Message()&&plays==2&&FellBack()&&retirements==1&&field<u8>(bodyInstance,0x34)&&!field<u8>(poseInstance,0x34));
+    Reset();playFailure=PoseAlreadyStarted;
+    CHECK(Message()&&plays==1&&FellBack()&&retirements==1&&!field<u8>(bodyInstance,0x34)&&field<u8>(foreign,0x34));
+    Reset();playFailure=ClockChanged;
+    CHECK(Message()&&plays==2&&FellBack(170)&&retirements==2);
+    Reset();playFailure=SelectionChanged;
+    CHECK(Message()&&plays==2&&FellBack()&&retirements==2);
+    Reset();playFailure=ContextChanged;
+    CHECK(Message()&&plays==2&&FellBack()&&retirements==0);
+    Reset();playFailure=NewTicket;
+    CHECK(Message()&&plays==2&&FellBack()&&retirements==0&&ModernReloadState.start==1000);
+    Reset();playFailure=NestedMessage;
+    CHECK(Message()&&plays==2&&nativeMessages==1&&originalClocksDuringPlay&&Published());
+    Reset(false);
+    CHECK(Message()&&plays==1&&nativeMessages==0&&Published()&&!ModernReloadState.poseInstance&&ModernReloadState.bodyTrigger==nativeTrigger);
+}
+
+extern "C" void CALLBACK Run(HWND,HINSTANCE,LPSTR,int){
+    report=fopen("fixture-result.txt","w");
+    if(!report)ExitProcess(2);
+    RunChecks();
+    fprintf(report,"Named reload production checks=%u, failures=%u (synthetic engine)\n",checks,failures);
+    fclose(report);
+    ExitProcess(failures?1:0);
+}

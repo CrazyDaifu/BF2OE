@@ -1,0 +1,12 @@
+LIBRARY hud_protected_corrective
+EXPORTS
+ HudInstall=_HudInstall@4
+ HudStatus=_HudStatus@4
+ HudSnapshot=_HudSnapshot@4
+ HudStop=_HudStop@4
+ HudApply=_HudApply@4
+
+ HudInstallProduct=_HudInstallProduct@4
+ HudMonitorPageV1=HudMonitorPageV1 DATA
+ HudMonitorPageV2=HudMonitorPageV2 DATA
+ HudMonitorPageV3=HudMonitorPageV3 DATA

@@ -1,0 +1,79 @@
+--- a/work/native/missing_texture_startup/ai_route.hpp
++++ b/work/native/missing_texture_startup/ai_route.hpp
+@@ -3,11 +3,11 @@
+ #include <intrin.h>
+ #include "ai_config.hpp"
+ #include "ai_inventory_cache.hpp"
+-#include "ai_module_lifetime.hpp"
+-extern "C" volatile bf2oe_ai_lifetime::Record BF2OEAiModuleLifetime;
++#include "ai_session_host_exports.hpp"
+ 
+ // Main-image resident helpers. No CRT, imports, load/init of a second AI service,
+-// or second engine initialization. Async004E is pinned until process exit.
++// or second engine initialization. Async004E binds a verified module lifecycle;
++// no async reference is acquired here and no readiness is implied.
+ // Caller serializes select/load/check.
+ namespace bf2oe_ai_route {
+ struct Identity { DWORD bytes; BYTE digest[32]; DWORD initRva,deinitRva; };
+@@ -104,12 +104,12 @@
+     bf2oe_ai_config::Operations configOperations;
+ };
+ // Borrowed observation. Engine retains every accepted LoadLibrary reference and
+-// its init/deinit/FreeLibrary sequence; Async004E separately gains a permanent
+-// loader PIN, evidenced in the main-image AIL1 record, never an init receipt.
++// its init/deinit/FreeLibrary sequence. Async004E additionally binds its main-image
++// lifecycle; a releasable session reference is deferred until true MapReady.
+ struct State { HMODULE acceptedModule; BY_HANDLE_FILE_INFORMATION acceptedFile; WCHAR pathScratch[32768]; bf2oe_ai_config::State configuration; };
+ enum class RejectReason { None, APIsUnavailable, InvalidPath, FileOpen, FileInformation,
+     FileSize, FileRead, HashMismatch, ModuleEnumeration, PreloadedConflict,
+-    LoadFailure, LoadedPath, LoadedFile, MissingExport, ExportAddress, Configuration, ModulePin };
++    LoadFailure, LoadedPath, LoadedFile, MissingExport, ExportAddress, Configuration, ModuleLifecycle };
+ struct Result { HMODULE module; DWORD error,cleanupError; RejectReason reason; bool firstLoad; PrivateBinding privateBinding; };
+ static const char* reject_reason_name(RejectReason reason) {
+     switch(reason) {
+@@ -128,7 +128,7 @@
+     case RejectReason::LoadedFile:return "AI actual loaded module file identity rejected";
+     case RejectReason::MissingExport:return "AI required native export missing";
+     case RejectReason::ExportAddress:return "AI native export address rejected";
+-    case RejectReason::ModulePin:return "AI async process-lifetime module pin rejected; no async fallback";
++    case RejectReason::ModuleLifecycle:return "AI async verified module lifecycle bind rejected; no async fallback";
+     case RejectReason::Configuration:return "AI private startup configuration/cache refresh rejected";
+     }
+     return "AI route unknown rejection";
+@@ -267,25 +267,17 @@
+         }
+     }
+     if(result.reason==RejectReason::None&&same_identity(identity,async004eIdentity)) {
+-        // All identity/config writes completed, still owning the engine load ref.
+-        // PIN prevents unload/ABA through cold RPC AND original-owner retirement.
+-        // It does not suppress native deinitDll or authorize async admission.
+-        struct PinAPI {
+-            const Operations& p;
+-            bool pin(bf2oe_ai_lifetime::Word base) {
+-                if(!p.moduleHandleEx){p.setError(ERROR_PROC_NOT_FOUND);return false;}
+-                HMODULE retained=nullptr;
+-                return p.moduleHandleEx(
+-                    GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_PIN,
+-                    reinterpret_cast<LPCWSTR>(base),&retained)&&reinterpret_cast<ULONG_PTR>(retained)==base;
+-            }
+-            void publish(volatile bf2oe_ai_lifetime::Word& word,bf2oe_ai_lifetime::Word value) {
+-                // Main-image record aligned DWORD publication; caller holds aiRouteLock.
+-                _InterlockedExchange(reinterpret_cast<volatile LONG*>(&word),static_cast<LONG>(value));
+-            }
+-        } api={p};
+-        if(!bf2oe_ai_lifetime::pin(api,static_cast<bf2oe_ai_lifetime::Word>(reinterpret_cast<ULONG_PTR>(module)),BF2OEAiModuleLifetime))
+-            result=reject(RejectReason::ModulePin,p.getError()?p.getError():ERROR_INVALID_DLL);
++        // Identity/config writes completed; the ENGINE load ref still owns image.
++        // Bind only. Actual init, inner load success, outer MapReady and ordinary
++        // async lease acquisition are distinct later receipts. No PIN/CRT replay.
++        const PrivateBinding binding=verified_binding(module,identity);
++        bf2oe_ai_session::ModuleToken generation={};
++        const bf2oe_ai_session::Word status=BF2OEAiSessionBindVerified(
++            bf2oe_ai_session::AbiVersion,
++            static_cast<bf2oe_ai_session::Word>(reinterpret_cast<ULONG_PTR>(module)),
++            binding.imageBytes,identity.initRva,&generation);
++        if(status!=bf2oe_ai_session::Ok)
++            result=reject(RejectReason::ModuleLifecycle,ERROR_INVALID_DLL);
+     }
+     if(result.reason!=RejectReason::None) {
+         // Release only this failed-verification acquisition, before native init.

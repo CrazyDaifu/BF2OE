@@ -1,0 +1,90 @@
+{
+  "source": "battl333_v2, R82 session 6716_134394417185480212 and 1600x900 screenshots",
+  "viewport": [
+    1600,
+    900
+  ],
+  "components": [
+    {
+      "component": "SecondaryEternalIcon",
+      "rect": [
+        228,
+        216,
+        140,
+        70
+      ],
+      "visible": [
+        0.3,
+        0.46153846153846156,
+        0.7,
+        0.5384615384615384
+      ],
+      "states": {
+        "driving": {
+          "projection": "centered",
+          "shift_x": 0,
+          "evidence": "Parent layout shift from R82 log. Projection inferred from the screenshots and texture."
+        },
+        "deployment": {
+          "projection": "centered",
+          "shift_x": 133.3333,
+          "evidence": "Parent layout shift from R82 log. Projection inferred from the screenshots and texture."
+        }
+      }
+    },
+    {
+      "component": "SecondaryEternalIcon_1",
+      "rect": [
+        306,
+        222,
+        110,
+        70
+      ],
+      "visible": [
+        0.315,
+        0.4423076923076923,
+        0.685,
+        0.5576923076923077
+      ],
+      "states": {
+        "driving": {
+          "projection": "centered",
+          "shift_x": 0,
+          "evidence": "Parent layout shift from R82 log. Projection inferred from the screenshots and texture."
+        },
+        "deployment": {
+          "projection": "centered",
+          "shift_x": 133.3333,
+          "evidence": "Parent layout shift from R82 log. Projection inferred from the screenshots and texture."
+        }
+      }
+    },
+    {
+      "component": "TankCrosshair bottom horizontal line",
+      "rect": [
+        -500,
+        -401,
+        1000,
+        800
+      ],
+      "visible": [
+        0.312890625,
+        0.834375,
+        0.6875,
+        0.8348958333333333
+      ],
+      "states": {
+        "driving": {
+          "projection": "stretch",
+          "shift_x": 0,
+          "evidence": "Projection fitted to screenshot, not a captured final matrix for this Picture."
+        },
+        "deployment": {
+          "projection": "centered",
+          "shift_x": 0,
+          "evidence": "Projection fitted to screenshot, not a captured final matrix for this Picture."
+        }
+      }
+    }
+  ]
+}

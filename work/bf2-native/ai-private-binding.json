@@ -1,0 +1,40 @@
+{
+  "schema": "BF2OE_AI_PRIVATE_BINDING_SOURCE_V1",
+  "status": "source-only; live service resolver not wired",
+  "selectedIdentity": {
+    "sha256": "004e741d33c452be91eb0a2320c218b168013e0bbe07582012ad6a54fb48d291",
+    "fileBytes": 1646592,
+    "imageBytes": 1732608,
+    "relativePath": "BF2OE/bin/ai-async/AIDLL.dll",
+    "initRva": 147920,
+    "deinitRva": 149040,
+    "controlRva": 1630256,
+    "dataRva": 1642496
+  },
+  "sourceBoundary": "bf2oe_ai_route::Result.privateBinding",
+  "lifetime": "borrowed verification-time observation only; not a module pin or live readiness proof",
+  "emission": "only after selected file hash, loaded path, file identity, exports, config and inventory verification all succeed",
+  "serviceAvailable": false,
+  "bridgeControlInvoked": false,
+  "requiredLiveChecks": [
+    "same-build product settings proof query and loaded product bounds",
+    "PID + process creation-time identity",
+    "same accepted private module path, file identity and module bounds, not root AIDLL",
+    "re-read parent/child settings and module identity under reservation/activation locks",
+    "explicit BridgeControl request/descriptor binding and owner lifecycle integration"
+  ],
+  "notFor": [
+    "adoption",
+    "cleanup",
+    "STOP",
+    "drain",
+    "free"
+  ],
+  "pendingPackaging": [
+    "rebuilt symbol RVA/bounds metadata",
+    "live resolver implementation",
+    "service/owner bootstrap and descriptor publication",
+    "Windows native and Host builds",
+    "runtime validation"
+  ]
+}

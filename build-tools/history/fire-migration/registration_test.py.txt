@@ -1,0 +1,34 @@
+    def test_reviewed_fire_migration_preserves_old_and_new_exact_identities(self):
+        before = {
+            'Mcx': (48540, '0abc19caf37c84d72ee784182e181e2b6736266dcf1d00ccd48a19a4eb868194'),
+            'Mk47': (13988, '988ede8989180852dd77aaf193ffa50bdfa3d08ca8503b1c28d1484e5913dae6'),
+        }
+        after = {
+            'Mcx': (46930, '825c8017567f04be7eba02d3c0776b2473fc00967d817eff42e5f6bbebf75a57'),
+            'Mk47': (13831, '4b3d3cdeebf6bf00415c413dc3ea0feada6b52a3eb84247bf76bb5d37fc5dc77'),
+        }
+        spec = importlib.util.spec_from_file_location('fire_resource_migration', BUILD / 'update_weapon_fire_resources.py')
+        migration = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(migration)
+        plan = json.loads((BUILD / 'weapon-fire-sharing.json').read_text())
+        graphs = {row['path']: row for row in plan['graphs']}
+        self.assertEqual(len(plan['bundles']), 16)
+        for row in GEN.load_registry():
+            raw = (BUILD / row['source']).read_bytes()
+            contract = graphs['build-tools/' + row['source']]
+            self.assertEqual((contract['oldBytes'], contract['oldSHA256']), before[row['symbol']])
+            self.assertEqual((contract['newBytes'], contract['newSHA256']), after[row['symbol']])
+            active = plan['mcxSharedAimTransitions']['nativeGraph']
+            expected = (active['bytes'], active['sha256']) if row['symbol'] == 'Mcx' else after[row['symbol']]
+            self.assertEqual((len(raw), hashlib.sha256(raw).hexdigest()), expected)
+            self.assertEqual(migration.migrate_graph(raw, contract, plan), raw)
+            if row['symbol'] == 'Mk47':
+                self.assertEqual(migration.transform(raw, True), raw)
+            with self.assertRaises(ValueError):
+                migration.migrate_graph(raw + b'\n', contract, plan)
+        changed = {row['path'] for row in plan['archiveMembers'] if row['oldSHA256'] != row['newSHA256']}
+        self.assertEqual(changed, {'mcx/AnimationSystem1p.inc', 'mcx/contract.identity',
+                                   'meta/manifest.json', 'meta/native.identity', 'meta/version.txt'})
+        self.assertEqual(len(plan['archiveMembers']), 146)
+        self.assertTrue(all(row['oldSHA256'] == row['newSHA256'] for row in plan['archiveMembers']
+                            if row['path'].lower().endswith('.baf')))

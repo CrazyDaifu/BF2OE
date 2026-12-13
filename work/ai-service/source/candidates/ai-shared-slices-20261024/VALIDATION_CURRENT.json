@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "identity": {
+    "publisher_connection.py": "a4be7816113a6e3fe038b349a258fd90acef7eef1f3de8e5d25ff0efdc6a3d3a",
+    "shared_mapping.py": "c2ed35aa101adf5fdfdd4c1449a855ee5e5ba279082dc4f00d44cf4bb5efc0fa",
+    "shared_access.cpp": "456e0998adc397ea64ac0cdb08745f024cf704c27caf820f3f3f8edf3c852114",
+    "shared_access.dll": "8f176c9ea2f534b49a78da6fafaa525855fbd2a8f947e7400cad274886cd28a9",
+    "fixture_mapping.cpp": "93964a5c3f375a51f5809189d247d05efcfaf62c5ba2e1674f5fbc456f001e84",
+    "fixture_mapping.exe": "42278f122c3e54fc88afdf4f409e28fb85470f27f36dc6443c2cc7bffcc2bbf1",
+    "test_slices.py": "6d447e1b3c3cea1dc390353c57edc1a6a5586058da77b08e7a3e7f7b1de06751",
+    "qualification.py": "8782f1aea33d75cbead02138e8e1c2eaf373a1e88c79375ff3b296d3ea9a7496"
+  },
+  "receipt": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-shared-slices-20261024\\fixture-results\\1792805154983169700\\RESULT.json",
+  "scope": "ACTUAL_OWNED_X86_MAPPING_X64_PUBLISH_COPY_PROTOCOL_NOT_OWNER_ALGORITHM_OR_GAME"
+}

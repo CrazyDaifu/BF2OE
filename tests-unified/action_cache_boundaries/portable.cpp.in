@@ -1,0 +1,231 @@
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+#include <limits>
+#define __cdecl
+#define __stdcall
+typedef unsigned int u32;
+typedef unsigned char u8;
+static u32 checks=0,failures=0;
+static void ck(bool ok,const char* name){++checks;if(!ok){++failures;std::printf("FAIL %s\n",name);}}
+static bool near(float a,float b){return std::fabs(a-b)<.00001f;}
+static u32 threadId=1,now=0;
+static u32 tid(){return threadId;}
+static int frequency(long long* value){*value=1000;return 1;}
+static int counter(long long* value){*value=now;return 1;}
+template<class T> static T engine(u32 address){
+ static u32 (*t)()=&tid;
+ static int (*f)(long long*)=&frequency;
+ static int (*c)(long long*)=&counter;
+ return reinterpret_cast<T>(address==0x87f104?(void*)&t:address==0x87f120?(void*)&f:(void*)&c);
+}
+static long _InterlockedCompareExchange(volatile long* p,long value,long expected){long old=*p;if(old==expected)*p=value;return old;}
+static long _InterlockedExchange(volatile long* p,long value){long old=*p;*p=value;return old;}
+static u32 clock_ms(){return now;}
+@@POSE@@
+
+struct FixtureSkeleton {void *pose,*definition;u32 bones;};
+static FixtureSkeleton skeleton={},otherSkeleton={};
+// Explicit synthetic field adapter: x64 host pointers do not fit BF2 x86 offsets.
+template<class T> static T field(void* p,u32 offset){
+ const void* source=static_cast<u8*>(p)+offset;
+ if(p==&skeleton||p==&otherSkeleton){
+  FixtureSkeleton* s=static_cast<FixtureSkeleton*>(p);
+  source=offset==4?(void*)&s->pose:offset==8?(void*)&s->definition:(void*)&s->bones;
+ }
+ T result;std::memcpy(&result,source,sizeof(result));return result;
+}
+static u32 RootBytesHash(const u8* p,u32 n){u32 h=2166136261u;for(u32 i=0;i<n;++i)h=(h^p[i])*16777619u;return h;}
+@@ROOT_TEMPORARY@@
+struct {u32 restored,rootRestoredHash,mechanicalAfterHash,restoreFailed;} NativeRootReloadDebug={};
+enum {RootPoseRestoreMismatch,RootPoseRestored};
+static void RootPoseCount(u32){}
+static void RootPoseBoundarySnapshot(void*,u32,u32,u32,const u32* =nullptr){}
+@@SCOPE@@
+@@ROOT_RESTORE@@
+@@CLOCK@@
+@@INTERPOLATE@@
+
+struct FixtureAsset {u8 header[80];PoseMatrix pose[70];bool present[70];bool loaded;};
+static FixtureAsset hipA={},hipB={},hipC={},aimA={},aimB={};
+static u32 assetReads=0,phaseReads=0;
+static float phase=.5f;
+struct {struct {void *context,*hipAnimation,*animation;u32 endpointReference;} contract;u32 generation;} default_side={};
+static bool DefaultSideLive(){return true;}
+static bool DefaultSidePresentationAdvance(){return true;}
+static bool DefaultSidePresentationOwns(){return true;}
+static float DefaultSidePresentationPhase(){++phaseReads;return phase;}
+static float DefaultSideDuration(){return .2f;}
+static bool RootReadAssetFrame(void* asset,u32 bone,u32 frame,PoseMatrix* out){
+ ++assetReads;FixtureAsset* a=static_cast<FixtureAsset*>(asset);
+ if(!a||!a->loaded||bone>=70||!a->present[bone]||frame>=field<unsigned short>(a,0x3c))return false;
+ *out=a->pose[bone];out->a[12]+=.01f*frame;return true;
+}
+@@BASIS@@
+
+static void initializeAsset(FixtureAsset& a,float z){
+ a=FixtureAsset();a.loaded=true;unsigned short frames=3;std::memcpy(a.header+0x3c,&frames,2);
+ for(u32 i=0;i<70;i++){a.pose[i]=PoseIdentity();a.pose[i].a[14]=i==54?z:0;a.present[i]=true;}
+}
+static bool same(const PoseMatrix& a,const PoseMatrix& b){return !std::memcmp(&a,&b,sizeof(a));}
+static bool close(const PoseMatrix& a,const PoseMatrix& b){for(u32 i=0;i<16;i++)if(!near(a.a[i],b.a[i]))return false;return true;}
+static void matrixTests(){
+ PoseMatrix a=PoseIdentity(),b=PoseIdentity();
+ a.a[0]=0;a.a[1]=1;a.a[4]=-1;a.a[5]=0;a.a[12]=2;a.a[13]=3;
+ b.a[5]=0;b.a[6]=1;b.a[9]=-1;b.a[10]=0;b.a[12]=-1;b.a[14]=4;
+ PoseMatrix expected=PoseMul(a,b),lhs=a,rhs=b;
+ lhs=PoseMul(lhs,b);ck(same(lhs,expected),"matrix lhs assignment keeps independent result");
+ rhs=PoseMul(a,rhs);ck(same(rhs,expected),"matrix rhs assignment keeps independent result");
+ PoseMatrix square=PoseMul(a,a);lhs=a;lhs=PoseMul(lhs,lhs);ck(same(lhs,square),"matrix both inputs alias safely");
+ ck(!close(PoseMul(a,b),PoseMul(b,a)),"noncommuting fixture catches reordered products");
+ lhs=a;lhs=PoseInv(lhs);ck(close(PoseMul(a,lhs),PoseIdentity()),"inverse in-place assignment remains safe");
+ PoseMatrix source[70],copy[70],separate[70];
+ for(u32 i=0;i<70;i++)source[i]=i==0?b:a;
+ std::memcpy(copy,source,sizeof(copy));std::memcpy(separate,source,sizeof(separate));
+ PoseMatrix reference=PoseMul(a,PoseInv(b));reference.a[12]+=.1f;
+ ck(PoseCorrect(reinterpret_cast<u32*>(copy),reinterpret_cast<const float*>(copy),70,reference,.5f),"same-buffer correction accepted");
+ ck(PoseCorrect(reinterpret_cast<u32*>(separate),reinterpret_cast<const float*>(source),70,reference,.5f),"separate-buffer correction accepted");
+ ck(!std::memcmp(copy,separate,sizeof(copy)),"same-buffer correction equals disjoint result");
+ ck(same(copy[0],source[0]),"same-buffer correction preserves camera");
+}
+
+alignas(8) static u8 locals[70*72],replacementLocals[70*72],original[70*72];
+static u32 definitions[70*9]={},replacementDefinitions[70*9]={};
+static void resetScope(){
+ display_scope=DisplayPoseScope();side_temporary=SideTemporaryPose();lower_temporary=LowerTemporaryPose();mirror_temporary=MirrorTemporaryPose();root_temporary=RootTemporaryPose();threadId=1;
+ for(u32 i=0;i<70;i++){
+  PoseMatrix m=PoseIdentity();m.a[12]=i*.01f;std::memcpy(locals+i*72,&m,64);
+  u32 opaque[2]={0x12340000u+i,0xabcd0000u+i};std::memcpy(locals+i*72+64,opaque,8);
+ }
+ std::memcpy(original,locals,sizeof(locals));std::memcpy(replacementLocals,locals,sizeof(locals));
+ skeleton={locals,definitions,70};otherSkeleton={replacementLocals,replacementDefinitions,70};
+}
+static PoseMatrix local(u32 bone){PoseMatrix m;std::memcpy(&m,locals+bone*72,64);return m;}
+static bool opaqueSame(){for(u32 i=0;i<70;i++)if(std::memcmp(locals+i*72+64,original+i*72+64,8))return false;return true;}
+static void borrowAll(){
+ PoseMatrix output[69];for(u32 i=0;i<69;i++){output[i]=local(i+1);output[i].a[13]+=.1f;}
+ ck(DisplaySidePublish(&skeleton,locals,definitions,RootBytesHash(locals,sizeof(locals)),output),"SIDE full output publishes once");
+ ck(!DisplaySidePublish(&skeleton,locals,definitions,RootBytesHash(locals,sizeof(locals)),output),"SIDE duplicate borrow rejected");
+ root_temporary.active=1;root_temporary.thread=threadId;root_temporary.skeleton=&skeleton;root_temporary.pose=locals;root_temporary.definition=definitions;root_temporary.bones=70;
+ std::memcpy(root_temporary.original,locals+72,64);PoseMatrix root=local(1);root.a[12]+=.2f;std::memcpy(locals+72,&root,64);
+ PoseMatrix raw=local(57),shown=raw;shown.a[14]+=.3f;ck(DisplayMirrorPublish(&skeleton,locals,definitions,raw,shown),"mirror borrows SIDE result");
+ raw=local(1);shown=raw;shown.a[13]-=.2f;ck(DisplayLowerPublish(&skeleton,locals,definitions,raw,shown),"lowering borrows root result");
+ ck(opaqueSame(),"borrow never changes record trailing eight bytes");
+}
+static void scopeTests(){
+ resetScope();DisplayPoseBegin(&skeleton);borrowAll();
+ ck(DisplayPoseCanEvaluate(),"outer hierarchy owns writes");
+ DisplayPoseBegin(&otherSkeleton);ck(!DisplayPoseCanEvaluate(),"nested hierarchy has no write rights");
+ ck(!std::memcmp(original,locals,sizeof(locals)),"reentry returns all layers in reverse order");
+ DisplayPoseEnd(&otherSkeleton);ck(DisplayPoseCanEvaluate(),"inner end balances outer scope");
+ threadId=2;DisplayPoseEnd(&skeleton);ck(display_scope.locked&&display_scope.depth==1,"foreign thread cannot end outer");
+ threadId=1;borrowAll();DisplayPoseEnd(&skeleton);
+ ck(!display_scope.locked&&!root_temporary.active&&!side_temporary.active&&!mirror_temporary.active&&!lower_temporary.active,"end retires all write rights");
+ ck(!std::memcmp(original,locals,sizeof(locals)),"all 5040 original bytes restored");
+ for(u32 drift=0;drift<3;drift++){
+  resetScope();DisplayPoseBegin(&skeleton);borrowAll();u8 borrowed[sizeof(locals)];std::memcpy(borrowed,locals,sizeof(locals));
+  if(drift==0)skeleton.pose=replacementLocals;else if(drift==1)skeleton.definition=replacementDefinitions;else skeleton.bones=69;
+  DisplayPoseEnd(&skeleton);
+  ck(!std::memcmp(borrowed,locals,sizeof(locals)),"identity drift never writes old borrowed allocation");
+  ck(!std::memcmp(original,replacementLocals,sizeof(locals)),"identity drift never writes replacement allocation");
+  ck(!root_temporary.active&&!side_temporary.active&&!mirror_temporary.active&&!lower_temporary.active,"identity drift retires stale restore ownership");
+ }
+ resetScope();DisplayPoseBegin(&skeleton);PoseMatrix output[69];for(u32 i=0;i<69;i++)output[i]=local(i+1);
+ output[68].a[0]=std::numeric_limits<float>::quiet_NaN();
+ ck(!DisplaySidePublish(&skeleton,locals,definitions,RootBytesHash(locals,sizeof(locals)),output),"invalid last bone rejects whole publish");
+ ck(!std::memcmp(original,locals,sizeof(locals)),"invalid last bone causes no partial writes");
+ output[68]=local(69);
+ ck(!DisplaySidePublish(&skeleton,locals,definitions,RootBytesHash(locals,sizeof(locals))^1u,output),"stale raw hash rejected");
+ threadId=2;ck(!DisplaySidePublish(&skeleton,locals,definitions,RootBytesHash(locals,sizeof(locals)),output),"foreign thread cannot publish");threadId=1;
+ ck(!DisplaySidePublish(&otherSkeleton,replacementLocals,replacementDefinitions,RootBytesHash(replacementLocals,sizeof(locals)),output),"other skeleton cannot borrow outer rights");
+ DisplayPoseEnd(&skeleton);
+}
+
+static void nextPass(u32 advance){DisplayPoseEnd(&skeleton);now+=advance;DisplayPoseBegin(&skeleton);}
+static void cacheTests(){
+ resetScope();initializeAsset(hipA,0);initializeAsset(hipB,.2f);initializeAsset(hipC,.4f);initializeAsset(aimA,1);initializeAsset(aimB,2);
+ default_side_basis=DefaultSideBasisCache();default_side.generation=7;default_side.contract={&definitions,&hipA,&aimA,1};
+ phase=.5f;now=1000;assetReads=phaseReads=0;DisplayPoseBegin(&skeleton);
+ ck(DefaultSideBasis(),"initial endpoint basis valid");ck(near(default_side_basis.aimPose[54].a[14],.5f),"initial endpoint result");
+ u32 reads=assetReads;ck(DefaultSideBasis()&&assetReads==reads,"idle same key uses no asset reads");
+ default_side.contract.hipAnimation=&hipB;
+ ck(DefaultSideBasis()&&default_side_basis.morphActive,"HIP asset change starts existing morph");
+ ck(near(DefaultSideHipBone(54).a[14],0)&&near(default_side_basis.aimPose[54].a[14],.5f),"HIP change starts at old displayed baseline");
+ reads=assetReads;phaseReads=0;
+ ck(DefaultSideBasis()&&assetReads==reads,"same hierarchy active morph reuses AIM sample");
+ ck(phaseReads==1,"basis snapshots phase once per evaluation");
+ now+=10;reads=assetReads;ck(DefaultSideBasis()&&assetReads==reads,"same hierarchy elapsed tick does not resample locked morph");
+ nextPass(40);reads=assetReads;ck(DefaultSideBasis()&&assetReads==reads+70,"new hierarchy changed morph refreshes exactly one endpoint pass");
+ ck(near(default_side_basis.morphValue,.15625f)&&near(default_side_basis.aimPose[54].a[14],.515625f),"same phase different morph changes result");
+ reads=assetReads;ck(DefaultSideBasis()&&assetReads==reads,"second consumer of advanced morph reuses result");
+ PoseMatrix reference;reads=assetReads;ck(DefaultSideHipReference(default_side.contract.context,&reference)&&assetReads==reads,"HIP reference shares already sampled numerator denominator snapshot");
+ nextPass(150);reads=assetReads;ck(DefaultSideBasis()&&!default_side_basis.morphActive&&assetReads==reads+70,"final morph step refreshes before retirement");
+ ck(near(default_side_basis.aimPose[54].a[14],.6f),"final cached endpoint reaches new HIP");
+ nextPass(1);reads=assetReads;ck(DefaultSideBasis()&&assetReads==reads,"completed morph cache stays reusable");
+ phase=.25f;reads=assetReads;ck(DefaultSideBasis()&&assetReads==reads+70,"phase change refreshes endpoint once");
+ ck(near(default_side_basis.aimPose[54].a[14],.4f),"changed phase output matches uncached endpoint");
+ // AIM identity, context/generation and endpoint mode remain existing keys.
+ default_side.contract.animation=&aimB;reads=assetReads;ck(DefaultSideBasis()&&assetReads==reads+70,"same phase new AIM asset invalidates AIM only");
+ ck(near(default_side_basis.aimPose[54].a[14],.65f),"new AIM output never reuses old endpoint");
+ default_side.contract.context=&replacementDefinitions;reads=assetReads;ck(DefaultSideBasis()&&assetReads==reads+140&&!default_side_basis.morphActive,"new context resets both reference caches without morph");
+ ++default_side.generation;reads=assetReads;ck(DefaultSideBasis()&&assetReads==reads+140,"new owner generation resets both reference caches");
+ default_side.contract.endpointReference=0;reads=assetReads;ck(DefaultSideBasis()&&assetReads==reads+210,"endpoint mode change rebinds integer-frame reference");
+ ck(near(default_side_basis.aimPose[54].a[12],.005f),"nonendpoint phase interpolation preserved");
+ reads=assetReads;ck(DefaultSideBasis()&&assetReads==reads,"nonendpoint same phase cache still reused");
+ default_side.contract.endpointReference=1;ck(DefaultSideBasis(),"endpoint mode can be rebound");
+ default_side_basis.aimValid=0;reads=assetReads;ck(DefaultSideBasis()&&assetReads==reads+70,"explicit AIM invalidation forces fresh read");
+ // Skeleton isn't an asset sampling input: keep valid references but renew write scope.
+ DisplayPoseEnd(&skeleton);DisplayPoseBegin(&otherSkeleton);reads=assetReads;
+ ck(DefaultSideBasis()&&assetReads==reads,"new skeleton reuses same immutable reference assets");
+ PoseMatrix output[69];for(u32 i=0;i<69;i++)output[i]=PoseIdentity();
+ ck(!DisplaySidePublish(&skeleton,locals,definitions,RootBytesHash(locals,sizeof(locals)),output),"reference reuse never grants old skeleton write rights");
+ DisplayPoseEnd(&otherSkeleton);DisplayPoseBegin(&skeleton);
+ // Interrupted HIP morph restarts from its evaluated current pose, not an old endpoint.
+ default_side.contract.hipAnimation=&hipA;ck(DefaultSideBasis(),"reverse HIP morph starts");nextPass(100);ck(DefaultSideBasis(),"reverse HIP morph advances");
+ float current=DefaultSideHipBone(54).a[14];default_side.contract.hipAnimation=&hipC;ck(DefaultSideBasis(),"second HIP switch interrupts morph");
+ ck(near(DefaultSideHipBone(54).a[14],current),"interrupted morph preserves current displayed baseline");
+ reads=assetReads;ck(DefaultSideBasis()&&assetReads==reads,"interrupted same-pass morph reuses endpoint");
+ // Sparse auxiliary bones retain absence rather than borrowing stale values.
+ hipC.present[69]=false;aimB.present[68]=false;++default_side.generation;
+ ck(DefaultSideBasis()&&!default_side_basis.hipBone[69]&&!default_side_basis.aimBone[68]&&!default_side_basis.aimBone[69],"sparse auxiliary tracks remain explicitly absent");
+ aimB.present[54]=false;++default_side.generation;
+ ck(!DefaultSideBasis(),"missing required gun bone remains fail closed");
+ DisplayPoseEnd(&skeleton);
+}
+
+static void cacheTrace(){
+ resetScope();default_side_basis=DefaultSideBasisCache();default_side.generation=1;
+ FixtureAsset* assets[5]={&hipA,&hipB,&hipC,&aimA,&aimB};
+ for(u32 a=0;a<5;a++){
+  initializeAsset(*assets[a],.2f*a);
+  for(u32 bone=0;bone<70;bone++){
+   PoseQuat q={.03f*(a+1),.01f*(bone%7),.02f*(bone%3),1};
+   assets[a]->pose[bone]=PoseFromQuat(PoseUnit(q));
+   assets[a]->pose[bone].a[12]=.003f*(bone%5);
+   assets[a]->pose[bone].a[14]=.02f*a*(bone%9);
+  }
+ }
+ default_side.contract={&definitions,&hipA,&aimA,1};now=5000;assetReads=phaseReads=0;
+ u32 digest=2166136261u;
+ for(u32 pass=0;pass<240;pass++){
+  now+=5+(pass%7);DisplayPoseBegin(&skeleton);
+  phase=pass%23<16?.5f:.25f;
+  if(pass&&pass%17==0)default_side.contract.hipAnimation=assets[(pass/17)%3];
+  if(pass&&pass%53==0)default_side.contract.animation=assets[3+(pass/53)%2];
+  if(pass&&pass%89==0)default_side.contract.context=default_side.contract.context==&definitions?(void*)&replacementDefinitions:(void*)&definitions;
+  if(pass&&pass%101==0)++default_side.generation;
+  if(pass&&pass%47==0)default_side.contract.endpointReference^=1;
+  for(u32 consumer=0;consumer<3;consumer++){
+   bool ok=DefaultSideBasis();digest=(digest^(ok?1u:0u))*16777619u;
+   for(u32 bone=0;bone<70;bone++){
+    PoseMatrix hip=DefaultSideHipBone(bone);
+    digest=(digest^RootBytesHash(reinterpret_cast<const u8*>(&hip),64))*16777619u;
+    digest=(digest^RootBytesHash(reinterpret_cast<const u8*>(&default_side_basis.aimPose[bone]),64))*16777619u;
+   }
+   digest=(digest^default_side_basis.morphActive)*16777619u;
+  }
+  DisplayPoseEnd(&skeleton);
+ }
+ std::printf("CACHE_TRACE_PASSES=240 CONSUMERS=720 DIGEST=%08x ASSET_READS=%u PHASE_READS=%u\n",digest,assetReads,phaseReads);
+}
+int main(){matrixTests();scopeTests();cacheTests();cacheTrace();std::printf("ACTION_CACHE_BOUNDARY_CHECKS=%u FAILURES=%u\n",checks,failures);return failures?2:0;}

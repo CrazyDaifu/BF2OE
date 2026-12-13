@@ -1,0 +1,165 @@
+{
+  "passed": true,
+  "identity": {
+    "ai-joint-lifecycle-20261023\\run.py": "b4b796e59dd069c0814636d9b3ad3413b7f620f9b94b36767805b88772d2fad3",
+    "ai-joint-lifecycle-20261023\\lane.py": "e82c6030ebb626b2753a5a5bf3a04e8d9f2d0449f4a8d1f80dae78ceb3525df7",
+    "ai-joint-lifecycle-20261023\\local_capture.py": "14f33fdc8d90b91dacbb84d1e7676bc0029fe02297d77ee43ce47ae96089c89f",
+    "ai-joint-lifecycle-20261023\\process_guard.py": "1998d65660543affadb4a9095fb526db467bdee295b881696a7413b79d735747",
+    "ai-joint-lifecycle-20261023\\session_lock.py": "4c431aedf85b4e222487ba8cfa81ab5b4e9864327dc8597cee66d5ea4c5082d8",
+    "ai-joint-lifecycle-20261023\\worker_lifetime.py": "a50aeda154719e2ba51b34f760c9c527dc20ad7b350689ff460198a09570c524",
+    "ai-joint-lifecycle-20261023\\lifecycle.py": "02d02255aac80beabec8c5d49266a3a437b3fbf54252ed49b675ffaa0b29366b",
+    "ai-local-controller-20261023\\run.py": "72a17442f73c5d89a06c627e75217103de344c0f8d06388a9be945e976b88596",
+    "ai-local-controller-20261023\\publisher.py": "e49b7924ae568b62a4d1e78076477d965cce446b2f6afeedeb54229b42475d5f",
+    "ai-local-controller-20261023\\service.py": "65de29274caa3b4e10f875e4d7f9231b8bd4f9a1a149396f3068318966e0d9c9",
+    "ai-joint-lifecycle-20261023\\local\\observer_timed.exe": "3a1553470b4c5a90e220812cb09d3bc1bd771124fba1fb710a7a9596e3cc1c6c",
+    "ai-joint-lifecycle-20261023\\cluster\\observer_timed.exe": "0afd72a3b8c664e9ae557b75d1e01e5667d881496706c0f2a53aced83288a94b",
+    "ai-path-expanded-20261023\\payload.py": "9f369ae33bab34f2e356f3bdf3de1330cbcadf34023cf51cd9770fe2b9a8e648",
+    "ai-path-expanded-20261023\\mailbox.py": "95ccdc41d672c399e26e577dc10a9dd7d00ebfa0c1a2faf89f6cf7da45a05d7d",
+    "ai-path-expanded-20261023\\worker.exe": "e60abdca7e28554716614d1784e0798ae6e7b4e481201679d8598351d7cd14e3",
+    "ai-cluster-pending-20261023\\payload.py": "b278cfc86db6a43c006f4203738583f4b579aa31ff2fa268df54de32b4bd746f",
+    "ai-cluster-pending-20261023\\mailbox.py": "9c49a64aab006a19776009ba7a94a4595fee57020c639ccf9c60adb3515d42a1",
+    "ai-cluster-pending-20261023\\worker.exe": "63ef42102294c99be95acd332d7cc9359489a5f8cdaf4ceb17ab4495df84d690"
+  },
+  "cases": [
+    {
+      "case": "controller_loss_active",
+      "receipt": "source\\candidates\\ai-joint-lifecycle-20261023\\fixture-results\\1792764011357740700\\RESULT.json",
+      "controller_killed": true,
+      "both_lanes_restored": true,
+      "all_lanes_workers_exited": true,
+      "duplicate_rejected": true,
+      "lease_reacquired": true
+    },
+    {
+      "case": "controller_loss_armed",
+      "receipt": "source\\candidates\\ai-joint-lifecycle-20261023\\fixture-results\\1792763999142158300\\RESULT.json",
+      "controller_killed": true,
+      "both_lanes_restored": true,
+      "all_lanes_workers_exited": true,
+      "duplicate_rejected": true,
+      "lease_reacquired": true
+    },
+    {
+      "case": "empty",
+      "receipt": "source\\candidates\\ai-joint-lifecycle-20261023\\fixture-results\\1792763987610096900\\RESULT.json",
+      "rounds": [
+        {
+          "local": 36,
+          "cluster": 86,
+          "overlap": 2.000334,
+          "restored": {
+            "local": true,
+            "cluster": true
+          },
+          "passed": true
+        }
+      ]
+    },
+    {
+      "case": "grow",
+      "receipt": "source\\candidates\\ai-joint-lifecycle-20261023\\fixture-results\\1792763979410711400\\RESULT.json",
+      "rounds": [
+        {
+          "local": 36,
+          "cluster": 86,
+          "overlap": 2.0120644,
+          "restored": {
+            "local": true,
+            "cluster": true
+          },
+          "passed": true
+        }
+      ]
+    },
+    {
+      "case": "normal",
+      "receipt": "source\\candidates\\ai-joint-lifecycle-20261023\\fixture-results\\1792763953494259200\\RESULT.json",
+      "rounds": [
+        {
+          "local": 36,
+          "cluster": 86,
+          "overlap": 2.0036674,
+          "restored": {
+            "local": true,
+            "cluster": true
+          },
+          "passed": true
+        }
+      ]
+    },
+    {
+      "case": "peer_failure_cluster",
+      "receipt": "source\\candidates\\ai-joint-lifecycle-20261023\\fixture-results\\1792763987565684600\\RESULT.json",
+      "rounds": [
+        {
+          "local": 12,
+          "cluster": null,
+          "overlap": 0.6462184,
+          "restored": {
+            "local": true,
+            "cluster": true
+          },
+          "passed": false
+        }
+      ]
+    },
+    {
+      "case": "peer_failure_local",
+      "receipt": "source\\candidates\\ai-joint-lifecycle-20261023\\fixture-results\\1792763979424794200\\RESULT.json",
+      "rounds": [
+        {
+          "local": null,
+          "cluster": 28,
+          "overlap": 0.6518943,
+          "restored": {
+            "local": true,
+            "cluster": true
+          },
+          "passed": false
+        }
+      ]
+    },
+    {
+      "case": "restart",
+      "receipt": "source\\candidates\\ai-joint-lifecycle-20261023\\fixture-results\\1792764021508847700-2bbcdcbf\\RESULT.json",
+      "rounds": [
+        {
+          "local": 36,
+          "cluster": 86,
+          "overlap": 2.0125359,
+          "restored": {
+            "local": true,
+            "cluster": true
+          },
+          "passed": true
+        },
+        {
+          "local": 36,
+          "cluster": 86,
+          "overlap": 2.014355,
+          "restored": {
+            "local": true,
+            "cluster": true
+          },
+          "passed": true
+        }
+      ]
+    },
+    {
+      "case": "stop",
+      "receipt": "source\\candidates\\ai-joint-lifecycle-20261023\\fixture-results\\1792763995758235200\\RESULT.json",
+      "rounds": [
+        {
+          "local": 10,
+          "cluster": 28,
+          "overlap": 0.6427419,
+          "restored": {
+            "local": true,
+            "cluster": true
+          },
+          "passed": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+EXPORTS
+ HookHealthCommit
+ HookKitGround
+ HookKitReceived
+ HookKitDropBegin
+ KitSwapTelemetry DATA
+ HookKitDestroy
+ HookInit
+ BridgeTelemetry DATA
+ FallbackTelemetry DATA
+ HookCaptureParticle
+ HookCollision
+ HookParticleMessage
+ HookKitMessage
+ HookKitPickupBegin
+ HookRootDestroy
+ PhysicsTelemetry DATA
+ KitCleanupTelemetry DATA
+ IntegratedDropConfig DATA
+ HookKitFreeComplete
+ KitAuditTelemetry DATA
+ KitAuditRecords DATA
+ HookKitRenewBegin
+ HookKitRenewId
+ KitRecycleTelemetry DATA
+ HookKitPoolPrepare
+
+ PortableTelemetry DATA
+
+ HookNativeWeaponFallGuard
+
+ BootstrapTelemetry DATA
+
+ RouteTelemetry DATA
+
+ RecoveryTelemetry DATA
+
+ PackTelemetry DATA
+
+ DropEntryTelemetry DATA
+
+ EarlyDropTelemetry DATA
+
+ IntegratedDropMotionConfig DATA
+
+EquipmentLifecycleKitAcceptedCallback DATA
+
+CustomKitDestructCallback DATA

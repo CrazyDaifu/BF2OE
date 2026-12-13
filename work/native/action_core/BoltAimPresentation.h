@@ -1,0 +1,171 @@
+#pragma once
+#include "BoltAimSample.h"
+
+// A switch can retire the native instance without retiring the bolt cycle.
+// Keep the selected asset and its cursor, never a borrowed playback member.
+struct BoltAimPlayback {
+ ActionOwnerSession owner;
+ void *actor,*weapon,*ammo,*context,*factory,*skeleton,*pose,*definition;
+ void *instance,*trigger,*bundle,*asset;
+ float elapsed,seconds,rate,assetScale,assetOffset,fadeIn,fadeOut;
+ u32 thread,cycle;
+ bool valid,carrying;
+ PresentationTime::State clock;
+};
+static BoltAimPlayback bolt_aim={};
+static PoseMatrix bolt_aim_output[69];
+
+static void BoltAimClear(BoltAimPlayback& s){
+ ActionOwnerClear(s.owner);s={};
+}
+
+static void* BoltAimComponent(void* weapon,void* context){
+ void* ac=weapon?field<void*>(weapon,0x1a4):0;
+ void* tpl=ac?field<void*>(ac,0x10):0;
+ return ac&&field<void*>(ac,0)==engine<void*>(0x8f6ca0)&&field<void*>(ac,4)==context&&
+        tpl&&field<u8>(tpl,0x10)?ac:0;
+}
+static bool BoltAimOwner(const BoltAimPlayback& s){
+ if(!s.valid||s.thread!=DisplayPoseThread()||s.actor!=local_actor()||s.weapon!=inspect_weapon(s.actor)||
+    !LocalInfantryAccess::aliveAndControlled(s.actor)||!field<u8>(s.weapon,0x1cc)||field<void*>(s.actor,0x1f4)||
+    field<u32>(s.actor,0x2b8)||!SideZoomLodFirstPerson()||!ActionOwnerLive(s.owner,s.actor,s.weapon)||
+    EquipmentReloadBlockedFor(s.actor,s.weapon))return false;
+ void* ac=BoltAimComponent(s.weapon,s.context);void* ammo=reload_ammo(s.weapon);
+ if(!ac||!ammo||ammo!=s.ammo||field<u32>(ammo,0x3c)>=2||field<void*>(s.context,0x48)!=s.factory||
+    field<void*>(s.actor,0x288)!=s.skeleton||field<void*>(s.skeleton,4)!=s.pose||
+    field<void*>(s.skeleton,8)!=s.definition)return false;
+ const u32 cycle=field<u32>(ac,0x18);
+ return !s.cycle||!cycle||s.cycle==cycle;
+}
+static bool BoltAimRefreshCursor(BoltAimPlayback& s){
+ void* trigger=0;
+ if(!s.instance||!RootPlayedMember(s.context,s.bundle,s.instance,trigger)||trigger!=s.trigger){s.instance=0;return false;}
+ const float elapsed=field<float>(s.instance,0x10),rate=field<float>(s.instance,0x38);
+ if(elapsed>=s.seconds){s.elapsed=s.seconds;s.instance=0;return false;}
+ if(!(elapsed>=s.elapsed&&rate>0&&rate<=20)){s.instance=0;return false;}
+ if(s.carrying&&!field<u8>(s.instance,0x34)){
+  const float weight=field<float>(s.instance,0x28)*field<float>(s.instance,0x24)*field<float>(s.instance,0x20);
+  if(!(weight>.00001f)){s.instance=0;return false;}
+ }
+ s.elapsed=elapsed;s.rate=rate;
+ if(!s.cycle){void* ac=BoltAimComponent(s.weapon,s.context);if(ac)s.cycle=field<u32>(ac,0x18);}
+ return true;
+}
+static void BoltAimStartCarry(BoltAimPlayback& s){
+ if(s.carrying)return;
+ s.carrying=true;PresentationTime::Begin(s.clock,clock_ms());
+}
+static float BoltAimAssetTime(const BoltAimPlayback& s,float elapsed){
+ const float seconds=elapsed*s.assetScale-s.assetOffset;
+ return seconds<0?0:seconds;
+}
+static void BoltAimBeforeSideSwitch(void* context){
+ auto& s=bolt_aim;
+ if(s.context==context&&BoltAimOwner(s)&&BoltAimRefreshCursor(s)){
+  s.carrying=true;PresentationTime::Begin(s.clock,clock_ms());
+ }
+}
+static bool BoltAimBeforePlay(void* context,void* trigger,u32 priority){
+ auto& s=bolt_aim;
+ if(priority<=9000||!trigger||field<void*>(trigger,0)!=engine<void*>(0x941610)||s.context!=context||!BoltAimOwner(s))return false;
+ const u32 message=field<u32>(trigger,0x30);
+ if(message!=4&&message!=16)return false;
+ const bool native=BoltAimRefreshCursor(s);
+ if(native&&s.carrying)PresentationTime::Begin(s.clock,clock_ms());
+ return native||(s.carrying&&s.elapsed<s.seconds);
+}
+static void BoltAimAfterPlay(void* context,void* trigger,void* bundle,void* instance,bool switchSeen){
+ if(!instance||!trigger)return;
+ auto& s=bolt_aim;
+ if(s.valid&&s.thread!=DisplayPoseThread())return;
+ if(switchSeen){
+  void* actual=0;
+  if(s.context==context&&BoltAimOwner(s)&&RootPlayedMember(context,bundle,instance,actual)&&actual==trigger){
+   s.instance=0;BoltAimStartCarry(s);
+  }
+  return;
+ }
+ if(field<void*>(trigger,0)!=engine<void*>(0x941408))return;
+ const u32 message=field<u32>(trigger,0x30);
+ if(message!=32){
+  if(message==1&&s.carrying&&s.context==context&&(field<u32>(context,0x10)&1))BoltAimClear(s);
+  return;
+ }
+ void* actor=local_actor();void* weapon=actor?inspect_weapon(actor):0;
+ void* ac=BoltAimComponent(weapon,context);if(!ac||!SideZoomLodFirstPerson())return;
+ const u32 cycle=field<u32>(ac,0x18);
+ void* actual=0;
+ if(!BoltShiftBundle(bundle)||!RootPlayedMember(context,bundle,instance,actual)||actual!=trigger)return;
+ if(s.context==context&&BoltAimOwner(s)){
+  if(s.carrying)return;
+  if(s.instance==instance&&s.trigger==trigger&&s.bundle==bundle&&field<float>(instance,0x10)>=s.elapsed)return;
+ }
+ void* visualBundle=bundle;
+ if(DefaultSideGraphCurrent()&&default_side.weapon==weapon&&default_side.owns&&default_side.motion.side){
+  const auto* pair=DefaultSidePairFor(default_side.contract,bundle);
+  if(pair&&pair->role==SideShift&&RootSingleAnimation(pair->target))visualBundle=pair->target;
+ }
+ void* asset=RootSingleAnimation(visualBundle);void* node=asset?field<void*>(field<void*>(visualBundle,4),0):0;
+ const float seconds=field<float>(bundle,0x1c),visualSeconds=field<float>(visualBundle,0x1c);
+ void* skeleton=field<void*>(actor,0x288);if(!node||!skeleton||!RootSkeletonProfile(skeleton)||!(visualSeconds>.001f&&visualSeconds<=30))return;
+ BoltAimPlayback candidate={};
+ if(!ActionOwnerCapture(candidate.owner,actor,weapon))return;
+ candidate.actor=actor;candidate.weapon=weapon;candidate.ammo=reload_ammo(weapon);
+ candidate.context=context;candidate.factory=field<void*>(context,0x48);
+ candidate.skeleton=skeleton;candidate.pose=field<void*>(skeleton,4);candidate.definition=field<void*>(skeleton,8);
+ candidate.instance=instance;candidate.trigger=trigger;candidate.bundle=bundle;candidate.asset=asset;
+ candidate.seconds=seconds;candidate.assetScale=visualSeconds/seconds;candidate.assetOffset=field<float>(node,8);
+ candidate.fadeIn=field<float>(bundle,0x20);candidate.fadeOut=field<float>(bundle,0x24);
+ candidate.thread=DisplayPoseThread();candidate.cycle=cycle;candidate.valid=true;
+ PoseMatrix sample;
+ const float restTime=BoltAimAssetTime(candidate,0);
+ if(!candidate.factory||!candidate.pose||!candidate.definition||!BoltAimOwner(candidate)||!BoltAimRefreshCursor(candidate)||
+    !BoltAimSampleBone(asset,0,restTime,sample)||!BoltAimSampleBone(asset,1,restTime,sample)||
+    !BoltAimSampleBone(asset,54,restTime,sample)){BoltAimClear(candidate);return;}
+ BoltAimClear(s);s=candidate;
+}
+static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel){
+ auto& s=bolt_aim;
+ if(!s.valid||s.thread!=DisplayPoseThread()||!DisplayPoseCanEvaluate()||display_scope.skeleton!=skeleton||
+    caller!=(u32)RootHierarchyReturnAddress||actor!=local_actor())return false;
+ if(!BoltAimOwner(s)){BoltAimClear(s);return false;}
+ if(!s.carrying){
+  // A steady sight already has its native bolt pose and matching gun model.
+  // Borrow the pose only when a real sight switch interrupts that playback.
+  if(!BoltAimRefreshCursor(s))BoltAimClear(s);
+  return false;
+ }
+ if(s.skeleton!=skeleton||GestureOwnsPresentation()||GenericHolsterDisplayOwns(actor,s.weapon)||SlideSideDefaultOwns())return false;
+ const float dt=PresentationTime::Step(s.clock,clock_ms(),display_scope.serial,true)*.001f;
+ if(!BoltAimRefreshCursor(s))s.elapsed+=dt*s.rate;
+ if(s.elapsed>=s.seconds){BoltAimClear(s);return false;}
+ const bool graph=DefaultSideGraphCurrent()&&default_side.contract.context==s.context&&DefaultSideVisualZoomReady();
+ fullModel=graph&&SideZoomLodHasSeparateScope();
+ // A surviving instance is already present in the native raw locals. Use
+ // the active authored reference for these bones instead of adding twice.
+ const bool reference=graph&&(fullModel||default_side.owns||s.instance!=0);
+ if(!reference&&s.instance)return false;
+ const float phase=DefaultSidePresentationPhase();
+ const float time=BoltAimAssetTime(s,s.elapsed),restTime=BoltAimAssetTime(s,0);
+ float weight=1;
+ if(s.fadeIn>0.001f&&s.fadeIn<=s.seconds)weight=RootSmooth(s.elapsed/s.fadeIn);
+ if(s.fadeOut>0.001f&&s.fadeOut<=s.seconds){float tail=RootSmooth((s.seconds-s.elapsed)/s.fadeOut);if(tail<weight)weight=tail;}
+ u8* pose=(u8*)s.pose;
+ if(!pose||!s.definition||field<void*>(skeleton,4)!=pose||field<void*>(skeleton,8)!=s.definition||
+    field<u32>(skeleton,0x14)!=70)return false;
+ const u32 rawHash=RootBytesHash(pose,70*72);
+ PoseMatrix camera,sourceCamera,restCamera,baseCamera;
+ for(u32 j=0;j<16;j++)camera.a[j]=field<float>(pose,j*4);
+ if(!PoseRigid(camera)||!BoltAimSampleBone(s.asset,0,time,sourceCamera)||!BoltAimSampleBone(s.asset,0,restTime,restCamera))return false;
+ baseCamera=camera;if(reference&&!DefaultSideAssetBone(0,phase,baseCamera))return false;
+ const PoseMatrix actionCamera=RootArmInterpolate(restCamera,sourceCamera,weight);
+ for(u32 bone=1;bone<70;bone++){
+  PoseMatrix raw;for(u32 j=0;j<16;j++)raw.a[j]=field<float>(pose,bone*72+j*4);
+  PoseMatrix source,rest,base=raw;auto& shown=bolt_aim_output[bone-1];shown=raw;
+  if(!BoltAimSampleBone(s.asset,bone,time,source)||!BoltAimSampleBone(s.asset,bone,restTime,rest)||
+     (reference&&!DefaultSideAssetBone(bone,phase,base))){if(bone==1||bone==54)return false;continue;}
+  const PoseMatrix action=RootArmInterpolate(rest,source,weight);
+  if(!BoltAimTransferBone(bone,action,rest,base,actionCamera,restCamera,baseCamera,camera,shown))return false;
+ }
+ return BoltAimOwner(s)&&DisplayLocalsPublish(skeleton,pose,s.definition,rawHash,1,69,bolt_aim_output,true);
+}

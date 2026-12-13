@@ -1,0 +1,8 @@
+EXPORTS
+    AffinityWrapper
+    AffinityTraceData DATA
+    CpuAvoidTraceData DATA
+    AffinityRecoveryTraceData DATA
+    AffinityGroupTraceData DATA
+    ScopedPolicyTraceData DATA
+    AiScopedWrapper=@AiScopedWrapper@16

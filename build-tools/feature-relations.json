@@ -1,0 +1,1359 @@
+{
+  "schema": 1,
+  "scope": [
+    "settings",
+    "shared-hook",
+    "posture-state",
+    "profile",
+    "input-intent",
+    "actor-identity",
+    "host-ui",
+    "host-resource-plan",
+    "action-owner-receipt",
+    "played-resource-identity",
+    "round-ammo",
+    "presentation-clock",
+    "renderer-startup",
+    "scoped-zoom-lod",
+    "fixed-feature-availability",
+    "per-equipment-ammo-policy",
+    "all-equipment-holster",
+    "kit-extra-owner-ledger",
+    "native-weapon-mechanisms",
+    "hud-layout"
+  ],
+  "protocolNote": "Internal config ABI is not the stable EXE settings protocol; no offsets are allocated by this manifest.",
+  "nodes": [
+    {
+      "id": "settings",
+      "interface": "registry-v1/internal-cv142",
+      "owner": "BF2OE settings",
+      "sources": [
+        "work/bf2-native/settings-registry.json",
+        "work/bf2-native/generate_settings.py"
+      ],
+      "requires": [],
+      "reads": [],
+      "writes": [
+        "config-layout"
+      ],
+      "after": [],
+      "tests": [
+        "build-tools/test_feature_relations.py",
+        "tests-495/test_transition_retirement.py"
+      ]
+    },
+    {
+      "id": "shared-hooks",
+      "interface": "ownership-v1",
+      "owner": "BF2OE shared-hooks",
+      "sources": [
+        "work/bf2-native/feature-contracts.json",
+        "work/bf2-native/verify_feature_contracts.py",
+        "work/build_current_native.py",
+        "work/bf2-native/current-catalog-definition.json",
+        "work/native/assemble.py"
+      ],
+      "requires": [
+        {
+          "id": "settings",
+          "interface": "registry-v1/internal-cv142"
+        }
+      ],
+      "reads": [
+        "config-layout"
+      ],
+      "writes": [
+        "hook-ownership"
+      ],
+      "after": [],
+      "tests": [
+        "build-tools/test_feature_relations.py"
+      ]
+    },
+    {
+      "id": "posture",
+      "interface": "input-handoff-v1",
+      "owner": "BF2OE posture",
+      "sources": [
+        "work/native/action_core/ProneSprint.h",
+        "work/native/action_core/ProneSprintPolicy.h",
+        "work/native/runtime.cpp",
+        "work/native/assemble.py",
+        "build-tools/test_494_prone.py",
+        "work/native/payload.def"
+      ],
+      "requires": [
+        {
+          "id": "shared-hooks",
+          "interface": "ownership-v1"
+        }
+      ],
+      "reads": [
+        "hook-ownership",
+        "config-layout",
+        "native-field-access",
+        "effective-sprint-intent",
+        "actor-epoch-identity"
+      ],
+      "writes": [
+        "sprint-handoff"
+      ],
+      "after": [],
+      "tests": [
+        "build-tools/test_feature_relations.py",
+        "build-tools/test_495_sprint.py",
+        "build-tools/test_495_hook_abi.py"
+      ]
+    },
+    {
+      "id": "profile-registration",
+      "interface": "reviewed-weapon-registry-v1",
+      "owner": "BF2OE explicit weapon adapters",
+      "sources": [
+        "build-tools/weapon-profiles.json",
+        "build-tools/generate_weapon_profile_identity.py",
+        "build-tools/weapon-profile-sources/RIF_MCX_MULTI/AnimationSystem1p.inc",
+        "build-tools/weapon-profile-sources/usrif_mk47/animationsystem1p.inc",
+        "work/native/action_core/WeaponProfileRegistration.h",
+        "build-tools/source_preflight.py"
+      ],
+      "requires": [],
+      "reads": [],
+      "writes": [
+        "registered-profile-metadata"
+      ],
+      "after": [],
+      "tests": [
+        "tests-495/test_weapon_profile_registration.py",
+        "build-tools/test_feature_relations.py"
+      ],
+      "coverageNote": "Exact source-byte projection, stable named IDs and Count only. Metadata never enables an unimplemented adapter; MCX/MK47 dispatch and policy remain explicit. Shared-library tests are not game or Windows ABI proof."
+    },
+    {
+      "id": "profile-parser",
+      "interface": "profile-text-v2",
+      "owner": "BF2OE profile-parser",
+      "sources": [
+        "work/native/action_core/WeaponProfileParser.h",
+        "work/native/action_core/WeaponProfileReferences.h",
+        "work/native/action_core/WeaponProfilePolicy.h",
+        "work/native/action_core/WeaponProfileSha256.h",
+        "tests-495/weapon_profile_text_fixture.cpp"
+      ],
+      "requires": [
+        {
+          "id": "profile-registration",
+          "interface": "reviewed-weapon-registry-v1"
+        }
+      ],
+      "reads": [
+        "registered-profile-metadata"
+      ],
+      "writes": [
+        "parsed-profile"
+      ],
+      "after": [],
+      "tests": [
+        "build-tools/test_feature_relations.py",
+        "build-tools/test_494.py",
+        "tests-495/test_weapon_profile_registration.py",
+        "tests-495/test_weapon_profile_text.py"
+      ]
+    },
+    {
+      "id": "profile-binding",
+      "interface": "profile-binding-v1",
+      "owner": "BF2OE profile-binding",
+      "sources": [
+        "work/native/action_core/WeaponProfileBinding.h",
+        "build-tools/profile_check.cpp",
+        "work/native/action_core/WeaponProfileState.h",
+        "work/native/action_core/WeaponProfileRuntime.h",
+        "work/native/custom_kit_p349/UnifiedMcxResource.hpp",
+        "work/native/custom_kit_p349/RuntimeBody.hpp",
+        "work/native/action_core/DefaultSideInput.h",
+        "work/native/action_core/McxReloadOrdinary.h",
+        "work/native/action_core/Mk47AimFov.h",
+        "work/native/action_core/SlidePoseReference.h",
+        "tests-unified/slide_pose_profile_disabled_fixture.h",
+        "work/native/action_core/McxM3.h"
+      ],
+      "requires": [
+        {
+          "id": "profile-parser",
+          "interface": "profile-text-v2"
+        },
+        {
+          "id": "profile-registration",
+          "interface": "reviewed-weapon-registry-v1"
+        }
+      ],
+      "reads": [
+        "parsed-profile",
+        "registered-profile-metadata"
+      ],
+      "writes": [
+        "registered-profile"
+      ],
+      "after": [
+        "profile-parser"
+      ],
+      "tests": [
+        "build-tools/test_feature_relations.py",
+        "build-tools/test_494.py",
+        "tests-495/test_weapon_profile_registration.py",
+        "tests-495/test_fixed_native_policy.py"
+      ]
+    },
+    {
+      "id": "resources",
+      "interface": "resource-manifest-v1",
+      "owner": "BF2OE resources",
+      "sources": [
+        "work/inputs/BF2OE.resources.zip"
+      ],
+      "requires": [],
+      "reads": [],
+      "writes": [
+        "resource-pack"
+      ],
+      "after": [],
+      "tests": [
+        "build-tools/test_feature_relations.py"
+      ]
+    },
+    {
+      "id": "host-catalog",
+      "interface": "catalog-v2",
+      "owner": "BF2OE host-catalog",
+      "sources": [
+        "work/bf2-native/build_current.py",
+        "work/bf2-native/catalog_pack.py"
+      ],
+      "requires": [
+        {
+          "id": "settings",
+          "interface": "registry-v1/internal-cv142"
+        },
+        {
+          "id": "shared-hooks",
+          "interface": "ownership-v1"
+        },
+        {
+          "id": "resources",
+          "interface": "resource-manifest-v1"
+        }
+      ],
+      "reads": [
+        "config-layout",
+        "hook-ownership",
+        "resource-pack",
+        "fixed-feature-availability"
+      ],
+      "writes": [
+        "final-catalog"
+      ],
+      "after": [
+        "shared-hooks",
+        "resources"
+      ],
+      "tests": [
+        "build-tools/test_feature_relations.py"
+      ]
+    },
+    {
+      "id": "bot-history",
+      "interface": "player-history-v1",
+      "owner": "BF2OE bot-history",
+      "sources": [
+        "work/native/custom_kit_p349/selection_history.hpp",
+        "work/native/custom_kit_p349/bot_candidate.hpp",
+        "work/native/custom_kit_p349/traveler.hpp"
+      ],
+      "requires": [],
+      "reads": [],
+      "writes": [
+        "player-history"
+      ],
+      "after": [],
+      "tests": [
+        "tests-bot-history495/test_bot_history.py"
+      ]
+    },
+    {
+      "id": "bot-lifecycle",
+      "interface": "player-boundary-v1",
+      "owner": "BF2OE bot-lifecycle",
+      "sources": [
+        "work/native/assemble.py",
+        "work/native/runtime.cpp"
+      ],
+      "requires": [
+        {
+          "id": "bot-history",
+          "interface": "player-history-v1"
+        },
+        {
+          "id": "shared-hooks",
+          "interface": "ownership-v1"
+        }
+      ],
+      "reads": [
+        "hook-ownership",
+        "player-history"
+      ],
+      "writes": [
+        "player-boundary"
+      ],
+      "after": [],
+      "tests": [
+        "tests-bot-history495/test_wrapper_abi.py",
+        "tests-bot-history495/test_bot_history.py",
+        "tests-bot-history495/test_built_wrapper_abi.py"
+      ]
+    },
+    {
+      "id": "python-lifecycle",
+      "interface": "python-boundary-v1",
+      "owner": "BF2OE python-lifecycle",
+      "sources": [
+        "work/custom-kit/bf2oe_progression_loader.py",
+        "work/native/custom_kit_p349/python_loader_source.h",
+        "work/native/custom_kit_p349/python_bridge.hpp"
+      ],
+      "requires": [
+        {
+          "id": "bot-history",
+          "interface": "player-history-v1"
+        }
+      ],
+      "reads": [
+        "player-history",
+        "player-boundary"
+      ],
+      "writes": [
+        "python-boundary"
+      ],
+      "after": [],
+      "tests": [
+        "tests-bot-history495/test_bot_history.py",
+        "build-tools/test_494.py"
+      ]
+    },
+    {
+      "id": "native-transition",
+      "interface": "movement-weight-only-v1",
+      "owner": "BF2OE native-transition",
+      "sources": [
+        "work/native/action_core/NativeTransitionRuntime.h",
+        "work/native/action_core/NativeTransitionEnvelope.h",
+        "work/native/action_core/NativeTransitionWeightPolicy.h"
+      ],
+      "requires": [
+        {
+          "id": "settings",
+          "interface": "registry-v1/internal-cv142"
+        }
+      ],
+      "reads": [
+        "config-layout"
+      ],
+      "writes": [
+        "movement-weight"
+      ],
+      "after": [],
+      "tests": [
+        "tests-495/test_transition_retirement.py"
+      ]
+    },
+    {
+      "id": "native-access",
+      "interface": "by-value-field-v1",
+      "owner": "BF2OE native-access",
+      "sources": [
+        "work/native/runtime.cpp"
+      ],
+      "requires": [],
+      "reads": [],
+      "writes": [
+        "native-field-access"
+      ],
+      "after": [],
+      "tests": [
+        "build-tools/test_495_sprint.py"
+      ]
+    },
+    {
+      "id": "input-intent",
+      "interface": "hybrid-toggle-v1",
+      "owner": "BF2OE input-intent",
+      "sources": [
+        "work/native/runtime.cpp",
+        "work/native/action_core/ActionCore.h"
+      ],
+      "requires": [],
+      "reads": [
+        "config-layout"
+      ],
+      "writes": [
+        "effective-sprint-intent"
+      ],
+      "after": [],
+      "tests": [
+        "build-tools/test_495_sprint.py"
+      ],
+      "coverageNote": "Production HybridStep/ToggleStep/reset are borrowed by test_495_sprint; ActionCore input snapshot only. Uncalled Coordinator policy prototype is not registered as active behavior."
+    },
+    {
+      "id": "actor-identity",
+      "interface": "action-frame-v1",
+      "owner": "BF2OE actor-identity",
+      "sources": [
+        "work/native/action_core/ActionCore.h",
+        "work/native/action_core/ActionFrameIdentity.h",
+        "work/native/action_core/EngineAdapter.h"
+      ],
+      "requires": [],
+      "reads": [
+        "native-field-access",
+        "native-identity-cells"
+      ],
+      "writes": [
+        "actor-epoch-identity"
+      ],
+      "after": [],
+      "tests": [
+        "build-tools/test_495_sprint.py"
+      ],
+      "coverageNote": "Sprint fixture checks actor/ring/epoch consumers with synthetic engine access; no dedicated full EngineAdapter identity integration test."
+    },
+    {
+      "id": "prerequisite-copy",
+      "interface": "registry-description-v1",
+      "owner": "BF2OE prerequisite-copy",
+      "sources": [
+        "work/bf2-native/settings-registry.json",
+        "work/bf2-native/generate_settings.py"
+      ],
+      "requires": [
+        {
+          "id": "settings",
+          "interface": "registry-v1/internal-cv142"
+        }
+      ],
+      "reads": [
+        "config-layout"
+      ],
+      "writes": [
+        "prerequisite-description"
+      ],
+      "after": [],
+      "tests": [
+        "tests-unified/Verify494.cs",
+        "tests-495/test_ui495_source.py"
+      ]
+    },
+    {
+      "id": "feature-selection-ui",
+      "interface": "canonical-draft-selection-v1",
+      "owner": "BF2OE feature-selection-ui",
+      "sources": [
+        "work/bf2-native/MainForm.cs",
+        "work/bf2-native/MainForm.WorkspaceCatalog.cs",
+        "work/bf2-native/MainForm.WorkspacePython.cs",
+        "work/bf2-native/MainForm.WorkspaceReview.cs",
+        "work/bf2-native/MainForm.WorkspaceShell.cs",
+        "work/bf2-native/FeatureUiRows.cs",
+        "work/bf2-native/WeaponActionModule.cs"
+      ],
+      "requires": [],
+      "reads": [
+        "config-layout",
+        "prerequisite-description",
+        "final-catalog",
+        "fixed-feature-availability"
+      ],
+      "writes": [
+        "feature-draft-selection"
+      ],
+      "after": [],
+      "tests": [
+        "tests-495/test_ui495_source.py",
+        "tests-495/Verify495Layout.cs",
+        "tests-unified/Verify494.cs",
+        "tests-unified/VerifySettingsU16.cs",
+        "tests-495/test_weapon_mainform_draft.py"
+      ]
+    },
+    {
+      "id": "host-resource-plan",
+      "interface": "conditional-resource-plan-v1",
+      "owner": "BF2OE host-resource-plan",
+      "sources": [
+        "work/bf2-native/Host/Resources/ResourcePlanner.cs",
+        "work/bf2-native/build_current.py"
+      ],
+      "requires": [
+        {
+          "id": "resources",
+          "interface": "resource-manifest-v1"
+        },
+        {
+          "id": "settings",
+          "interface": "registry-v1/internal-cv142"
+        }
+      ],
+      "reads": [
+        "resource-pack",
+        "config-layout"
+      ],
+      "writes": [
+        "resource-plan"
+      ],
+      "after": [],
+      "tests": [
+        "tests-unified/VerifySettingsU16.cs",
+        "build-tools/test_feature_relations.py"
+      ]
+    },
+    {
+      "id": "host-profile-preflight",
+      "interface": "profile-check-bridge-v1",
+      "owner": "BF2OE host-profile-preflight",
+      "sources": [
+        "work/bf2-native/Host/Application/ProfilePreflight.cs",
+        "build-tools/profile_check.cpp"
+      ],
+      "requires": [
+        {
+          "id": "profile-parser",
+          "interface": "profile-text-v2"
+        },
+        {
+          "id": "profile-binding",
+          "interface": "profile-binding-v1"
+        }
+      ],
+      "reads": [
+        "parsed-profile",
+        "registered-profile"
+      ],
+      "writes": [
+        "profile-preflight-result"
+      ],
+      "after": [],
+      "tests": [
+        "build-tools/test_494.py",
+        "tests-unified/Verify494.cs"
+      ]
+    },
+    {
+      "id": "action-owner",
+      "interface": "action-owner-v1",
+      "owner": "BF2OE action-owner",
+      "sources": [
+        "work/native/action_core/NativeIdentityCell.h",
+        "work/native/action_core/ActionOwnerSession.h",
+        "work/native/action_core/ActionBareOwner.h",
+        "tests-495/owner_lifecycle_fixture.cpp"
+      ],
+      "requires": [],
+      "reads": [
+        "native-field-access"
+      ],
+      "writes": [
+        "action-owner-receipt",
+        "native-identity-cells"
+      ],
+      "after": [],
+      "tests": [
+        "tests-495/test_owner_lifecycle.py"
+      ],
+      "coverageNote": "Actual NativeIdentityCell, ActionBareOwner and ActionOwnerSession production headers tested; engine Get/Free/field/method boundaries are synthetic. No x86 ABI, concurrent engine lifetime or complete consumer integration proof."
+    },
+    {
+      "id": "played-resource",
+      "interface": "played-resource-v1",
+      "owner": "BF2OE played-resource",
+      "sources": [
+        "work/native/action_core/NativeRootReloadPolicy.h",
+        "work/native/action_core/BoltFallbackPresentation.h",
+        "work/native/action_core/ReloadPostureFacts.h",
+        "work/native/action_core/McxReloadOrdinary.h",
+        "tests-unified/side_exit_u14.cpp"
+      ],
+      "requires": [],
+      "reads": [
+        "action-owner-receipt"
+      ],
+      "writes": [
+        "played-member-identity"
+      ],
+      "after": [],
+      "tests": [
+        "tests-unified/run_bolt_fallback_r1.py"
+      ],
+      "coverageNote": "Bolt fixture extracts actual RootPlayedMember. ReloadPostureFacts/McxReloadOrdinary have no dedicated consumer tests registered."
+    },
+    {
+      "id": "round-ammo",
+      "interface": "round-ammo-v1",
+      "owner": "BF2OE round-ammo",
+      "sources": [
+        "work/native/action_core/RoundAmmoRuntime.h",
+        "work/native/action_core/RoundAmmoAccounting.h",
+        "work/native/action_core/RoundAmmoHud.h",
+        "work/native/action_core/RoundAmmoDiagnostics.h",
+        "work/native/action_core/McxChamber.h",
+        "work/bf2-native/Host/Application/AmmoSnapshotDecoder.cs",
+        "tests-unified/round_ammo_classification_u493.cpp",
+        "tests-unified/round_ammo_runtime_u13.cpp",
+        "tests-unified/round_ammo_fast_runtime_u19.cpp",
+        "tests-unified/round_ammo_samples_u19.cpp",
+        "tests-unified/ammo_snapshot_u19.cpp"
+      ],
+      "requires": [
+        {
+          "id": "equipment-ammo-profile",
+          "interface": "equipment-ammo-policy-v1"
+        }
+      ],
+      "reads": [
+        "action-owner-receipt",
+        "config-layout",
+        "resolved-equipment-chamber-policy"
+      ],
+      "writes": [
+        "round-ammo-snapshot"
+      ],
+      "after": [],
+      "tests": [
+        "tests-unified/run_round_ammo_classification_u493.py",
+        "tests-495/test_ammo_profile.py"
+      ],
+      "coverageNote": "Classification/HUD/read-write paths; ActionOwnerSession is a double, not real proxy lifecycle proof. Readiness infrastructure does not force chamber/accounting modes on."
+    },
+    {
+      "id": "presentation-clock",
+      "interface": "presentation-clock-v1",
+      "owner": "BF2OE presentation-clock",
+      "sources": [
+        "work/native/action_core/PresentationClock.h",
+        "work/native/action_core/DefaultSideClock.h",
+        "work/native/action_core/DefaultSidePresentation.h",
+        "work/native/action_core/GenericHolsterPresentation.h",
+        "work/native/action_core/SlideSidePresentation.h",
+        "work/native/action_core/BoltFallbackPresentation.h",
+        "work/native/action_core/NativeRootReloadPolicy.h",
+        "tests-unified/action_cache_boundaries/portable.cpp.in",
+        "tests-unified/side_exit_u14.cpp",
+        "work/native/action_core/UnifiedDisplayScope.h"
+      ],
+      "requires": [],
+      "reads": [
+        "action-owner-receipt",
+        "played-member-identity"
+      ],
+      "writes": [
+        "presentation-time"
+      ],
+      "after": [],
+      "tests": [
+        "tests-unified/run_side_exit_u14_linux.py",
+        "tests-unified/run_bolt_fallback_r1.py",
+        "tests-unified/action_cache_boundaries/run_portable.py"
+      ],
+      "coverageNote": "Presentation time only, not game duration rewrite. Portable identity adapters are synthetic."
+    },
+    {
+      "id": "renderer-startup",
+      "interface": "renderer-startup-v1",
+      "owner": "BF2OE renderer-startup",
+      "sources": [
+        "work/bf2-native/settings-registry.json",
+        "work/bf2-native/generate_settings.py",
+        "work/bf2-native/Host/Build/CurrentPeBuilder.cs",
+        "work/native/assemble.py",
+        "work/native/runtime.cpp",
+        "work/native/missing_texture_startup/missing_texture_startup.cpp"
+      ],
+      "requires": [],
+      "reads": [
+        "config-layout",
+        "hook-ownership"
+      ],
+      "writes": [
+        "renderer-attachment"
+      ],
+      "after": [],
+      "tests": [
+        "tests-495/test_startup_dependency.py"
+      ],
+      "coverageNote": "Conditional shared native-startup: all consumers off must remain false; not mandatory installation."
+    },
+    {
+      "id": "dynamic-crosshair",
+      "interface": "dynamic-crosshair-v1",
+      "owner": "BF2OE dynamic-crosshair",
+      "sources": [
+        "work/native/action_core/DynamicCrosshair.h"
+      ],
+      "requires": [],
+      "reads": [
+        "renderer-attachment",
+        "config-layout",
+        "hud-canvas-space"
+      ],
+      "writes": [
+        "dynamic-crosshair-presentation"
+      ],
+      "after": [],
+      "tests": [
+        "tests-495/test_startup_dependency.py"
+      ],
+      "coverageNote": "Startup dependency truth-table only; not a gameplay/render correctness test."
+    },
+    {
+      "id": "zoom-lod-shared",
+      "interface": "fixed-aim-zoom-lod-v1",
+      "owner": "BF2OE zoom-lod-shared",
+      "sources": [
+        "work/native/action_core/SideZoomLod.h",
+        "work/native/action_core/DefaultSideInput.h",
+        "work/native/action_core/GenericHolsterPresentation.h",
+        "work/native/action_core/AimModeCrosshair.h",
+        "work/native/action_core/AimModeHud.h",
+        "work/native/action_core/DefaultSidePresentation.h",
+        "work/native/action_core/NativeRootReloadPolicy.h",
+        "work/native/assemble.py",
+        "work/build_current_native.py",
+        "work/bf2-native/current-catalog-definition.json",
+        "tests-495/lod_shared_fixture.cpp.in"
+      ],
+      "requires": [],
+      "reads": [
+        "config-layout",
+        "hook-ownership",
+        "action-owner-receipt",
+        "fixed-feature-availability"
+      ],
+      "writes": [
+        "scoped-zoom-lod"
+      ],
+      "after": [],
+      "tests": [
+        "tests-495/test_lod_shared_dependency.py",
+        "tests-495/run_lod_shared_linux.py"
+      ],
+      "coverageNote": "One setter site retained; AimModeSwitch is now required by the approved five-feature policy, so the old conditional fold becomes true. Other consumer guards and optional lifecycle/holster remain independent. No gameplay/final native ABI claim."
+    },
+    {
+      "id": "fixed-feature-policy",
+      "interface": "six-required-features-semantic21",
+      "owner": "BF2OE fixed-feature-policy",
+      "sources": [
+        "work/bf2-native/settings-registry.json",
+        "work/bf2-native/generate_settings.py",
+        "work/bf2-native/Settings.cs",
+        "work/bf2-native/Host/Settings/SettingsRegistry.cs",
+        "work/bf2-native/Host/Settings/Protocol/SettingsRecord.cs",
+        "work/native/runtime.cpp",
+        "work/native/action_core/FireAimGate.h",
+        "work/native/action_core/AimModeHud.h",
+        "work/native/action_core/FineRpmTable.h",
+        "work/native/action_core/DefaultSideInput.h",
+        "work/native/action_core/SlideSidePresentation.h",
+        "work/native/custom_kit_p349/UnifiedMcxResource.hpp",
+        "tests-495/fixed_native_policy_fixture.cpp.in",
+        "work/native/action_core/RadialGestureP1.h"
+      ],
+      "requires": [],
+      "reads": [
+        "config-layout"
+      ],
+      "writes": [
+        "fixed-feature-availability"
+      ],
+      "after": [],
+      "tests": [
+        "build-tools/test_feature_relations.py",
+        "tests-unified/Verify494.cs",
+        "tests-495/test_fixed_native_policy.py",
+        "tests-495/test_ui495_source.py",
+        "tests-unified/VerifySettingsU16.cs",
+        "tests-495/test_radial_gesture_aim_guard.py",
+        "tests-495/test_radial_gesture_settings.py"
+      ],
+      "coverageNote": "Six approved existing fields. Semantics21 adds required radial gestures while keeping native ABI slots. Saved off facts use FORCED_REQUIRED_FEATURE provenance. Visual gesture gating blocks ADS/side only, never native command dispatch; borrowed pose restoration remains paired. Windows/game validation separately required."
+    },
+    {
+      "id": "profile-sound",
+      "interface": "profile-sound-v2",
+      "owner": "BF2OE reload sound references",
+      "sources": [
+        "work/native/action_core/ReloadSound.h",
+        "work/native/action_core/McxReloadOrdinary.h"
+      ],
+      "requires": [
+        {
+          "id": "profile-binding",
+          "interface": "profile-binding-v1"
+        },
+        {
+          "id": "action-owner",
+          "interface": "action-owner-v1"
+        }
+      ],
+      "reads": [
+        "registered-profile",
+        "action-owner-receipt"
+      ],
+      "writes": [
+        "profile-sound-override"
+      ],
+      "after": [],
+      "tests": [
+        "tests-495/test_reload_sound_references.py"
+      ],
+      "coverageNotes": [
+        "Production sound/accepted transaction with synthetic engine adapters and passive native interface evidence; Windows ABI and game audio not executed."
+      ]
+    },
+    {
+      "id": "equipment-ammo-profile",
+      "interface": "equipment-ammo-policy-v1",
+      "owner": "BF2OE per-equipment chamber policy",
+      "sources": [
+        "work/native/action_core/AmmoProfilePolicy.h",
+        "work/native/action_core/AmmoProfileResource.hpp",
+        "work/native/custom_kit_p349/RuntimeBody.hpp",
+        "tests-495/ammo_profile_fixture.cpp",
+        "tests-unified/ammo_profile_runtime_495.cpp"
+      ],
+      "requires": [
+        {
+          "id": "profile-parser",
+          "interface": "profile-text-v2"
+        }
+      ],
+      "reads": [
+        "parsed-profile"
+      ],
+      "writes": [
+        "resolved-equipment-chamber-policy"
+      ],
+      "after": [
+        "profile-parser"
+      ],
+      "tests": [
+        "tests-495/test_ammo_profile.py"
+      ],
+      "coverageNote": "Metadata-only loading via the resident script LoadHook, independent of Kit gameplay and action adapter registration. Global chamber OFF remains authoritative; explicit per-equipment OFF overrides modifier threshold. No new ABI fields; portable fixtures are not game/VFS acceptance."
+    },
+    {
+      "id": "equipment-holster",
+      "interface": "generic-equipment-presentation-v1",
+      "owner": "BF2OE generic equipment holster",
+      "sources": [
+        "work/native/action_core/GenericHolsterPresentation.h",
+        "work/native/action_core/EquipmentLifecycle.h",
+        "work/native/action_core/SlideP1.h",
+        "holster-all-equipment-validation/display_cases.cpp.inc"
+      ],
+      "requires": [
+        {
+          "id": "action-owner",
+          "interface": "action-owner-v1"
+        },
+        {
+          "id": "presentation-clock",
+          "interface": "presentation-clock-v1"
+        }
+      ],
+      "reads": [
+        "action-owner-receipt",
+        "native-identity-cells",
+        "presentation-time"
+      ],
+      "writes": [
+        "generic-equipment-holster-display"
+      ],
+      "after": [],
+      "tests": [
+        "holster-all-equipment-validation/run_display.py",
+        "holster-all-equipment-validation/run_switch.py",
+        "customkit-validation/traveler-runtime-fix/test_traveler_holster_integration.py"
+      ],
+      "coverageNote": "Known native handheld layouts and supported 1P skeletons only; unknown FireComp remains native without speculative field reads. Offline display and selection fixtures do not establish mod gameplay coverage."
+    },
+    {
+      "id": "kit-extra-lifecycle",
+      "interface": "kit-extra-owner-ledger-v1",
+      "owner": "BF2OE Kit extra equipment ledger",
+      "sources": [
+        "work/native/custom_kit_p349/editor.hpp"
+      ],
+      "requires": [
+        {
+          "id": "action-owner",
+          "interface": "action-owner-v1"
+        }
+      ],
+      "reads": [
+        "native-identity-cells"
+      ],
+      "writes": [
+        "kit-extra-owner-ledger"
+      ],
+      "after": [],
+      "tests": [
+        "tests-kit-round495/test_extra_lifetime.py",
+        "tests-unified/run_customkit_slot_native.py",
+        "customkit-validation/bot-receive/test_bot_receive.py"
+      ],
+      "coverageNote": "Retained proxy lifetime, bounded ledger and per-item retirement failure cases. No inferred round hook; no claim of the sole cause of the reported next-round failure."
+    },
+    {
+      "id": "native-weapon-mechanisms",
+      "interface": "native-weapon-mechanisms-v1",
+      "owner": "BF2OE independent recoil/sprint/jump/HUD policies",
+      "sources": [
+        "work/native/weapon_action_patches.py",
+        "work/native/action_core/WeaponActionNative.h",
+        "work/native/payload.def",
+        "work/native/assemble.py",
+        "work/native/runtime.cpp",
+        "work/bf2-native/WeaponActionModule.cs",
+        "work/bf2-native/current-catalog-definition.json",
+        "work/bf2-native/feature-contracts.json"
+      ],
+      "requires": [
+        {
+          "id": "settings",
+          "interface": "registry-v1/internal-cv142"
+        },
+        {
+          "id": "shared-hooks",
+          "interface": "ownership-v1"
+        },
+        {
+          "id": "input-intent",
+          "interface": "hybrid-toggle-v1"
+        }
+      ],
+      "reads": [
+        "config-layout",
+        "hook-ownership",
+        "effective-sprint-intent"
+      ],
+      "writes": [
+        "native-weapon-policy-sites"
+      ],
+      "after": [],
+      "tests": [
+        "tests-495/test_weapon_action_native.py",
+        "tests-495/test_weapon_native_settings.py",
+        "build-tools/test_495_sprint.py",
+        "tests-unified/VerifySettingsU16.cs"
+      ],
+      "coverageNote": "Four independent default-ON optional policies. Portable source-derived patch/ABI and input tests only; Windows linked output, UI execution and gameplay are not inferred. HUD preserves existing designs, does not grant mechanical fire permission or activate dynamic-crosshair."
+    },
+    {
+      "id": "hud-widescreen",
+      "interface": "hud-corrective-v1",
+      "owner": "BF2OE paired HUD correction component",
+      "sources": [
+        "work/native/widescreen_hud/layout_policy.hpp",
+        "work/hud-product/produce_binding.py",
+        "work/hud-product/package_product.py",
+        "work/hud-product/component/src/preflight.hpp",
+        "work/hud-product/component/src/loader.cpp",
+        "work/hud-product/component/src/diagnostic_dll.cpp",
+        "work/native/runtime.cpp",
+        "work/native/payload.def",
+        "work/native/assemble.py",
+        "work/native/missing_texture_startup/missing_texture_startup.cpp",
+        "work/native/missing_texture_startup/hud_product_startup.hpp",
+        "work/native/missing_texture_startup/missing_texture_startup.hpp",
+        "work/bf2-native/Settings.cs",
+        "work/bf2-native/MainForm.cs",
+        "work/bf2-native/FeatureUiRows.cs",
+        "work/bf2-native/Host/Build/CurrentPeBuilder.cs"
+      ],
+      "requires": [
+        {
+          "id": "settings",
+          "interface": "registry-v1/internal-cv142"
+        },
+        {
+          "id": "shared-hooks",
+          "interface": "ownership-v1"
+        },
+        {
+          "id": "renderer-startup",
+          "interface": "renderer-startup-v1"
+        }
+      ],
+      "reads": [
+        "config-layout",
+        "hook-ownership",
+        "renderer-attachment"
+      ],
+      "writes": [
+        "hud-canvas-space",
+        "hud-node-anchor-space",
+        "hud-mouse-space"
+      ],
+      "after": [],
+      "tests": [
+        "work/native/widescreen_hud/test_layout_policy.cpp",
+        "work/native/missing_texture_startup/tests/test_hud_product_startup_contract.py",
+        "work/hud-product/component/tests/test_manifest.py",
+        "work/hud-product/component/tests/test_loader_contract.py",
+        "tests-495/VerifyHudBackendApply.cs",
+        "tests-unified/VerifyCurrentSettings.cs"
+      ],
+      "coverageNote": "Mode 2 uses the paired external correction component and verifies the stock canvas, input and HUD hook paths. Portable/native-object results do not certify game visuals."
+    }
+  ],
+  "sharedWrites": {},
+  "externalState": [],
+  "preservedLayoutSHA256": "3c0f5b5d979180029e92a043ec7950421e824aa59fb3d0252158ac70f1a416ee",
+  "preservedLayoutOrigin": "CV142 appends the thermal enemy-only flag after CV141, preserving the existing native offsets.",
+  "fixtureBindings": [
+    {
+      "provider": "work/native/runtime.cpp",
+      "fixture": "build-tools/test_495_sprint.py",
+      "providerSignatures": [
+        "template<class T> static T field(void* p, int offset) {",
+        "extern \"C\" u32 __cdecl HybridStep(",
+        "static void reset(",
+        "static u32 ToggleStep("
+      ],
+      "reason": "The sprint fixture borrows production value accessor and mode steppers; do not substitute a reference-returning mock or independent mode implementation."
+    }
+  ],
+  "testRequirements": {
+    "build-tools/test_495_sprint.py": "portable C++ production-header fixture; not gameplay",
+    "build-tools/test_495_hook_abi.py": "requires rebuilt native artifacts; not run by source-only gate",
+    "tests-bot-history495/test_built_wrapper_abi.py": "requires rebuilt native artifacts; not run by source-only gate",
+    "tests-495/Verify495Layout.cs": "Windows WinForms weapon action dialog and recovered fixed-state behavior",
+    "tests-unified/Verify494.cs": "Windows compiled host verification; includes current prerequisite projection",
+    "tests-unified/VerifySettingsU16.cs": "Windows compiled settings/host verification",
+    "build-tools/test_494.py": "Windows toolchain Profile/history fixtures",
+    "tests-unified/run_bolt_fallback_r1.py": "Portable production-body/header fixture; engine identity/lifecycle adapters simulated, not game proof",
+    "tests-unified/run_side_exit_u14_linux.py": "Portable production-body/header fixture; engine identity/lifecycle adapters simulated, not game proof",
+    "tests-unified/run_round_ammo_classification_u493.py": "Portable production-body/header fixture; engine identity/lifecycle adapters simulated, not game proof",
+    "tests-unified/action_cache_boundaries/run_portable.py": "Portable production-body/header fixture; engine identity/lifecycle adapters simulated, not game proof",
+    "tests-495/test_startup_dependency.py": "Source/temporary generator truth-table test, all consumers off remains false; no host executable",
+    "tests-495/test_owner_lifecycle.py": "Linux/macOS C++ compiler; temporary host shared library through ctypes, not a Windows EXE. Actual owner headers; engine memory/API boundaries doubled.",
+    "tests-495/test_lod_shared_dependency.py": "Pure Python source/site/ownership/truth-table checks; no EXE, final native image or game execution.",
+    "tests-495/run_lod_shared_linux.py": "Linux synthetic C++ fixture using production SideZoomLod header; engine/identity adapters remain doubles, no product EXE.",
+    "tests-495/test_fixed_native_policy.py": "Linux/macOS production-policy shared-library fixture with explicit engine adapters; no Windows EXE/game validation.",
+    "tests-495/test_weapon_profile_registration.py": "Python exact-byte generator/mutation checks and temporary Linux/macOS host shared library; actual registry/state/path helpers, no EXE/product/game build.",
+    "tests-495/test_weapon_profile_text.py": "Temporary Linux ELF production Parser/Policy fixture with ASan/UBSan; no Windows/product EXE, runtime factory/audio backend/gameplay not tested.",
+    "tests-495/test_reload_sound_references.py": "Portable Linux production-header fixture and passive baseline interface evidence; not Windows/game execution",
+    "tests-495/test_ammo_profile.py": "Portable production parser/policy and x86 runtime fixtures; synthetic engine adapters, not game virtual filesystem or gameplay proof.",
+    "holster-all-equipment-validation/run_display.py": "Portable production presentation fixture; simulated engine access, no game validation.",
+    "holster-all-equipment-validation/run_switch.py": "Portable production switch/lifetime fixture; display boundary tested separately.",
+    "tests-kit-round495/test_extra_lifetime.py": "Production ledger and NativeIdentity functions with native call doubles; no real map rotation executed.",
+    "tests-495/test_weapon_action_native.py": "Real patch builder on private canonical bytes; GNU-assembled source leaf via Unicorn; no MSVC or product PE execution.",
+    "tests-495/test_weapon_native_settings.py": "Source and generator projection/ABI append checks; C# reads and UI still require Windows verification.",
+    "tests-495/test_weapon_mainform_draft.py": "Source gate for aggregate capability/canonical rows/draft reconstruction before native build; does not replace Windows UI tests.",
+    "work/native/widescreen_hud/test_layout_policy.cpp": "HUD source/canonical or explicit native adapter fixture; no product EXE/game acceptance. MSVC object tests and real game validation reported separately.",
+    "tests-495/test_hud_widescreen_settings.py": "HUD source/canonical or explicit native adapter fixture; no product EXE/game acceptance. MSVC object tests and real game validation reported separately."
+  },
+  "reviewRequired": [],
+  "reviewedConditionalGroups": [
+    "native-startup"
+  ],
+  "approvedLayoutAppend": {
+    "previousRuntimeAbi": {
+      "configVersion": 141,
+      "configBytes": 768,
+      "configWords": 192
+    },
+    "previousLayoutSHA256": "dc7f51ddea6d57ac46d6fb8d1ceb09ed4a284d7fd8bd0f28967c20c2673cb004",
+    "addedFields": [
+      {
+        "stableKey": "lens.thermal-enemy-only",
+        "type": "bool",
+        "offset": 768,
+        "member": "LensThermalEnemyOnly"
+      }
+    ],
+    "previousAppend": {
+      "previousRuntimeAbi": {
+        "configVersion": 140,
+        "configBytes": 764,
+        "configWords": 191
+      },
+      "previousLayoutSHA256": "88183bae1a2344c4f4e99bc6f078f1c83c4652d1f95df6664609f1031ff784ae",
+      "addedFields": [
+        {
+          "stableKey": "infantry-swim.stamina-duration-seconds",
+          "type": "int",
+          "offset": 764,
+          "member": "swimStaminaDurationSeconds"
+        }
+      ],
+      "previousAppend": {
+        "previousRuntimeAbi": {
+          "configVersion": 139,
+          "configBytes": 760,
+          "configWords": 190
+        },
+        "previousLayoutSHA256": "90c349ee87cd23b520e0a71e73cfeec6c9ac595c0a69681dea457efbea6cbad6",
+        "addedFields": [
+          {
+            "stableKey": "infantry-swim.enabled",
+            "type": "bool",
+            "offset": 760,
+            "member": "swimEnabled"
+          }
+        ],
+        "previousAppend": {
+          "previousRuntimeAbi": {
+            "configVersion": 138,
+            "configBytes": 756,
+            "configWords": 189
+          },
+          "previousLayoutSHA256": "28957274223e1847c002e7754c9654c7f715d47dd77d34c7a5b46e131a793e85",
+          "addedFields": [
+            {
+              "stableKey": "lens.enemy-highlight-color",
+              "type": "int",
+              "offset": 756,
+              "member": "LensEnemyHighlightColor"
+            }
+          ],
+          "previousAppend": {
+            "previousRuntimeAbi": {
+              "configVersion": 137,
+              "configBytes": 708,
+              "configWords": 177
+            },
+            "previousLayoutSHA256": "6509c90c7b08fef5e242d1dd4acc6b0cafa52c3e54e45fa3c6d8b7a3d45f1ba0",
+            "addedFields": [
+              {
+                "stableKey": "infantry-vault.enabled",
+                "type": "bool",
+                "offset": 708,
+                "member": "vaultEnabled"
+              },
+              {
+                "stableKey": "infantry-vault.min-height-mm",
+                "type": "int",
+                "offset": 712,
+                "member": "vaultMinHeightMm"
+              },
+              {
+                "stableKey": "infantry-vault.max-height-mm",
+                "type": "int",
+                "offset": 716,
+                "member": "vaultMaxHeightMm"
+              },
+              {
+                "stableKey": "infantry-vault.reach-mm",
+                "type": "int",
+                "offset": 720,
+                "member": "vaultReachMm"
+              },
+              {
+                "stableKey": "infantry-vault.landing-rise-mm",
+                "type": "int",
+                "offset": 724,
+                "member": "vaultLandingRiseMm"
+              },
+              {
+                "stableKey": "infantry-vault.landing-drop-mm",
+                "type": "int",
+                "offset": 728,
+                "member": "vaultLandingDropMm"
+              },
+              {
+                "stableKey": "infantry-vault.hand-shift-mm",
+                "type": "int",
+                "offset": 732,
+                "member": "vaultHandShiftMm"
+              },
+              {
+                "stableKey": "infantry-vault.hand-lower-mm",
+                "type": "int",
+                "offset": 736,
+                "member": "vaultHandLowerMm"
+              },
+              {
+                "stableKey": "infantry-vault.hand-retreat-mm",
+                "type": "int",
+                "offset": 740,
+                "member": "vaultHandRetreatMm"
+              },
+              {
+                "stableKey": "infantry-vault.hand-dip-millidegrees",
+                "type": "int",
+                "offset": 744,
+                "member": "vaultHandDipMilliDegrees"
+              },
+              {
+                "stableKey": "infantry-vault.hand-raise-millidegrees",
+                "type": "int",
+                "offset": 748,
+                "member": "vaultHandRaiseMilliDegrees"
+              },
+              {
+                "stableKey": "infantry-vault.hand-roll-millidegrees",
+                "type": "int",
+                "offset": 752,
+                "member": "vaultHandRollMilliDegrees"
+              }
+            ],
+            "previousAppend": {
+              "previousRuntimeAbi": {
+                "configVersion": 136,
+                "configBytes": 704,
+                "configWords": 176
+              },
+              "previousLayoutSHA256": "bb243726cd78b883137603a4372946e5acdaffc7d65a4138a636ae5f64ca626e",
+              "addedFields": [
+                {
+                  "stableKey": "modern-reload.fast-reuse-percent",
+                  "type": "int",
+                  "offset": 704,
+                  "member": "fastReloadReusePercent"
+                }
+              ],
+              "previousAppend": {
+                "previousRuntimeAbi": {
+                  "configVersion": 135,
+                  "configBytes": 696,
+                  "configWords": 174
+                },
+                "previousLayoutSHA256": "f8382a7793fea33174cb044558b341e57c2eec7eb3bcb193b1cb1bb664c4effd",
+                "addedFields": [
+                  {
+                    "stableKey": "lens.region-recognition-enabled",
+                    "type": "bool",
+                    "offset": 696,
+                    "member": "LensRegionRecognitionEnabled"
+                  },
+                  {
+                    "stableKey": "lens.ads-reticle-clip-enabled",
+                    "type": "bool",
+                    "offset": 700,
+                    "member": "LensAdsReticleClipEnabled"
+                  }
+                ],
+                "previousAppend": {
+                  "previousRuntimeAbi": {
+                    "configVersion": 134,
+                    "configBytes": 680,
+                    "configWords": 170
+                  },
+                  "previousLayoutSHA256": "efb95753d5a143c7a7e12d40defab5e305d39d0ce73980cee6dba14a392d629d",
+                  "addedFields": [
+                    {
+                      "stableKey": "lens.thermal-palette",
+                      "type": "int",
+                      "offset": 680,
+                      "member": "LensThermalPalette"
+                    },
+                    {
+                      "stableKey": "lens.thermal-contrast-percent",
+                      "type": "int",
+                      "offset": 684,
+                      "member": "LensThermalContrastPercent"
+                    },
+                    {
+                      "stableKey": "lens.thermal-strength-percent",
+                      "type": "int",
+                      "offset": 688,
+                      "member": "LensThermalStrengthPercent"
+                    },
+                    {
+                      "stableKey": "lens.thermal-detail-percent",
+                      "type": "int",
+                      "offset": 692,
+                      "member": "LensThermalDetailPercent"
+                    }
+                  ],
+                  "previousAppend": {
+                    "previousRuntimeAbi": {
+                      "configVersion": 133,
+                      "configBytes": 676,
+                      "configWords": 169
+                    },
+                    "previousLayoutSHA256": "2866fd5c647fb42bbb9826972baea4babd326aeb58dcb711d8ee824768e8aa34",
+                    "addedFields": [
+                      {
+                        "stableKey": "ai.collision.far-bot.enabled",
+                        "type": "bool",
+                        "offset": 676,
+                        "member": "FarBotCollisionPrecisionEnabled"
+                      }
+                    ],
+                    "previousAppend": {
+                      "previousRuntimeAbi": {
+                        "configVersion": 132,
+                        "configBytes": 672,
+                        "configWords": 168
+                      },
+                      "previousLayoutSHA256": "618c360d17d50bacc4b8e956c7f749677b0f92b7a835e58a42813d9984e3027c",
+                      "addedFields": [
+                        {
+                          "stableKey": "aim-mode-switch.default-crosshair-enabled",
+                          "type": "bool",
+                          "offset": 672,
+                          "member": "defaultSideCrosshairEnabled"
+                        }
+                      ],
+                      "previousAppend": {
+                        "previousRuntimeAbi": {
+                          "configVersion": 131,
+                          "configBytes": 664,
+                          "configWords": 166
+                        },
+                        "previousLayoutSHA256": "0069c013cad015305076a556040e5e0165714dea9dcfdf88ac85b0549d73e6b0",
+                        "addedFields": [
+                          {
+                            "stableKey": "ai.async.enabled",
+                            "type": "bool",
+                            "offset": 664,
+                            "member": "AiAsyncEnabled"
+                          },
+                          {
+                            "stableKey": "ai.async.debug-enabled",
+                            "type": "bool",
+                            "offset": 668,
+                            "member": "AiAsyncDebugEnabled"
+                          }
+                        ],
+                        "previousAppend": {
+                          "previousLayoutSHA256": "007081cde049f8aa36785d194f6c84a8342898bfe891b9c7154e2d5639e0c789",
+                          "previousRuntimeAbi": {
+                            "configVersion": 130,
+                            "configBytes": 660,
+                            "configWords": 165
+                          },
+                          "addedFields": [
+                            {
+                              "stableKey": "hud-widescreen.mode",
+                              "type": "int",
+                              "offset": 660,
+                              "member": "hudWidescreenMode"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

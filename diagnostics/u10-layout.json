@@ -1,0 +1,263 @@
+{
+  "candidate": "U10",
+  "nativeSHA256": "78d350f3ad40b74e27fe098ce41e735f4e788ff1969a9653c7cb9c35df743da0",
+  "identityRva": 8047164,
+  "identity": [
+    1429688133,
+    10,
+    120,
+    88
+  ],
+  "configRva": 10700368,
+  "blocks": [
+    {
+      "name": "crosshair",
+      "rva": 11786968,
+      "fields": [
+        "sequence",
+        "calls",
+        "applied",
+        "reason",
+        "clock",
+        "actor",
+        "weapon",
+        "hud",
+        "gui",
+        "renderer",
+        "camera",
+        "deviationBits",
+        "fovBits",
+        "aspectBits",
+        "widthBits",
+        "heightBits",
+        "radiusXBits",
+        "radiusYBits",
+        "up",
+        "down",
+        "left",
+        "right"
+      ],
+      "sequence": true
+    },
+    {
+      "name": "holster",
+      "rva": 11787776,
+      "fields": [
+        "admissions",
+        "reason",
+        "starts",
+        "cancels",
+        "draws",
+        "failed",
+        "ready",
+        "actor",
+        "weapon",
+        "skeleton",
+        "stage",
+        "phaseBits"
+      ],
+      "sequence": false
+    },
+    {
+      "name": "commit",
+      "rva": 11788388,
+      "fields": [
+        "attempts",
+        "rejected",
+        "actor",
+        "target",
+        "slot",
+        "busyBefore",
+        "slotBefore",
+        "busyAfter",
+        "slotAfter",
+        "currentAfter",
+        "lost",
+        "timeout"
+      ],
+      "sequence": false
+    },
+    {
+      "name": "switch",
+      "rva": 11788356,
+      "fields": [
+        "calls",
+        "deferred",
+        "passthrough",
+        "reason",
+        "iface",
+        "target",
+        "slot",
+        "selector"
+      ],
+      "sequence": false
+    },
+    {
+      "name": "frame",
+      "rva": 11787432,
+      "fields": [
+        "sequence",
+        "samples",
+        "clock",
+        "actor",
+        "weapon",
+        "mode",
+        "stance",
+        "rawGear",
+        "selectedGear",
+        "finalGear",
+        "tableBits",
+        "speedBits",
+        "factorSeen",
+        "nativeFactorBits",
+        "factorBits",
+        "adsMode",
+        "adsPercent",
+        "zoom",
+        "sideIntent",
+        "slideMode",
+        "dtBits",
+        "strafeBits",
+        "forwardBits",
+        "rampElapsedBits",
+        "rampDurationBits",
+        "rampFromBits",
+        "finalSeen",
+        "afterFactorBits",
+        "finalSpeedBits",
+        "positionValid",
+        "positionX",
+        "positionY",
+        "positionZ",
+        "slideLease",
+        "slideReleasing",
+        "motor",
+        "worldScaleBits",
+        "rightX",
+        "rightY",
+        "rightZ",
+        "frontX",
+        "frontY",
+        "frontZ",
+        "smoothedStrafeBits",
+        "smoothedForwardBits",
+        "specialTimerBits",
+        "specialSpeedBits",
+        "endClock"
+      ],
+      "sequence": true
+    },
+    {
+      "name": "gait",
+      "rva": 11787104,
+      "fields": [
+        "sequence",
+        "samples",
+        "clock",
+        "actor",
+        "weapon",
+        "beforeGear",
+        "afterGear",
+        "stance",
+        "side",
+        "walkingSeen",
+        "walkingNative",
+        "walkingChosen"
+      ],
+      "sequence": true
+    },
+    {
+      "name": "lod",
+      "rva": 11787056,
+      "fields": [
+        "sequence",
+        "requests",
+        "mapped",
+        "requested",
+        "chosen",
+        "actor",
+        "weapon",
+        "component",
+        "renderer",
+        "current",
+        "geometry",
+        "count"
+      ],
+      "sequence": true
+    },
+    {
+      "name": "eligibility",
+      "rva": 11786864,
+      "fields": [
+        "sequence",
+        "stage",
+        "actor",
+        "weapon",
+        "context",
+        "pose",
+        "root",
+        "transition",
+        "still",
+        "hipStill",
+        "hipIdle",
+        "animation",
+        "hipAnimation",
+        "rootType",
+        "stillType",
+        "hipType",
+        "hipMax",
+        "aimMax",
+        "hipTracks",
+        "aimTracks",
+        "referenceOnly",
+        "hipSource"
+      ],
+      "sequence": true
+    },
+    {
+      "name": "movement",
+      "rva": 11787624,
+      "fields": [
+        "sequence",
+        "actor",
+        "gear",
+        "chosenGear",
+        "stance",
+        "speedBits",
+        "factorBits",
+        "guard"
+      ],
+      "sequence": true
+    },
+    {
+      "name": "hud",
+      "rva": 11788512,
+      "fields": [
+        "hudHip",
+        "hudNative",
+        "filtered",
+        "lastNativeIndex",
+        "lastChosenIndex",
+        "movementHip",
+        "movementNative"
+      ],
+      "sequence": false
+    },
+    {
+      "name": "pose",
+      "rva": 11791148,
+      "fields": [
+        "sampled",
+        "bypassed",
+        "lowered",
+        "invalid",
+        "lastPhaseBits",
+        "fire",
+        "movement",
+        "retargeted",
+        "blocked"
+      ],
+      "sequence": false
+    }
+  ]
+}

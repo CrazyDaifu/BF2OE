@@ -1,0 +1,349 @@
+EXPORTS
+    BF2OEAiHookFinalBuild DATA
+    BF2OEAiSessionBindVerified
+    BF2OEAiSessionSnapshot
+    BF2OEQueryAiSettings
+    PersistentWeaponCrosshairSetter
+SprintFireGateHook
+JumpFireWeaponHook
+    ModPostProcessInterferenceCommand
+    ModPostProcessFrequencyCommand
+    ModPostProcessWeaponHudCommand
+    CleanupNextIterativeHook
+    MissingTextureWinMain=_MissingTextureWinMain@16
+    BF2OEMissingTextureInitialize
+    BF2OEMissingTextureGetStats
+    BF2OEMissingTextureFallbackEnabled
+    BF2OELensMagnificationPrototypeEnabled
+    BF2OELensMVPAdsActive
+    BF2OENativeStartupRequested
+    ParticleGasPassBeginHook
+    ParticleGasPassEndHook
+    ParticleGasEmptyHook
+    PlayerPresencePredicate=@PlayerPresencePredicate@12
+    CollisionBatchMetrics DATA
+    CollisionBatchMetricsBeginHook
+    CollisionBatchMetricsEndHook
+    CollisionCandidateMetrics DATA
+    CollisionCandidateMetricsExitHook
+    FarBotCollisionPrecisionHook
+    CustomKitP349CursorClipTrace DATA
+    MouseInputProbeTrace DATA
+    MouseInputProbeGetData
+    MouseInputProbeAcquire
+    MouseInputProbeGetDataHook
+    MouseInputProbeAcquireHook
+    HoldInput=@HoldInput@8
+    ProneSprintConsume=@ProneSprintConsume@16
+    HoldEvent=@HoldEvent@12
+    HoldUpdate=@HoldUpdate@16
+    HybridStep
+    OmniStrafePredicate=@OmniStrafePredicate@8
+    OmniSprintRequest
+    MouseLeft
+    MouseRight
+    RuntimeConfig DATA
+    BF2OEQueryHudSettings
+    HudProductArtifacts DATA
+    BF2OEHudProductMode
+
+ AdsMoveSpeed
+ AdsQuerySpeed
+ AdsStateSpeed
+ AdsSpeed
+ AdsMouseSensitivity=@AdsMouseSensitivity@8
+
+ ProneReloadPose
+
+ DirectNextItem
+ DirectPrevItem
+ CommitSelectedItem
+
+TwoWeaponCandidate
+TwoWeaponAllowed
+
+GrenadeInput
+GrenadeBindingPrimary
+GrenadeBindingSecondary
+
+MeleeInput
+ReturnInput
+QuickFireStateHook
+
+QuickEquipDelayHook
+QuickStartupHook
+
+QuickStartupPlayHook
+
+QuickLaunch=@QuickLaunch@12
+QuickRecoverUpdateHook
+QuickGrenadeReload=@QuickGrenadeReload@12
+
+AdsVisualMovement=@AdsVisualMovement@24
+
+ InspectIdle=@InspectIdle@12
+
+ActionCoreFrame DATA
+ActionCoreTrace DATA
+
+ ModernReloadStart
+ ModernReloadState DATA
+ ModernReloadMessage
+
+ ModernReloadZoomReset
+
+ ModernReloadSound
+ ModernReloadSoundStop
+ ModernReloadSoundDestroy
+
+ ModernReloadZoomState
+
+ ModernReloadZoomNotice
+
+ ModernReloadZoomTransition
+ ModernReloadBlend
+
+ ModernZoomTrace DATA
+ ModernZoomTraceEntry=@ModernZoomTraceEntry@16
+ AdsFovUpdateHook
+ AdsFovTimingTick
+ AdsFovTimingDebug DATA
+ NativeErrorWrapperReserve
+ FineRpmInterval
+ VehicleAiSpawnStats DATA
+ VehicleAiSpawnPcoInit=@VehicleAiSpawnPcoInit@8
+
+AimModeHudSelect=@AimModeHudSelect@12
+DefaultSideInstanceApply=@DefaultSideInstanceApply@12
+DefaultSideDebug
+
+; Slide P1 prototype - default disabled; isolated candidate only
+SlideP1Debug DATA
+AirborneP0Trace DATA
+JetP1Control DATA
+JetP1SkydiveGate
+SlideP1Stance=@SlideP1Stance@8
+SlideP1MoveSubmit=@SlideP1MoveSubmit@12
+SlideP1Consume=@SlideP1Consume@12
+SlideP1CameraLerp=@SlideP1CameraLerp@20
+SlideP1PlayerFov=@SlideP1PlayerFov@16
+
+
+MeleeChainP1Debug DATA
+MeleeP1Drive
+QuickFireState
+SlideP1ContactPolicy
+SlideP1WallPolicy
+
+; Health Rules 4.1.0
+HealthRegenDebugData DATA
+HealthRegenUpdate=@HealthRegenUpdate@12
+HealthRegenDamage=@HealthRegenDamage@16
+HealthRegenHeal=@HealthRegenHeal@12
+HealthRegenDestroy=@HealthRegenDestroy@12
+HealthRegenCapPolicy
+HealthRegenLocalEnemyKillHook
+
+ NativeRootReloadMode
+ NativeRootReloadDebug
+ NativeRootPoseDebug DATA
+ NativeRootVisualDebug
+ NativeRootAcceptanceDebug
+ NativeRootPlaybackDebug
+ NativeRootEligibilityDebug
+ NativeArmEnvelopeMode
+ NativeArmEnvelopeDebug
+ NativeArmContinuityDebug
+ NativeArmMovementLimitDebug
+ RootReadAssetPose
+ RootReadAssetFrame
+ RootReloadRoll
+ RootResolveReload
+ RootArmNearLimit
+ RootArmGainAdvance
+ RootArmMovementCap
+ RootHierarchyHook
+ LocalRootBoundaryHook
+ CameraPairOutputHook
+CameraPairOutputResumeAddress
+CameraPairObserveOutput
+CameraPairSourceHook
+ CameraPairTrace DATA
+ CameraPairResumeAddress DATA
+ CameraPairObserveEnter
+ CameraPairObserveBoundary
+ CameraPairObserveLeave
+ CameraPairObserveCamera
+ RootReloadInput
+ FireAimBusyHook
+ FireAimGateSnapshot
+
+RadialFollowDispatchHook
+RadialLocalAmmoHook
+RadialLocalMedicHook
+RadialGestureDebug DATA
+SegmentedReloadJournal DATA
+
+RadialPrimaryEntryHook
+
+    CustomKitP349Enabled DATA
+    CustomKitP349ChooseEditorEligibility
+    CustomKitP349CollectDirectory
+    CustomKitP349CommandHook
+    CustomKitP349DirectoryTrace DATA
+    CustomKitP349DragTrace DATA
+    CustomKitP349EditorAdmissionHook
+    CustomKitP349EditorTrace DATA
+    CustomKitP349EligibilityTrace DATA
+    CustomKitP349ExternalTrace DATA
+    CustomKitP349IconDefaultHook
+    CustomKitP349IconUnlockHook
+    CustomKitP349InputDragTrace DATA
+    CustomKitP349InputWheelHook
+    CustomKitP349InteractionTrace DATA
+    CustomKitP349LifecycleTrace DATA
+    CustomKitP349LoadHook
+    DirectInspectReleaseHook
+    CustomKitP349MountTrace DATA
+    CustomKitP349NativeIcon
+    CustomKitP349NativeWheelBatch
+    CustomKitP349NativeWheelTrace DATA
+    CustomKitP349ObserveMount
+    WeaponProfileCrawlMode
+    CustomKitP349OriginalIconTrace DATA
+    CustomKitP349QueryAvailableEquipmentIcon
+    CustomKitP349QueryEquipmentIcon
+    CustomKitP349ReceiveEditorHook
+    CustomKitP349ScrollEditor
+    CustomKitP349ScrollbarEvent
+    CustomKitP349SetKitHook
+    CustomKitP349UiLineTrace DATA
+    CustomKitP349ValidateIconResource
+    CustomKitP349WindowWheelHook
+
+    CustomKitP349ReceiveNext DATA
+
+EquipmentSwitchGate
+EquipmentSwitchGateHook
+EquipmentKitAccepted
+EquipmentFinished
+EquipmentMaintain
+EquipmentInstanceUpdate
+EquipmentPlayDispatch
+EquipmentDeploySoundHook
+EquipmentOriginalPlay
+EquipmentLifecycleDebug DATA
+EquipmentSwitchDebug DATA
+EquipmentCommitDebug DATA
+EquipmentFirstDebug DATA
+EquipmentFirstAdmissionDebug DATA
+EquipmentPresentationDebug DATA
+EquipmentOptionalDebug DATA
+HandheldLaserUpdateHook
+HandheldLaserRemoveHook
+
+ EquipmentLifecycleResourceDebug
+
+MotionTrace DATA
+MotionContextHook
+MotionContextOriginal
+MotionContextBefore
+MotionContextAfter
+MotionContextResumeAddress DATA
+MotionPlayBefore
+MotionPlayAfter
+MotionObserveEnter
+MotionObserveBoundary
+MotionObserveLeave
+
+NativeFirstPersonTransitionMode DATA
+NativeTransitionDebug DATA
+NativeTransitionApplyHook
+NativeTransitionContextApplyOriginal
+NativeTransitionEventWeightHook
+NativeTransitionDirectWeightHook
+NativeTransitionContextApplyResumeAddress DATA
+NativeTransitionEventSampleResumeAddress DATA
+NativeTransitionPoseSampleResumeAddress DATA
+BF2OELensFovGetterProbe
+BF2OELensFovProbeRead
+BF2OELensCameraReceiverHook
+BF2OELensCameraReceiverObserve
+
+InputFocusTrace DATA
+
+AimModeGuiIndexHook
+SideWeaponHudIndexHook
+SideMovementFactor
+SideMovementZoom
+SideConsumerDebug DATA
+McxChamberRefillHook
+McxChamberCanReload
+McxM3Debug DATA
+McxGateDebug DATA
+McxReloadDebug DATA
+McxMirrorDebug DATA
+McxChamberDebug DATA
+
+SideWeaponHudNestedCompareHook
+SideWeaponHudNestedReturnHook
+DefaultSideEligibilityDebug
+
+
+DefaultSideMovementDebug
+
+
+DefaultSideU7DiagnosticIdentity
+
+SideZoomLod=@SideZoomLod@12
+WeaponActionConstruct=@WeaponActionConstruct@16
+WeaponActionPreparePlay=@WeaponActionPreparePlay@16
+WeaponActionFadeUpdate
+WeaponActionFadeOutEnd
+SideLodDebug
+
+SideMovementWalking=@SideMovementWalking@8
+SideMovementPhysics=@SideMovementPhysics@32
+SideMovementFinalHook
+SideMovementFrameDebug
+
+SideMovementGaitDebug
+
+GenericHolsterDebug
+
+ DynamicCrosshairTick
+ DynamicCrosshairDebug
+ BF2OEDynamicCrosshairEnabled
+ BF2OEDynamicCrosshairRendererAttach
+
+RoundAmmoFill
+RoundAmmoSupplyNeeded
+RoundAmmoSupply
+RoundAmmoHudCountHook
+
+RoundAmmoSnapshot
+
+CustomKitP349PlayerHistoryBoundaryHook
+
+BF2OEHudWidescreenEnabled
+VaultRendererCameraHook
+VaultMovementPositionHook
+SwimIntegrateHook
+SwimObserveWaterHook
+SwimObserveEyeHook
+SwimArmVisibilityHook
+SwimEntryStowHook
+SwimAudioMixHook
+SwimDeathVoiceHook
+SwimReviveVoiceHook
+SwimLocalRadioVoiceHook
+SwimNearbyRadioVoiceHook=@SwimNearbyRadioVoiceHook@28
+SwimRadioSampleHook
+SwimDrowningInjuryVoiceHook
+SwimDrowningSprintVoiceHook
+SwimDrowningHook
+SwimStaminaHook
+SwimHudRadioFilterHook=@SwimHudRadioFilterHook@12
+SwimHudRadioModeHook=@SwimHudRadioModeHook@16
+SwimHudRadioSelectHook=@SwimHudRadioSelectHook@12
+SwimCallSpecialistHook=@SwimCallSpecialistHook@16

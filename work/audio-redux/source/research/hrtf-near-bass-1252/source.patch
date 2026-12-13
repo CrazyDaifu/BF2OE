@@ -1,0 +1,98 @@
+--- a/al/source.cpp
++++ b/al/source.cpp
+@@ -2426,10 +2426,8 @@
+         {
+             CheckSize(1);
+             auto played = ALint{0};
+-            /* Buffers on a looping source are in a perpetual state of PENDING,
+-             * so don't report any as PROCESSED.
+-             */
+-            if(!Source->mLooping && Source->mSourceType == AL_STREAMING
++            /* BF2 LoopFix: report processed streaming buffers while looping. */
++            if(Source->mSourceType == AL_STREAMING
+                 && Source->mState != AL_INITIAL)
+             {
+                 const auto Current = std::invoke([Source,Context]() -> const VoiceBufferItem*
+@@ -3573,8 +3571,6 @@
+     auto const source = LookupSource(context, src);
+     if(source->mSourceType != AL_STREAMING)
+         context->throw_error(AL_INVALID_VALUE, "Unqueueing from a non-streaming source {}", src);
+-    if(source->mLooping)
+-        context->throw_error(AL_INVALID_VALUE, "Unqueueing from looping source {}", src);
+ 
+     /* Make sure enough buffers have been processed to unqueue. */
+     const auto bids = std::views::counted(buffers, nb);
+--- a/alc/alu.cpp
++++ b/alc/alu.cpp
+@@ -1468,7 +1468,7 @@
+     float const zpos, float const distance, float const spread, GainTriplet const &drygain,
+     std::span<GainTriplet const, MaxSendCount> const wetgain,
+     std::span<EffectSlotBase*const, MaxSendCount> const sendslots, ContextParams const &ctxparams,
+-    DeviceBase *const device)
++    DeviceBase *const device, bool const attenuated = false)
+ {
+     static constexpr auto MonoMap = std::array{
+         ChanPosMap{FrontCenter, std::array{0.0f, 0.0f, -1.0f}}
+@@ -1612,6 +1612,23 @@
+             sendslots, device);
+     }
+ 
++    /* BF2: common mono EQ before HRIR convolution leaves interaural cues intact.
++     * Dedicated dry filter: EAX filters and auxiliary sends are not repurposed.
++     * Interpolated coefficients also return continuously to unity at 12 metres.
++     */
++    auto const nearBass = attenuated && voice->mFlags.test(VoiceFlag::HasHrtf)
++        && voice->mFmtChannels == FmtMono && !props.HeadRelative;
++    auto const proximity = std::clamp((12.0f-distance)/9.0f, 0.0f, 1.0f);
++    auto const weight = proximity*proximity*(3.0f-2.0f*proximity);
++    for(auto &chan : voice->mChans)
++    {
++        chan.mDryParams.NearBassEnabled = nearBass;
++        // Biquad shelf API takes half the final shelf dB gain.
++        chan.mDryParams.NearBass.setParamsFromSlope(BiquadType::LowShelf,
++            180.0f/static_cast<float>(device->mSampleRate),
++            std::pow(10.0f, (nearBass ? 3.0f*weight : 0.0f)/20.0f), 1.0f);
++    }
++
+     const auto inv_samplerate = 1.0f / gsl::narrow_cast<float>(device->mSampleRate);
+     {
+         auto const hfNorm = props.Direct.HFReference * inv_samplerate;
+@@ -2001,7 +2018,7 @@
+         spread = std::asin(props.Radius/distance) * 2.0f;
+ 
+     CalcPanningAndFilters(voice, tosource[0]*XScale, tosource[1]*YScale, tosource[2]*ZScale,
+-        distance, spread, drygain, wetgain, sendslots, context->mParams, device);
++        distance, spread, drygain, wetgain, sendslots, context->mParams, device, true);
+ }
+ 
+ void CalcVoiceParams(Voice *const voice, ContextBase *const context, bool const force)
+--- a/core/voice.h
++++ b/core/voice.h
+@@ -48,6 +48,8 @@
+ 
+ 
+ struct DirectParams {
++    BiquadInterpFilter NearBass;
++    bool NearBassEnabled{};
+     BiquadInterpFilter LowPass;
+     BiquadInterpFilter HighPass;
+ 
+--- a/core/voice.cpp
++++ b/core/voice.cpp
+@@ -1033,8 +1033,15 @@
+         auto const FilterBuf = std::span{device->FilteredData};
+         {
+             auto &parms = chandata->mDryParams;
+-            auto const samples = DoFilters(parms.LowPass, parms.HighPass, FilterBuf, samplespan,
++            auto samples = DoFilters(parms.LowPass, parms.HighPass, FilterBuf, samplespan,
+                 mDirect.FilterActive);
++            if(parms.NearBassEnabled)
++            {
++                parms.NearBass.process(samples, FilterBuf);
++                samples = FilterBuf.first(samples.size());
++            }
++            else
++                parms.NearBass.clear();
+ 
+             if(mFlags.test(VoiceFlag::HasHrtf))
+             {

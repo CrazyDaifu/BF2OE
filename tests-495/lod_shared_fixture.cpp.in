@@ -1,0 +1,441 @@
+// Production SideZoomLod.h is included unchanged, including SideLodOwner.
+// Only engine memory/calls, live consumer state and identity are adapters.
+// AimModeSwitch availability is fixed; no retired optional Aim gate is mocked.
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#ifdef _MSC_VER
+#include <intrin.h>
+#else
+extern "C" void* _ReturnAddress(){return nullptr;}
+#endif
+#define __fastcall
+#define __thiscall
+typedef unsigned int u32;
+typedef unsigned char u8;
+typedef bool (__thiscall* BoolMethod)(void*);
+struct { u32 equipmentLifecycle, genericHolsterEnabled; } RuntimeConfig;
+static u32 checks, nativeCalls, nativeChosen, rendererLod, rendererFullVariant, ownerGeneration=1;
+static void* nativeReceiver;
+static bool alive=true, slideOwns, captureAllowed=true, inside=true, rejectLodWrite;
+static u32 holsterStage;
+static int pendingZoom=-1;
+static u8 actorBytes[32], playerBytes[32], weaponBytes[32], otherWeaponBytes[32], zoomBytes[128], templateBytes[64], rendererBytes[32], otherRendererBytes[32];
+static void* currentActor=actorBytes;
+static void* currentWeapon=weaponBytes;
+static void* complete=zoomBytes;
+static void* zoom=zoomBytes+0x10;
+
+static void check(bool okay,const char* message){
+ ++checks;if(!okay){std::printf("FAIL %s\n",message);std::exit(1);}
+}
+// An explicit address/offset map avoids pretending host pointer size is the
+// native x86 layout. Production reads retain their by-value accessor contract.
+struct Cell {void* object;int offset;std::uintptr_t value;};
+static Cell cells[64];static u32 cellCount;
+static std::uintptr_t readCell(void* object,int offset){
+ for(u32 i=0;i<cellCount;i++)if(cells[i].object==object&&cells[i].offset==offset)return cells[i].value;
+ return 0;
+}
+template<class T> static T field(void* object,int offset){return (T)readCell(object,offset);}
+template<class T> static void put(void* object,int offset,T value){
+ for(u32 i=0;i<cellCount;i++)if(cells[i].object==object&&cells[i].offset==offset){cells[i].value=(std::uintptr_t)value;return;}
+ if(cellCount>=64)check(false,"fixture memory capacity");cells[cellCount++]={object,offset,(std::uintptr_t)value};
+}
+static void* local_actor(){return currentActor;}
+static void* inspect_weapon(void*){return currentWeapon;}
+namespace LocalInfantryAccess {
+static bool aliveAndControlled(void* actor){return alive&&actor==currentActor;}
+static void* currentLocalPlayer(){return currentActor?playerBytes:0;}
+}
+namespace PlayerFovAccess {static bool validPlayerFovPath(void* player){return player==playerBytes;}}
+struct ActionBareOwner {void *actor,*weapon;u32 generation;};
+static void ActionBareClear(ActionBareOwner& owner){owner=ActionBareOwner();}
+static bool ActionBareCapture(ActionBareOwner& owner,void* actor,void* weapon){
+ if(!captureAllowed)return false;owner={actor,weapon,ownerGeneration};return true;
+}
+static bool ActionBareLive(const ActionBareOwner& owner,void* actor,void* weapon){
+ return owner.actor==actor&&owner.weapon==weapon&&owner.generation==ownerGeneration;
+}
+static void originalSetter(void* receiver,u32 chosen){
+ ++nativeCalls;nativeReceiver=receiver;nativeChosen=chosen;
+ if(!rejectLodWrite)rendererLod=chosen?chosen:rendererFullVariant;
+}
+static u32 rendererGeometry(void*){return 0;}
+static u32 rendererCount(void*){return 5;}
+static u32 rendererCurrent(void*){return rendererLod;}
+static bool firstPerson(void*){return inside;}
+template<class T> static T engine(u32 address){
+ if(address==0x606980)return (T)&originalSetter;
+ return (T)(std::uintptr_t)address;
+}
+template<class T> static T method(void*,u32 offset){
+ if(offset==0x184)return (T)&firstPerson;
+ if(offset==0x70)return (T)&rendererGeometry;
+ if(offset==0x80)return (T)&rendererCount;
+ return (T)&rendererCurrent;
+}
+static struct {
+ struct {float phase;bool initialized,side;} motion;
+ void *actor,*weapon;
+ u32 generation,owns;
+ bool presentationOnly;
+} default_side;
+static bool DefaultSideGraphCurrent(){return default_side.weapon==currentWeapon;}
+static bool SlideSideDefaultOwns(){return slideOwns;}
+static void* DefaultSideZoomComponent(void* weapon){return field<void*>(weapon,0x18c);}
+static u32 DefaultSideConsumerZoom(void* z){
+ return z==zoom&&pendingZoom>=0?static_cast<u32>(pendingZoom):field<u32>(z,0xc);
+}
+static bool DefaultSideHud(){return !default_side.presentationOnly&&default_side.motion.side&&DefaultSideConsumerZoom(zoom)==1;}
+@@GENERIC_HOLSTER_ENABLED@@
+static bool GenericHolsterDisplayOwns(void* actor,void* weapon){
+ return GenericHolsterEnabled()&&holsterStage&&actor==currentActor&&weapon==currentWeapon;
+}
+@@PRODUCTION_LOD_HEADER@@
+
+static void resetFixture(){
+ RuntimeConfig={0,0};slideOwns=rejectLodWrite=false;holsterStage=0;alive=inside=captureAllowed=true;pendingZoom=-1;
+ currentActor=actorBytes;currentWeapon=weaponBytes;ownerGeneration=1;nativeCalls=0;nativeChosen=99;nativeReceiver=0;rendererLod=4;rendererFullVariant=0;
+ default_side={{1,true,false},actorBytes,weaponBytes,1,0,false};
+ side_lod=SideLodLease();SideZoomLodForgetEmpty();SideLodDebug=SideLodData();cellCount=0;
+ put(weaponBytes,0x18c,zoom);put(weaponBytes,0x38,(void*)rendererBytes);put(weaponBytes,0x1cc,1u);
+ put(complete,0,(void*)0x8f59b8);put(complete,0xc,(void*)weaponBytes);put(zoom,0,(void*)0x8f58f8);
+ put(zoom,0xc,1u);put(zoom,0x20,(void*)templateBytes);put(templateBytes,0x2c,4u);
+}
+static void expectSetter(u32 requested,u32 expected,const char* message,void* receiver=0){
+ u32 before=nativeCalls;void* object=receiver?receiver:complete;SideZoomLod(object,0,requested);
+ check(nativeCalls==before+1&&nativeChosen==expected&&nativeReceiver==object,message);
+}
+static void expectDispatch(void* receiver,u32 requested,void* caller,u32 expected,const char* message){
+ u32 before=nativeCalls;SideZoomLodDispatch(receiver,requested,caller);
+ check(nativeCalls==before+1&&nativeChosen==expected&&nativeReceiver==receiver,message);
+}
+static void checkDelayedScopeAfterExit(){
+ void* delayed=engine<void*>(0x606b0a);
+ void* anotherCall=engine<void*>(0x606b10);
+ resetFixture();put(zoom,0xc,0u);rendererLod=0;
+ expectDispatch(complete,4,delayed,0,"late native scope request after leaving ADS preserves HIP model");
+ check(side_lod.mode==SideLodNative&&field<u32>(zoom,0xc)==0,"late scope correction neither creates a SIDE lease nor writes zoom");
+ pendingZoom=0;
+ expectDispatch(complete,4,delayed,0,"pending HIP also preserves the HIP model");
+ expectDispatch(complete,0,delayed,0,"explicit HIP request remains native");
+ expectDispatch(complete,4,anotherCall,4,"another caller keeps its native request after leaving ADS");
+ expectDispatch(complete,3,delayed,3,"a different renderer LOD stays native");
+ pendingZoom=1;
+ expectDispatch(complete,4,delayed,4,"pending entry to ADS keeps the scope request");
+ pendingZoom=0;put(zoom,0xc,1u);
+ expectDispatch(complete,4,delayed,4,"pending exit while ADS is still committed stays native");
+ pendingZoom=-1;put(zoom,0xc,2u);
+ expectDispatch(complete,4,delayed,4,"native higher zoom level keeps the scope request");
+ put(zoom,0xc,0u);put(templateBytes,0x2c,0u);
+ expectDispatch(complete,4,delayed,4,"weapon without a separate scope keeps its native request");
+ put(templateBytes,0x2c,5u);
+ expectDispatch(complete,5,delayed,5,"missing scoped model keeps its native request");
+ put(templateBytes,0x2c,4u);
+ expectDispatch(otherWeaponBytes,4,delayed,4,"foreign receiver keeps its native request");
+ alive=false;expectDispatch(complete,4,delayed,4,"dead local actor keeps its native request");alive=true;
+ inside=false;expectDispatch(complete,4,delayed,4,"third-person view keeps its native request");
+}
+static void presentSide(float phase,bool published){
+ default_side.motion.phase=phase;
+ SideZoomLodPresent(currentActor,phase,published);
+}
+static void checkHipSidePublicationFailure(){
+ void* delayed=engine<void*>(0x606b0a);
+ resetFixture();put(zoom,0xc,0u);rendererLod=0;
+ default_side.motion.side=true;default_side.owns=1;
+ presentSide(0.f,false);
+ u32 before=nativeCalls;
+ SideZoomLodObserveZoomRequest(complete,1);
+ check(nativeCalls==before,"observing the HIP start leaves the original native setter in charge");
+ check(!SideZoomLodUsesHipSource(),"the HIP source waits for the native zoom request");
+ pendingZoom=1;
+ expectDispatch(complete,4,delayed,0,"remembered SIDE opened from the actual full HIP model");
+ put(zoom,0xc,1u);pendingZoom=-1;
+ presentSide(.45f,false);
+ check(rendererLod==0,"failed early HIP-to-SIDE publication keeps the full model");
+ check(SideZoomLodHasFullModelPair(currentActor),"successful HIP capture has a recoverable complete-model pair");
+ check(SideZoomLodUsesHipSource(),"a confirmed ordinary HIP entry uses the HIP source");
+ check(!SideZoomLodHasFullModelPair(otherWeaponBytes),"a foreign actor cannot claim the HIP pair");
+ SideZoomLodSync(zoom);
+ presentSide(.5f,false);
+ check(rendererLod==0,"failed publication at the center cannot bounce HIP into the scoped model");
+ expectDispatch(complete,4,delayed,0,"native delayed switch also keeps the confirmed full model");
+ presentSide(.5f,true);
+ check(rendererLod==0,"first accepted SIDE frame still uses the full model");
+
+ SideZoomLodObserveZoomRequest(complete,0);
+ put(zoom,0xc,0u);expectSetter(0,0,"native zoom exit returns to HIP");
+ presentSide(0.f,false);
+ SideZoomLodObserveZoomRequest(complete,1);
+ pendingZoom=1;
+ expectDispatch(complete,4,delayed,0,"quick reentry from the real HIP model stays complete");
+ put(zoom,0xc,1u);pendingZoom=-1;
+ presentSide(.5f,false);
+ check(rendererLod==0,"quick reentry does not replay the failed-center model bounce");
+ presentSide(.75f,false);
+ check(rendererLod==0,"a rapid HIP reentry can retain the confirmed full model even above center");
+ default_side.motion.side=false;
+ check(SideZoomLodUsesHipSource()&&!SideZoomLodUsesNativeMain(.75f),"reversal keeps the verified source through the visible MAIN-bound transition");
+ presentSide(.75f,false);
+ check(rendererLod==0&&SideZoomLodUsesHipSource(),"intermediate MAIN-bound frame keeps the complete model");
+ presentSide(1.f,false);
+ check(rendererLod==4&&!SideZoomLodUsesHipSource(),"committed MAIN endpoint releases the full-model source receipt");
+}
+
+static void checkImmediateZoomRequest(){
+ // Stock SetZoom writes level before its synchronous LOD callback. Both
+ // 0.00 and 0.03 seconds enter this path when the native 30 Hz delay is 0.
+ void* immediate=engine<void*>(0x606cc6);
+ resetFixture();put(zoom,0xc,0u);rendererLod=0;
+ default_side.motion.side=true;default_side.owns=1;
+ const bool provisional=SideZoomLodObserveZoomRequest(complete,1);
+ check(provisional&&rendererLod==0,"SIDE records the displayed full model before stock SetZoom");
+ pendingZoom=1;put(zoom,0xc,1u);
+ expectDispatch(complete,4,immediate,0,"an immediate native scope write keeps the prepared SIDE model");
+ pendingZoom=-1;SideZoomLodFinishZoomRequest(complete,provisional);
+ check(SideZoomLodHasFullModelPair(currentActor),"successful SetZoom keeps the certified SIDE pairing");
+ pendingZoom=0;put(zoom,0xc,0u);
+ expectSetter(0,0,"same-tick exit restores the native full model");
+ pendingZoom=-1;
+ const bool retry=SideZoomLodObserveZoomRequest(complete,1);
+ check(retry,"a new same-tick SIDE entry certifies the actual full model again");
+ put(zoom,0xc,1u);expectDispatch(complete,4,immediate,0,"a same-tick reentry does not display the scope");
+ SideZoomLodFinishZoomRequest(complete,retry);
+
+ resetFixture();put(zoom,0xc,0u);rendererLod=0;
+ default_side.motion.side=true;default_side.owns=1;
+ const bool rejected=SideZoomLodObserveZoomRequest(complete,1);
+ check(rejected,"the uncommitted request initially holds the observed model");
+ const u32 writes=nativeCalls;
+ SideZoomLodFinishZoomRequest(complete,rejected);SideZoomLodSync(zoom);
+ check(side_lod.mode==SideLodNative&&rendererLod==0&&nativeCalls==writes,"a refused entry leaves no lease and issues no compensating model write");
+
+ resetFixture();put(zoom,0xc,0u);rendererLod=0;
+ default_side.motion.side=true;default_side.owns=1;
+ const bool mismatched=SideZoomLodObserveZoomRequest(complete,1);
+ put(zoom,0xc,1u);rendererLod=4;
+ SideZoomLodFinishZoomRequest(complete,mismatched);SideZoomLodSync(zoom);
+ check(mismatched&&side_lod.mode==SideLodNative&&rendererLod==4&&nativeCalls==0,"a committed zoom without the prepared model keeps the stock scoped selection");
+
+ resetFixture();put(zoom,0xc,0u);rendererLod=0;
+ check(!SideZoomLodObserveZoomRequest(complete,1),"an ordinary MAIN request does not borrow the full model");
+ put(zoom,0xc,1u);expectDispatch(complete,4,immediate,4,"an ordinary immediate MAIN scope stays native");
+}
+static void checkLowPhaseIsNotProofOfHip(){
+ resetFixture();default_side.motion.side=true;default_side.owns=1;
+ presentSide(.45f,false);
+ check(rendererLod==4&&side_lod.mode==SideLodNative,"a low progress value cannot claim a renderer still displaying the MAIN model");
+ expectDispatch(complete,4,engine<void*>(0x606b0a),4,"native scoped request stays scoped without a proved HIP start or a SIDE publication");
+ presentSide(.5f,false);
+ check(rendererLod==4,"unpublished center keeps the scoped MAIN model");
+ presentSide(.5f,true);
+ check(rendererLod==0&&side_lod.mode==SideLodManual,"accepted center admits complete model");
+ check(SideZoomLodHasFullModelPair(currentActor),"accepted SIDE owns the renderer readback");
+ check(!SideZoomLodUsesHipSource(),"a MAIN-origin handoff never enables the HIP entry source");
+ rendererLod=4;
+ check(!SideZoomLodHasFullModelPair(currentActor),"renderer drift invalidates the complete-model receipt");
+
+ resetFixture();put(zoom,0xc,0u);default_side.motion.side=true;default_side.owns=1;
+ presentSide(0.f,false);
+ SideZoomLodObserveZoomRequest(complete,1);
+ pendingZoom=1;
+ expectDispatch(complete,4,engine<void*>(0x606b0a),4,"native HIP state alone is insufficient while the renderer still displays the scope");
+}
+static void checkSlideDoesNotAcquireManualLod(){
+ resetFixture();put(zoom,0xc,0u);rendererLod=0;
+ slideOwns=true;default_side.motion.side=true;default_side.owns=1;
+ presentSide(0.f,false);
+ SideZoomLodObserveZoomRequest(complete,1);
+ pendingZoom=1;
+ expectDispatch(complete,4,engine<void*>(0x606b0a),4,"sliding never acquires the ordinary HIP-to-SIDE model lease");
+ put(zoom,0xc,1u);pendingZoom=-1;
+ presentSide(.5f,true);
+ check(rendererLod==4&&side_lod.mode==SideLodNative,"slide presentation cannot publish an ordinary SIDE model pair");
+ check(!SideZoomLodUsesHipSource(),"the slide lease has its own source pose");
+}
+static void checkRejectedFirstHandoff(){
+ resetFixture();default_side.motion.side=true;default_side.owns=1;
+ rejectLodWrite=true;
+ presentSide(.5f,true);
+ check(rendererLod==4&&!SideZoomLodHasFullModelPair(currentActor),"a rejected renderer write never produces a verified model pair");
+ rejectLodWrite=false;
+ expectDispatch(complete,4,engine<void*>(0x606b0a),4,"native update cannot finish a rejected handoff outside the pose publication");
+ presentSide(.5f,true);
+ check(rendererLod==0&&SideZoomLodHasFullModelPair(currentActor),"next successful SIDE publication can acquire the model pair again");
+}
+static void checkNativeFullModelVariant(){
+ resetFixture();default_side.motion.side=true;default_side.owns=1;
+ presentSide(.5f,true);
+ check(rendererLod==0&&SideZoomLodHasFullModelPair(currentActor),"initial presentation verifies the ordinary complete model");
+ rendererFullVariant=2;
+ expectDispatch(complete,4,engine<void*>(0x606b0a),0,"native scoped update can refresh the verified complete model when ammo changes");
+ check(rendererLod==2&&SideZoomLodHasFullModelPair(currentActor),"native setter readback proves the new empty-ammo complete-model pair");
+ expectDispatch(complete,4,engine<void*>(0x606b0a),0,"verified empty-ammo model also holds through the native scoped request");
+ rendererLod=3;
+ check(!SideZoomLodHasFullModelPair(currentActor),"a different non-scoped renderer LOD is not automatically a verified alternate");
+ expectDispatch(complete,4,engine<void*>(0x606b0a),4,"asynchronous native update cannot acquire a complete model after readback drift");
+ presentSide(.5f,false);
+ check(rendererLod==4,"an unpaired center frame also remains native after readback drift");
+ presentSide(.5f,true);
+ check(rendererLod==2&&SideZoomLodHasFullModelPair(currentActor),"a fresh valid pose can re-acquire the alternate after drift");
+ rendererLod=3;
+ presentSide(.5f,false);
+ check(rendererLod==4&&!SideZoomLodHasFullModelPair(currentActor),"display rejects readback drift without an intervening native LOD request");
+
+ resetFixture();put(zoom,0xc,0u);rendererLod=2;rendererFullVariant=2;
+ check(!SideZoomLodHasDisplayedFullModel(currentActor),"an arbitrary LOD2 readback alone cannot prove the alternate full model");
+ expectSetter(0,0,"native HIP selection records the alternate full model");
+ check(SideZoomLodHasDisplayedFullModel(currentActor),"native request zero and its LOD2 readback prove the same owner's full model");
+ default_side.owns=1;default_side.motion.side=true;
+ SideZoomLodObserveZoomRequest(complete,1);
+ pendingZoom=1;
+ expectDispatch(complete,4,engine<void*>(0x606b0a),0,"rapid reentry from verified LOD2 retains the complete model");
+ put(zoom,0xc,1u);pendingZoom=-1;
+ check(rendererLod==2&&SideZoomLodHasFullModelPair(currentActor),"the reentry keeps the verified empty-ammo model");
+ ++ownerGeneration;
+ check(!SideZoomLodHasDisplayedFullModel(currentActor),"changing the owner invalidates the alternate full-model receipt");
+}
+
+static void checkSideDuringNativeMainEntry(){
+ resetFixture();rendererLod=0;
+ default_side.motion.phase=.3f;default_side.motion.side=true;
+ u32 before=nativeCalls;
+ SideZoomLodAdoptDisplayedFull(zoom);
+ default_side.owns=1;
+ check(nativeCalls==before&&SideZoomLodHasFullModelPair(currentActor),"SIDE accepts the actual full model without writing during native MAIN entry");
+ expectDispatch(complete,4,engine<void*>(0x606b0a),0,"late native MAIN model cannot overwrite the confirmed entry pair");
+ default_side.motion.side=false;
+ presentSide(.31f,false);
+ check(rendererLod==0&&SideZoomLodUsesHipSource(),"low-half reversal holds the complete model and source");
+ presentSide(.51f,false);
+ check(rendererLod==0&&SideZoomLodUsesHipSource(),"the following upper-half MAIN display remains on the complete model");
+ presentSide(1.f,false);
+ check(rendererLod==4&&!SideZoomLodUsesHipSource(),"the MAIN endpoint restores the scoped model");
+}
+
+static void checkVerifiedReturnToNativeMain(){
+ resetFixture();default_side.owns=1;default_side.motion.side=true;
+ presentSide(.5f,true);
+ default_side.motion.side=false;default_side.motion.phase=1.f;
+ rejectLodWrite=true;
+ check(!SideZoomLodCommitNativeMain(currentActor),"failed scoped readback cannot complete MAIN handoff");
+ check(rendererLod==0&&SideZoomLodHasFullModelPair(currentActor),"failed MAIN write preserves the live complete-model pair for retry");
+ rejectLodWrite=false;
+ check(SideZoomLodCommitNativeMain(currentActor)&&SideZoomLodHasDisplayedScopeModel(currentActor),"a later successful readback commits the MAIN model");
+ u32 before=nativeCalls;
+ presentSide(1.f,false);
+ check(nativeCalls==before&&!SideZoomLodHasFullModelPair(currentActor),"display does not write a successfully committed MAIN model twice");
+
+ resetFixture();default_side.owns=1;default_side.motion.side=true;
+ presentSide(.5f,true);
+ default_side.motion.side=false;default_side.motion.phase=1.f;
+ rendererLod=4;before=nativeCalls;
+ check(SideZoomLodCommitNativeMain(currentActor)&&nativeCalls==before,"an already selected scoped model completes the handoff by readback alone");
+}
+
+static void checkBoltModelPair(){
+ resetFixture();
+ rejectLodWrite=true;
+ check(!SideZoomLodShowMechanicalModel(currentActor)&&!SideZoomLodMechanicalHud(currentActor),"failed complete-model readback cannot borrow the bolt HUD");
+ rejectLodWrite=false;
+ check(SideZoomLodShowMechanicalModel(currentActor)&&SideZoomLodMechanicalHud(currentActor)&&rendererLod==0,
+       "an active bolt transition can borrow the complete model without a SIDE intent");
+ expectDispatch(complete,4,engine<void*>(0x606b0a),0,"a delayed scoped model cannot hide the active bolt");
+ SideZoomLodSync(zoom);check(SideZoomLodMechanicalHud(currentActor),"the zoom update keeps the confirmed bolt pairing");
+ rejectLodWrite=true;
+ check(!SideZoomLodCommitNativeMain(currentActor)&&SideZoomLodMechanicalHud(currentActor),"failed end handoff keeps the bolt model and HUD");
+ rejectLodWrite=false;
+ check(SideZoomLodCommitNativeMain(currentActor)&&!SideZoomLodMechanicalHud(currentActor)&&rendererLod==4,
+       "the verified native scope releases the bolt model and HUD");
+}
+static void checkDelayedNativeMainWithoutSide(){
+ resetFixture();put(templateBytes,0x2c,1u);put(zoom,0xc,0u);rendererLod=0;
+ check(!SideZoomLodObserveZoomRequest(complete,1),"ordinary MAIN entry does not borrow the hip model");
+ put(zoom,0xc,1u);
+ default_side.weapon=nullptr;
+ check(!SideZoomLodNativeMainPoseCompatible(currentActor),"pending native MAIN keeps the hip pose until its scoped model is selected, even without generic SIDE");
+ expectDispatch(complete,1,engine<void*>(0x606b0a),1,"ordinary delayed MAIN selects the authored scope");
+ const u32 before=nativeCalls;
+ SideZoomLodSync(zoom);SideZoomLodPresent(currentActor,1.f,false);
+ check(rendererLod==1&&nativeCalls==before&&!SideZoomLodMechanicalHud(currentActor),
+       "steady native MAIN retains the authored scope and HUD");
+ check(SideZoomLodNativeMainPoseCompatible(currentActor),"native MAIN accepts its own displayed scope pose");
+ put(templateBytes,0x2c,0u);rendererLod=0;
+ check(SideZoomLodNativeMainPoseCompatible(currentActor),"a shared hip and ADS model can always use its native MAIN pose");
+}
+
+int main(){
+ checkDelayedScopeAfterExit();
+ checkHipSidePublicationFailure();
+ checkImmediateZoomRequest();
+ checkLowPhaseIsNotProofOfHip();
+ checkSlideDoesNotAcquireManualLod();
+ checkRejectedFirstHandoff();
+ checkNativeFullModelVariant();
+ checkSideDuringNativeMainEntry();
+ checkVerifiedReturnToNativeMain();
+ checkBoltModelPair();
+ checkDelayedNativeMainWithoutSide();
+ resetFixture();expectSetter(3,3,"ordinary request passes through exactly once");
+ default_side.motion.side=true;default_side.owns=1;
+ expectSetter(4,4,"MAIN pose keeps the scope when the SIDE key is pressed");
+ SideZoomLodSync(zoom);check(rendererLod==4,"zoom update does not start displaying SIDE");
+ check(!SideZoomLodUsesNativeMain(.85f)&&SideZoomLodUsesNativeMain(1.f),"distinct scope uses its native MAIN pose at the endpoint");
+ presentSide(.85f,false);
+ check(rendererLod==4,"missing an intermediate full-model pose keeps the scoped model");
+ presentSide(.85f,true);
+ check(rendererLod==0&&SideZoomLodHasFullModelPair(currentActor),"an intermediate full-model pose can publish in the same display");
+ presentSide(1.f,false);
+ SideZoomLodPresent(currentActor,.5f,false);check(rendererLod==4,"missing SIDE publication keeps native scope");
+ SideZoomLodPresent(currentActor,.5f,true);
+ expectSetter(4,0,"published mandatory SIDE maps the native call even with optional consumers off");
+ SideZoomLodPresent(currentActor,.5f,false);
+ check(rendererLod==0,"temporary unavailability does not revoke the current complete model at SIDE");
+ check(!GenericHolsterEnabled(),"mandatory SIDE availability does not force generic holster");
+ default_side.motion.side=false;SideZoomLodSync(zoom);check(rendererLod==0,"reverse input keeps the published SIDE pair until display");
+ SideZoomLodPresent(currentActor,.5f,true);check(rendererLod==0,"still-displayed SIDE continues with its model");
+ presentSide(.76f,false);check(rendererLod==0,"intermediate MAIN-bound frame keeps the complete model");
+ presentSide(1.f,false);check(rendererLod==4,"native MAIN endpoint restores scope");
+ default_side.presentationOnly=true;expectSetter(3,3,"slide-only presentation cannot use the SIDE LOD consumer");
+ resetFixture();RuntimeConfig.equipmentLifecycle=RuntimeConfig.genericHolsterEnabled=1;holsterStage=1;
+ expectSetter(3,0,"holster alone maps actual setter before later sync");
+ check(field<u32>(zoom,0xc)==1&&field<u32>(templateBytes,0x2c)==4,"LOD does not change real zoom or template");
+ RuntimeConfig.genericHolsterEnabled=0;expectSetter(3,3,"disabled holster option stays native");
+ RuntimeConfig.genericHolsterEnabled=1;
+ expectSetter(3,3,"foreign receiver stays native",otherWeaponBytes);
+ alive=false;expectSetter(3,3,"dead local actor stays native");alive=true;
+ put(weaponBytes,0x1cc,0u);expectSetter(3,3,"inactive weapon stays native");put(weaponBytes,0x1cc,1u);
+ put(complete,0,(void*)0);expectSetter(3,3,"wrong complete vtable stays native");put(complete,0,(void*)0x8f59b8);
+ put(complete,0xc,(void*)otherWeaponBytes);expectSetter(3,3,"wrong complete owner stays native");put(complete,0xc,(void*)weaponBytes);
+ put(zoom,0,(void*)0);expectSetter(3,3,"wrong zoom interface stays native");put(zoom,0,(void*)0x8f58f8);
+ put(weaponBytes,0x38,(void*)0);expectSetter(3,3,"missing renderer stays native");put(weaponBytes,0x38,(void*)rendererBytes);
+
+ resetFixture();RuntimeConfig.equipmentLifecycle=RuntimeConfig.genericHolsterEnabled=1;holsterStage=1;
+ SideZoomLodSync(zoom);check(nativeCalls==1&&nativeChosen==0&&side_lod.mode==SideLodHolster,"sync captures one live holster lease");
+ SideZoomLodSync(zoom);check(nativeCalls==2&&nativeChosen==0&&side_lod.mode==SideLodHolster,"multiple LODs allow the native setter to refresh its full-model variant");
+ expectSetter(8,0,"native request between sync calls remains mapped");
+ holsterStage=2;expectSetter(8,0,"cancelling but still displayed holster keeps HIP LOD");
+ SideZoomLodSync(zoom);check(nativeChosen==0&&side_lod.mode==SideLodHolster,"cancellation display retains lease");
+ holsterStage=0;u32 before=nativeCalls;SideZoomLodSync(zoom);
+ check(nativeCalls==before+1&&nativeChosen==4&&side_lod.mode==SideLodNative,"finished/cancelled display restores current ADS LOD once");
+ SideZoomLodSync(zoom);check(nativeCalls==before+1,"completed lease never restores twice");
+
+ resetFixture();RuntimeConfig.equipmentLifecycle=RuntimeConfig.genericHolsterEnabled=1;
+ default_side.motion.side=true;default_side.owns=1;holsterStage=1;SideZoomLodSync(zoom);holsterStage=0;
+ SideZoomLodPresent(currentActor,.5f,true);SideZoomLodSync(zoom);
+ check(nativeChosen==0&&side_lod.mode==SideLodManual,"published SIDE can take over the complete model from holster");
+ default_side.motion.side=false;put(zoom,0xc,0u);SideZoomLodSync(zoom);
+ check(nativeChosen==0&&side_lod.mode==SideLodNative,"last consumer restores actual HIP zoom without zoom write");
+
+ resetFixture();RuntimeConfig.equipmentLifecycle=RuntimeConfig.genericHolsterEnabled=1;holsterStage=1;SideZoomLodSync(zoom);
+ holsterStage=0;++ownerGeneration;before=nativeCalls;SideZoomLodSync(zoom);
+ check(nativeCalls==before&&side_lod.mode==SideLodNative,"reused identity cannot restore old receiver lease");
+ resetFixture();RuntimeConfig.equipmentLifecycle=RuntimeConfig.genericHolsterEnabled=1;holsterStage=1;SideZoomLodSync(zoom);
+ holsterStage=0;put(weaponBytes,0x38,(void*)otherRendererBytes);before=nativeCalls;SideZoomLodSync(zoom);
+ check(nativeCalls==before&&side_lod.mode==SideLodNative,"changed renderer cannot receive old restoration");
+ resetFixture();RuntimeConfig.equipmentLifecycle=RuntimeConfig.genericHolsterEnabled=1;holsterStage=1;captureAllowed=false;
+ SideZoomLodSync(zoom);check(nativeCalls==0&&side_lod.mode==SideLodNative,"capture failure does not grant a sync lease");
+ std::printf("LOD_SHARED_CHECKS=%u\n",checks);return 0;
+}

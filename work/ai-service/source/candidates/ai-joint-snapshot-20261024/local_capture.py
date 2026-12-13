@@ -1,0 +1,73 @@
+"""Local capture child: exact existing payload, joint owner and native start barrier."""
+import json
+from pathlib import Path
+import struct
+import subprocess
+import sys
+import bridge_support
+import runtime_components
+from process_policy import require_owner_read_policy
+
+HERE = Path(__file__).resolve().parent
+SOURCE = HERE.parent/'ai-path-expanded-20261023'
+sys.path.insert(0, str(SOURCE))
+import observe
+payload = bridge_support.load('capture_local_snapshot_payload',runtime_components.path('local','payload'))
+observe.payload = payload
+
+
+def main():
+    session = Path(sys.argv[1])
+    config = json.loads((session/'SESSION.json').read_text(encoding='utf-8'))
+    m = config['metadata']['local']
+    out = session/'local/capture'
+    out.mkdir(parents=True, exist_ok=True)
+    print('Results: ' + str(out), flush=True)
+    observe.NATIVE = HERE.parent/'ai-bridge-owner-20261024/local/observer_timed.exe'
+    args = (m['pid'],) if config['fixture'] else (m['pid'], m['process_started_utc'])
+    allocation = None
+    started = False
+    with observe.helper.ProcessReader(*args) as reader:
+        try:
+            if reader.creation_ticks != config['creation_ticks']:
+                raise ValueError('joint local process changed')
+            if config['fixture']:
+                identity = dict(aidll_base=m['module_base'])
+            else:
+                identity, _ = bridge_support.attach(m, reader, observe.helper.runtime_gate)
+            module = identity['aidll_base']
+            observe.save(out/'OWNER_READ_POLICY.json',require_owner_read_policy(m['pid'],reader.creation_ticks))
+            observe.save(out/'EXPECTATION.json', dict(identity=identity, joint=True,
+                candidate_identity=observe.identity(), execution_identity=config['identity'],
+                scope='Joint owner; local negative-goal terminal and qualified fresh cost batch reads'))
+            observe.save(out/'CLOCK.json', observe.helper.probe_clock())
+            allocation = observe.invoke('--allocate', m['pid'], reader.creation_ticks, payload.SIZE, module)
+            data = bytearray(payload.build(allocation['allocation_base'], module))
+            struct.pack_into('<I', data, 0x58, 1)
+            binary = out/'payload.bin'
+            binary.write_bytes(data)
+            observe.save(out/'ALLOCATED.json', allocation)
+            command = [str(observe.NATIVE), *map(str, ('--capture', m['pid'], reader.creation_ticks,
+                module, allocation['allocation_base'], payload.ENTRY_RVA, payload.EXIT_RVA_ARGUMENT,
+                payload.ENTRY_ORIGINAL.hex(), payload.EXIT_HEX_ARGUMENT, binary, out, config['seconds']))]
+            process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            started = True
+            stdout, stderr = process.communicate(timeout=config['seconds'] + 45)
+            (out/'native.stdout.txt').write_text(stdout, encoding='utf-8')
+            (out/'native.stderr.txt').write_text(stderr, encoding='utf-8')
+            cap = json.loads((out/'CAPTURE.json').read_text())
+            if process.returncode or not cap['restored'] or not cap['freed']:
+                raise RuntimeError('joint local cleanup not confirmed: ' + str(cap))
+            matches = bridge_support.check_windows(reader, module, payload.SITES)
+            observe.save(out/'RESTORE_READBACK.json', dict(original_windows_match=matches,
+                hook_windows=len(payload.SITES)))
+            if not matches:
+                raise ValueError('joint local restore readback mismatch')
+            observe.analyze(out)
+        finally:
+            if allocation and not started:
+                observe.invoke('--free', m['pid'], reader.creation_ticks, allocation['allocation_base'])
+
+
+if __name__ == '__main__':
+    main()

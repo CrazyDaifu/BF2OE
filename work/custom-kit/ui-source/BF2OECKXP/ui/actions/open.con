@@ -1,0 +1,9 @@
+hudBuilder.setActiveObject IngameHud MapSplit
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.setActiveObject IngameHud SpawnMenu
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.setActiveObject TopLayerHud MapButtons
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.setActiveObject TopLayerHud CKXPPanel
+hudBuilder.setNodeShowVariable SpawnShow
+Console.run __ckxp_open

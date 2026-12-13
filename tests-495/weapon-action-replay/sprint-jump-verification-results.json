@@ -1,0 +1,240 @@
+{
+  "binary_identity": "B420 (registered exact identity; not current installed EXE)",
+  "evidence_level": "STATIC + finite i386 emulator; not gameplay, native full-function or server validation",
+  "source": "selected windows from package JSON, not a full PE image",
+  "checks": [
+    {
+      "case": "message_gate",
+      "patched_in_private_emulator": false,
+      "sprint": false,
+      "message": 6,
+      "forward_flag": true
+    },
+    {
+      "case": "message_gate",
+      "patched_in_private_emulator": false,
+      "sprint": false,
+      "message": 10,
+      "forward_flag": true
+    },
+    {
+      "case": "message_gate",
+      "patched_in_private_emulator": false,
+      "sprint": true,
+      "message": 6,
+      "forward_flag": false
+    },
+    {
+      "case": "message_gate",
+      "patched_in_private_emulator": false,
+      "sprint": true,
+      "message": 10,
+      "forward_flag": true
+    },
+    {
+      "case": "message_gate",
+      "patched_in_private_emulator": true,
+      "sprint": false,
+      "message": 6,
+      "forward_flag": true
+    },
+    {
+      "case": "message_gate",
+      "patched_in_private_emulator": true,
+      "sprint": false,
+      "message": 10,
+      "forward_flag": true
+    },
+    {
+      "case": "message_gate",
+      "patched_in_private_emulator": true,
+      "sprint": true,
+      "message": 6,
+      "forward_flag": true
+    },
+    {
+      "case": "message_gate",
+      "patched_in_private_emulator": true,
+      "sprint": true,
+      "message": 10,
+      "forward_flag": true
+    },
+    {
+      "case": "jump_delay_store",
+      "patched_in_private_emulator": false,
+      "configured_delay": 0.0,
+      "stored_delay": 0.0
+    },
+    {
+      "case": "jump_delay_store",
+      "patched_in_private_emulator": false,
+      "configured_delay": 0.2,
+      "stored_delay": 0.20000000298023224
+    },
+    {
+      "case": "jump_delay_store",
+      "patched_in_private_emulator": false,
+      "configured_delay": 1.0,
+      "stored_delay": 1.0
+    },
+    {
+      "case": "jump_delay_store",
+      "patched_in_private_emulator": false,
+      "configured_delay": 2.0,
+      "stored_delay": 2.0
+    },
+    {
+      "case": "jump_delay_store",
+      "patched_in_private_emulator": true,
+      "configured_delay": 0.0,
+      "stored_delay": 0.0
+    },
+    {
+      "case": "jump_delay_store",
+      "patched_in_private_emulator": true,
+      "configured_delay": 0.2,
+      "stored_delay": 0.0
+    },
+    {
+      "case": "jump_delay_store",
+      "patched_in_private_emulator": true,
+      "configured_delay": 1.0,
+      "stored_delay": 0.0
+    },
+    {
+      "case": "jump_delay_store",
+      "patched_in_private_emulator": true,
+      "configured_delay": 2.0,
+      "stored_delay": 0.0
+    },
+    {
+      "case": "actual_getCanFireWeapon",
+      "jump_delay": -1.0,
+      "other_pose_delay": -1.0,
+      "can_fire": 1
+    },
+    {
+      "case": "actual_getCanFireWeapon",
+      "jump_delay": -1.0,
+      "other_pose_delay": 0.0,
+      "can_fire": 1
+    },
+    {
+      "case": "actual_getCanFireWeapon",
+      "jump_delay": -1.0,
+      "other_pose_delay": 0.5,
+      "can_fire": 0
+    },
+    {
+      "case": "actual_getCanFireWeapon",
+      "jump_delay": 0.0,
+      "other_pose_delay": -1.0,
+      "can_fire": 1
+    },
+    {
+      "case": "actual_getCanFireWeapon",
+      "jump_delay": 0.0,
+      "other_pose_delay": 0.0,
+      "can_fire": 1
+    },
+    {
+      "case": "actual_getCanFireWeapon",
+      "jump_delay": 0.0,
+      "other_pose_delay": 0.5,
+      "can_fire": 0
+    },
+    {
+      "case": "actual_getCanFireWeapon",
+      "jump_delay": 0.2,
+      "other_pose_delay": -1.0,
+      "can_fire": 0
+    },
+    {
+      "case": "actual_getCanFireWeapon",
+      "jump_delay": 0.2,
+      "other_pose_delay": 0.0,
+      "can_fire": 0
+    },
+    {
+      "case": "actual_getCanFireWeapon",
+      "jump_delay": 0.2,
+      "other_pose_delay": 0.5,
+      "can_fire": 0
+    },
+    {
+      "case": "actual_getCanFireWeapon",
+      "jump_delay": 1.0,
+      "other_pose_delay": -1.0,
+      "can_fire": 0
+    },
+    {
+      "case": "actual_getCanFireWeapon",
+      "jump_delay": 1.0,
+      "other_pose_delay": 0.0,
+      "can_fire": 0
+    },
+    {
+      "case": "actual_getCanFireWeapon",
+      "jump_delay": 1.0,
+      "other_pose_delay": 0.5,
+      "can_fire": 0
+    },
+    {
+      "case": "native_foot_sprint_classifier",
+      "forward": 0.0,
+      "sprint": 0.0,
+      "fire": 0.0,
+      "sprint_requested": 0
+    },
+    {
+      "case": "native_foot_sprint_classifier",
+      "forward": 0.0,
+      "sprint": 0.0,
+      "fire": 1.0,
+      "sprint_requested": 0
+    },
+    {
+      "case": "native_foot_sprint_classifier",
+      "forward": 0.0,
+      "sprint": 1.0,
+      "fire": 0.0,
+      "sprint_requested": 0
+    },
+    {
+      "case": "native_foot_sprint_classifier",
+      "forward": 0.0,
+      "sprint": 1.0,
+      "fire": 1.0,
+      "sprint_requested": 0
+    },
+    {
+      "case": "native_foot_sprint_classifier",
+      "forward": 1.0,
+      "sprint": 0.0,
+      "fire": 0.0,
+      "sprint_requested": 0
+    },
+    {
+      "case": "native_foot_sprint_classifier",
+      "forward": 1.0,
+      "sprint": 0.0,
+      "fire": 1.0,
+      "sprint_requested": 0
+    },
+    {
+      "case": "native_foot_sprint_classifier",
+      "forward": 1.0,
+      "sprint": 1.0,
+      "fire": 0.0,
+      "sprint_requested": 1
+    },
+    {
+      "case": "native_foot_sprint_classifier",
+      "forward": 1.0,
+      "sprint": 1.0,
+      "fire": 1.0,
+      "sprint_requested": 1
+    }
+  ],
+  "passed": 36
+}

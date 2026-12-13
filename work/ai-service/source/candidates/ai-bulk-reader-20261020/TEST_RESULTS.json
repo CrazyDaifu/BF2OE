@@ -1,0 +1,21 @@
+{
+  "scope": "FIXTURE_ONLY_BULK_READER",
+  "tests": 8,
+  "result": "PASS",
+  "dynamic_gate_mutation_cases": 17,
+  "static_invalid_cases": 6,
+  "opaque_gap_fallback_cases": 2,
+  "static_raw_equivalent_excluding_metrics": true,
+  "single_row_fixture": {
+    "narrow_calls": 35,
+    "bulk_calls": 27,
+    "narrow_requested_bytes": 176,
+    "bulk_requested_bytes": 936,
+    "bulk_attempts": 4,
+    "bulk_successes": 4,
+    "fallback_groups": 0
+  },
+  "runtime_collection_performed": false,
+  "engine_apply_allowed": false,
+  "native_ai_work_replaced": false
+}

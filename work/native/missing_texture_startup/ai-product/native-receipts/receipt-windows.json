@@ -1,0 +1,45 @@
+{
+  "offline_input_sha256": "2f08d8fced27d8512fc0d0681c33a0eb066947af08d156b191744cc89f4ac257",
+  "windows": {
+    "real_cleanup_entry": {
+      "va": "0x80f4d0",
+      "bytes": "56 8B F1 8B 46 08",
+      "matched": true
+    },
+    "init_resolution": {
+      "va": "0x54cee1",
+      "bytes": "FF 15 4C F1 87 00",
+      "matched": true
+    },
+    "init_call_cdecl_al": {
+      "va": "0x54cef2",
+      "bytes": "FF D0 83 C4 04 84 C0",
+      "matched": true
+    },
+    "init_failure_native_free": {
+      "va": "0x54cefc",
+      "bytes": "FF 15 7C F1 87 00",
+      "matched": true
+    },
+    "deinit_resolution": {
+      "va": "0x54cdbc",
+      "bytes": "FF 15 4C F1 87 00",
+      "matched": true
+    },
+    "deinit_call_zero_arguments": {
+      "va": "0x54cdc9",
+      "bytes": "FF D0",
+      "matched": true
+    },
+    "native_free": {
+      "va": "0x54cdcc",
+      "bytes": "FF 15 7C F1 87 00",
+      "matched": true
+    },
+    "owner_destruction_precedes_deinit": {
+      "va": "0x80f4e3",
+      "bytes": "FF 52 08",
+      "matched": true
+    }
+  }
+}

@@ -1,0 +1,132 @@
+"""Source-only checks. Run in a Git checkout without game inputs."""
+from contextlib import redirect_stdout
+from io import BytesIO, StringIO
+import hashlib
+import check_development as dev
+import json
+import unittest
+from unittest.mock import patch
+from zipfile import ZipFile
+
+import release_metadata as meta
+import source_inputs
+import source_package as package
+import verify_source_zip as verifier
+
+
+class SourcePackage(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.paths = package.paths()
+        cls.project = json.loads(package.read(meta.PROJECT))
+
+    def test_production_inputs(self):
+        source_inputs.check(self.paths, package.read)
+
+    def test_missing_dependencies(self):
+        for name in (
+            'work/native/action_core/AdsReloadGrip.h',
+            'work/native/action_core/WeaponTemplateName.h',
+            'lens-mvp/source/motion_action_json.hpp',
+            'work/native/smoke_occlusion/assets/Meshes/bf2oe_fog_v1_2.collisionmesh',
+            'work/native/smoke_occlusion/assets/bf2oe_fog_v1_4_bind.con',
+            'lens-mvp/source/glass_bounds_shader.hlsl',
+            'work/bf2-native/Settings.cs',
+            'work/ai-service/source/candidates/ai-joint-cancel-race-20261024/product_controller.py',
+            'work/ai-service/source/candidates/ai-native-policy-20261023/test_worker.py',
+            'work/ai-service/source/candidates/ai-worker-material-20261024/local_model.cpp',
+            'work/ai-service/source/candidates/ai-joint-cancel-race-20261024/local_runtime.py',
+            'work/ai-service/source/candidates/ai-async-policy-20261023/clock_bridge.cpp',
+            'work/ai-service/source/candidates/ai-aidll-bridge-20261024/bridge_core.cpp',
+            'work/ai-parent-integration/ail2_owner_snapshot.hpp',
+            'build-tools/prepare_resource_inputs.py',
+        ):
+            with self.subTest(name=name), self.assertRaises(ValueError) as error:
+                source_inputs.check(self.paths - {name}, package.read)
+            self.assertIn(name, str(error.exception))
+
+    def test_plan_does_not_execute_tests(self):
+        out = StringIO()
+        with redirect_stdout(out), patch.object(dev, 'run') as execute:
+            dev.plan(['work/ai-service/prepare_product_runtime.py', 'work/bf2-native/settings-registry.json',
+                      'other/unknown.txt'], None)
+        execute.assert_not_called()
+        report = json.loads(out.getvalue())
+        self.assertIn('ai', report['suggestedGroups'])
+        self.assertIn('inputs', report['suggestedGroups'])
+        self.assertIn('settings', report['affected'])
+        self.assertIn('other/unknown.txt', report['unmapped'])
+
+    def test_ai_diff_distinguishes_changed_and_corrupt(self):
+        name = 'source/candidates/ai-joint-cancel-race-20261024/product_controller.py'
+        body = b'previous snapshot'
+        for corrupt in (False, True):
+            stream = BytesIO()
+            row = dict(path=name, bytes=len(body), sha256=hashlib.sha256(body).hexdigest())
+            with ZipFile(stream, 'w') as archive:
+                archive.writestr('PRODUCT_RUNTIME_MANIFEST.json', json.dumps(dict(entry=name, files=[row])))
+                archive.writestr(name, body + b'!' if corrupt else body)
+            out = StringIO()
+            with patch.object(package, 'paths', return_value={'work/ai-service/' + name}), redirect_stdout(out):
+                if corrupt:
+                    with self.assertRaisesRegex(ValueError, 'content mismatch'):
+                        dev.compare_ai(stream)
+                else:
+                    dev.compare_ai(stream)
+                    self.assertEqual(json.loads(out.getvalue())['changed'], [name])
+
+    def test_ai_input_manifest_identity(self):
+        def altered(path):
+            data = package.read(path)
+            return data + b' ' if path.endswith('PACKAGE_MANIFEST.json') else data
+        with self.assertRaisesRegex(ValueError, 'AI input manifest'):
+            source_inputs.check(self.paths, altered)
+
+    def test_untracked_input(self):
+        with redirect_stdout(StringIO()), patch.object(package, 'paths', side_effect=[self.paths, {'work/native/new.h'}]), \
+                self.assertRaisesRegex(ValueError, 'new.h'):
+            package.check()
+
+    def test_git_comparison(self):
+        for files, message in ((['a', 'b'], 'Git tree mismatch'), (['a'], 'Git blob mismatch')):
+            with self.subTest(files=files), ZipFile(BytesIO(), 'w') as archive:
+                for name in files:
+                    archive.writestr('root/' + name, b'different')
+                with self.assertRaisesRegex(ValueError, message):
+                    verifier.audit(archive, {'a': '0' * 40})
+
+    def test_new_round(self):
+        revision = meta.round_name(self.project)
+        new = 'R' + str(int(revision[1:]) + 1)
+        change = package.read('CHANGELOG.md').decode('utf-8-sig')
+        notes = '## ' + new + '\n\n- 示例\n\n' + change[change.index('## '):]
+        with self.assertRaisesRegex(ValueError, 'CHANGELOG'):
+            meta.player_notes(change, new)
+        with self.assertRaisesRegex(ValueError, 'Duplicate'):
+            meta.player_notes(notes + '\n## ' + new + '\n', new)
+        rendered = meta.player_notes(notes, new)
+        self.assertIn('## 本版改动\n\n- 示例', rendered)
+        self.assertIn('### ' + revision + '\n', rendered)
+        updates = {meta.PROJECT: json.dumps(dict(self.project, BuildOutputSubdirectory='BF2OE_' + new)).encode(),
+                   'CHANGELOG.md': notes.encode()}
+        def read(name):
+            return updates[name] if name in updates else package.read(name)
+        with self.assertRaisesRegex(ValueError, 'current-state'):
+            meta.check(read)
+        updates[meta.STATE] = meta.render(read).encode()
+        self.assertIn(('BF2OE_' + new + '_Full.zip').encode(), updates[meta.STATE])
+        meta.check(read)
+
+    def test_internal_abi_drift(self):
+        bad = dict(self.project, NativeConfigBytes=self.project['NativeConfigBytes'] + 4)
+        with self.assertRaisesRegex(ValueError, 'ConfigBytes'):
+            meta.render(lambda name: json.dumps(bad).encode() if name == meta.PROJECT else package.read(name))
+
+    def test_forbidden_outputs(self):
+        for name in ['dist/foo.txt', 'work/inputs/stock-bf2-150.gz', 'work/ai-service/shared_access.lib']:
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                verifier.check_name(name)
+
+
+if __name__ == '__main__':
+    unittest.main()

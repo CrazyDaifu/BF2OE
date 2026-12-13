@@ -1,0 +1,54 @@
+{
+  "evidence": "finite i386; native executor/setter, lookup helper mocked; not gameplay",
+  "passed": 8,
+  "checks": [
+    {
+      "patched_private": false,
+      "mode": "read",
+      "value": 0,
+      "template35": 0
+    },
+    {
+      "patched_private": false,
+      "mode": "read",
+      "value": 1,
+      "template35": 1
+    },
+    {
+      "patched_private": false,
+      "mode": "write",
+      "value": 0,
+      "template35": 0
+    },
+    {
+      "patched_private": false,
+      "mode": "write",
+      "value": 1,
+      "template35": 1
+    },
+    {
+      "patched_private": true,
+      "mode": "read",
+      "value": 0,
+      "template35": 0
+    },
+    {
+      "patched_private": true,
+      "mode": "read",
+      "value": 1,
+      "template35": 1
+    },
+    {
+      "patched_private": true,
+      "mode": "write",
+      "value": 0,
+      "template35": 1
+    },
+    {
+      "patched_private": true,
+      "mode": "write",
+      "value": 1,
+      "template35": 1
+    }
+  ]
+}

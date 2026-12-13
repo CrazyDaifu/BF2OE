@@ -1,0 +1,2246 @@
+{
+  "Schema": 1,
+  "ConfigVersion": 142,
+  "ConfigBytes": 772,
+  "FeatureIds": [
+    "slide",
+    "prone-dive",
+    "modern-reload",
+    "hold-reload-idle",
+    "quick-fast",
+    "melee-fast",
+    "quick-melee",
+    "quick-grenade",
+    "two-weapon",
+    "direct-switch",
+    "prone-reload",
+    "diagonal-sprint",
+    "ads-speed",
+    "ads-mouse",
+    "omni-sprint",
+    "hold-aim",
+    "hybrid-aim",
+    "mouse-fix",
+    "toggle-sprint",
+    "toggle-crouch",
+    "hybrid-sprint",
+    "hybrid-crouch",
+    "fine-rpm",
+    "vehicle-ai-spawn",
+    "ai-commander",
+    "weapon-unlock",
+    "aim-mode-switch",
+    "large-address",
+    "health-regen",
+    "jetpack",
+    "bot-affinity",
+    "real-equipment-drop",
+    "ads-reload",
+    "fire-ads",
+    "crawl",
+    "radial-gestures",
+    "custom-kit",
+    "equipment-lifecycle",
+    "fullscreen-native-error",
+    "ads-fov-timing",
+    "first-person-transition",
+    "missing-texture-fallback",
+    "lens-magnification-prototype",
+    "ai-enhancement",
+    "audio-enhancement",
+    "mcx-chamber",
+    "dynamic-crosshair",
+    "force-recoil-return",
+    "sprint-fire",
+    "jump-fire",
+    "persistent-weapon-crosshair",
+    "hud-widescreen",
+    "infantry-vault",
+    "infantry-swim"
+  ],
+  "Groups": {
+    "*": {
+      "Owners": [
+        "core"
+      ],
+      "SharedReason": ""
+    },
+    "bot-affinity": {
+      "Owners": [
+        "bot-affinity"
+      ],
+      "SharedReason": "",
+      "StateSource": "native-bytes"
+    },
+    "ai-commander": {
+      "Owners": [
+        "ai-commander"
+      ],
+      "SharedReason": "",
+      "StateSource": "native-bytes"
+    },
+    "weapon-unlock": {
+      "Owners": [
+        "weapon-unlock"
+      ],
+      "SharedReason": "",
+      "StateSource": "native-bytes"
+    },
+    "vehicle-ai-spawn": {
+      "Owners": [
+        "vehicle-ai-spawn"
+      ],
+      "SharedReason": ""
+    },
+    "fine-rpm": {
+      "Owners": [
+        "fine-rpm"
+      ],
+      "SharedReason": ""
+    },
+    "aim-mode-hud": {
+      "Owners": [
+        "aim-mode-switch"
+      ],
+      "SharedReason": "Scoped SIDE HUD/movement/instance consumers retain their own runtime guards; the independently consumed zoom LOD entry belongs to zoom-lod-shared."
+    },
+    "zoom-lod-shared": {
+      "Owners": [
+        "aim-mode-switch",
+        "equipment-lifecycle"
+      ],
+      "SharedReason": "Only DefaultZoomComp setZoomLod at 0x8F59FC is shared by SIDE and generic holster. The registry fixed AimModeSwitch policy makes this entry mandatory; GenericHolster still requires EquipmentLifecycleEnabled and GenericHolsterEnabled. Consumers retain live ownership guards and the original setter. Mandatory availability does not force a SIDE state, holster, or real zoom."
+    },
+    "modern-reload": {
+      "Owners": [
+        "modern-reload",
+        "ads-reload",
+        "mcx-chamber"
+      ],
+      "SharedReason": "Existing shared input/animation hook; settings predicates dispatch independently."
+    },
+    "health-regen": {
+      "Owners": [
+        "health-regen"
+      ],
+      "SharedReason": ""
+    },
+    "slide": {
+      "Owners": [
+        "slide"
+      ],
+      "SharedReason": ""
+    },
+    "slide-dive-fov": {
+      "Owners": [
+        "slide",
+        "prone-dive",
+        "ads-fov-timing",
+        "lens-magnification-prototype",
+        "aim-mode-switch"
+      ],
+      "SharedReason": "One native setter wrapper retains original then optional F1 behavior; enabling Lens also records raw setter source/target/duration without requiring F1 or writing compensation."
+    },
+    "slide-dive-movement": {
+      "Owners": [
+        "slide",
+        "prone-dive"
+      ],
+      "SharedReason": "single central dispatcher or shared hook; never one writer per feature"
+    },
+    "slide-dive-impact": {
+      "Owners": [
+        "slide",
+        "prone-dive"
+      ],
+      "SharedReason": "single central dispatcher or shared hook; never one writer per feature"
+    },
+    "jetpack-skydive": {
+      "Owners": [
+        "jetpack"
+      ],
+      "SharedReason": "",
+      "MandatoryInfrastructure": true,
+      "StateSource": "local infantry; independent of JetpackEnabled",
+      "Installation": "always; optional consumer settings still gate behavior"
+    },
+    "input-binding": {
+      "Owners": [
+        "prone-dive",
+        "jetpack",
+        "quick-grenade",
+        "quick-melee",
+        "hold-reload-idle",
+        "modern-reload",
+        "ads-reload",
+        "fire-ads",
+        "aim-mode-switch",
+        "omni-sprint"
+      ],
+      "SharedReason": "Resident native input classification and bindings; rise-to-sprint handoff and optional omnidirectional extension have separate eligibility.",
+      "MandatoryInfrastructure": true,
+      "Installation": "always; optional consumer settings still gate behavior"
+    },
+    "weapon-visual": {
+      "Owners": [
+        "ads-speed",
+        "hold-reload-idle",
+        "slide"
+      ],
+      "SharedReason": "single central dispatcher or shared hook; never one writer per feature"
+    },
+    "inspect": {
+      "Owners": [
+        "hold-reload-idle"
+      ],
+      "SharedReason": ""
+    },
+    "quick-fast": {
+      "Owners": [
+        "quick-fast",
+        "melee-fast",
+        "equipment-lifecycle"
+      ],
+      "SharedReason": "Existing quick-action dispatch also routes required first deployment and optional generic holster; each implementation uses its own eligibility checks."
+    },
+    "return": {
+      "Owners": [
+        "quick-grenade",
+        "quick-melee"
+      ],
+      "SharedReason": "single central dispatcher or shared hook; never one writer per feature"
+    },
+    "grenade": {
+      "Owners": [
+        "quick-grenade",
+        "quick-melee",
+        "hold-reload-idle",
+        "modern-reload",
+        "ads-reload",
+        "fire-ads",
+        "aim-mode-switch"
+      ],
+      "SharedReason": "Existing shared input/animation hook; settings predicates dispatch independently."
+    },
+    "reload-visual": {
+      "Owners": [
+        "quick-fast",
+        "melee-fast",
+        "modern-reload",
+        "ads-reload",
+        "fire-ads"
+      ],
+      "SharedReason": "Existing shared input/animation hook; settings predicates dispatch independently."
+    },
+    "two-weapon": {
+      "Owners": [
+        "two-weapon"
+      ],
+      "SharedReason": ""
+    },
+    "switch": {
+      "Owners": [
+        "direct-switch"
+      ],
+      "SharedReason": ""
+    },
+    "reload": {
+      "Owners": [
+        "prone-reload"
+      ],
+      "SharedReason": ""
+    },
+    "ads": {
+      "Owners": [
+        "ads-speed",
+        "aim-mode-switch"
+      ],
+      "SharedReason": "Existing three movement table consumers dispatch independent ADS multiplier and default SIDE HIP semantics."
+    },
+    "ads-mouse": {
+      "Owners": [
+        "ads-mouse"
+      ],
+      "SharedReason": ""
+    },
+    "omni": {
+      "Owners": [
+        "omni-sprint"
+      ],
+      "SharedReason": ""
+    },
+    "direction": {
+      "Owners": [
+        "diagonal-sprint",
+        "omni-sprint"
+      ],
+      "SharedReason": "single central dispatcher or shared hook; never one writer per feature"
+    },
+    "real-equipment-drop": {
+      "Owners": [
+        "real-equipment-drop"
+      ],
+      "SharedReason": ""
+    },
+    "fire-ads": {
+      "Owners": [
+        "fire-ads"
+      ]
+    },
+    "crawl": {
+      "Owners": [
+        "crawl"
+      ],
+      "SharedReason": "Crawl dispatch stays resident for weapon profile overrides. Global settings still select the default behavior.",
+      "MandatoryInfrastructure": true,
+      "Installation": "always; optional consumer settings still gate behavior"
+    },
+    "presentation-shared": {
+      "Owners": [
+        "ads-reload",
+        "radial-gestures"
+      ],
+      "SharedReason": "Single post-blend/pre-hierarchy route always installed for mandatory radial gesture availability; visual eligibility and paired borrow restore remain guarded, ADS reload remains independently optional"
+    },
+    "radial-gestures": {
+      "Owners": [
+        "radial-gestures"
+      ],
+      "Dependencies": []
+    },
+    "ads-reload-root": {
+      "Owners": [
+        "ads-reload"
+      ],
+      "SharedReason": ""
+    },
+    "resource-startup": {
+      "Owners": [
+        "crawl",
+        "real-equipment-drop",
+        "custom-kit",
+        "equipment-lifecycle",
+        "aim-mode-switch",
+        "modern-reload",
+        "ads-reload",
+        "mcx-chamber",
+        "slide"
+      ],
+      "SharedReason": "One engine-allowed archive registration window for crawl/drop/Kit, lifecycle and independently enabled slide presentation references."
+    },
+    "custom-kit": {
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    "kit-receive-shared": {
+      "Owners": [
+        "custom-kit",
+        "real-equipment-drop"
+      ],
+      "SharedReason": "Resident P349 receive retires stale nodes then dispatches existing drop pickup wrapper before the native receive continuation. Each feature retains its own config guard."
+    },
+    "mouse-fix": {
+      "Owners": [
+        "mouse-fix"
+      ],
+      "SharedReason": ""
+    },
+    "equipment-lifecycle": {
+      "Owners": [
+        "equipment-lifecycle"
+      ],
+      "SharedReason": "First-draw and holster lifecycle hooks, and original first-person deploy cue binding after accepted Play.",
+      "MandatoryInfrastructure": true,
+      "Installation": "always; optional consumer settings still gate behavior"
+    },
+    "equipment-receive-shared": {
+      "Owners": [
+        "real-equipment-drop",
+        "equipment-lifecycle",
+        "aim-mode-switch"
+      ],
+      "SharedReason": "One accepted KitReceived callback dispatch after native actor kit assignment.",
+      "MandatoryInfrastructure": true,
+      "Installation": "always; optional consumer settings still gate behavior"
+    },
+    "fullscreen-native-error": {
+      "Owners": [
+        "fullscreen-native-error"
+      ],
+      "SharedReason": "",
+      "StateSource": "stable-table and static bytes"
+    },
+    "player-fov-update": {
+      "Owners": [
+        "ads-fov-timing"
+      ],
+      "SharedReason": ""
+    },
+    "smoke-mount": {
+      "Owners": [
+        "ai-enhancement"
+      ],
+      "SharedReason": "",
+      "StateSource": "host smoke setting and private startup-mount flag"
+    },
+    "first-person-transition": {
+      "Owners": [
+        "first-person-transition"
+      ],
+      "SharedReason": "",
+      "StateSource": "stable-table and private P1 mode export bytes"
+    },
+    "missing-texture-fallback": {
+      "Owners": [
+        "missing-texture-fallback"
+      ],
+      "SharedReason": "",
+      "StateSource": "CV99 DWORD460; activation through shared native-startup"
+    },
+    "native-startup": {
+      "Owners": [
+        "missing-texture-fallback",
+        "lens-magnification-prototype",
+        "ads-reload",
+        "ai-enhancement",
+        "audio-enhancement",
+        "dynamic-crosshair",
+        "hud-widescreen"
+      ],
+      "SharedReason": "One ordinary CRT startup dispatches independent EXE missing-texture, LensMVP and optional AI request routing, and establishes the WinMain thread identity for the optional far-Bot collision path; original AI init/deinit receiver order is retained. Private audio uses its own caller and control API; no renderer/AI/D3D wrapper replacement."
+    },
+    "ai-enhancement": {
+      "Owners": [
+        "ai-enhancement"
+      ],
+      "SharedReason": "",
+      "StateSource": "CV101 DWORD468; selects AI init request and native zero-gas sharing next startup"
+    },
+    "lens-fov-probe": {
+      "Owners": [
+        "lens-magnification-prototype"
+      ],
+      "SharedReason": "",
+      "StateSource": "Lens DWORD464; preserve native getter/raw Player+C4; conditional R6/local same-call outgoing word mapping with live +30 scale and applied Present-interval ticket"
+    },
+    "custom-kit-progression": {
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    "health-regen-kill-skip-delay": {
+      "Owners": [
+        "health-regen"
+      ]
+    },
+    "lens-disable-mod-postprocess-zoom": {
+      "Owners": [
+        "lens-magnification-prototype"
+      ],
+      "SharedReason": "",
+      "StateSource": "native-bytes",
+      "EnabledMeaning": "independent LensDisableModPostProcessZoomEnabled; does not load LensMVP DLL"
+    },
+    "audio-enhancement": {
+      "Owners": [
+        "audio-enhancement"
+      ],
+      "SharedReason": "",
+      "StateSource": "registered native flag + private trio transaction"
+    },
+    "mcx-chamber": {
+      "Owners": [
+        "mcx-chamber",
+        "modern-reload"
+      ],
+      "SharedReason": "Single CanReload entry serves chamber retention and independent total-round mode. Per-weapon chamber eligibility and ammunition counting mode remain separate.",
+      "StateSource": "stable-table and private MCX rule"
+    },
+    "dynamic-crosshair": {
+      "Owners": [
+        "dynamic-crosshair"
+      ]
+    },
+    "round-ammo": {
+      "Owners": [
+        "modern-reload"
+      ],
+      "SharedReason": "",
+      "StateSource": "independent HandheldAmmoCountingMode == 1; not the ModernReload action switch"
+    },
+    "custom-kit-lifecycle-bootstrap": {
+      "Owners": [
+        "custom-kit"
+      ],
+      "MandatoryInfrastructure": true,
+      "SharedReason": "Resident initialization seam; pack access remains consumer-gated; probe/emitter hooks remain optional.",
+      "Installation": "always; optional consumer settings still gate behavior"
+    },
+    "force-recoil-return": {
+      "Owners": [
+        "force-recoil-return"
+      ],
+      "SharedReason": "",
+      "StateSource": "native-bytes"
+    },
+    "sprint-fire": {
+      "Owners": [
+        "sprint-fire"
+      ],
+      "SharedReason": "",
+      "MandatoryInfrastructure": true,
+      "StateSource": "RuntimeConfig and Fire.sprint on the active weapon",
+      "Installation": "always; optional consumer settings still gate behavior"
+    },
+    "jump-fire": {
+      "Owners": [
+        "jump-fire"
+      ],
+      "SharedReason": "",
+      "MandatoryInfrastructure": true,
+      "StateSource": "RuntimeConfig and Fire.jump on the active weapon",
+      "Installation": "always; optional consumer settings still gate behavior"
+    },
+    "persistent-weapon-crosshair": {
+      "Owners": [
+        "persistent-weapon-crosshair"
+      ],
+      "SharedReason": "",
+      "StateSource": "native-bytes"
+    },
+    "kit-destruct-shared": {
+      "Owners": [
+        "real-equipment-drop",
+        "custom-kit"
+      ],
+      "SharedReason": "Concrete Kit destructor releases custom inventory provenance independently of optional drop bookkeeping.",
+      "Installation": "RealEquipmentDropEnabled || CustomKitEnabled; only 597690"
+    }
+  },
+  "Fields": [
+    {
+      "Name": "Magic",
+      "Offset": 0,
+      "Bytes": 4,
+      "Owners": [
+        "core"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "Version",
+      "Offset": 4,
+      "Bytes": 4,
+      "Owners": [
+        "core"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "AimMode",
+      "Offset": 8,
+      "Bytes": 4,
+      "Owners": [
+        "hold-aim",
+        "hybrid-aim"
+      ],
+      "SharedReason": "one canonical field for an explicitly shared mode or movement parameter; consumers never allocate another field"
+    },
+    {
+      "Name": "AimMs",
+      "Offset": 12,
+      "Bytes": 4,
+      "Owners": [
+        "hold-aim",
+        "hybrid-aim"
+      ],
+      "SharedReason": "one canonical field for an explicitly shared mode or movement parameter; consumers never allocate another field"
+    },
+    {
+      "Name": "SprintMode",
+      "Offset": 16,
+      "Bytes": 4,
+      "Owners": [
+        "toggle-sprint",
+        "hybrid-sprint"
+      ],
+      "SharedReason": "one canonical field for an explicitly shared mode or movement parameter; consumers never allocate another field"
+    },
+    {
+      "Name": "SprintMs",
+      "Offset": 20,
+      "Bytes": 4,
+      "Owners": [
+        "toggle-sprint",
+        "hybrid-sprint"
+      ],
+      "SharedReason": "one canonical field for an explicitly shared mode or movement parameter; consumers never allocate another field"
+    },
+    {
+      "Name": "MouseFix",
+      "Offset": 24,
+      "Bytes": 4,
+      "Owners": [
+        "mouse-fix"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "DirectionMode",
+      "Offset": 28,
+      "Bytes": 4,
+      "Owners": [
+        "diagonal-sprint",
+        "omni-sprint"
+      ],
+      "SharedReason": "one canonical field for an explicitly shared mode or movement parameter; consumers never allocate another field"
+    },
+    {
+      "Name": "CrouchMode",
+      "Offset": 32,
+      "Bytes": 4,
+      "Owners": [
+        "toggle-crouch",
+        "hybrid-crouch"
+      ],
+      "SharedReason": "one canonical field for an explicitly shared mode or movement parameter; consumers never allocate another field"
+    },
+    {
+      "Name": "CrouchMs",
+      "Offset": 36,
+      "Bytes": 4,
+      "Owners": [
+        "toggle-crouch",
+        "hybrid-crouch"
+      ],
+      "SharedReason": "one canonical field for an explicitly shared mode or movement parameter; consumers never allocate another field"
+    },
+    {
+      "Name": "AdsMode",
+      "Offset": 40,
+      "Bytes": 4,
+      "Owners": [
+        "ads-speed"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "AdsPercent",
+      "Offset": 44,
+      "Bytes": 4,
+      "Owners": [
+        "ads-speed"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "ProneReload",
+      "Offset": 48,
+      "Bytes": 4,
+      "Owners": [
+        "prone-reload"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "DirectSwitch",
+      "Offset": 52,
+      "Bytes": 4,
+      "Owners": [
+        "direct-switch"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "TwoWeapon",
+      "Offset": 56,
+      "Bytes": 4,
+      "Owners": [
+        "two-weapon"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "QuickGrenade",
+      "Offset": 60,
+      "Bytes": 4,
+      "Owners": [
+        "quick-grenade"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "GrenadeMs",
+      "Offset": 64,
+      "Bytes": 4,
+      "Owners": [
+        "quick-grenade"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "QuickMelee",
+      "Offset": 68,
+      "Bytes": 4,
+      "Owners": [
+        "quick-melee"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "GrenadeReturn",
+      "Offset": 72,
+      "Bytes": 4,
+      "Owners": [
+        "quick-grenade"
+      ],
+      "SharedReason": "",
+      "LegacyOnly": true,
+      "CurrentMeaning": "reserved legacy return flag; current quick-grenade always returns"
+    },
+    {
+      "Name": "QuickFast",
+      "Offset": 76,
+      "Bytes": 4,
+      "Owners": [
+        "quick-fast"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "QuickFastPercent",
+      "Offset": 80,
+      "Bytes": 4,
+      "Owners": [
+        "quick-fast"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "QuickDrawPercent",
+      "Offset": 84,
+      "Bytes": 4,
+      "Owners": [
+        "quick-fast"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "QuickRecoverPercent",
+      "Offset": 88,
+      "Bytes": 4,
+      "Owners": [
+        "quick-fast"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "HoldReloadIdle",
+      "Offset": 92,
+      "Bytes": 4,
+      "Owners": [
+        "hold-reload-idle"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "InspectMs",
+      "Offset": 96,
+      "Bytes": 4,
+      "Owners": [
+        "hold-reload-idle"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "ModernReload",
+      "Offset": 100,
+      "Bytes": 4,
+      "Owners": [
+        "modern-reload"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "FineRpm",
+      "Offset": 104,
+      "Bytes": 4,
+      "Owners": [
+        "fine-rpm"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "VehicleAiSpawn",
+      "Offset": 108,
+      "Bytes": 4,
+      "Owners": [
+        "vehicle-ai-spawn"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "MeleeFast",
+      "Offset": 112,
+      "Bytes": 4,
+      "Owners": [
+        "melee-fast"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "MeleeFastPercent",
+      "Offset": 116,
+      "Bytes": 4,
+      "Owners": [
+        "melee-fast"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "MeleeDrawPercent",
+      "Offset": 120,
+      "Bytes": 4,
+      "Owners": [
+        "melee-fast"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "MeleeRecoverPercent",
+      "Offset": 124,
+      "Bytes": 4,
+      "Owners": [
+        "melee-fast"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "AimModeSwitch",
+      "Offset": 128,
+      "Bytes": 4,
+      "Owners": [
+        "aim-mode-switch"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "AdsMouseMode",
+      "Offset": 132,
+      "Bytes": 4,
+      "Owners": [
+        "ads-mouse"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "AdsMousePercent",
+      "Offset": 136,
+      "Bytes": 4,
+      "Owners": [
+        "ads-mouse"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "SlideEnabled",
+      "Offset": 140,
+      "Bytes": 4,
+      "Owners": [
+        "slide"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "SlideDurationMs",
+      "Offset": 144,
+      "Bytes": 4,
+      "Owners": [
+        "slide"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "SlideSpeedPercent",
+      "Offset": 148,
+      "Bytes": 4,
+      "Owners": [
+        "slide"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "SlideFovPercent",
+      "Offset": 152,
+      "Bytes": 4,
+      "Owners": [
+        "slide"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "SlideCameraHeightPercent",
+      "Offset": 156,
+      "Bytes": 4,
+      "Owners": [
+        "slide"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "HealthRegenMode",
+      "Offset": 160,
+      "Bytes": 4,
+      "Owners": [
+        "health-regen"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "HealthRegenDelayMs",
+      "Offset": 164,
+      "Bytes": 4,
+      "Owners": [
+        "health-regen"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "HealthRegenSegmentMs",
+      "Offset": 168,
+      "Bytes": 4,
+      "Owners": [
+        "health-regen"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "SharedImpactSpeedMps",
+      "Offset": 172,
+      "Bytes": 4,
+      "Owners": [
+        "slide",
+        "prone-dive"
+      ],
+      "SharedReason": "one canonical field for an explicitly shared mode or movement parameter; consumers never allocate another field"
+    },
+    {
+      "Name": "JetpackEnabled",
+      "Offset": 176,
+      "Bytes": 4,
+      "Owners": [
+        "jetpack"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "JetpackFuelMs",
+      "Offset": 180,
+      "Bytes": 4,
+      "Owners": [
+        "jetpack"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "JetpackRechargeMs",
+      "Offset": 184,
+      "Bytes": 4,
+      "Owners": [
+        "jetpack"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "JetpackRisePercent",
+      "Offset": 188,
+      "Bytes": 4,
+      "Owners": [
+        "jetpack"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "JetpackHorizontalSpeed",
+      "Offset": 192,
+      "Bytes": 4,
+      "Owners": [
+        "jetpack"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "JetpackTurnMs",
+      "Offset": 196,
+      "Bytes": 4,
+      "Owners": [
+        "jetpack"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "JetpackFastFallAccel",
+      "Offset": 200,
+      "Bytes": 4,
+      "Owners": [
+        "jetpack"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "DiveEnabled",
+      "Offset": 204,
+      "Bytes": 4,
+      "Owners": [
+        "prone-dive"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "SharedTriggerSpeedMilliMps",
+      "Offset": 208,
+      "Bytes": 4,
+      "Owners": [
+        "slide",
+        "prone-dive"
+      ],
+      "SharedReason": "one canonical field for an explicitly shared mode or movement parameter; consumers never allocate another field"
+    },
+    {
+      "Name": "JetpackRechargeDelayMs",
+      "Offset": 212,
+      "Bytes": 4,
+      "Owners": [
+        "jetpack"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "DiveDurationMs",
+      "Offset": 216,
+      "Bytes": 4,
+      "Owners": [
+        "prone-dive"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "DiveSpeedPercent",
+      "Offset": 220,
+      "Bytes": 4,
+      "Owners": [
+        "prone-dive"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "DiveVerticalSpeedMilliMps",
+      "Offset": 224,
+      "Bytes": 4,
+      "Owners": [
+        "prone-dive"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "DiveMaxHorizontalSpeedMilliMps",
+      "Offset": 228,
+      "Bytes": 4,
+      "Owners": [
+        "prone-dive"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "DiveFovPercent",
+      "Offset": 232,
+      "Bytes": 4,
+      "Owners": [
+        "prone-dive"
+      ],
+      "SharedReason": ""
+    },
+    {
+      "Name": "RealEquipmentDropEnabled",
+      "Offset": 236,
+      "Bytes": 4,
+      "Owners": [
+        "real-equipment-drop"
+      ]
+    },
+    {
+      "Name": "RealEquipmentDropPhysicsDurationMs",
+      "Offset": 240,
+      "Bytes": 4,
+      "Owners": [
+        "real-equipment-drop"
+      ]
+    },
+    {
+      "Name": "RealEquipmentDropModelDurationMs",
+      "Offset": 244,
+      "Bytes": 4,
+      "Owners": [
+        "real-equipment-drop"
+      ]
+    },
+    {
+      "Name": "AdsReloadEnabled",
+      "Offset": 248,
+      "Bytes": 4,
+      "Owners": [
+        "ads-reload"
+      ]
+    },
+    {
+      "Name": "FireAdsEnabled",
+      "Offset": 252,
+      "Bytes": 4,
+      "Owners": [
+        "fire-ads"
+      ]
+    },
+    {
+      "Name": "AdsReloadPlanePercent",
+      "Offset": 256,
+      "Bytes": 4,
+      "Owners": [
+        "ads-reload"
+      ]
+    },
+    {
+      "Name": "AdsReloadDepthPercent",
+      "Offset": 260,
+      "Bytes": 4,
+      "Owners": [
+        "ads-reload"
+      ]
+    },
+    {
+      "Name": "AdsReloadRollPercent",
+      "Offset": 264,
+      "Bytes": 4,
+      "Owners": [
+        "ads-reload"
+      ]
+    },
+    {
+      "Name": "AdsReloadRollCapMilliDegrees",
+      "Offset": 268,
+      "Bytes": 4,
+      "Owners": [
+        "ads-reload"
+      ]
+    },
+    {
+      "Name": "AdsReloadAntiClipPlaneMm",
+      "Offset": 272,
+      "Bytes": 4,
+      "Owners": [
+        "ads-reload"
+      ]
+    },
+    {
+      "Name": "AdsReloadAntiClipDepthMm",
+      "Offset": 276,
+      "Bytes": 4,
+      "Owners": [
+        "ads-reload"
+      ]
+    },
+    {
+      "Name": "AdsReloadBlendMs",
+      "Offset": 280,
+      "Bytes": 4,
+      "Owners": [
+        "ads-reload"
+      ]
+    },
+    {
+      "Name": "RealEquipmentDropMassMilli",
+      "Offset": 284,
+      "Bytes": 4,
+      "Owners": [
+        "real-equipment-drop"
+      ]
+    },
+    {
+      "Name": "RealEquipmentDropUpMilli",
+      "Offset": 288,
+      "Bytes": 4,
+      "Owners": [
+        "real-equipment-drop"
+      ]
+    },
+    {
+      "Name": "RealEquipmentDropSideMilli",
+      "Offset": 292,
+      "Bytes": 4,
+      "Owners": [
+        "real-equipment-drop"
+      ]
+    },
+    {
+      "Name": "RealEquipmentDropSpinGainMilli",
+      "Offset": 296,
+      "Bytes": 4,
+      "Owners": [
+        "real-equipment-drop"
+      ]
+    },
+    {
+      "Name": "RealEquipmentDropMotionEnabled",
+      "Offset": 300,
+      "Bytes": 4,
+      "Owners": [
+        "real-equipment-drop"
+      ]
+    },
+    {
+      "Name": "CrawlEnabled",
+      "Offset": 304,
+      "Bytes": 4,
+      "Owners": [
+        "crawl"
+      ]
+    },
+    {
+      "Name": "CrawlMode",
+      "Offset": 308,
+      "Bytes": 4,
+      "Owners": [
+        "crawl"
+      ]
+    },
+    {
+      "Name": "CrawlSlot1Mode",
+      "Offset": 312,
+      "Bytes": 4,
+      "Owners": [
+        "crawl"
+      ]
+    },
+    {
+      "Name": "CrawlSlot2Mode",
+      "Offset": 316,
+      "Bytes": 4,
+      "Owners": [
+        "crawl"
+      ]
+    },
+    {
+      "Name": "CrawlSlot3Mode",
+      "Offset": 320,
+      "Bytes": 4,
+      "Owners": [
+        "crawl"
+      ]
+    },
+    {
+      "Name": "CrawlSlot4Mode",
+      "Offset": 324,
+      "Bytes": 4,
+      "Owners": [
+        "crawl"
+      ]
+    },
+    {
+      "Name": "CrawlSlot5Mode",
+      "Offset": 328,
+      "Bytes": 4,
+      "Owners": [
+        "crawl"
+      ]
+    },
+    {
+      "Name": "CrawlSlot6Mode",
+      "Offset": 332,
+      "Bytes": 4,
+      "Owners": [
+        "crawl"
+      ]
+    },
+    {
+      "Name": "CrawlSlot7Mode",
+      "Offset": 336,
+      "Bytes": 4,
+      "Owners": [
+        "crawl"
+      ]
+    },
+    {
+      "Name": "CrawlSlot8Mode",
+      "Offset": 340,
+      "Bytes": 4,
+      "Owners": [
+        "crawl"
+      ]
+    },
+    {
+      "Name": "RadialGesturesEnabled",
+      "Offset": 344,
+      "Bytes": 4,
+      "Owners": [
+        "radial-gestures"
+      ]
+    },
+    {
+      "Name": "RadialGestureExitPercent",
+      "Offset": 348,
+      "Bytes": 4,
+      "Owners": [
+        "radial-gestures"
+      ]
+    },
+    {
+      "Name": "RadialGestureOffsetXMm",
+      "Offset": 352,
+      "Bytes": 4,
+      "Owners": [
+        "radial-gestures"
+      ]
+    },
+    {
+      "Name": "RadialGestureOffsetYMm",
+      "Offset": 356,
+      "Bytes": 4,
+      "Owners": [
+        "radial-gestures"
+      ]
+    },
+    {
+      "Name": "RadialGestureOffsetZMm",
+      "Offset": 360,
+      "Bytes": 4,
+      "Owners": [
+        "radial-gestures"
+      ]
+    },
+    {
+      "Name": "RadialGestureEnterPercent",
+      "Offset": 364,
+      "Bytes": 4,
+      "Owners": [
+        "radial-gestures"
+      ]
+    },
+    {
+      "Name": "CustomKitIncludeEnemyEquipment",
+      "Offset": 368,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "CustomKitRestrictClass",
+      "Offset": 372,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "CustomKitLauncherX",
+      "Offset": 376,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "CustomKitLauncherY",
+      "Offset": 380,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "CustomKitBotMode",
+      "Offset": 384,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "CustomKitNameMode",
+      "Offset": 388,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "CustomKitBackgroundOpacity",
+      "Offset": 392,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "CustomKitBackgroundColor",
+      "Offset": 396,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "CustomKitTextColor",
+      "Offset": 400,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "CustomKitPanelOffsetX",
+      "Offset": 404,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "CustomKitPanelOffsetY",
+      "Offset": 408,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "CustomKitHeaderColor",
+      "Offset": 412,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "CustomKitHeaderOpacity",
+      "Offset": 416,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "CustomKitSidebarColor",
+      "Offset": 420,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "CustomKitSidebarOpacity",
+      "Offset": 424,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "CustomKitSlotTextColor",
+      "Offset": 428,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "CustomKitWeaponTextColor",
+      "Offset": 432,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "CustomKitMetaTextColor",
+      "Offset": 436,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "CustomKitHintTextColor",
+      "Offset": 440,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "CustomKitActionTextColor",
+      "Offset": 444,
+      "Bytes": 4,
+      "Owners": [
+        "custom-kit"
+      ]
+    },
+    {
+      "Name": "EquipmentLifecycleEnabled",
+      "Offset": 448,
+      "Bytes": 4,
+      "Owners": [
+        "equipment-lifecycle"
+      ]
+    },
+    {
+      "Name": "AdsFovTimingEnabled",
+      "Offset": 452,
+      "Bytes": 4,
+      "Owners": [
+        "ads-fov-timing"
+      ]
+    },
+    {
+      "Name": "AdsFovDelayPercent",
+      "Offset": 456,
+      "Bytes": 4,
+      "Owners": [
+        "ads-fov-timing"
+      ]
+    },
+    {
+      "Name": "MissingTextureFallbackEnabled",
+      "Offset": 460,
+      "Bytes": 4,
+      "Owners": [
+        "missing-texture-fallback"
+      ]
+    },
+    {
+      "Name": "LensMagnificationPrototypeEnabled",
+      "Offset": 464,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "AiEnhancementEnabled",
+      "Offset": 468,
+      "Bytes": 4,
+      "Owners": [
+        "ai-enhancement"
+      ]
+    },
+    {
+      "Name": "AiBudgetFactorPermille",
+      "Offset": 472,
+      "Bytes": 4,
+      "Owners": [
+        "ai-enhancement"
+      ]
+    },
+    {
+      "Name": "AiFollowEnabled",
+      "Offset": 476,
+      "Bytes": 4,
+      "Owners": [
+        "ai-enhancement"
+      ]
+    },
+    {
+      "Name": "LensMagnificationPermille",
+      "Offset": 480,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensMinimumMagnificationPermille",
+      "Offset": 484,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensPreserveDetailsEnabled",
+      "Offset": 496,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "HealthRegenKillSkipDelayEnabled",
+      "Offset": 500,
+      "Bytes": 4,
+      "Owners": [
+        "health-regen"
+      ]
+    },
+    {
+      "Name": "LensRegionScalePercent",
+      "Offset": 504,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "AdsReloadAntiClipEnabled",
+      "Offset": 508,
+      "Bytes": 4,
+      "Owners": [
+        "ads-reload"
+      ]
+    },
+    {
+      "Name": "AdsReloadAntiClipAngleCapMilliDegrees",
+      "Offset": 512,
+      "Bytes": 4,
+      "Owners": [
+        "ads-reload"
+      ]
+    },
+    {
+      "Name": "LensFovCouplingEnabled",
+      "Offset": 516,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensFovCompensationPercent",
+      "Offset": 520,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensFovTransitionMs",
+      "Offset": 524,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensMaskRefreshFrames",
+      "Offset": 528,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensDisableModPostProcessZoomEnabled",
+      "Offset": 532,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensMaskResolutionMode",
+      "Offset": 536,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensSpatialEdgeTransitionPercent",
+      "Offset": 540,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensFinalMagnificationCoefficientPermille",
+      "Offset": 544,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensMaximumComponentExtentPercent",
+      "Offset": 548,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "AudioEnhancementEnabled",
+      "Offset": 552,
+      "Bytes": 4,
+      "Owners": [
+        "audio-enhancement"
+      ]
+    },
+    {
+      "Name": "McxChamberEnabled",
+      "Offset": 556,
+      "Bytes": 4,
+      "Owners": [
+        "mcx-chamber"
+      ]
+    },
+    {
+      "Name": "DefaultSideLoweringMm",
+      "Offset": 560,
+      "Bytes": 4,
+      "Owners": [
+        "aim-mode-switch"
+      ]
+    },
+    {
+      "Name": "DefaultSideMaxMagnificationPermille",
+      "Offset": 564,
+      "Bytes": 4,
+      "Owners": [
+        "aim-mode-switch"
+      ]
+    },
+    {
+      "Name": "DefaultSideRollMilliDegrees",
+      "Offset": 568,
+      "Bytes": 4,
+      "Owners": [
+        "aim-mode-switch"
+      ]
+    },
+    {
+      "Name": "DynamicCrosshairEnabled",
+      "Offset": 576,
+      "Bytes": 4,
+      "Owners": [
+        "dynamic-crosshair"
+      ]
+    },
+    {
+      "Name": "ChamberCapacityThreshold",
+      "Offset": 580,
+      "Bytes": 4,
+      "Owners": [
+        "mcx-chamber"
+      ]
+    },
+    {
+      "Name": "HandheldAmmoCountingMode",
+      "Offset": 584,
+      "Bytes": 4,
+      "Owners": [
+        "modern-reload"
+      ]
+    },
+    {
+      "Name": "GenericHolsterEnabled",
+      "Offset": 588,
+      "Bytes": 4,
+      "Owners": [
+        "equipment-lifecycle"
+      ]
+    },
+    {
+      "Name": "DefaultSideHorizontalMm",
+      "Offset": 592,
+      "Bytes": 4,
+      "Owners": [
+        "aim-mode-switch"
+      ]
+    },
+    {
+      "Name": "GenericHolsterDurationMs",
+      "Offset": 596,
+      "Bytes": 4,
+      "Owners": [
+        "equipment-lifecycle"
+      ]
+    },
+    {
+      "Name": "GenericHolsterPitchMilliDegrees",
+      "Offset": 600,
+      "Bytes": 4,
+      "Owners": [
+        "equipment-lifecycle"
+      ]
+    },
+    {
+      "Name": "GenericHolsterAdsRollMilliDegrees",
+      "Offset": 604,
+      "Bytes": 4,
+      "Owners": [
+        "equipment-lifecycle"
+      ]
+    },
+    {
+      "Name": "GenericHolsterScreenRollMilliDegrees",
+      "Offset": 608,
+      "Bytes": 4,
+      "Owners": [
+        "equipment-lifecycle"
+      ]
+    },
+    {
+      "Name": "GenericHolsterLoweringMm",
+      "Offset": 612,
+      "Bytes": 4,
+      "Owners": [
+        "equipment-lifecycle"
+      ]
+    },
+    {
+      "Name": "GenericHolsterRetreatMm",
+      "Offset": 616,
+      "Bytes": 4,
+      "Owners": [
+        "equipment-lifecycle"
+      ]
+    },
+    {
+      "Name": "GenericHolsterRotationLeadPercent",
+      "Offset": 620,
+      "Bytes": 4,
+      "Owners": [
+        "equipment-lifecycle"
+      ]
+    },
+    {
+      "Name": "GenericHolsterLoweringExponent",
+      "Offset": 624,
+      "Bytes": 4,
+      "Owners": [
+        "equipment-lifecycle"
+      ]
+    },
+    {
+      "Name": "GenericHolsterRetreatExponent",
+      "Offset": 628,
+      "Bytes": 4,
+      "Owners": [
+        "equipment-lifecycle"
+      ]
+    },
+    {
+      "Name": "FirstDeployTriggerMode",
+      "Offset": 632,
+      "Bytes": 4,
+      "Owners": [
+        "equipment-lifecycle"
+      ]
+    },
+    {
+      "Name": "DefaultSideDirectionLimitEnabled",
+      "Offset": 636,
+      "Bytes": 4,
+      "Owners": [
+        "aim-mode-switch"
+      ]
+    },
+    {
+      "Name": "DefaultSideDirectionLimitMilliDegrees",
+      "Offset": 640,
+      "Bytes": 4,
+      "Owners": [
+        "aim-mode-switch"
+      ]
+    },
+    {
+      "Name": "ForceRecoilReturnEnabled",
+      "Offset": 644,
+      "Bytes": 4,
+      "Owners": [
+        "force-recoil-return"
+      ]
+    },
+    {
+      "Name": "SprintFireEnabled",
+      "Offset": 648,
+      "Bytes": 4,
+      "Owners": [
+        "sprint-fire"
+      ]
+    },
+    {
+      "Name": "JumpFireEnabled",
+      "Offset": 652,
+      "Bytes": 4,
+      "Owners": [
+        "jump-fire"
+      ]
+    },
+    {
+      "Name": "PersistentWeaponCrosshairEnabled",
+      "Offset": 656,
+      "Bytes": 4,
+      "Owners": [
+        "persistent-weapon-crosshair"
+      ]
+    },
+    {
+      "Name": "HudWidescreenMode",
+      "Offset": 660,
+      "Bytes": 4,
+      "Owners": [
+        "hud-widescreen"
+      ]
+    },
+    {
+      "Name": "AiAsyncEnabled",
+      "Offset": 664,
+      "Bytes": 4,
+      "Owners": [
+        "ai-enhancement"
+      ]
+    },
+    {
+      "Name": "AiAsyncDebugEnabled",
+      "Offset": 668,
+      "Bytes": 4,
+      "Owners": [
+        "ai-enhancement"
+      ]
+    },
+    {
+      "Name": "DefaultSideCrosshairEnabled",
+      "Offset": 672,
+      "Bytes": 4,
+      "Owners": [
+        "aim-mode-switch"
+      ]
+    },
+    {
+      "Name": "FarBotCollisionPrecisionEnabled",
+      "Offset": 676,
+      "Bytes": 4,
+      "Owners": [
+        "ai-enhancement"
+      ]
+    },
+    {
+      "Name": "LensThermalPalette",
+      "Offset": 680,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensThermalContrastPercent",
+      "Offset": 684,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensThermalStrengthPercent",
+      "Offset": 688,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensThermalDetailPercent",
+      "Offset": 692,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensRegionRecognitionEnabled",
+      "Offset": 696,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensAdsReticleClipEnabled",
+      "Offset": 700,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "FastReloadReusePercent",
+      "Offset": 704,
+      "Bytes": 4,
+      "Owners": [
+        "modern-reload"
+      ]
+    },
+    {
+      "Name": "InfantryVaultEnabled",
+      "Offset": 708,
+      "Bytes": 4,
+      "Owners": [
+        "infantry-vault"
+      ]
+    },
+    {
+      "Name": "VaultMinHeightMm",
+      "Offset": 712,
+      "Bytes": 4,
+      "Owners": [
+        "infantry-vault"
+      ]
+    },
+    {
+      "Name": "VaultMaxHeightMm",
+      "Offset": 716,
+      "Bytes": 4,
+      "Owners": [
+        "infantry-vault"
+      ]
+    },
+    {
+      "Name": "VaultReachMm",
+      "Offset": 720,
+      "Bytes": 4,
+      "Owners": [
+        "infantry-vault"
+      ]
+    },
+    {
+      "Name": "VaultLandingRiseMm",
+      "Offset": 724,
+      "Bytes": 4,
+      "Owners": [
+        "infantry-vault"
+      ]
+    },
+    {
+      "Name": "VaultLandingDropMm",
+      "Offset": 728,
+      "Bytes": 4,
+      "Owners": [
+        "infantry-vault"
+      ]
+    },
+    {
+      "Name": "VaultHandShiftMm",
+      "Offset": 732,
+      "Bytes": 4,
+      "Owners": [
+        "infantry-vault"
+      ]
+    },
+    {
+      "Name": "VaultHandLowerMm",
+      "Offset": 736,
+      "Bytes": 4,
+      "Owners": [
+        "infantry-vault"
+      ]
+    },
+    {
+      "Name": "VaultHandRetreatMm",
+      "Offset": 740,
+      "Bytes": 4,
+      "Owners": [
+        "infantry-vault"
+      ]
+    },
+    {
+      "Name": "VaultHandDipMilliDegrees",
+      "Offset": 744,
+      "Bytes": 4,
+      "Owners": [
+        "infantry-vault"
+      ]
+    },
+    {
+      "Name": "VaultHandRaiseMilliDegrees",
+      "Offset": 748,
+      "Bytes": 4,
+      "Owners": [
+        "infantry-vault"
+      ]
+    },
+    {
+      "Name": "VaultHandRollMilliDegrees",
+      "Offset": 752,
+      "Bytes": 4,
+      "Owners": [
+        "infantry-vault"
+      ]
+    },
+    {
+      "Name": "LensEnemyHighlightColor",
+      "Offset": 756,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "InfantrySwimEnabled",
+      "Offset": 760,
+      "Bytes": 4,
+      "Owners": [
+        "infantry-swim"
+      ]
+    },
+    {
+      "Name": "SwimStaminaDurationSeconds",
+      "Offset": 764,
+      "Bytes": 4,
+      "Owners": [
+        "infantry-swim"
+      ]
+    },
+    {
+      "Name": "LensThermalEnemyOnly",
+      "Offset": 768,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "reservedFirstPersonTransitionFadeThreshold",
+      "Offset": 488,
+      "Bytes": 4,
+      "Owners": [
+        "core"
+      ]
+    },
+    {
+      "Name": "reservedTransientPoseWindow",
+      "Offset": 492,
+      "Bytes": 4,
+      "Owners": [
+        "core"
+      ]
+    },
+    {
+      "Name": "reservedSlidePresentation",
+      "Offset": 572,
+      "Bytes": 4,
+      "Owners": [
+        "core"
+      ]
+    }
+  ],
+  "ExclusiveModes": [
+    [
+      "hold-aim",
+      "hybrid-aim"
+    ],
+    [
+      "toggle-sprint",
+      "hybrid-sprint"
+    ],
+    [
+      "toggle-crouch",
+      "hybrid-crouch"
+    ],
+    [
+      "diagonal-sprint",
+      "omni-sprint"
+    ]
+  ],
+  "Dependencies": {
+    "quick-fast": [
+      "quick-grenade"
+    ],
+    "melee-fast": [
+      "quick-melee"
+    ],
+    "quick-grenade": [],
+    "real-equipment-drop": [],
+    "crawl": [],
+    "radial-gestures": [],
+    "custom-kit": [],
+    "fullscreen-native-error": [],
+    "ads-fov-timing": [],
+    "missing-texture-fallback": [],
+    "lens-magnification-prototype": [],
+    "ai-enhancement": [],
+    "audio-enhancement": [],
+    "force-recoil-return": [],
+    "sprint-fire": [],
+    "jump-fire": [],
+    "persistent-weapon-crosshair": []
+  },
+  "ParameterEncoding": "fixed offsets are a native ABI; adding fields requires a schema change, no implicit offset reuse",
+  "AppendToggleSites": [
+    {
+      "Group": "aim-mode-hud",
+      "Offset": 14782346,
+      "Length": 2
+    },
+    {
+      "Group": "ads",
+      "Offset": 14782336,
+      "Length": 2
+    },
+    {
+      "Group": "ads",
+      "Offset": 14782208,
+      "Length": 2
+    },
+    {
+      "Group": "ads",
+      "Offset": 14782972,
+      "Length": 2
+    },
+    {
+      "Group": "jetpack-skydive",
+      "Offset": 14782916,
+      "Length": 2
+    },
+    {
+      "Group": "smoke-mount",
+      "Offset": 16849488,
+      "Length": 4
+    },
+    {
+      "Group": "custom-kit",
+      "Offset": 11037644,
+      "Length": 4
+    },
+    {
+      "Group": "fullscreen-native-error",
+      "Offset": 17427314,
+      "Length": 2
+    },
+    {
+      "Group": "first-person-transition",
+      "Offset": 11031628,
+      "Length": 4
+    }
+  ],
+  "ConditionalSiteAliases": [
+    {
+      "Group": "grenade",
+      "OwnedGroup": "*",
+      "Offset": 2226528,
+      "Length": 6,
+      "Reason": "shared original equipment/input dispatcher; one conditional writer"
+    }
+  ],
+  "HistoricalFeatureAliases": {
+    "grenade-return": "quick-grenade"
+  },
+  "StartupResourceTransaction": {
+    "Owner": "crawl",
+    "Strategy": "EXE initialization mount at original FileManager availability setter",
+    "HostNewRegistration": false,
+    "LegacyCleanup": "exact owned P26/R8 blocks only; existing transaction rollback preserved",
+    "Gameplay": "PENDING"
+  },
+  "HostOnlyFeatures": {}
+}

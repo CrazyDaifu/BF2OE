@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WindowsPerformanceRecorder Version="1.0" Author="BF2OE">
+  <Profiles>
+    <SystemCollector Id="BF2AICpuCollector" Name="BF2OE AI CPU stacks">
+      <BufferSize Value="256" />
+      <Buffers Value="64" />
+    </SystemCollector>
+    <SystemProvider Id="BF2AICpuProvider">
+      <Keywords>
+        <Keyword Value="CpuConfig" />
+        <Keyword Value="Loader" />
+        <Keyword Value="ProcessThread" />
+        <Keyword Value="SampledProfile" />
+      </Keywords>
+      <Stacks>
+        <Stack Value="SampledProfile" />
+      </Stacks>
+    </SystemProvider>
+    <Profile Id="BF2AIStacks.Verbose.File" Name="BF2AIStacks"
+             Description="On-demand CPU sampled stacks and process/module identity"
+             LoggingMode="File" DetailLevel="Verbose">
+      <Collectors>
+        <SystemCollectorId Value="BF2AICpuCollector">
+          <SystemProviderId Value="BF2AICpuProvider" />
+        </SystemCollectorId>
+      </Collectors>
+    </Profile>
+  </Profiles>
+</WindowsPerformanceRecorder>

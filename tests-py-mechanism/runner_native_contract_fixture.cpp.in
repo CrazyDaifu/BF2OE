@@ -1,0 +1,83 @@
+// Self-authored host boundary, not game code or an ABI emulator.
+// The three included production headers retain their real state/admission logic.
+#include <cstring>
+#include <cstdint>
+using U = unsigned int;
+extern "C" long _InterlockedCompareExchange(long volatile* p,long v,long old) {
+  long result=*p; if(result==old)*p=v; return result;
+}
+extern "C" long _InterlockedExchange(long volatile* p,long v) {
+  long result=*p; *p=v; return result;
+}
+static void ResetTravelerTickets() {}
+#include "unlock_policy.hpp"
+#include "progression.hpp"
+static constexpr U WeaponType=1;
+struct DirectoryRow { U team,kit,slot,status,type,level; char name[64],icon[192]; };
+static DirectoryRow rows[24];
+static struct { U count; DirectoryRow* rows; } CustomKitP349DirectoryTrace={0,rows};
+static struct { char kits[14][64]; } CustomKitP349ExternalTrace={};
+static bool directoryLive=true;
+static bool classRestricted=false;
+static U directoryBorrowDepth=0;
+static bool directoryReadLive(){return directoryLive&&directoryBorrowDepth!=0;}
+struct DirectoryReadBorrow {
+ bool entered;
+ DirectoryReadBorrow():entered(directoryLive&&!directoryBorrowDepth){if(entered)++directoryBorrowDepth;}
+ ~DirectoryReadBorrow(){if(entered)--directoryBorrowDepth;}
+ bool live()const{return entered&&directoryReadLive();}
+};
+static bool poolAllows(U st,U sp,U t,U p) {
+  return st>=1&&st<=2&&sp<7&&t>=1&&t<=2&&p<7&&(!classRestricted||(st==t&&sp==p));
+}
+static bool safeName(const char* s) {
+  if(!s||!*s)return false;
+  for(U i=0;s[i];++i)
+    if(i>=63||!((s[i]>='a'&&s[i]<='z')||(s[i]>='A'&&s[i]<='Z')||
+        (s[i]>='0'&&s[i]<='9')||s[i]=='_'||s[i]=='-'))return false;
+  return true;
+}
+static bool equals(const char* a,const char* b) { return !std::strcmp(a,b); }
+// Generated from the current production catalog with exactly one adaptation:
+// the fixed-address game WeaponType read becomes the explicit fixture scalar.
+#include "catalog_host.hpp"
+static void row(U slot,U level,const char* name) {
+  auto& r=rows[CustomKitP349DirectoryTrace.count++];
+  r={1,2,slot,0,WeaponType,level}; std::strcpy(r.name,name);
+}
+extern "C" {
+void fixture_init() {
+  ProgressionLock=0; directoryLive=true;classRestricted=false;directoryBorrowDepth=0;
+  BeginUnlockPolicyHud(); BeginProgressionHud();
+  HandleProgressionCommand("__ckxp_progress_1_2_0_2");
+  HandleUnlockPolicyCommand("__ckxp_unlock_begin_0");
+  SealProgressionHud(); SealUnlockPolicyHud(); ResetProgressionRound();
+  CustomKitP349DirectoryTrace.count=0;
+  std::strcpy(CustomKitP349ExternalTrace.kits[2],"US_Assault");
+  std::strcpy(CustomKitP349ExternalTrace.kits[5],"US_Medic");
+  row(2,0,"pistol"); row(2,2,"pistol2"); row(2,5,"pistol5");
+  row(3,0,"rifle"); row(3,1,"rifle1"); row(3,4,"rifle4");
+  row(4,0,"grenade"); row(4,3,"grenade3");
+}
+U fixture_epoch(){return Progression.epoch;}
+U fixture_mode(){return Progression.mode;}
+U fixture_kind(){return ProgressionRuleKind;}
+U fixture_configure(U kind){return ConfigureProgression(true,2,kind,2);}
+U fixture_seq(){return Progression.sequence;}
+U fixture_kills(U team,U cls,U slot){return Progression.kills[ProgressionIndex(team,cls,slot)];}
+U fixture_level(U team,U cls,U slot){return Progression.levels[ProgressionIndex(team,cls,slot)];}
+U fixture_reset(){return ResetProgressionRound();}
+U fixture_fail(U epoch,int kind){return FailProgression(epoch,kind);}
+U fixture_allows(U team,U cls,U slot,U level){return ProgressionAllows(team,cls,slot,level);}
+U fixture_match(U epoch,U team,const char* kit,const char* weapon,U* cls,U* slot,U* levels,U* count){
+  return MatchProgressionDefinition(epoch,team,kit,weapon,cls,slot,levels,count);
+}
+U fixture_publish(U epoch,U seq,U team,U cls,U slot,U kills,U level){
+  // Exact order of native Python publish's semantic boundary. CPython ABI and
+  // NotifyProgressionUi are deliberately outside this prototype.
+  if(!IsProgressionLevel(team,cls,slot,level))return 0;
+  return PublishProgression(epoch,seq,team,cls,slot,kills,level);
+}
+void fixture_ambiguous(){row(3,0,"pistol");}
+void fixture_directory(U value){directoryLive=value!=0;}
+}

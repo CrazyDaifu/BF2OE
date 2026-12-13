@@ -1,0 +1,27 @@
+{
+  "passed": true,
+  "identity": {
+    "ai-local-material-20261024\\controller.py": "05f97b0b5d15d3b183bc34d72f384686c01a7140a5787a93a0cff7a104c9228d",
+    "ai-local-material-20261024\\material.py": "84bdb35f9ef7f89c0ec9e0ac6a6e3d6a61d5a93de7e45363cbc922d99ba89b3a",
+    "ai-local-material-20261024\\plan.py": "63953050be3c039116de99b40448131a18963c744269638ff7a978f6eb6c0e8d",
+    "ai-local-material-20261024\\oracle_plan.py": "679c50ebb403d57901219d667b7d8ccd979c80a9d95bb43fbd61ecabd65583b5",
+    "ai-local-material-20261024\\numeric_review.py": "630736a91ad384848f16d1021e2e26f7cd472c10e3b6f59eb31e4ab086f53c6f",
+    "ai-local-material-20261024\\test_material.py": "c892484131b052c58ad45b79f07408deb19adfcf59eac1e5a887b10cda111c6a",
+    "ai-local-material-20261024\\qualification.py": "71dde5c3f57377b38496aa9622876616c096b5d2e7306e8445da61e6b7bf7597",
+    "ai-path-expanded-20261023\\config_owned.py": "9e92b9d0aa77085df9070c085d5f2d018d485a58e458a6417ecd98a163606f00",
+    "ai-owned-cost-host-20261024\\plan.py": "8d3a02e6758820e4774e6aad05bba4e94053feb336d4a397717e15b155e2ccaf",
+    "ai-owned-cost-host-20261024\\cost_descriptor.py": "54d3e6a5a207de806b83724ae5ae5239ef7d03ad97221e615580d7cf94c15fe8",
+    "ai-owned-cost-host-20261024\\mailbox.py": "181c9c6fb6570bc4912bffff6451c7e10fe3ecea9fb2d7b73bfb9c5f6632c66a",
+    "ai-owned-cost-host-20261024\\backend.py": "482a22683d16074631332abea591a88cd0d168bb958712ff3fa582698c82f65c",
+    "ai-owned-cost-host-20261024\\native_mailbox.dll": "d44d33bf4703980c1e40cff42f0bc632948c8054965b0f42a7bfcb90e3cb8a13",
+    "ai-worker-prepared-20261024\\plan.py": "8b547f02abf93903bb706b5b82e9cd01f7072251c4b01bf92320912974b6dfdf",
+    "ai-worker-prepared-20261024\\worker_prepared_review.py": "1b9fd744dd62257ed2fa9ef75ba692a86e80e27e78865afcad6aae0b351a825e",
+    "ai-native-plan-20261024\\plan.py": "41b0e6b203896a9adca60474ddfa8daf9230445bc1d48c0b3528206be025cb3f",
+    "ai-native-plan-20261024\\native_plan.dll": "7d90c49df5f9586c579189f1ea32aef68af430b69a37a05e7d968a4b6cdfd898",
+    "ai-worker-material-20261024\\service.py": "b1b4398182af84e6a2bcfdf0a707093e5fb55d05c5b992c7c89b8b1f70a85cf6",
+    "ai-worker-material-20261024\\transport.py": "bf59e507b62dd988ff08b88eb77cb1fa021e9a09293958133d5861e8a8754419",
+    "ai-worker-material-20261024\\local_worker.exe": "3f46b566993c6b8e23fd92babff013d3a40968eac7199b1cc8a422858f8f4a54"
+  },
+  "receipt": "G:\\Battlefield2\\BF2NativeModifier\\temp\\dot497fix\\work\\ai-service\\source\\candidates\\ai-local-material-20261024\\fixture-results\\1793529676261509200\\RESULT.json",
+  "scope": "SAVED_GAME_READY_INPUTS_AND_ISOLATED_MATERIAL_WORKER_TO_HOST_PLAN_NOT_GAME_ADOPTION"
+}

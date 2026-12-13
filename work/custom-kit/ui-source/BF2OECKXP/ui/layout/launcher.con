@@ -1,0 +1,12 @@
+hudBuilder.createButtonNode TopLayerHud CKXPOpen 420 572 180 26
+hudBuilder.setButtonNodeMouseArea 0 0 180 26
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/toggle.con" 0
+hudBuilder.setNodeShowVariable SpawnShow
+hudBuilder.createTextNode TopLayerHud CKXPLabel 420 575 180 20
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 0
+hudBuilder.setTextNodeString "LOADOUT"
+hudBuilder.setNodeColor 1 0.82 0.38 1
+hudBuilder.setNodeShowVariable SpawnShow

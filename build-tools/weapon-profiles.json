@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    {
+      "id": 0,
+      "symbol": "Mcx",
+      "weapon": "RIF_MCX_MULTI",
+      "graph": "Objects/Weapons/Handheld/RIF_MCX_MULTI/AnimationSystem1p.inc",
+      "profile": "Objects/Weapons/Handheld/RIF_MCX_MULTI/BF2OE/RIF_MCX_MULTI.ini",
+      "source": "weapon-profile-sources/RIF_MCX_MULTI/AnimationSystem1p.inc",
+      "adapter": "McxPrivate"
+    },
+    {
+      "id": 1,
+      "symbol": "Mk47",
+      "weapon": "usrif_mk47",
+      "graph": "Objects/Weapons/Handheld/usrif_mk47/animationsystem1p.inc",
+      "profile": "Objects/Weapons/Handheld/usrif_mk47/BF2OE/usrif_mk47.ini",
+      "source": "weapon-profile-sources/usrif_mk47/animationsystem1p.inc",
+      "adapter": "Mk47Native"
+    }
+  ]
+}

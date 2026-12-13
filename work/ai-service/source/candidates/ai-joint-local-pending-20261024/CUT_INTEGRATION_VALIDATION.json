@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "identity": {
+    "test_cut_integration.py": "0f480a587ff6ec00560d86460d57a4e540719a4999620d06172f335eaac89f90",
+    "runtime_telemetry.py": "951cf5e345b6a2fb254ee86801765e8fcf0da568fcb1a8df004dcff1b11d6ece",
+    "telemetry_component.py": "57e8b1dd52ad8a7a2df5be09cc0a1d93d84201d4c1728db553792b77613d83f2",
+    "telemetry_review.py": "fb001e3beba13a30fe2b26cbc63724597be921795918e3e45caa3e277c61f2ba",
+    "migration_review.py": "8eef21b6fdf4cc6614529f2dce9840969c6aba2227ff528eeb553e02449f4c0b",
+    "coverage.py": "d70b4294964444e84c9f2fe541ff17e997abc708e81f51590ef16d0c73b0385d",
+    "cluster_runtime.py": "dd6ac4cf4d8ae940f1b4e05581cb66c5972c1c56159733ff49e9c3f3f72bd3d4"
+  },
+  "scope": "Actual lane JSON/subtype and migration ledger unit checks, not native/game acceptance.",
+  "checks": [
+    "kind0/1/2 distinct and rejected proof excluded",
+    "actual JSON retains new counters",
+    "kind2 partitions as zero-node finite failure",
+    "existing mixed ledger checks retained"
+  ]
+}

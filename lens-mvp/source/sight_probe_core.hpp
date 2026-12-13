@@ -1,0 +1,180 @@
+#pragma once
+
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+
+namespace bf2oe_sight {
+using Byte = unsigned char;
+using U = uint32_t;
+constexpr U MaxParts = 16, MaxLods = 8, MaxSegments = 128;
+constexpr U MaxSegmentItems = 8192, CaptureBudget = 12288;
+constexpr int Unknown = -1, Normal = 0, Overlay = 3;
+
+// The loader owns these input pointers until Offer returns. They never enter
+// the queue or cross a thread boundary.
+struct Segment { U first, index, n, faces, alpha; };
+struct Lod { U n; Segment segments[MaxSegments]; };
+struct Borrowed {
+    const Byte* vb;
+    const Byte* ib;
+    U stride, vcount, icount, count;
+    Lod lod[MaxLods];
+};
+
+struct Matrix { float a[4][3]; };
+struct Sight {
+    uintptr_t mesh, owner;
+    U lod, branch, level, projection;
+    float slopeX, slopeY, nearZ;
+
+    bool valid() const noexcept {
+        return mesh && owner && lod < MaxLods && level && projection &&
+            slopeX > 0 && slopeX < 10 && slopeY > 0 && slopeY < 10 && nearZ > 0 && nearZ < 1;
+    }
+    bool operator==(const Sight& other) const noexcept {
+        return mesh == other.mesh && owner == other.owner && lod == other.lod &&
+            branch == other.branch && level == other.level && projection == other.projection &&
+            slopeX == other.slopeX && slopeY == other.slopeY && nearZ == other.nearZ;
+    }
+};
+
+namespace detail {
+struct Vertex { float x, y, z; U part; };
+struct Point { float x, y, z; };
+struct Packet {
+    Vertex vertices[CaptureBudget];
+    uint16_t indices[3 * CaptureBudget];
+    Segment segments[MaxSegments];
+    U vertexCount, faceCount, segmentCount, maxPart;
+};
+
+inline void insertSegment(U* order, U& count, const Segment* segments, U index) noexcept {
+    const auto& next = segments[index];
+    U at = count++;
+    while (at) {
+        const auto& previous = segments[order[at - 1]];
+        if (!!previous.alpha > !!next.alpha ||
+            (!!previous.alpha == !!next.alpha && previous.faces <= next.faces)) break;
+        order[at] = order[at - 1];
+        --at;
+    }
+    order[at] = index;
+}
+
+inline bool Capture(const Borrowed& source, U lod, Packet& out) noexcept {
+    out.vertexCount = out.faceCount = out.segmentCount = out.maxPart = 0;
+    if (!source.vb || !source.ib || source.stride != 48 ||
+        source.vcount > 2000000 || source.icount > 10000000 ||
+        source.count > MaxLods || lod >= source.count ||
+        reinterpret_cast<uintptr_t>(source.vb) > UINTPTR_MAX - size_t(source.vcount) * 48 ||
+        reinterpret_cast<uintptr_t>(source.ib) > UINTPTR_MAX - size_t(source.icount) * 2) return false;
+
+    const auto& mesh = source.lod[lod];
+    if (mesh.n < 2 || mesh.n > MaxSegments) return false;
+    U order[MaxSegments], count = 0, budget = CaptureBudget;
+    for (U i = 0; i < mesh.n; ++i) {
+        const auto& segment = mesh.segments[i];
+        if (!segment.faces) continue;
+        if (!segment.n || segment.alpha > 2 || segment.first > source.vcount || segment.n > source.vcount - segment.first ||
+            segment.index > source.icount || segment.faces > (source.icount - segment.index) / 3) return false;
+        // An incomplete LOD cannot attest which materials cover the view.
+        if (segment.n > MaxSegmentItems || segment.faces > MaxSegmentItems || segment.n + segment.faces > budget) return false;
+        budget -= segment.n + segment.faces;
+        insertSegment(order, count, mesh.segments, i);
+    }
+    if (count < 2 || !mesh.segments[order[0]].alpha) return false;
+
+    for (U i = 0; i < count; ++i) {
+        const auto& segment = mesh.segments[order[i]];
+        const Byte* sourceVertex = source.vb + size_t(segment.first) * 48;
+        for (U j = 0; j < segment.n; ++j, sourceVertex += 48) {
+            auto& vertex = out.vertices[out.vertexCount + j];
+            std::memcpy(&vertex, sourceVertex, 3 * sizeof(float));
+            vertex.part = sourceVertex[24];
+            if (vertex.part >= MaxParts || !(std::fabs(vertex.x) < 10000 &&
+                std::fabs(vertex.y) < 10000 && std::fabs(vertex.z) < 10000)) return false;
+            if (vertex.part > out.maxPart) out.maxPart = vertex.part;
+        }
+        uint16_t* indices = out.indices + 3 * out.faceCount;
+        std::memcpy(indices, source.ib + size_t(segment.index) * 2, segment.faces * 3 * sizeof(*indices));
+        for (U j = 0; j < segment.faces * 3; ++j) if (indices[j] >= segment.n) return false;
+        out.segments[out.segmentCount++] = {out.vertexCount, 3 * out.faceCount, segment.n, segment.faces, segment.alpha};
+        out.vertexCount += segment.n;
+        out.faceCount += segment.faces;
+    }
+    return out.segmentCount >= 2 && out.segments[0].alpha;
+}
+
+inline Point project(const Vertex& point, const Matrix& matrix) noexcept {
+    const auto& m = matrix.a;
+    return {point.x * m[0][0] + point.y * m[1][0] + point.z * m[2][0] + m[3][0],
+            point.x * m[0][1] + point.y * m[1][1] + point.z * m[2][1] + m[3][1],
+            point.x * m[0][2] + point.y * m[1][2] + point.z * m[2][2] + m[3][2]};
+}
+
+inline bool ray(Point a, Point b, Point c, float x, float y, float nearZ) noexcept {
+    a.x -= x * a.z; a.y -= y * a.z;
+    b.x -= x * b.z; b.y -= y * b.z;
+    c.x -= x * c.z; c.y -= y * c.z;
+    const float u = b.x * c.y - b.y * c.x;
+    const float v = c.x * a.y - c.y * a.x;
+    const float w = a.x * b.y - a.y * b.x;
+    if (!((u >= 0 && v >= 0 && w >= 0) || (u <= 0 && v <= 0 && w <= 0))) return false;
+    const float sum = u + v + w;
+    return std::fabs(sum) > 1e-13f && (a.z * u + b.z * v + c.z * w) / sum > nearZ;
+}
+
+inline bool bounds(const Point* points, U count, float x, float y) noexcept {
+    U bits = 0;
+    for (U i = 0; i < count && bits != 15; ++i) {
+        const auto& p = points[i];
+        bits |= (p.x >= p.z * x) | ((p.x <= -p.z * x) << 1) |
+            ((p.y >= p.z * y) << 2) | ((p.y <= -p.z * y) << 3);
+    }
+    return bits == 15;
+}
+
+// A positive receipt requires different draw segments for the corner ring
+// and for the alpha center. The loader's order prioritizes small alpha draws.
+inline int Decide(const Packet& packet, const Sight& sight, const Matrix* parts, U partCount, Point* scratch) noexcept {
+    if (partCount > MaxParts || packet.maxPart >= partCount) return Unknown;
+    bool ring = false, center = false;
+    for (U i = 0; i < packet.segmentCount; ++i) {
+        const auto& segment = packet.segments[i];
+        if (!segment.alpha && !center) break;
+        for (U j = 0; j < segment.n; ++j) {
+            const auto& vertex = packet.vertices[segment.first + j];
+            const Point p = project(vertex, parts[vertex.part]);
+            if (!(std::fabs(p.x) < 100000 && std::fabs(p.y) < 100000 && std::fabs(p.z) < 100000)) return Unknown;
+            scratch[j] = p;
+        }
+        const bool outer = !ring && bounds(scratch, segment.n, sight.slopeX, sight.slopeY);
+        if (!outer && (!segment.alpha || center || !bounds(scratch, segment.n, 0, 0))) continue;
+
+        U corners = 0;
+        bool middle = false;
+        for (U face = 0; face < segment.faces; ++face) {
+            const uint16_t* ids = packet.indices + segment.index + 3 * face;
+            const Point a = scratch[ids[0]], b = scratch[ids[1]], c = scratch[ids[2]];
+            if (a.z <= sight.nearZ && b.z <= sight.nearZ && c.z <= sight.nearZ) continue;
+            if (ray(a, b, c, 0, 0, sight.nearZ)) {
+                middle = true;
+                break;
+            }
+            if (!outer) continue;
+            for (U corner = 0; corner < 4; ++corner) {
+                const U bit = 1u << corner;
+                if (!(corners & bit) && ray(a, b, c, corner & 1 ? sight.slopeX : -sight.slopeX,
+                    corner & 2 ? sight.slopeY : -sight.slopeY, sight.nearZ)) corners |= bit;
+            }
+        }
+        if (middle && segment.alpha) center = true;
+        if (!middle && corners == 15) ring = true;
+        if (ring && center) return Overlay;
+    }
+    return Normal;
+}
+}
+}

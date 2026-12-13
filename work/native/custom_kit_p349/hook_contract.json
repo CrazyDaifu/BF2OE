@@ -1,0 +1,103 @@
+{
+  "sourceCandidateSHA256": "db2ee053c9766aadf5433bfd2b5d27c3e4d2634d37d4238d5c5cc0d583c188ff",
+  "packSHA256": "25a0230cef33c1423375b0b9510b6ab890554402e65c4df40bdc688535be763a",
+  "hooks": [
+    {
+      "va": "0x63f6f0",
+      "length": 12,
+      "before": "558bec8a450888416d5dc204",
+      "export": "CustomKitP349ObserveMount",
+      "mode": "shared existing StartupMountHook dispatch; not standalone overwrite"
+    },
+    {
+      "va": "0x6a11f0",
+      "length": 9,
+      "before": "558bec81ec60010000",
+      "export": "CustomKitP349LoadHook",
+      "mode": "resident original-instruction wrapper; one default-OFF flag"
+    },
+    {
+      "va": "0x691744",
+      "length": 9,
+      "before": "558bec81ecfc000000",
+      "export": "CustomKitP349CommandHook",
+      "mode": "resident original-instruction wrapper; one default-OFF flag"
+    },
+    {
+      "va": "0x43a0c2",
+      "length": 6,
+      "before": "558bec83ec38",
+      "export": "CustomKitP349SetKitHook",
+      "mode": "resident original-instruction wrapper; one default-OFF flag"
+    },
+    {
+      "va": "0x4687ce",
+      "length": 6,
+      "before": "518bceff5058",
+      "export": "CustomKitP349IconUnlockHook",
+      "mode": "resident original-instruction wrapper; one default-OFF flag"
+    },
+    {
+      "va": "0x468a40",
+      "length": 6,
+      "before": "508bceff5258",
+      "export": "CustomKitP349IconDefaultHook",
+      "mode": "resident original-instruction wrapper; one default-OFF flag"
+    },
+    {
+      "va": "0x58df40",
+      "length": 7,
+      "before": "558bec568b7508",
+      "export": "CustomKitP349WindowWheelHook",
+      "mode": "resident original-instruction wrapper; one default-OFF flag"
+    },
+    {
+      "va": "0x6d8688",
+      "length": 12,
+      "before": "8b96c80000008996cc000000",
+      "export": "CustomKitP349InputWheelHook",
+      "mode": "resident original-instruction wrapper; one default-OFF flag"
+    },
+    {
+      "va": "0x5a9a40",
+      "length": 6,
+      "before": "558bec568bf1",
+      "export": "CustomKitP349ReceiveEditorHook",
+      "mode": "resident original-instruction wrapper; one default-OFF flag"
+    },
+    {
+      "va": "0x59622e",
+      "length": 10,
+      "before": "807dff000f84a9000000",
+      "export": "CustomKitP349EditorAdmissionHook",
+      "mode": "resident original-instruction wrapper; one default-OFF flag"
+    },
+    {
+      "va": "0x463785",
+      "length": 5,
+      "before": "8300ff750a",
+      "export": "CustomKitP349PythonInitSuccessHook",
+      "conditionalGroup": "custom-kit-lifecycle-bootstrap",
+      "mode": "resident mode0 successful init boundary; original DECREF/JNE preserved; CustomKitP349Enabled gates pack/Python work"
+    },
+    {
+      "va": "0x71ed20",
+      "length": 7,
+      "before": "8b178bcfff5238",
+      "export": "CustomKitP349TravelerParentProbe",
+      "conditionalGroup": "custom-kit-progression",
+      "mode": "N18 rare failing-parent capture; native predicate once, original 71ED27 branch and 71ED2B assert preserved"
+    },
+    {
+      "va": "0x647e00",
+      "length": 6,
+      "before": "0f855e0b0000",
+      "export": "CustomKitP349TravelerEmitterUpdateHook",
+      "conditionalGroup": "custom-kit-progression",
+      "mode": "N20 Traveler: an exiting Emitter uses original pre-emission return; live or disabled paths and original first JNE preserved"
+    }
+  ],
+  "excludedHomeHook": "0x6c5ad5",
+  "flag": "CustomKitP349Enabled",
+  "default": 0
+}

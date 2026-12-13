@@ -1,0 +1,518 @@
+{
+  "id": "weapon-actions",
+  "title": "BF2OE 武器动作使用说明",
+  "subtitle": "同名 INI，按需填写",
+  "formatVersion": 2,
+  "historicalDocument": "BF2_武器动作系统接入说明_v493.docx",
+  "pages": [
+    {
+      "id": "start",
+      "title": "放置与填写",
+      "blocks": [
+        {
+          "type": "requirement",
+          "text": "BF2OE 子目录与 .tweak 同层。INI 要与 .tweak 同名，用 UTF-8 保存。"
+        },
+        {
+          "type": "tree",
+          "text": "Objects_server.zip\n└── Weapons/\n    └── Handheld/\n        └── RIF_MCX_MULTI/\n            ├── RIF_MCX_MULTI.tweak\n            └── BF2OE/\n                └── RIF_MCX_MULTI.ini"
+        },
+        {
+          "type": "p",
+          "text": "从「空白 INI 模板」复制全文，按需填值。改完重启游戏。"
+        },
+        {
+          "type": "p",
+          "text": "检视可填 BAF 文件名。其余动作栏填武器已有的动作名，首次拔枪填触发器名。Sound 栏填原版 Sound 模板名。"
+        },
+        {
+          "type": "p",
+          "text": "有时长栏的动作可在下一行填 animationManager.length，例如 animationManager.length 0.35。留空用原时长。除检视外，时长可填 0.001–60 秒。"
+        },
+        {
+          "type": "p",
+          "text": "animationBundle.fadeInTime 和 animationBundle.fadeOutTime 写在时长栏之后、Sound 栏之前。两项可填 0–60 秒，留空沿用默认，0 表示立即切换。动作留空时忽略时长和淡入淡出；只有拔枪、非空仓和快换候选支持填 off。"
+        },
+        {
+          "type": "p",
+          "text": "用「配置离线预检」核对语法。按原目录解压武器文件后，还可检查检视 BAF、Sound 声明和本地音频。"
+        }
+      ]
+    },
+    {
+      "id": "aim",
+      "title": "瞄准与镜内效果",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "开火沿用原版动画图，原有的随机或顺序播放照常。"
+        },
+        {
+          "type": "p",
+          "text": "Fire.sprint 控制奔跑开火，Fire.jump 控制跳跃开火。两项可分别填写。留空跟随修改器全局设置，on 对当前武器开启，off 沿用原版开火规则。"
+        },
+        {
+          "type": "p",
+          "text": "开启「双瞄准模式切换」后，符合条件的普通武器可使用通用侧瞄；已有双瞄动画图的武器可用 INI 接入专用侧瞄。"
+        },
+        {
+          "type": "p",
+          "text": "接入专用侧瞄时，Action.aim.side.in、Action.aim.mainToSide、Action.idle.sidezoom 至少填一栏，并确保实际动画图的对应分支和动作有效。未填的侧瞄动作沿用配套图，待机借主瞄待机。侧瞄进退镜共用同一动作，时长沿用主瞄入镜。主瞄和侧瞄来回切换共用设定时长，侧瞄待机填一轮的时长。"
+        },
+        {
+          "type": "p",
+          "text": "为已接入专用侧瞄的武器添加翻镜时，同时填写 Action.optic.hip.toAlt 和 Action.optic.hip.toBase；两段使用不同动画，只动同一配件骨，时长可分别填写。淡入淡出在本段时长内混合起始和目标姿态，留空按动画原样采样。Sound 栏留空或填 off 不另播。开镜后短按装备栏 1 的近战快捷键切换主侧瞄，长按 400 毫秒翻镜。"
+        },
+        {
+          "type": "p",
+          "text": "Aim.side.zoomFov 填 0–3 弧度，最多三位小数。留空同主瞄，0 用腰射视野。Hud.crosshair.side 填原版准星编号，留空或填 off 隐藏。省略此行沿用侧瞄默认准星。"
+        },
+        {
+          "type": "p",
+          "text": "镜内效果需要开启「镜片区域识别」并识别到镜片。Lens.Magnification 填 0 关闭本枪放大，1 允许放大（默认，仍受全局放大开关限制）。Lens.PostProcess 填 0 关闭后处理（默认），1 启用热成像，2 高亮镜内可见的敌方步兵。高亮带横纹，默认橙色，可在修改器中调整颜色；放大与后处理可独立设置。"
+        }
+      ]
+    },
+    {
+      "id": "reload",
+      "title": "拔枪、换弹和检视",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "首次拔枪留空用原版 startup。Sound.deploy.first 和 Sound.deploy.1 分别配首次、普通拔枪，留空或填 off 用原声。已适配武器可随机选两个普通拔枪动作，Sound.deploy.2 只随第 2 项播放。"
+        },
+        {
+          "type": "p",
+          "text": "空仓的动作、时长和音效都用原版。已适配武器的非空仓与快换各自抽选，装填时点随所选时长调整。快换动作两栏留空时借非空仓动作及其时长，再按全局倍率加速。.1 填 off 关闭整组，.2 填 off 只关第 2 项。"
+        },
+        {
+          "type": "p",
+          "text": "开启「长按换弹键触发空闲／检视动作」后，腰射时长按换弹键，在可用的原版 idle 和两项自定义检视中抽选。没有可用检视时尝试播放开火模式切换动作，不改变实际开火模式。把 BAF 放在武器的 Animations/1p 下，例如填 Candidate.inspect.1 inspect.baf。也可填已有的单段、非循环、无事件动作名。"
+        },
+        {
+          "type": "p",
+          "text": "检视时长填正数秒值，留空用动画图时长。直读 BAF 时，留空按帧数除以 24，默认淡入 0.2 秒、淡出 0.1 秒。音效按原速播放，动作结束时停止。"
+        },
+        {
+          "type": "p",
+          "text": "检视和换弹的音效随同号动作选中。使用单采样、loopCount 1 的 Sound。检视留空或填 off 不另播。换弹留空用默认声，填 off 用原声。"
+        },
+        {
+          "type": "p",
+          "text": "Ammo.chamber 控制支持的本地弹匣武器膛内留弹：留空按容量阈值判断（默认排除不超过 3 发），on 跳过阈值，off 关闭；不支持的装填方式仍用原版。Reload.ads 留空跟随全局，off 对本枪关闭，on 仍受全局开关限制。Crawl.mode 留空跟随全局和装备栏，0 关闭，1 使用原动作贴地，2 使用真实匍匐；不安全结构保留原版。"
+        }
+      ]
+    },
+    {
+      "id": "mcx",
+      "title": "MCX 示例",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "文件名为 RIF_MCX_MULTI.ini，动作名对应配套动画图。填两个动作名时依次为 BASE、ALT。"
+        },
+        {
+          "type": "code",
+          "profile": "mcx",
+          "label": "MCX 完整配置",
+          "exampleFile": "MCX_weapon.ini",
+          "exportName": "RIF_MCX_MULTI.ini",
+          "copy": true
+        }
+      ]
+    },
+    {
+      "id": "blank",
+      "title": "空白 INI 模板",
+      "blocks": [
+        {
+          "type": "p",
+          "text": "所有配置栏都可留空；其中 Hud.crosshair.side 留空会隐藏侧瞄准星，省略该行才沿用默认。「复制全文」只复制 INI，行尾填写提示不会复制。"
+        },
+        {
+          "type": "requirement",
+          "text": "保存时须改为与武器 .tweak 同名的 .ini，放在该武器的 BF2OE 子目录。"
+        },
+        {
+          "type": "requirement",
+          "text": "填写自定义检视、第二拔枪或第二非空仓音效时，须先填写同号动作。"
+        },
+        {
+          "type": "code",
+          "profile": "blank",
+          "label": "空白 INI 全文",
+          "exampleFile": "weapon-template.ini",
+          "exportName": "weapon-template.ini",
+          "copy": true
+        }
+      ]
+    }
+  ],
+  "blankValueHints": [
+    {
+      "Key": "Lens.Magnification",
+      "Text": "0 关闭，1 放大（默认）",
+      "Required": false
+    },
+    {
+      "Key": "Lens.PostProcess",
+      "Text": "0 关闭（默认），1 热成像，2 高亮显示敌人",
+      "Required": false
+    },
+    {
+      "Key": "Candidate.deploy.1",
+      "Text": "普通拔枪动作名，留空用原版",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeInTime",
+      "Text": "淡入（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeOutTime",
+      "Text": "淡出（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "Sound.deploy.1",
+      "Text": "普通拔枪音效名，留空用原声",
+      "Required": false
+    },
+    {
+      "Key": "Candidate.deploy.2",
+      "Text": "第二个拔枪动作名（使用同号音效时必填）",
+      "Required": true
+    },
+    {
+      "Key": "animationBundle.fadeInTime",
+      "Text": "淡入（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeOutTime",
+      "Text": "淡出（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "Sound.deploy.2",
+      "Text": "第二个拔枪音效名，留空用原声",
+      "Required": false
+    },
+    {
+      "Key": "Action.deploy.first",
+      "Text": "首次拔枪触发器名，留空用原版",
+      "Required": false
+    },
+    {
+      "Key": "animationManager.length",
+      "Text": "播放时长（秒），留空用原时长",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeInTime",
+      "Text": "淡入（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeOutTime",
+      "Text": "淡出（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "Sound.deploy.first",
+      "Text": "首次拔枪音效名，留空用原声",
+      "Required": false
+    },
+    {
+      "Key": "Action.idle.sidezoom",
+      "Text": "侧瞄待机动作名，留空借主瞄摆动",
+      "Required": false
+    },
+    {
+      "Key": "animationManager.length",
+      "Text": "播放时长（秒），留空用原时长",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeInTime",
+      "Text": "淡入（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeOutTime",
+      "Text": "淡出（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "Candidate.inspect.1",
+      "Text": "动作名或 BAF 文件名（使用同号音效时必填）",
+      "Required": true
+    },
+    {
+      "Key": "animationManager.length",
+      "Text": "播放时长（秒），留空用原时长",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeInTime",
+      "Text": "淡入（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeOutTime",
+      "Text": "淡出（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "Sound.inspect.1",
+      "Text": "检视音效名，留空不另播",
+      "Required": false
+    },
+    {
+      "Key": "Candidate.inspect.2",
+      "Text": "动作名或 BAF 文件名（使用同号音效时必填）",
+      "Required": true
+    },
+    {
+      "Key": "animationManager.length",
+      "Text": "播放时长（秒），留空用原时长",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeInTime",
+      "Text": "淡入（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeOutTime",
+      "Text": "淡出（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "Sound.inspect.2",
+      "Text": "第二个检视音效名，留空不另播",
+      "Required": false
+    },
+    {
+      "Key": "Action.aim.side.in",
+      "Text": "侧瞄入镜动作名，时长沿用主瞄入镜",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeInTime",
+      "Text": "淡入（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeOutTime",
+      "Text": "淡出（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "Action.aim.mainToSide",
+      "Text": "主瞄转侧瞄动作名，留空用配套图",
+      "Required": false
+    },
+    {
+      "Key": "animationManager.length",
+      "Text": "播放时长（秒），留空用原时长",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeInTime",
+      "Text": "淡入（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeOutTime",
+      "Text": "淡出（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "Aim.side.zoomFov",
+      "Text": "侧瞄视野 0–3 弧度，留空同主瞄",
+      "Required": false
+    },
+    {
+      "Key": "Action.optic.hip.toAlt",
+      "Text": "切到 ALT 的腰射动作名",
+      "Required": false
+    },
+    {
+      "Key": "animationManager.length",
+      "Text": "播放时长（秒），留空用原时长",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeInTime",
+      "Text": "淡入（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeOutTime",
+      "Text": "淡出（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "Sound.optic.hip.toAlt",
+      "Text": "切到 ALT 的 Sound 模板名，留空不另播",
+      "Required": false
+    },
+    {
+      "Key": "Action.optic.hip.toBase",
+      "Text": "切回 BASE 的腰射动作名",
+      "Required": false
+    },
+    {
+      "Key": "animationManager.length",
+      "Text": "播放时长（秒），留空用原时长",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeInTime",
+      "Text": "淡入（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeOutTime",
+      "Text": "淡出（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "Sound.optic.hip.toBase",
+      "Text": "切回 BASE 的 Sound 模板名，留空不另播",
+      "Required": false
+    },
+    {
+      "Key": "Hud.crosshair.side",
+      "Text": "侧瞄准星编号，留空隐藏，省略沿用默认",
+      "Required": false
+    },
+    {
+      "Key": "Candidate.reload.normal.1",
+      "Text": "非空仓换弹动作名，留空用原版",
+      "Required": false
+    },
+    {
+      "Key": "animationManager.length",
+      "Text": "播放时长（秒），留空用原时长",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeInTime",
+      "Text": "淡入（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeOutTime",
+      "Text": "淡出（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "Sound.reload.normal.1",
+      "Text": "非空仓换弹音效名，留空用默认声",
+      "Required": false
+    },
+    {
+      "Key": "Candidate.reload.normal.2",
+      "Text": "第二个非空仓换弹动作名（使用同号音效时必填）",
+      "Required": true
+    },
+    {
+      "Key": "animationManager.length",
+      "Text": "播放时长（秒），留空用原时长",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeInTime",
+      "Text": "淡入（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeOutTime",
+      "Text": "淡出（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "Sound.reload.normal.2",
+      "Text": "第二个非空仓音效名，留空用本组默认声",
+      "Required": false
+    },
+    {
+      "Key": "Candidate.reload.fast.1",
+      "Text": "快换动作名，快换两栏都空时借非空仓",
+      "Required": false
+    },
+    {
+      "Key": "animationManager.length",
+      "Text": "播放时长（秒），留空用原时长",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeInTime",
+      "Text": "淡入（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeOutTime",
+      "Text": "淡出（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "Sound.reload.fast.1",
+      "Text": "快换音效名，留空用默认声",
+      "Required": false
+    },
+    {
+      "Key": "Candidate.reload.fast.2",
+      "Text": "第二个快换动作名",
+      "Required": false
+    },
+    {
+      "Key": "animationManager.length",
+      "Text": "播放时长（秒），留空用原时长",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeInTime",
+      "Text": "淡入（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "animationBundle.fadeOutTime",
+      "Text": "淡出（秒），留空沿用默认，0 无混合时间",
+      "Required": false
+    },
+    {
+      "Key": "Sound.reload.fast.2",
+      "Text": "第二个快换音效名，留空用本组默认声",
+      "Required": false
+    },
+    {
+      "Key": "Ammo.chamber",
+      "Text": "留膛，on 跳过容量阈值，off 关闭",
+      "Required": false
+    },
+    {
+      "Key": "Crawl.mode",
+      "Text": "0 关，1 原动作贴地，2 真实匍匐",
+      "Required": false
+    },
+    {
+      "Key": "Reload.ads",
+      "Text": "瞄准换弹，off 单枪关闭，留空跟全局",
+      "Required": false
+    },
+    {
+      "Key": "Fire.sprint",
+      "Text": "奔跑开火，on 开启，off 用原版，留空跟全局",
+      "Required": false
+    },
+    {
+      "Key": "Fire.jump",
+      "Text": "跳跃开火，on 开启，off 用原版，留空跟全局",
+      "Required": false
+    }
+  ]
+}

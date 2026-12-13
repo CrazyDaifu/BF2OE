@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "passed": true,
+  "testsRun": 52,
+  "failures": 0,
+  "errors": 0,
+  "elapsedSeconds": 1.4538653999916278,
+  "suites": [
+    "test_native_return_host",
+    "test_flow_ledger",
+    "test_session_guard",
+    "test_local_rolling_retention"
+  ],
+  "newRNT1HostTests": 16,
+  "command": "python -B -X utf8 -m unittest -q test_native_return_host test_flow_ledger test_session_guard test_local_rolling_retention",
+  "scope": "Host APIs over owned byte arrays and explicit fake transport; native x86 fixture acceptance is separate. Includes compact/full shared RNT1 validation, non-adoption fallback counters, queue+published monotonic timeout, canceled/reused/STOP debt, real retirement event archiving, migration audit mapping and original guards.",
+  "limitations": [
+    "No BF2 game process accessed",
+    "No native path-existence or complete-search proof",
+    "Timeout requests cooperative STOP and retains unacknowledged slot debt"
+  ]
+}

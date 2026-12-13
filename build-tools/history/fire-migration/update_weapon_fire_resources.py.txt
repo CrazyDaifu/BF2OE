@@ -1,0 +1,1343 @@
+"""Migrate reviewed weapon graphs to shared standard BAFs and verify their identities."""
+from collections import Counter
+from decimal import Decimal
+from pathlib import Path
+import argparse, ast, hashlib, io, json, re, struct, sys, zipfile
+from generate_weapon_profile_identity import OUTPUT as WEAPON_REGISTRATION, load_registry, render
+ROOT = Path(__file__).resolve().parent.parent
+PLAN = Path(__file__).with_name('weapon-fire-sharing.json')
+PRIVATE_PREFIX = 'bf2nm_resources/'
+NATIVE_MCX_PREFIX = 'Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/'
+NATIVE_MCX_TRACKS = NATIVE_MCX_PREFIX + 'bf2oe_shared_tracks.bin'
+M16_PACK_CLIP = 'equipment-lifecycle/bf4_m16a4/1p_m16_stage1_holster.baf'
+M16_PACK_GRAPH = 'equipment-lifecycle/bf4_m16a4/AnimationSystem1p.inc'
+sha = lambda b: hashlib.sha256(b).hexdigest()
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(',', ':')).encode('ascii')
+
+def transform(raw, mk47=False):
+    """Only remove superseded fire creations and redirect fire source lines.
+
+    Carrier bundles and their settings remain untouched; native timing fixup
+    retains MCX SIDE carrier duration after source length recomputation.
+    This helper is called only after exact-input identity admission.
+    """
+    output = []
+    skip = False
+    for line in raw.splitlines(keepends=True):
+        match = re.match(rb'animationSystem.createAnimation (\S+)', line)
+        if match:
+            path = match[1]
+            fire = b'_fire' in path.lower()
+            if mk47:
+                keep = path.endswith((b'/1p_ak74n_fire.baf', b'/1p_ak74maimpoint_zoom_fire.baf'))
+            else:
+                keep = b'cq300_fire_base' in path.lower() or b'mcxse_zoom_fire_base' in path.lower()
+            skip = fire and not keep
+            if skip:
+                continue
+        elif skip and line.startswith(b'animationManager.'):
+            continue
+        else:
+            skip = False
+        match = re.match(rb'animationBundle.addAnimation (\S+)', line)
+        if match and b'_fire' in match[1].lower():
+            path = match[1]
+            if mk47:
+                target = path.replace(b'1p_ak74maimpoint_zoom_fire1.baf', b'1p_ak74n_fire.baf')
+            else:
+                ads = b'mcxse_zoom_fire' in path.lower() and b'side' not in path.lower()
+                if path.startswith(b'Objects/'):
+                    name = b'1p_MCXSE_zoom_fire_base.baf' if ads else b'1p_CQ300_fire_base.baf'
+                else:
+                    name = b'bf2nm_mcx_mcxse_zoom_fire_base_a1.baf' if ads else b'bf2nm_mcx_cq300_fire_base_a1.baf'
+                target = path.rsplit(b'/', 1)[0] + b'/' + name
+            line = line.replace(path, target)
+        output.append(line)
+    return b''.join(output)
+
+def structural_bytes(raw):
+    """Preserve every nonfire line, and every fire bundle flag/event/trigger."""
+    output = []
+    fire_creation = False
+    for line in raw.splitlines(keepends=True):
+        if line.startswith(b'animationSystem.createAnimation '):
+            fire_creation = b'_fire' in line.lower()
+            if fire_creation: continue
+        elif fire_creation and line.startswith(b'animationManager.'):
+            continue
+        else:
+            fire_creation = False
+        if line.startswith(b'animationBundle.addAnimation ') and b'_fire' in line.lower():
+            ending = b'\r\n' if line.endswith(b'\r\n') else b'\n' if line.endswith(b'\n') else b''
+            line = b'animationBundle.addAnimation <SHARED_FIRE>' + ending
+        output.append(line)
+    return b''.join(output)
+
+def checked(raw, row):
+    digest = sha(raw)
+    if digest == row['oldSHA256'] and len(raw) == row['oldBytes']:
+        return 'old'
+    if digest == row['newSHA256'] and len(raw) == row['newBytes']:
+        return 'new'
+    raise ValueError('Unreviewed bytes: ' + row['path'])
+
+def migrate_fire_pack(raw, plan):
+    state = checked(raw, plan['pack'])
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        infos = z.infolist()
+        if len({x.filename for x in infos}) != len(infos):
+            raise ValueError('Duplicate archive members')
+        members = {x.filename: z.read(x) for x in infos}
+    if set(members) != {x['path'] for x in plan['archiveMembers']}:
+        raise ValueError('Archive member set changed')
+    for row in plan['archiveMembers']:
+        if sha(members[row['path']]) != row[state+'SHA256']:
+            raise ValueError('Member mismatch: ' + row['path'])
+    if state == 'new':
+        return raw
+    members['mcx/AnimationSystem1p.inc'] = transform(members['mcx/AnimationSystem1p.inc'])
+    if sha(structural_bytes(members['mcx/AnimationSystem1p.inc'])) != plan['privateStructureSHA256']:
+        raise ValueError('Private graph structure mismatch')
+    members['mcx/contract.identity'] = bytes.fromhex(sha(members['mcx/AnimationSystem1p.inc'])[:32])
+    manifest = json.loads(members['meta/manifest.json'])
+    manifest['packRevision'] = 15
+    for asset in manifest['assets']:
+        if asset['path'] in ('mcx/AnimationSystem1p.inc', 'mcx/contract.identity'):
+            value = members[asset['path']]
+            asset.update(bytes=len(value), sha256=sha(value))
+    catalog = sha(canonical(manifest['assets']))
+    if catalog != plan['catalogSHA256']:
+        raise ValueError('Catalog identity mismatch')
+    members['meta/manifest.json'] = json.dumps(manifest, separators=(',', ':'), ensure_ascii=True).encode('ascii')
+    members['meta/native.identity'] = b'BF2NMRP1' + struct.pack('<4I',1,1,15,len(manifest['assets'])) + bytes.fromhex(catalog)
+    members['meta/version.txt'] = members['meta/version.txt'].replace(b'packRevision=14',b'packRevision=15')
+    for row in plan['archiveMembers']:
+        if sha(members[row['path']]) != row['newSHA256']:
+            raise ValueError('Output member mismatch: ' + row['path'])
+    output = io.BytesIO()
+    with zipfile.ZipFile(output,'w') as z:
+        for info in infos:
+            z.writestr(info,members[info.filename])
+    result = output.getvalue()
+    if sha(result) != plan['pack']['newSHA256']:
+        raise ValueError('Output archive identity mismatch')
+    return result
+
+def pack_state(raw, plan):
+    for name, state in (('nativeLocation', 'new'), ('poseSharing', 'pose-sharing'),
+                        ('bone57Sharing', 'bone57-sharing'),
+                        ('bodySharing', 'body-sharing'),
+                        ('attachmentSharing', 'attachment-sharing'),
+                        ('emptyFastCleanup', 'empty-fast-cleanup'),
+                        ('registeredCleanup', 'registration-cleanup'),
+                        ('cleanup', 'fire-clip-cleanup')):
+        cleanup = plan[name]
+        if len(raw) == cleanup['bytes'] and sha(raw) == cleanup['sha256']:
+            return state
+    return 'fire-shared' if checked(raw, plan['pack']) == 'new' else 'old'
+
+def retired_private_clips(plan):
+    old = {row['old']['privateSource'] for row in plan['bundles'] if row['old'].get('privateSource')}
+    new = {row['new']['privateSource'] for row in plan['bundles'] if row['new'].get('privateSource')}
+    return old - new
+
+def retire_unused_mcx_clips(raw, plan, revision):
+    if checked(raw, plan['pack']) != 'new':
+        raise ValueError('Start clip retirement from the exact fire-sharing pack')
+    retired = retired_private_clips(plan)
+    if len(retired) != 9:
+        raise ValueError('Expected nine fire sources retired by R9')
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        infos = z.infolist()
+        members = {info.filename: z.read(info) for info in infos}
+    graph = members['mcx/AnimationSystem1p.inc']
+    prefix = b'bf2nm_resources/'
+    refs = {path[len(prefix):].decode('ascii') for path in
+            re.findall(rb'^[ \t]*(?:animationSystem.createAnimation|animationBundle.addAnimation)[ \t]+(\S+)',
+                       graph, re.M) if path.startswith(prefix)}
+    clips = {name for name in members if name.startswith('mcx/animations/') and name.endswith('.baf')}
+    if clips - refs != retired or not refs <= members.keys():
+        raise ValueError('Retired sources must be exactly the unused private MCX clips')
+    for name, body in members.items():
+        if not name.startswith('meta/') and name.lower().endswith(('.con', '.inc', '.py', '.tweak', '.xml', '.json', '.txt')):
+            lower = body.lower()
+            if any(Path(clip).name.encode('ascii').lower() in lower for clip in retired):
+                raise ValueError('Retired clip still referenced in ' + name)
+    return write_pruned_pack(members, infos, retired, len(clips - retired), revision)
+
+def write_pruned_pack(members, infos, retired, remaining_clips, revision, uncatalogued_retired=()):
+    manifest = json.loads(members['meta/manifest.json'])
+    old_revision = manifest['packRevision']
+    if revision != old_revision + 1:
+        raise ValueError('Expected one pack revision increment')
+    old_assets = manifest['assets']
+    if {row['path'] for row in old_assets if row['path'] in retired} != retired:
+        raise ValueError('Retired clips are not fully registered in the catalog')
+    manifest['assets'] = [row for row in old_assets if row['path'] not in retired]
+    for asset in manifest['assets']:
+        if asset['path'] in ('mcx/AnimationSystem1p.inc', 'mcx/contract.identity'):
+            data = members[asset['path']]
+            asset.update(bytes=len(data), sha256=sha(data))
+    manifest['packRevision'] = revision
+    catalog = sha(canonical(manifest['assets']))
+    old_identity = members['meta/native.identity']
+    if len(old_identity) != 56 or old_identity[:8] != b'BF2NMRP1':
+        raise ValueError('Invalid fire-sharing resource identity')
+    identity = old_identity[:16] + struct.pack('<2I', revision, len(manifest['assets'])) + bytes.fromhex(catalog)
+    members['meta/native.identity'] = identity
+    members['meta/manifest.json'] = json.dumps(manifest, separators=(',', ':'), ensure_ascii=True).encode('ascii')
+    old_version = f'packRevision={old_revision}\n'.encode('ascii')
+    version = members['meta/version.txt']
+    if version.count(old_version) != 1:
+        raise ValueError('Resource version record drift')
+    members['meta/version.txt'] = version.replace(old_version, f'packRevision={revision}\n'.encode('ascii'))
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, 'w') as z:
+        for info in infos:
+            if info.filename not in retired and info.filename not in uncatalogued_retired:
+                z.writestr(info, members[info.filename])
+    result = output.getvalue()
+    info = dict(revision=revision, bytes=len(result), sha256=sha(result),
+                assets=len(manifest['assets']), mcxClips=remaining_clips,
+                catalogSHA256=catalog, nativeIdentityHex=identity.hex())
+    return result, info
+
+def prune_create_only(raw, paths):
+    creations = re.findall(rb'^animationSystem\.createAnimation (\S+)', raw, re.M)
+    played = set(re.findall(rb'^animationBundle\.addAnimation (\S+)', raw, re.M))
+    if set(creations) - played != paths or len(creations) != len(set(creations)):
+        raise ValueError('Unexpected unused animation registrations')
+    for path in paths:
+        if raw.lower().count(path.lower()) != 1:
+            raise ValueError('Unused clip still referenced outside its declaration: ' + path.decode())
+    output = []
+    skip = False
+    for line in raw.splitlines(keepends=True):
+        if skip and line.startswith(b'animationManager.'):
+            continue
+        match = re.match(rb'animationSystem\.createAnimation (\S+)', line)
+        skip = bool(match and match[1] in paths)
+        if not skip:
+            output.append(line)
+    return b''.join(output)
+
+def fnv1a(raw):
+    result = 2166136261
+    for byte in raw:
+        result = ((result ^ byte) * 16777619) & 0xffffffff
+    return result
+
+def retire_registered_mcx_clips(raw, plan):
+    if pack_state(raw, plan) != 'fire-clip-cleanup':
+        raise ValueError('Start registration cleanup from the exact revision 16 pack')
+    active = plan['registeredCleanup']
+    retired = set(active['clips'])
+    if len(retired) != 9:
+        raise ValueError('Expected nine create-only private MCX clips')
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        infos = z.infolist()
+        members = {info.filename: z.read(info) for info in infos}
+    if not retired <= members.keys():
+        raise ValueError('Missing create-only resource')
+    for name, body in members.items():
+        if name.startswith('meta/') or name == 'mcx/AnimationSystem1p.inc':
+            continue
+        if name.lower().endswith(('.con', '.inc', '.py', '.tweak', '.xml', '.json', '.txt')):
+            lower = body.lower()
+            if any(Path(clip).name.encode('ascii').lower() in lower for clip in retired):
+                raise ValueError('Create-only clip still referenced in ' + name)
+    private_graph = prune_create_only(members['mcx/AnimationSystem1p.inc'],
+                                      {('bf2nm_resources/' + clip).encode('ascii') for clip in retired})
+    if sha(private_graph) != active['privateGraphSHA256']:
+        raise ValueError('Create-only private graph output mismatch')
+    members['mcx/AnimationSystem1p.inc'] = private_graph
+    members['mcx/contract.identity'] = hashlib.sha256(private_graph).digest()[:16]
+    return write_pruned_pack(members, infos, retired, plan['cleanup']['mcxClips'] - len(retired), active['revision'])
+
+def prune_detached_triggers(raw, triggers):
+    tokens = raw.lower().split()
+    for trigger in triggers:
+        if tokens.count(trigger.lower()) != 1:
+            raise ValueError('Detached trigger still has consumers: ' + trigger.decode('ascii'))
+    output, removed = [], set()
+    skip = False
+    for line in raw.splitlines(keepends=True):
+        creation = re.match(rb'^animationSystem\.createTrigger \S+ (\S+)', line)
+        if creation and creation[1] in triggers:
+            removed.add(creation[1])
+            skip = True
+        elif not (skip and line.startswith(b'animationTrigger.')):
+            skip = False
+            output.append(line)
+    if removed != triggers:
+        raise ValueError('Incorrect detached trigger graph closure')
+    return b''.join(output)
+
+
+def prune_detached_bundles(raw, paths, bundles):
+    tokens = raw.lower().split()
+    for bundle in bundles:
+        if tokens.count(bundle.lower()) != 1:
+            raise ValueError('Detached bundle still has consumers: ' + bundle.decode('ascii'))
+    output = []
+    removed_paths, removed_bundles, removed_refs = set(), set(), Counter()
+    skip = None
+    for line in raw.splitlines(keepends=True):
+        creation = re.match(rb'^animationSystem\.createAnimation (\S+)', line)
+        bundle = re.match(rb'^animationSystem\.createBundle (\S+)', line)
+        if creation and creation[1] in paths:
+            removed_paths.add(creation[1])
+            skip = b'animationManager.'
+        elif bundle and bundle[1] in bundles:
+            removed_bundles.add(bundle[1])
+            skip = b'animationBundle.'
+        elif skip and line.startswith(skip):
+            ref = re.match(rb'^animationBundle\.addAnimation (\S+)', line)
+            if ref:
+                removed_refs[ref[1]] += 1
+        else:
+            skip = None
+            output.append(line)
+    if removed_paths != paths or removed_bundles != bundles or not paths <= removed_refs.keys():
+        raise ValueError('Incorrect detached bundle graph closure')
+    for path in paths:
+        if tokens.count(path.lower()) != 1 + removed_refs[path]:
+            raise ValueError('Detached clip still has consumers: ' + path.decode('ascii'))
+    result = b''.join(output)
+    remaining = set(result.lower().split())
+    if any(name.lower() in remaining for name in paths | bundles):
+        raise ValueError('Detached bundle reference survived graph cleanup')
+    created = set(re.findall(rb'^animationSystem\.createAnimation (\S+)', result, re.M))
+    used = set(re.findall(rb'^animationBundle\.addAnimation (\S+)', result, re.M))
+    if not removed_refs.keys() - paths <= created & used:
+        raise ValueError('Detached bundle cleanup orphaned a retained animation')
+    return result
+
+def retirement_graph(raw, plan, private):
+    active = plan['emptyFastCleanup']
+    bundles = {bundle.encode('ascii') for bundle in active['bundles']}
+    names = {Path(clip).name for clip in active['clips']}
+    if not private:
+        names = {'1p_' + name.removeprefix('bf2nm_mcx_').removesuffix('_a1.baf') + '.baf'
+                 for name in names}
+    declarations = re.findall(rb'^animationSystem\.createAnimation (\S+)', raw, re.M)
+    paths = {path for path in declarations if Path(path.decode('ascii')).name.lower() in names}
+    if len(paths) != 2 or len(bundles) != 2:
+        raise ValueError('Expected two dedicated empty-fast resources')
+    return prune_detached_bundles(raw, paths, bundles)
+
+def retire_empty_fast_mcx_clips(raw, plan):
+    if pack_state(raw, plan) != 'registration-cleanup':
+        raise ValueError('Start empty-fast retirement from the exact revision 17 pack')
+    active = plan['emptyFastCleanup']
+    retired = set(active['clips'])
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        infos = z.infolist()
+        members = {info.filename: z.read(info) for info in infos}
+    if not retired <= members.keys():
+        raise ValueError('Missing dedicated empty-fast resource')
+    graph_name = 'mcx/AnimationSystem1p.inc'
+    private_graph = retirement_graph(members[graph_name], plan, True)
+    if sha(private_graph) != active['privateGraphSHA256']:
+        raise ValueError('Dedicated empty-fast private graph output mismatch')
+    retired_names = retired | set(active['bundles'])
+    for name, body in members.items():
+        if name == graph_name or name.startswith('meta/'):
+            continue
+        if name.lower().endswith(('.con', '.inc', '.py', '.tweak', '.xml', '.json', '.txt')):
+            if any(Path(value).name.lower().encode('ascii') in body.lower() for value in retired_names):
+                raise ValueError('Dedicated empty-fast reference still present in ' + name)
+    members[graph_name] = private_graph
+    members['mcx/contract.identity'] = hashlib.sha256(private_graph).digest()[:16]
+    return write_pruned_pack(members, infos, retired, plan['registeredCleanup']['mcxClips'] - len(retired), active['revision'])
+
+def baf_tracks(raw):
+    """Locate every complete encoded v4 track, including its lengths."""
+    if len(raw) < 11 or raw[:4] != b'\x04\0\0\0':
+        raise ValueError('Expected a BAF v4 clip')
+    count = struct.unpack_from('<H', raw, 4)[0]
+    cursor = 11 + count * 2
+    if not 0 < count <= 128 or cursor > len(raw):
+        raise ValueError('Invalid BAF track count')
+    bones = struct.unpack_from(f'<{count}H', raw, 6)
+    if len(set(bones)) != count:
+        raise ValueError('Invalid BAF track IDs')
+    tracks = {}
+    for current in bones:
+        start = cursor
+        if cursor + 2 > len(raw):
+            raise ValueError('Truncated BAF track')
+        declared = struct.unpack_from('<H', raw, cursor)[0]
+        cursor += 2
+        total = 0
+        for _ in range(7):
+            if cursor + 2 > len(raw):
+                raise ValueError('Truncated BAF channel')
+            words = struct.unpack_from('<H', raw, cursor)[0]
+            total += words
+            cursor += 2 + words * 2
+            if not words or cursor > len(raw):
+                raise ValueError('Invalid BAF channel length')
+        if total != declared:
+            raise ValueError('Invalid BAF track length')
+        tracks[current] = (start, raw[start:cursor])
+    if cursor != len(raw):
+        raise ValueError('Trailing bytes after BAF tracks')
+    return tracks
+
+
+def baf_track(raw, bone):
+    try:
+        return baf_tracks(raw)[bone]
+    except KeyError as error:
+        raise ValueError('Invalid BAF track ID') from error
+
+
+def baf_track_samples(track, frames):
+    """Read quantized channels to compare original and backward playback."""
+    channels = []
+    offset = 2
+    for _ in range(7):
+        words = struct.unpack_from('<H', track, offset)[0]
+        offset += 2
+        data = struct.unpack_from(f'<{words}H', track, offset)
+        offset += 2 * words
+        cursor = 0
+        samples = []
+        while cursor < words:
+            header = data[cursor]
+            run = header & 127
+            constant = bool(header & 128)
+            stride = 2 if constant else run + 1
+            if not run or header >> 8 != stride or cursor + stride > words:
+                raise ValueError('Invalid BAF sample run')
+            if constant:
+                samples.extend([data[cursor + 1]] * run)
+            else:
+                samples.extend(data[cursor + 1:cursor + stride])
+            cursor += stride
+        if len(samples) != frames:
+            raise ValueError('BAF channel length does not match the frame count')
+        channels.append(samples)
+    return channels
+
+
+def baf_is_exact_reverse(forward, backward):
+    original, reversed_tracks = baf_tracks(forward), baf_tracks(backward)
+    header = 11 + 2 * len(original)
+    if forward[:header] != backward[:header] or original.keys() != reversed_tracks.keys():
+        return False
+    frames = struct.unpack_from('<I', forward, header - 5)[0]
+    return all(a == b[::-1]
+               for bone, (_, track) in original.items()
+               for a, b in zip(baf_track_samples(track, frames),
+                               baf_track_samples(reversed_tracks[bone][1], frames)))
+
+
+def alias_spans(alias):
+    if 'spans' in alias:
+        return alias['spans']
+    if alias['altTrackHex']:
+        return [dict(bone=57, offset=alias['trackOffset'], removeBytes=alias['baseTrackBytes'],
+                     dataHex=alias['altTrackHex'])]
+    if alias['trackOffset'] or alias['baseTrackBytes']:
+        raise ValueError('Exact BAF alias has a replacement span: ' + alias['altPath'])
+    return []
+
+
+def rebuild_alt(base, alias):
+    if len(base) != alias['baseBytes'] or sha(base) != alias['baseSHA256'] or fnv1a(base) != alias['baseFnv']:
+        raise ValueError('Unexpected BASE bytes: ' + alias['basePath'])
+    spans = alias_spans(alias)
+    if len(spans) > 2:
+        raise ValueError('Too many BAF replacement spans: ' + alias['altPath'])
+    result = base
+    replacements = []
+    if spans:
+        tracks = baf_tracks(base)
+        end = shift = 0
+        for span in spans:
+            bone, offset, remove = (span[key] for key in ('bone', 'offset', 'removeBytes'))
+            delta = bytes.fromhex(span['dataHex'])
+            if (bone not in (1, 57) or bone not in tracks or not delta or offset < end or
+                    (offset, remove) != (tracks[bone][0], len(tracks[bone][1]))):
+                raise ValueError('BASE BAF span drift: ' + alias['basePath'])
+            end = offset + remove
+            replacements.append((bone, offset, end, delta, offset + shift))
+            shift += len(delta) - remove
+        for _, offset, end, delta, _ in reversed(replacements):
+            result = result[:offset] + delta + result[end:]
+        tracks = baf_tracks(result)
+        for bone, _, _, delta, offset in replacements:
+            if tracks[bone] != (offset, delta):
+                raise ValueError('Rebuilt BAF span drift: ' + alias['altPath'])
+    if (len(result), sha(result), fnv1a(result)) != (alias['altBytes'], alias['altSHA256'], alias['altFnv']):
+        raise ValueError('Rebuilt BAF identity mismatch: ' + alias['altPath'])
+    return result
+
+
+def private_member(path):
+    if not re.fullmatch(r'bf2nm_resources/mcx/animations/[a-z0-9_]+\.baf', path):
+        raise ValueError('Unexpected private attachment path: ' + path)
+    return path[len(PRIVATE_PREFIX):]
+
+
+def attachment_marker(graph, aliases):
+    return hashlib.sha256(graph + canonical(aliases)).digest()[:16]
+
+
+def attachment_aliases(plan, level='poseSharing'):
+    if level == 'poseSharing':
+        return plan[level]['aliases']
+    attachments = plan['attachmentSharing']['aliases']
+    if level == 'attachmentSharing':
+        return attachments
+    exact = plan['bodySharing']['aliases']
+    retained_sources = {row['altPath']: row['basePath'] for row in exact}
+    aliases = [dict(row, basePath=retained_sources.get(row['basePath'], row['basePath']))
+               for row in attachments] + exact
+    if level == 'bodySharing':
+        return aliases
+
+    added = plan['bone57Sharing']['aliases']
+    sources = {row['altPath']: row for row in added}
+    rebased = []
+    for alias in aliases:
+        source = sources.get(alias['basePath'])
+        if source:
+            fields = ('basePath', 'baseBytes', 'baseFnv', 'baseSHA256', 'trackOffset', 'baseTrackBytes')
+            alias = dict(alias, **{key: source[key] for key in fields},
+                         altTrackHex=alias['altTrackHex'] or source['altTrackHex'])
+        rebased.append(alias)
+    return rebased + added
+
+
+def shared_attachment_graph(members, plan, packed, level='poseSharing', already_virtual=()):
+    active = plan[level]
+    aliases = attachment_aliases(plan, level)
+    graph = members['mcx/AnimationSystem1p.inc']
+    marker = attachment_marker(graph, aliases)
+    if sha(graph) != plan['emptyFastCleanup']['privateGraphSHA256'] or marker.hex() != active['privateMarkerHex']:
+        raise ValueError('Shared attachment graph or contract marker drift')
+    bases = {private_member(row['basePath']) for row in aliases}
+    virtual = {private_member(row['altPath']) for row in aliases}
+    physical = {name for name in members if name.startswith('mcx/animations/') and name.endswith('.baf')}
+    if len(virtual) != len(aliases) or bases & virtual or not bases <= physical:
+        raise ValueError('A shared BAF must directly reference a retained physical file')
+    missing = virtual - physical
+    if missing != (virtual if packed else set(already_virtual)):
+        raise ValueError('Physical and virtual BAF archive inventories drifted')
+    if len(physical - virtual) != active['mcxClips']:
+        raise ValueError('Physical BAF count does not match the reviewed pack')
+    expected = physical | virtual
+    created = re.findall(rb'^animationSystem\.createAnimation (\S+)', graph, re.M)
+    played = set(re.findall(rb'^animationBundle\.addAnimation (\S+)', graph, re.M))
+    if (set(created) != played or len(created) != len(expected) or
+            {private_member(path.decode('ascii')) for path in created} != expected):
+        raise ValueError('Private MCX graph does not close over physical and shared animations')
+    for row in aliases:
+        result = rebuild_alt(members[private_member(row['basePath'])], row)
+        original = members.get(private_member(row['altPath']))
+        if original is not None and result != original:
+            raise ValueError('Original BAF differs from rebuilt bytes: ' + row['altPath'])
+    if packed and members['mcx/contract.identity'] != marker:
+        raise ValueError('Private MCX attachment marker does not match table')
+    return virtual, marker
+
+
+def share_private_mcx_attachments(raw, plan):
+    if pack_state(raw, plan) != 'empty-fast-cleanup':
+        raise ValueError('Start attachment sharing from the exact revision 18 pack')
+    active = plan['attachmentSharing']
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        infos = z.infolist()
+        members = {info.filename: z.read(info) for info in infos}
+    virtual, marker = shared_attachment_graph(members, plan, packed=False, level='attachmentSharing')
+    members['mcx/contract.identity'] = marker
+    return write_pruned_pack(members, infos, virtual, active['mcxClips'], active['revision'])
+
+
+def share_private_mcx_bodies(raw, plan, previous_level='attachmentSharing', level='bodySharing'):
+    original = plan[previous_level]
+    if (len(raw), sha(raw)) != (original['bytes'], original['sha256']):
+        raise ValueError('Start BAF sharing from the exact prior pack')
+    active = plan[level]
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        infos = z.infolist()
+        members = {info.filename: z.read(info) for info in infos}
+    previous, _ = shared_attachment_graph(members, plan, packed=True, level=previous_level)
+    virtual, marker = shared_attachment_graph(members, plan, packed=False, level=level, already_virtual=previous)
+
+    def rebuild_alias(alias):
+        return rebuild_alt(members[private_member(alias['basePath'])], alias)
+
+    old_aliases = {row['altPath']: row for row in attachment_aliases(plan, previous_level)}
+    for alias in attachment_aliases(plan, level):
+        old = old_aliases.get(alias['altPath'])
+        if old and rebuild_alias(alias) != rebuild_alias(old):
+            raise ValueError('Rebased BAF differs from the previous alias: ' + alias['altPath'])
+    members['mcx/contract.identity'] = marker
+    return write_pruned_pack(members, infos, virtual - previous, active['mcxClips'], active['revision'])
+
+
+def native_mcx_paths(graph, count):
+    paths = re.findall(rb'^animationSystem\.createAnimation (\S+)', graph, re.M)
+    if len(paths) != count or len(set(paths)) != len(paths):
+        raise ValueError(f'Expected {count} unique native MCX animation names')
+    result = {}
+    for item in paths:
+        path = item.decode('ascii')
+        if not path.startswith(NATIVE_MCX_PREFIX):
+            raise ValueError('Unexpected native MCX animation path: ' + path)
+        leaf = path[len(NATIVE_MCX_PREFIX):]
+        if not re.fullmatch(r'1p_[A-Za-z0-9_]+\.baf', leaf):
+            raise ValueError('Unexpected native MCX animation name: ' + leaf)
+        result[f'mcx/animations/bf2nm_mcx_{leaf[3:-4].lower()}_a1.baf'] = path
+    if len(result) != len(paths):
+        raise ValueError('Ambiguous native MCX animation names')
+    return result
+
+
+def native_attachment_contract(plan, graph):
+    active = plan['detachedActionsCleanup']
+    named = matches_graph(graph, plan['neutralBodyNames']['nativeGraph'])
+    legacy = rename_native_bodies(graph, plan, reverse=True) if named else graph
+    if not matches_graph(legacy, active['nativeGraph']):
+        raise ValueError('Unexpected native MCX graph for shared tracks')
+    paths = native_mcx_paths(legacy, active['nativeMcxClips'] + active['nativeAliases'])
+    renames = plan['neutralBodyNames']['paths'] if named else {}
+    retired = set(active['retiredPaths'])
+    aliases = []
+    for private in attachment_aliases(plan):
+        if private['nativeAltPath'] in retired:
+            continue
+        alias = {key: value for key, value in private.items() if key != 'nativeAltPath'}
+        alias['altPath'] = paths[private_member(alias['altPath'])]
+        alias['basePath'] = paths[private_member(alias['basePath'])]
+        if alias['altPath'] != private['nativeAltPath']:
+            raise ValueError('Native MCX animation name drift: ' + alias['altPath'])
+        base = alias['basePath'].removeprefix(NATIVE_MCX_PREFIX)
+        alias['basePath'] = NATIVE_MCX_PREFIX + renames.get(base, base)
+        aliases.append(alias)
+    if len(aliases) != active['nativeAliases']:
+        raise ValueError('Incorrect native MCX alias count after cleanup')
+    tracks = bytearray(attachment_marker(graph, aliases))
+    storage = {}
+    for alias in aliases:
+        for span in alias_spans(alias):
+            delta = bytes.fromhex(span['dataHex'])
+            if delta not in storage:
+                storage[delta] = len(tracks)
+                tracks.extend(delta)
+    return aliases, bytes(tracks), storage
+
+
+def native_location_pack(raw, plan):
+    original = plan['poseSharing']
+    if (len(raw), sha(raw)) != (original['bytes'], original['sha256']):
+        raise ValueError('Start native weapon relocation from exact revision 22')
+    active = plan['nativeLocation']
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        infos = z.infolist()
+        members = {info.filename: z.read(info) for info in infos}
+    shared_attachment_graph(members, plan, packed=True)
+    retired = {name for name in members if name.startswith('mcx/animations/') and name.endswith('.baf')}
+    if len(retired) != active['nativeMcxClips']:
+        raise ValueError('Unexpected number of relocated MCX BAFs')
+    retired.update(('mcx/AnimationSystem1p.inc', 'mcx/contract.identity'))
+    detached = (M16_PACK_CLIP, M16_PACK_GRAPH)
+    if any(name not in members for name in detached):
+        raise ValueError('Detached M16 diagnostic resource inventory drift')
+    return write_pruned_pack(members, infos, retired, 0, active['revision'], detached)
+
+
+
+def migrate_pack(raw, plan):
+    state = pack_state(raw, plan)
+    if state == 'new':
+        return raw
+    if state != 'pose-sharing':
+        if state != 'bone57-sharing':
+            if state != 'body-sharing':
+                if state != 'attachment-sharing':
+                    if state != 'empty-fast-cleanup':
+                        if state != 'registration-cleanup':
+                            if state != 'fire-clip-cleanup':
+                                raw, info = retire_unused_mcx_clips(migrate_fire_pack(raw, plan), plan, plan['cleanup']['revision'])
+                                if info != plan['cleanup']:
+                                    raise ValueError('Retired-clip resource pack identity mismatch')
+                            raw, info = retire_registered_mcx_clips(raw, plan)
+                            if info != {key: plan['registeredCleanup'][key] for key in info}:
+                                raise ValueError('Create-only resource pack identity mismatch')
+                        raw, info = retire_empty_fast_mcx_clips(raw, plan)
+                        if info != {key: plan['emptyFastCleanup'][key] for key in info}:
+                            raise ValueError('Dedicated empty-fast resource pack identity mismatch')
+                    raw, info = share_private_mcx_attachments(raw, plan)
+                    if info != {key: plan['attachmentSharing'][key] for key in info}:
+                        raise ValueError('Shared attachment resource pack identity mismatch')
+                result, info = share_private_mcx_bodies(raw, plan)
+                if info != {key: plan['bodySharing'][key] for key in info}:
+                    raise ValueError('Exact BAF sharing resource pack identity mismatch')
+                raw = result
+            result, info = share_private_mcx_bodies(raw, plan, 'bodySharing', 'bone57Sharing')
+            if info != {key: plan['bone57Sharing'][key] for key in info}:
+                raise ValueError('Bone 57 sharing resource pack identity mismatch')
+            raw = result
+        result, info = share_private_mcx_bodies(raw, plan, 'bone57Sharing', 'poseSharing')
+        if info != {key: plan['poseSharing'][key] for key in info}:
+            raise ValueError('Pose BAF sharing resource pack identity mismatch')
+        raw = result
+
+
+    result, info = native_location_pack(raw, plan)
+    if info != {key: plan['nativeLocation'][key] for key in info}:
+        raise ValueError('Native location resource pack identity mismatch')
+    return result
+
+
+def matches_graph(raw, identity):
+    return (len(raw), sha(raw), fnv1a(raw)) == (identity['bytes'], identity['sha256'], identity['fnv'])
+
+
+def retire_detached_action_graph(raw, plan):
+    if not matches_graph(raw, plan['emptyFastCleanup']['nativeGraph']):
+        raise ValueError('Start detached action retirement from exact R99 native graph')
+    active = plan['detachedActionsCleanup']
+    triggers = {name.encode('ascii') for name in active['retiredTriggers']}
+    bundles = {name.encode('ascii') for name in active['retiredBundles']}
+    paths = {path.encode('ascii') for path in active['retiredPaths']}
+    result = prune_detached_bundles(prune_detached_triggers(raw, triggers), paths, bundles)
+    if not matches_graph(result, active['nativeGraph']):
+        raise ValueError('Detached action native graph identity mismatch')
+    return result
+
+
+def rename_native_bodies(raw, plan, reverse=False):
+    """Rename exact physical animation paths while preserving every playback command."""
+    previous = plan['detachedActionsCleanup']
+    current = plan['neutralBodyNames']
+    source, target = (current, previous) if reverse else (previous, current)
+    if not matches_graph(raw, source['nativeGraph']):
+        raise ValueError('Start MCX body renaming from a reviewed graph')
+    pairs = current['paths']
+    if len({name.casefold() for name in pairs.values()}) != len(pairs):
+        raise ValueError('Duplicate neutral MCX body names')
+    changes = {new:old for old,new in pairs.items()} if reverse else pairs
+    count = previous['nativeMcxClips'] + previous['nativeAliases']
+    declared = {path.removeprefix(NATIVE_MCX_PREFIX).casefold()
+                for path in native_mcx_paths(raw, count).values()}
+    if any(not re.fullmatch(r'1p_[A-Za-z0-9_]+\.baf', name)
+           for name in (*changes, *changes.values())):
+        raise ValueError('Malformed MCX body rename')
+    if not {name.casefold() for name in changes} <= declared or any(
+            name.casefold() in declared for name in changes.values()):
+        raise ValueError('MCX body rename source missing or colliding')
+    prefix = NATIVE_MCX_PREFIX.encode('ascii')
+    pattern = rb'^(animationSystem\.createAnimation |animationBundle\.addAnimation )' + re.escape(prefix) + rb'(\S+)'
+    def replace_path(match):
+        name = match[2].decode('ascii')
+        return match[1] + prefix + changes.get(name, name).encode('ascii')
+    result = re.sub(pattern, replace_path, raw, flags=re.M)
+    if not matches_graph(result, target['nativeGraph']):
+        raise ValueError('Renamed MCX graph identity mismatch')
+    return result
+
+
+def migrate_compact_graph(raw, row, plan):
+    mcx = '/RIF_MCX_MULTI/' in row['path']
+    active = plan['registeredCleanup']
+    target = active['nativeGraph']
+    latest = plan['emptyFastCleanup']['nativeGraph']
+    if mcx and matches_graph(raw, plan['neutralBodyNames']['nativeGraph']):
+        return raw
+    if mcx and matches_graph(raw, plan['detachedActionsCleanup']['nativeGraph']):
+        return rename_native_bodies(raw, plan)
+    if mcx and matches_graph(raw, latest):
+        return rename_native_bodies(retire_detached_action_graph(raw, plan), plan)
+    if mcx and len(raw) == target['bytes'] and sha(raw) == target['sha256']:
+        result = raw
+    else:
+        state = checked(raw, row)
+        if sha(structural_bytes(raw)) != row['structureSHA256']:
+            raise ValueError('Graph structure mismatch: ' + row['path'])
+        result = transform(raw, not mcx) if state == 'old' else raw
+        if sha(result) != row['newSHA256']:
+            raise ValueError('Graph output mismatch: ' + row['path'])
+        if not mcx:
+            return result
+        names = {'1p_' + Path(path).name.removeprefix('bf2nm_mcx_').removesuffix('_a1.baf') + '.baf'
+                 for path in active['clips']}
+        declarations = re.findall(rb'^animationSystem\.createAnimation (\S+)', result, re.M)
+        paths = {path for path in declarations if Path(path.decode('ascii')).name.lower() in names}
+        if len(paths) != len(names):
+            raise ValueError('Create-only resource set differs between original and private graphs')
+        result = prune_create_only(result, paths)
+    if (len(result), sha(result), fnv1a(result)) != (target['bytes'], target['sha256'], target['fnv']):
+        raise ValueError('Create-only native graph identity mismatch')
+    result = retirement_graph(result, plan, False)
+    if (len(result), sha(result), fnv1a(result)) != (latest['bytes'], latest['sha256'], latest['fnv']):
+        raise ValueError('Dedicated empty-fast native graph identity mismatch')
+    return rename_native_bodies(retire_detached_action_graph(result, plan), plan)
+
+
+def redirect_native_bodies(raw, shared_paths, implicit_lengths=None, restored_lengths=None):
+    pairs = {(NATIVE_MCX_PREFIX + old).encode('ascii'): (NATIVE_MCX_PREFIX + new).encode('ascii')
+             for old, new in shared_paths.items()}
+    properties = {
+        m[1]: dict((command, Decimal(value.decode('ascii'))) for command, value in
+                   (line.split() for line in m[2].splitlines()))
+        for m in re.finditer(rb'^animationSystem\.createAnimation (\S+)\r?\n((?:animationManager[^\r\n]*\r?\n)*)', raw, re.M)
+    }
+    # BF2 1.5 B420 initializes the Animation looping byte to 1 at 0x7fcc36.
+    for property_set in properties.values():
+        property_set.setdefault(b'animationManager.looping', Decimal(1))
+    for name, length in (implicit_lengths or {}).items():
+        path = (NATIVE_MCX_PREFIX + name).encode('ascii')
+        if b'animationManager.length' in properties[path]:
+            raise ValueError('Expected an implicit animation length: ' + name)
+        properties[path][b'animationManager.length'] = Decimal(length)
+    for name, (original, shared) in (restored_lengths or {}).items():
+        path = (NATIVE_MCX_PREFIX + name).encode('ascii')
+        key = b'animationManager.length'
+        if properties[path].get(key) != Decimal(original) or properties[pairs[path]].get(key) != Decimal(shared):
+            raise ValueError('Expected reviewed original and shared animation durations: ' + name)
+        properties[path][key] = Decimal(shared)
+    if any(old not in properties or properties[old] != properties.get(new) for old, new in pairs.items()):
+        raise ValueError('Shared MCX body would change animation metadata')
+    raw = re.sub(rb'^(animationBundle\.addAnimation )(\S+)',
+                 lambda m: m[1] + pairs.get(m[2], m[2]), raw, flags=re.M)
+    return prune_create_only(raw, pairs.keys())
+
+
+def check_native_graph_closure(raw, clip_count):
+    retained = native_mcx_paths(raw, clip_count)
+    referenced = set(re.findall(rb'^animationBundle\.addAnimation (\S+)', raw, re.M))
+    if referenced != {x.encode('ascii') for x in retained.values()}:
+        raise ValueError('Plain MCX animation graph does not close over its BAF paths')
+
+
+def plain_native_graph(raw, plan):
+    if not matches_graph(raw, plan['neutralBodyNames']['nativeGraph']):
+        raise ValueError('Expected the reviewed compact MCX graph')
+    reviewed = plan['plainMcxBodies']
+    raw = redirect_native_bodies(prune_native_bodies(raw, reviewed), reviewed['sharedPaths'])
+    check_native_graph_closure(raw, reviewed['clipCount'])
+    if not matches_graph(raw, reviewed['nativeGraph']):
+        raise ValueError('Plain MCX graph identity mismatch')
+    return raw
+
+
+def deduplicate_native_graph(raw, plan):
+    if not matches_graph(raw, plan['plainMcxBodies']['nativeGraph']):
+        raise ValueError('Expected the reviewed plain MCX graph')
+    reviewed = plan['deduplicatedMcxBodies']
+    result = redirect_native_bodies(raw, reviewed['sharedPaths'])
+    check_native_graph_closure(result, reviewed['clipCount'])
+    return result
+
+
+def prune_native_bodies(raw, reviewed):
+    paths = {(NATIVE_MCX_PREFIX + x).encode('ascii') for x in reviewed['retiredPaths']}
+    bundles = {x.encode('ascii') for x in reviewed['retiredBundles']}
+    return prune_detached_bundles(raw, paths, bundles)
+
+
+def retire_native_bodies(raw, plan):
+    if not matches_graph(raw, plan['deduplicatedMcxBodies']['nativeGraph']):
+        raise ValueError('Expected the reviewed deduplicated MCX graph')
+    reviewed = plan['retiredMcxBodies']
+    result = prune_native_bodies(raw, reviewed)
+    check_native_graph_closure(result, reviewed['clipCount'])
+    return result
+
+
+def share_static_side_bodies(raw, plan):
+    if not matches_graph(raw, plan['retiredMcxBodies']['nativeGraph']):
+        raise ValueError('Expected the reviewed MCX graph after retiring unused bodies')
+    reviewed = plan['layeredMcxBodies']
+    result = redirect_native_bodies(raw, reviewed['sharedPaths'])
+    check_native_graph_closure(result, reviewed['clipCount'])
+    return result
+
+
+def share_side_idle_bodies(raw, plan):
+    if not matches_graph(raw, plan['layeredMcxBodies']['nativeGraph']):
+        raise ValueError('Expected the reviewed static side body graph')
+    reviewed = plan['sharedIdleMcxBodies']
+    result = redirect_native_bodies(raw, reviewed['sharedPaths'], reviewed['implicitLengths'])
+    check_native_graph_closure(result, reviewed['clipCount'])
+    return result
+
+
+def retire_unused_side_fallbacks(raw, plan):
+    if not matches_graph(raw, plan['sharedIdleMcxBodies']['nativeGraph']):
+        raise ValueError('Expected the reviewed MCX shared idle graph')
+    reviewed = plan['retiredMcxSideFallbacks']
+    result = prune_native_bodies(raw, reviewed)
+    check_native_graph_closure(result, reviewed['clipCount'])
+    if not matches_graph(result, reviewed['nativeGraph']):
+        raise ValueError('MCX side legacy cleanup graph identity mismatch')
+    return result
+
+
+def share_native_empty_reload(raw, plan):
+    if not matches_graph(raw, plan['retiredMcxSideFallbacks']['nativeGraph']):
+        raise ValueError('Expected the reviewed MCX side cleanup graph')
+    reviewed = plan['mcxNativeEmptyReload']
+    # Preserve named bundles for older profiles while both use the editable native BAF.
+    result = redirect_native_bodies(raw, reviewed['sharedPaths'])
+    check_native_graph_closure(result, reviewed['clipCount'])
+    if not matches_graph(result, reviewed['nativeGraph']):
+        raise ValueError('Native MCX empty reload graph identity mismatch')
+    return result
+
+
+def mark_backward_bundles(raw, names):
+    # The native Bundle flag reverses only the sample time. The exit's
+    # positive Play clock, easing and independent Bundle identity stay intact.
+    for name in names:
+        pattern = rb'^(animationSystem\.createBundle ' + re.escape(name.encode('ascii')) + rb')(\r?\n)'
+        raw, count = re.subn(pattern, rb'\1\2animationBundle.playBackward 1\2', raw, flags=re.M)
+        if count != 1:
+            raise ValueError('Expected exactly one backward bundle: ' + name)
+    return raw
+
+
+def share_mcx_main_exit(raw, plan):
+    if not matches_graph(raw, plan['mcxNativeEmptyReload']['nativeGraph']):
+        raise ValueError('Expected the reviewed MCX native empty reload graph')
+    reviewed = plan['mcxSharedMainExit']
+    result = redirect_native_bodies(raw, reviewed['sharedPaths'])
+    result = mark_backward_bundles(result, reviewed['backwardBundles'])
+    check_native_graph_closure(result, reviewed['clipCount'])
+    if not matches_graph(result, reviewed['nativeGraph']):
+        raise ValueError('MCX shared main exit graph identity mismatch')
+    return result
+
+
+def share_mcx_fast_reload(raw, plan):
+    if not matches_graph(raw, plan['mcxSharedMainExit']['nativeGraph']):
+        raise ValueError('Expected the reviewed MCX shared main exit graph')
+    reviewed = plan['mcxSharedFastReload']
+    # The exact MCX binding restores the fast Bundle and sample clocks.
+    result = redirect_native_bodies(raw, reviewed['sharedPaths'], restored_lengths=reviewed['restoredLengths'])
+    check_native_graph_closure(result, reviewed['clipCount'])
+    if not matches_graph(result, reviewed['nativeGraph']):
+        raise ValueError('MCX shared fast reload graph identity mismatch')
+    return result
+
+
+def share_mcx_side_entry(raw, plan):
+    if not matches_graph(raw, plan['mcxSharedFastReload']['nativeGraph']):
+        raise ValueError('Expected the reviewed MCX shared fast reload graph')
+    reviewed = plan['mcxSharedSideEntry']
+    # The shared BAF keeps its native duration; the two balanced bundles
+    # retain their distinct identities and receive their clocks at runtime.
+    result = redirect_native_bodies(raw, reviewed['sharedPaths'], restored_lengths=reviewed['restoredLengths'])
+    check_native_graph_closure(result, reviewed['clipCount'])
+    if not matches_graph(result, reviewed['nativeGraph']):
+        raise ValueError('MCX shared side entry graph identity mismatch')
+    return result
+
+
+def share_mcx_aim_transitions(raw, plan):
+    if not matches_graph(raw, plan['mcxSharedSideEntry']['nativeGraph']):
+        raise ValueError('Expected the reviewed MCX shared side entry graph')
+    reviewed = plan['mcxSharedAimTransitions']
+    result = prune_native_bodies(raw, reviewed)
+    result = redirect_native_bodies(result, reviewed['sharedPaths'])
+    result = mark_backward_bundles(result, reviewed['backwardBundles'])
+    check_native_graph_closure(result, reviewed['clipCount'])
+    if not matches_graph(result, reviewed['nativeGraph']):
+        raise ValueError('MCX shared aim transitions graph identity mismatch')
+    return result
+
+
+MCX_MAIN_AIM_FADES = (
+    ((b'zoomTransition', b'ac_MCXSE_tozoom_alt', b'ac_aim_enter_normal'), b'fadeOutTime', b'0.15', b'0.03'),
+)
+MCX_SIDE_FIRE_BUNDLES = (b'ac_MCXSE_zoom_fire_side', b'ac_MCXSE_zoom_fire_side_base', b'ac_MCXSE_zoom_fire_side_alt')
+MCX_SIDE_FIRE_FADES = (
+    (MCX_SIDE_FIRE_BUNDLES, b'fadeInTime', b'0', b'0.025'),
+    (MCX_SIDE_FIRE_BUNDLES, b'fadeOutTime', b'0', b'0.06'),
+)
+MCX_ANIMATION_FADES = MCX_MAIN_AIM_FADES + MCX_SIDE_FIRE_FADES
+
+
+def replace_mcx_animation_fades(raw, specs, *, reverse=False):
+    for names, field, old, new in specs:
+        if reverse:
+            old, new = new, old
+        for name in names:
+            pattern = (rb'(?m)(^animationSystem\.createBundle ' + re.escape(name) +
+                       rb'\r?\n(?:animationBundle\.[^\r\n]+\r?\n)*?animationBundle\.' + re.escape(field) + rb' )' +
+                       re.escape(old) + rb'(?=\r?$)')
+            raw, count = re.subn(pattern, rb'\g<1>' + new, raw)
+            if count != 1:
+                raise ValueError('Unexpected animation fade for ' + name.decode('ascii'))
+    return raw
+
+
+def set_mcx_side_fire_restart(raw, *, reverse=False):
+    newline = b'\r\n' if b'\r\n' in raw else b'\n'
+    prefix = newline.join((b'animationSystem.createBundle ac_MCXSE_zoom_fire_side',
+                           b'animationBundle.isLooping 0', b''))
+    plain = prefix + b'animationBundle.fadeInTime '
+    restart = prefix + b'animationBundle.abruptPlayback 1' + newline + b'animationBundle.fadeInTime '
+    old, new = (restart, plain) if reverse else (plain, restart)
+    if raw.count(old) != 1:
+        raise ValueError('Unexpected restart flag for ac_MCXSE_zoom_fire_side')
+    return raw.replace(old, new)
+
+
+def matches_current_mcx_graph(raw, plan, specs=MCX_ANIMATION_FADES, *, restart=True):
+    try:
+        if restart:
+            raw = set_mcx_side_fire_restart(raw, reverse=True)
+        original = replace_mcx_animation_fades(raw, specs, reverse=True)
+    except ValueError:
+        return False
+    return matches_graph(original, plan['mcxSharedAimTransitions']['nativeGraph'])
+
+
+def migrate_graph(raw, row, plan):
+    if '/RIF_MCX_MULTI/' not in row['path']:
+        return migrate_compact_graph(raw, row, plan)
+    if matches_current_mcx_graph(raw, plan):
+        return raw
+    if matches_current_mcx_graph(raw, plan, restart=False):
+        return set_mcx_side_fire_restart(raw)
+    if matches_current_mcx_graph(raw, plan, MCX_MAIN_AIM_FADES, restart=False):
+        return set_mcx_side_fire_restart(replace_mcx_animation_fades(raw, MCX_SIDE_FIRE_FADES))
+    if matches_graph(raw, plan['mcxSharedAimTransitions']['nativeGraph']):
+        return set_mcx_side_fire_restart(replace_mcx_animation_fades(raw, MCX_ANIMATION_FADES))
+    stages = (
+        ('neutralBodyNames', plain_native_graph),
+        ('plainMcxBodies', deduplicate_native_graph),
+        ('deduplicatedMcxBodies', retire_native_bodies),
+        ('retiredMcxBodies', share_static_side_bodies),
+        ('layeredMcxBodies', share_side_idle_bodies),
+        ('sharedIdleMcxBodies', retire_unused_side_fallbacks),
+        ('retiredMcxSideFallbacks', share_native_empty_reload),
+        ('mcxNativeEmptyReload', share_mcx_main_exit),
+        ('mcxSharedMainExit', share_mcx_fast_reload),
+        ('mcxSharedFastReload', share_mcx_side_entry),
+        ('mcxSharedSideEntry', share_mcx_aim_transitions),
+    )
+    start = next((i for i, (name, _) in enumerate(stages) if matches_graph(raw, plan[name]['nativeGraph'])), None)
+    if start is None:
+        raw = migrate_compact_graph(raw, row, plan)
+        start = 0
+    for _, transform_stage in stages[start:]:
+        raw = transform_stage(raw, plan)
+    return set_mcx_side_fire_restart(replace_mcx_animation_fades(raw, MCX_ANIMATION_FADES))
+
+
+def plain_mcx_assets(archive, compact_graph, plan):
+    """Read standard assets from a reviewed historical compact object archive."""
+    aliases, tracks, _ = native_attachment_contract(plan, compact_graph)
+    prefix = NATIVE_MCX_PREFIX.removeprefix('Objects/')
+    members = {name.casefold(): name for name in archive.namelist()}
+    if archive.read(members[NATIVE_MCX_TRACKS.removeprefix('Objects/').casefold()]) != tracks:
+        raise ValueError('Compact MCX archive tracks do not match the reviewed graph')
+    renamed = {alias['altPath']: alias for alias in aliases}
+    def read(path):
+        alias = renamed.get(path)
+        source = alias['basePath'] if alias else path
+        data = archive.read(members[source.removeprefix('Objects/').casefold()])
+        return rebuild_alt(data, alias) if alias else data
+    def body(data, omitted_bone=57):
+        tracks = baf_tracks(data)
+        return data[:11 + 2 * len(tracks)], {bone: raw for bone, (_, raw) in tracks.items() if bone != omitted_bone}
+    reviewed = plan['plainMcxBodies']
+    for old, new in reviewed['sharedPaths'].items():
+        if body(read(NATIVE_MCX_PREFIX + old)) != body(read(NATIVE_MCX_PREFIX + new)):
+            raise ValueError('Shared MCX body differs outside the mirror track: ' + old)
+    reviewed = plan['deduplicatedMcxBodies']
+    for old, new in reviewed['sharedPaths'].items():
+        if read(NATIVE_MCX_PREFIX + old) != read(NATIVE_MCX_PREFIX + new):
+            raise ValueError('Duplicate MCX body content differs: ' + old)
+    reviewed = plan['layeredMcxBodies']
+    for old, new in reviewed['sharedPaths'].items():
+        replaced, shared = (read(NATIVE_MCX_PREFIX + path) for path in (old,new))
+        anchor = read(NATIVE_MCX_PREFIX + reviewed['rootAnchors'][old])
+        if body(replaced,1) != body(shared,1) or constant_baf_root(replaced) != constant_baf_root(anchor):
+            raise ValueError('Shared MCX side body differs from the authored root and body: ' + old)
+    shared_idle = plan['sharedIdleMcxBodies']
+    side_base, side_alt = (read(NATIVE_MCX_PREFIX + name) for name in
+                           ('1p_MCXSE_zoom_stand_side.baf', '1p_MCXSE_zoom_stand_side_alt.baf'))
+    main_idle = read(NATIVE_MCX_PREFIX + '1p_MCXSE_zoom_stand.baf')
+    hip_idle = read(NATIVE_MCX_PREFIX + '1p_CQ300_stand.baf')
+    hip_side = read(NATIVE_MCX_PREFIX + '1p_CQ300_stand_side_base.baf')
+    if body(side_base) != body(side_alt) or baf_track(side_base,57)[1] != baf_track(main_idle,57)[1]:
+        raise ValueError('Shared SIDE idle differs outside the BASE mirror track')
+    hip_frame_count = struct.unpack_from('<I', hip_idle, 6+2*len(baf_tracks(hip_idle)))[0]
+    native_tick = struct.unpack('<f', struct.pack('<f', 1/24))[0]
+    native_length = struct.unpack('<f', struct.pack('<f', hip_frame_count*native_tick))[0]
+    if Decimal(native_length) != Decimal(shared_idle['implicitLengths']['1p_CQ300_stand.baf']) or body(hip_idle,1) != body(hip_side,1):
+        raise ValueError('Shared HIP side idle differs outside its static root or clock')
+    side_precision, side_root = constant_baf_root(side_alt)
+    main_precision, main_root = constant_baf_root(main_idle)
+    for old,new in {**reviewed['sharedPaths'], '1p_CQ300_stand_side_base.baf':'1p_CQ300_stand.baf'}.items():
+        old_precision, old_root = constant_baf_root(read(NATIVE_MCX_PREFIX + old))
+        new_precision, new_root = constant_baf_root(read(NATIVE_MCX_PREFIX + new))
+        expected = side_root[:4] + [(new_root[i]+side_root[i]-main_root[i])&65535 for i in range(4,7)]
+        if not old_precision == new_precision == side_precision == main_precision or expected != old_root:
+            raise ValueError('Shared SIDE grip offset differs from the authored root: ' + old)
+    reviewed = plan['mcxNativeEmptyReload']
+    for old,new in reviewed['sharedPaths'].items():
+        if body(read(NATIVE_MCX_PREFIX + old)) != body(read(NATIVE_MCX_PREFIX + new)):
+            raise ValueError('Native empty reload differs outside the mirror track: ' + old)
+    reviewed = plan['mcxSharedMainExit']
+    for old,new in reviewed['sharedPaths'].items():
+        if not baf_is_exact_reverse(read(NATIVE_MCX_PREFIX + new), read(NATIVE_MCX_PREFIX + old)):
+            raise ValueError('Main exit is not the exact reverse of its entry: ' + old)
+    reviewed = plan['mcxSharedFastReload']
+    for old,new in reviewed['sharedPaths'].items():
+        if read(NATIVE_MCX_PREFIX + old) != read(NATIVE_MCX_PREFIX + new):
+            raise ValueError('Fast reload does not share identical track data: ' + old)
+    reviewed = plan['mcxSharedSideEntry']
+    for old,new in reviewed['sharedPaths'].items():
+        if read(NATIVE_MCX_PREFIX + old) != read(NATIVE_MCX_PREFIX + new):
+            raise ValueError('Side entry does not share identical track data: ' + old)
+    graph = retire_native_bodies(deduplicate_native_graph(plain_native_graph(compact_graph, plan), plan), plan)
+    graph_row = next(row for row in plan['graphs'] if '/RIF_MCX_MULTI/' in row['path'])
+    graph = migrate_graph(graph, graph_row, plan)
+    paths = native_mcx_paths(graph, plan['mcxSharedAimTransitions']['clipCount']).values()
+    return {prefix + Path(path).name: read(path) for path in paths}
+
+
+def constant_baf_root(raw):
+    track = baf_track(raw,1)[1]
+    count = struct.unpack_from('<H', raw, 4)[0]
+    frames, precision = struct.unpack_from('<IB', raw, 6+2*count)
+    if not 2 <= frames <= 127 or len(track) != 44:
+        raise ValueError('Expected a short static MCX root track')
+    values = []
+    for axis in range(7):
+        words, head, value = struct.unpack_from('<HHH', track, 2+axis*6)
+        if words != 2 or head != (0x0280 | frames):
+            raise ValueError('Expected one constant MCX root run per channel')
+        values.append(value)
+    return precision, values
+
+
+def active_sidecar(row, plan, level='mcxSharedAimTransitions'):
+    raw = bytes.fromhex(row['newContentHex'])
+    if sha(raw) != row['newSHA256']:
+        raise ValueError('Sidecar plan corruption')
+    plain = level in ('plainMcxBodies', 'deduplicatedMcxBodies', 'retiredMcxBodies', 'layeredMcxBodies', 'sharedIdleMcxBodies', 'retiredMcxSideFallbacks', 'mcxNativeEmptyReload', 'mcxSharedMainExit', 'mcxSharedFastReload', 'mcxSharedSideEntry', 'mcxSharedAimTransitions')
+    active = plan['nativeLocation'] if plain or level in ('detachedActionsCleanup', 'neutralBodyNames') else plan[level]
+    graph_head = plan[level].get('nativeGraph', plan['emptyFastCleanup']['nativeGraph'])
+    name = Path(row['path']).name
+    if name == 'RESOURCE_PACK.json':
+        meta = json.loads(raw)
+        meta.update(sha256=active['sha256'], packRevision=active['revision'],
+                    payloadCatalogSHA256=active['catalogSHA256'], nativeIdentityHex=active['nativeIdentityHex'],
+                    assetCount=active['assets'], McxAnimationFiles=active['mcxClips'])
+        return (json.dumps(meta, ensure_ascii=True, indent=2) + '\n').replace('\n', '\r\n').encode('ascii')
+    if name in ('resource_bindings.hpp', 'crawl_bindings.hpp'):
+        decimal = lambda value: ','.join(str(x) for x in bytes.fromhex(value)).encode('ascii')
+        old = decimal(plan['nativeIdentityHex'])
+        if raw.count(old) != 1:
+            raise ValueError('Original identity declaration drift: ' + row['path'])
+        return raw.replace(old, decimal(active['nativeIdentityHex']))
+    if level != 'cleanup' and name == 'WeaponProfileRegistration.h':
+        # Historical migration receipts predate the generated INI registry.
+        original = next(item for item in plan['graphs'] if '/RIF_MCX_MULTI/' in item['path'])
+        prior = f'"{original["newSHA256"]}",{original["newBytes"]}u'.encode('ascii')
+        exact = f'"{graph_head["sha256"]}",{graph_head["bytes"]}u'.encode('ascii')
+        if raw.count(prior) != 1:
+            raise ValueError('Original MCX profile registration drift')
+        return raw.replace(prior, exact)
+    return raw
+
+
+def migrated_weapon_registration(changes):
+    registry = load_registry()
+    current = render(registry)
+    for profile in registry:
+        migrated = changes.get(PLAN.parent / profile['source'])
+        if migrated is not None:
+            profile.update(sha256=sha(migrated), bytes=len(migrated))
+    return current, render(registry)
+
+
+def verify_identity_bindings(plan, changes=None, root=ROOT):
+    """Verify actual loader/startup consumers, not merely copied headers."""
+    changes = changes or {}
+    expected = bytes.fromhex(plan['nativeLocation']['nativeIdentityHex'])
+    for binding in plan['identityBindings']:
+        path = root / binding['path']
+        raw = changes[path] if path in changes else path.read_bytes()
+        pattern = rb'\b' + binding['symbol'].encode() + rb'\[56\]\s*=\s*\{([^}]+)\}'
+        matches = re.findall(pattern, raw)
+        if len(matches) != 1 or bytes(int(v.strip()) for v in matches[0].split(b',')) != expected:
+            raise ValueError('Actual resource identity mismatch: ' + binding['path'])
+        for consumer in binding['consumers']:
+            source = (root / consumer).read_bytes()
+            if binding['symbol'].encode() not in source:
+                raise ValueError('Resource identity consumer drift: ' + consumer)
+        if binding['symbol'] == 'CrawlIdentity':
+            loader = (root / 'work/crawl/crawl_loader.cpp').read_bytes()
+            if b'#include "crawl_bindings.hpp"' not in loader:
+                raise ValueError('Crawl loader identity include drift')
+        if binding['path'] == 'work/drop/resource_bindings.hpp':
+            if b'#include "resource_bindings.hpp"' not in (root / 'work/drop/payload.cpp').read_bytes():
+                raise ValueError('Drop identity include drift')
+
+def verify_resource_pack_build_contract(contract, plan, root=ROOT, source=None):
+    """Check only the build script's resource-pack consumer contract.
+
+    The build orchestrator is owned by several product features. Do not pin or
+    replace its complete source bytes for this resource migration. Inspect its
+    resource-pack path, metadata validation, copy, generated identity fields,
+    and embedded-resource tuple as a parsed source fragment instead.
+    """
+    archive_rel = contract['archivePath']
+    manifest_rel = contract['manifestPath']
+    if archive_rel != plan['pack']['path']:
+        raise ValueError('Resource build contract archive differs from the migration plan')
+    if source is None:
+        source = (root / contract['path']).read_bytes()
+    try:
+        text = source.decode('utf-8-sig')
+        tree = ast.parse(text, filename=contract['path'])
+    except (UnicodeDecodeError, SyntaxError) as error:
+        raise ValueError('Cannot parse resource-pack build consumer: ' + str(error)) from None
+
+    def assigned(name):
+        found = []
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Assign):
+                continue
+            if any(isinstance(target, ast.Name) and target.id == name for target in node.targets):
+                found.append(node)
+        return found
+
+    def expression(node):
+        return ast.unparse(node)
+
+    pack_assignments = assigned('pack')
+    if len(pack_assignments) != 1 or expression(pack_assignments[0].value) != "W / 'resource-pack/artifacts/0.4.0/BF2OE.resources.zip'":
+        raise ValueError('Resource build contract no longer reads the registered archive path')
+    metadata_assignments = assigned('packMeta')
+    if len(metadata_assignments) != 1 or expression(metadata_assignments[0].value) != "json.loads(pack.with_name('RESOURCE_PACK.json').read_text())":
+        raise ValueError('Resource build contract no longer reads adjacent RESOURCE_PACK.json')
+
+    assertions = [expression(node.test) for node in ast.walk(tree) if isinstance(node, ast.Assert)]
+    required_assertions = (
+        "sha(pack.read_bytes()) == packMeta['sha256'].lower()",
+        "(W / 'drop/resource_bindings.hpp').read_bytes() == pack.with_name('resource_bindings.hpp').read_bytes()",
+    )
+    for expected in required_assertions:
+        if expected not in assertions:
+            raise ValueError('Resource build contract is missing assertion: ' + expected)
+    revision_guards = [expression(node.test) for node in ast.walk(tree) if isinstance(node, ast.If)]
+    if not any("type(packMeta.get('packRevision')) is not int" in guard and "packMeta['packRevision'] < 1" in guard
+               for guard in revision_guards):
+        raise ValueError('Resource build contract no longer validates packRevision')
+
+    copy_found = False
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute) or node.func.attr != 'write_bytes':
+            continue
+        if expression(node.func.value) == "O / 'BF2OE.resources.zip'" and len(node.args) == 1 and expression(node.args[0]) == 'pack.read_bytes()':
+            copy_found = True
+            break
+    if not copy_found:
+        raise ValueError('Resource build contract no longer copies the archive into the host build')
+
+    info_fragments = []
+    for node in assigned('info'):
+        fragment = ast.get_source_segment(text, node) or expression(node)
+        if 'ResourcePackInfo' in fragment:
+            info_fragments.append(fragment)
+    if len(info_fragments) != 1:
+        raise ValueError('ResourcePackInfo generated fragment is missing or ambiguous')
+    required_info_fields = (
+        'ResourcePackInfo', 'pack.stat().st_size', 'sha(pack.read_bytes())',
+        'Version="' + contract['version'] + '"', "packMeta['packRevision']",
+    )
+    for expected in required_info_fields:
+        if expected not in info_fragments[0]:
+            raise ValueError('ResourcePackInfo generated fragment is missing: ' + expected)
+
+    embedded_pair = False
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Tuple) or len(node.elts) != 2:
+            continue
+        if expression(node.elts[0]) == "O / 'BF2OE.resources.zip'" and isinstance(node.elts[1], ast.Constant) and node.elts[1].value == 'BF2OE.resources.zip':
+            embedded_pair = True
+            break
+    if not embedded_pair:
+        raise ValueError('Resource build contract does not embed BF2OE.resources.zip')
+
+    archive = root / archive_rel
+    manifest_path = root / manifest_rel
+    raw = archive.read_bytes()
+    state = pack_state(raw, plan)
+    metadata = json.loads(manifest_path.read_text(encoding='utf-8-sig'))
+    if metadata.get('file') != archive.name or metadata.get('packVersion') != contract['version']:
+        raise ValueError('Resource build contract metadata file/version mismatch')
+    if metadata.get('sha256', '').lower() != sha(raw):
+        raise ValueError('RESOURCE_PACK.json SHA256 does not identify the current archive')
+    if type(metadata.get('packRevision')) is not int or metadata['packRevision'] < 1:
+        raise ValueError('RESOURCE_PACK.json packRevision is invalid')
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive_zip:
+        identity = archive_zip.read('meta/native.identity')
+        if len(identity) != 56 or identity[:8] != b'BF2NMRP1':
+            raise ValueError('Resource-pack native identity layout is invalid')
+        identity_fields = struct.unpack_from('<4I', identity, 8)
+        if identity_fields[2] != metadata['packRevision'] or identity.hex() != metadata.get('nativeIdentityHex', '').lower():
+            raise ValueError('Resource-pack revision/identity metadata mismatch')
+    return {'state': state, 'archiveBytes': len(raw), 'archiveSHA256': sha(raw),
+            'packRevision': metadata['packRevision'], 'buildContract': 'PASS'}
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--apply',action='store_true')
+    parser.add_argument('--check',action='store_true',help='Explicit default read-only check')
+    args = parser.parse_args()
+    if args.apply and args.check:
+        parser.error('--apply and --check are mutually exclusive')
+    plan = json.loads(PLAN.read_text())
+    changes = {}
+    for row in plan['graphs']:
+        p = ROOT / row['path']; raw = p.read_bytes()
+        result = migrate_graph(raw, plan=plan, row=row)
+        if result != raw: changes[p] = result
+    p = ROOT / plan['pack']['path']; raw = p.read_bytes()
+    result = migrate_pack(raw, plan)
+    if result != raw: changes[p] = result
+    with zipfile.ZipFile(io.BytesIO(result)) as z:
+        if any(name.startswith('mcx/') or name in (M16_PACK_CLIP, M16_PACK_GRAPH) for name in z.namelist()):
+            raise ValueError('Weapon animations remain outside their native folders')
+    for contract in plan.get('buildContracts', []):
+        verify_resource_pack_build_contract(contract, plan)
+    for row in plan['sidecars']:
+        p = ROOT / row['path']; raw = p.read_bytes()
+        legacy = active_sidecar(row, plan)
+        current, result = migrated_weapon_registration(changes) if p == WEAPON_REGISTRATION else (legacy, legacy)
+        if result != raw:
+            if raw not in (current, legacy) and raw not in tuple(active_sidecar(row, plan, level) for level in
+                                ('cleanup', 'registeredCleanup', 'emptyFastCleanup', 'attachmentSharing', 'bodySharing', 'bone57Sharing', 'poseSharing', 'nativeLocation', 'detachedActionsCleanup', 'neutralBodyNames', 'plainMcxBodies', 'deduplicatedMcxBodies', 'retiredMcxBodies', 'layeredMcxBodies', 'sharedIdleMcxBodies', 'retiredMcxSideFallbacks', 'mcxNativeEmptyReload', 'mcxSharedMainExit', 'mcxSharedFastReload', 'mcxSharedSideEntry')):
+                checked(raw, row)
+            changes[p] = result
+    verify_identity_bindings(plan, changes)
+    # All exact-input and output checks finish before the first write.
+    if args.apply:
+        for path, content in changes.items(): path.write_bytes(content)
+    print(('APPLIED' if args.apply else 'CHECK PASS') +
+          f': {len(changes)} pending/changed files; {plan["mcxSharedAimTransitions"]["clipCount"]} ordinary MCX BAFs in the native graph')
+    if changes and not args.apply:
+        print('Reviewed old state: run --apply to migrate (no files changed).')
+    return 0
+
+if __name__ == '__main__':
+    try: sys.exit(main())
+    except (OSError,ValueError,KeyError,zipfile.BadZipFile) as error:
+        print('Fire resource migration rejected: '+str(error),file=sys.stderr)
+        sys.exit(1)

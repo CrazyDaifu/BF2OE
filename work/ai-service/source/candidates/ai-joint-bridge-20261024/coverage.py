@@ -1,0 +1,78 @@
+"""Aggregate the actual exercise; unobserved rare branches stay unobserved."""
+import json
+from pathlib import Path
+import struct
+
+
+def read(path):
+    return json.loads(Path(path).read_text(encoding='utf-8-sig'))
+
+
+def summarize(session, joint):
+    session = Path(session)
+    lanes = {}
+    for lane in ('local', 'cluster'):
+        folder = session/lane
+        summary = read(folder/'SUMMARY.json')
+        workers = read(folder/'WORKER_EXIT.json')
+        formal = folder/('capture' if lane == 'local' else 'formal')
+        transport_path = (folder if lane == 'local' else formal)/'PUBLISHER_TRANSPORT.json'
+        publisher = read(transport_path)
+        if lane == 'local':
+            adoption = summary['adoption']
+            publications = read(folder/'PUBLISHER.json')['publications']
+            paths = [p['node_count'] for p in publications]
+            releases = 0
+            with (folder/'PROOFS.bin').open('rb') as file:
+                while True:
+                    record = file.read(16)
+                    if not record:
+                        break
+                    proof = file.read(0x10000)
+                    if len(record) != 16 or len(proof) != 0x10000:
+                        raise ValueError('local proof journal truncated')
+                    if struct.unpack_from('<I', proof, 0xCC)[0]:
+                        releases += struct.unpack_from('<I', proof, 0xDC)[0] == 1
+            observed = dict(adopted=adoption['adopted'], output_verified=adoption['output_verified'],
+                            released=releases)
+            rare = adoption.get('expanded_coverage', {})
+        else:
+            requests = read(formal/'REQUESTS.json')
+            paths = [len(r['reply']['nodes']) for r in requests if r.get('reply', {}).get('status') == 'found']
+            proofs = read(formal/'PROOFS.json')
+            observed = {k: summary[k] for k in ('adopted', 'output_verified', 'released')}
+            # Retained packets are exact bytes used by the native owner. Do not
+            # infer a larger validation workload from path length alone.
+            counts = [struct.unpack_from('<I', p.read_bytes(), 56)[0] for p in formal.glob('packet-*.bin')]
+            rare = dict(long_path_replies_over_201=sum(n > 201 for n in paths),
+                long_path_adopted_over_201=sum(p['adopted'] and p['node_count'] > 201 for p in proofs),
+                maximum_validation_words=max(counts, default=0),
+                packets_over_old_6000_word_capacity=sum(n > 6000 for n in counts))
+        if not (observed['adopted'] == observed['output_verified'] == observed['released']):
+            raise ValueError(lane+' adopted/output/release totals differ')
+        shared = publisher.get('transport') == 'shared-memory-v1'
+        if (publisher['protocol'] != 'PWB2' or
+                (not shared and publisher['proof_original_bytes'] and not publisher['proof_wire_bytes']) or
+                (shared and any(publisher[k] for k in ('sent_bytes','received_bytes','remote_read_calls','remote_write_calls')))):
+            raise ValueError(lane+' publisher transport proof counters invalid')
+        old_hex_payload = publisher['proof_original_bytes']*2
+        lanes[lane] = dict(**observed, maximum_reply_or_publication_nodes=max(paths, default=0),
+            rare_coverage=rare, publisher_transport=publisher,
+            proof_wire_fraction_of_old_hex_payload=(publisher['proof_wire_bytes']/old_hex_payload if old_hex_payload else None),
+            worker_transport=workers['transport'], worker_exit_codes=workers['exit_codes'],
+            worker_cleanup_errors=workers['errors'])
+        lanes[lane]['shared_reader'] = read(folder/'SHARED_READER_METRICS.json')
+        if lane == 'local':
+            lanes[lane]['native_plan']=read(folder/'NATIVE_PLAN_METRICS.json')
+            lanes[lane]['native_mailbox']=read(folder/'NATIVE_MAILBOX_METRICS.json')
+            lanes[lane]['failure_coverage']=read(folder/'FAILURE_COVERAGE.json')
+    return dict(lanes=lanes, simultaneous_seconds=joint['formal_overlap_seconds'],
+        worker_threads=joint['worker_threads'], all_native_owners_restored_freed=all(joint['restore_free'].values()),
+        checks=['two concurrent search lanes', 'binary worker replies', 'shared mapping packets and exact proofs',
+                'native owned-geometry plan and packet construction', 'ordered small-batch operations',
+                'coalesced fresh native control reads',
+                'original-owner validation', 'native output', 'matched release', 'final ring drain',
+                'permanent dispatch activation/deactivation', 'cooperative stop and target view unmapping'],
+        limitations=['Long cluster paths and rare local branches require observed counters; zero means not exercised.',
+                     'Wire byte comparison is a representation comparison, not measured latency, CPU saving or FPS.',
+                     'One finite map session; no seamless map replacement or custom-kit-enabled compatibility claim.'])

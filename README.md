@@ -1,0 +1,38 @@
+# BF2OE · 战地 2 原生引擎增强器
+
+[English](README.en.md) · [玩家指南](docs/user/guide.md) · [兼容性与排错](docs/user/troubleshooting.md) · [更新记录](CHANGELOG.md)
+
+BF2OE 为 **《战地 2》1.5 B420 x86 单人游戏**提供第一人称动作、移动、镜片、HUD、AI 和音频增强。使用 Windows 图形界面选择功能，应用后按平时的方式启动游戏。
+
+## 先看这里
+
+当前公开的是**源码和项目素材**，玩家完整包暂缓发布。下载源码可阅读、修改和运行离线检查。完整构建还需[另备输入](docs/github-development/build-and-recovery.md)，源码 ZIP 不能直接启动游戏。
+
+在 Git 克隆目录运行以下命令，无需游戏文件：
+
+```console
+python -X utf8 -B build-tools/check_development.py source
+python -X utf8 -B build-tools/check_development.py ai
+```
+
+已有玩家包的用户可查阅[安装、升级与恢复](docs/user/guide.md)。应用会写入所选安装的 `BF2.exe` 及配套资源，工具不保存原有文件的备份。
+
+## 可以调整什么
+
+| 功能 | 从哪里开始 |
+| --- | --- |
+| 瞄准、换弹和主侧瞄切换 | 「武器动作」。特定动画和瞄具需要模组配套。 |
+| 滑铲、飞扑、翻越和游泳 | 「移动与操控」。滑铲和回枪均结束后才能再次开镜。 |
+| 镜内放大、热成像与宽屏适配 | 「HUD 与镜片」。宽屏适配默认关闭，热成像需要相应的武器配置。 |
+| Bot 行为和寻路 | 「AI增强」。异步寻路默认关闭，和 AI 运算分离互斥。 |
+| 自定义兵种、Python 运行环境、音频 | 「兵种与装备」及「资源与环境」。游戏 Python 版本需单独确认。 |
+
+查看[完整功能与默认设置](docs/github-development/feature-overview.md)。模组、自定义 HUD 及第三方渲染组件的表现需分别验证。遇到问题先查[常见问题](docs/user/troubleshooting.md)，再通过 Issues 提交复现步骤。
+
+## 参与开发
+
+- 先读 [START_HERE.md](START_HERE.md) 和[当前开发基线](docs/github-development/current-state.md)。主线可能包含上一次交付后的开发改动。
+- 开发快照选 `_Source.zip`。GitHub 的 Source code 是标签源码，长期开发建议克隆仓库。已有 Git 副本可用 [UPDATE.cmd](UPDATE.cmd) 预览上游差异。
+- [构建与恢复](docs/github-development/build-and-recovery.md) · [功能路线](docs/github-development/feature-routes.md) · [原生证据](docs/reverse/README.md) · [贡献指南](CONTRIBUTING.md) · [发布流程](docs/github-development/package-checklist.md)
+
+[第三方组件](THIRD_PARTY_NOTICES.md)

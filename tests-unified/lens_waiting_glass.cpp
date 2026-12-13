@@ -1,0 +1,107 @@
+#include "../lens-mvp/source/candidate_schedule.hpp"
+#include "../lens-mvp/source/seed_run_model.hpp"
+#include "../work/native/action_core/LensFovEpisode.h"
+
+#define CHECK(expr) do {if(!(expr))return __LINE__;} while(false)
+int main(){
+    using namespace LensFovEpisode;
+    State s{};
+    Identity id{1,2,3,4,5,6,7,1};
+    Policy p{11,12,13,14,15,16};
+    s.setMode(1);
+    CHECK(!s.observe(id,true,15,p,false,true,true));
+    CHECK(!s.waitingGlassTarget(id,p));
+    CHECK(s.waitingGlassTarget(id,p,21)==21);
+    auto deferred=s;
+    deferred.entries[0]={Deferred,id,p,21};
+    CHECK(!deferred.waitingGlassTarget(id,p,21));
+    CHECK(s.observe(id,true,21,p,true,true,false));
+    CHECK(!s.waitingGlassTarget(id,p,21));
+    CHECK(s.learn(id,21,p));
+    CHECK(!s.waitingGlassTarget(id,p));
+    s.input(id,false);
+    CHECK(!s.observe(id,true,15,p,false,true,true));
+    const auto status=s.status();
+    CHECK(s.waitingGlassTarget(id,p)==21&&status==s.status());
+    CHECK(!s.waitingGlassTarget(id,p,22));
+    auto changed=id;
+    ++changed.weaponSerial;
+    CHECK(!s.waitingGlassTarget(changed,p));
+    changed=id;++changed.level;
+    CHECK(!s.waitingGlassTarget(changed,p));
+    auto policy=p;++policy.threshold;
+    CHECK(!s.waitingGlassTarget(id,policy));
+    CHECK(s.observe(id,true,21,p,true,true,false));
+    CHECK(!s.waitingGlassTarget(id,p));
+    s.setMode(2);
+    CHECK(!s.waitingGlassTarget(id,p));
+    using namespace bf2oe_candidate_schedule;
+    Key glass{},zoom{};
+    glass[0]=1;glass[4]=2;glass[5]=3;glass[20]=4;glass[21]=5;
+    glass[9]=100;glass[11]=52;glass[13]=48;
+    zoom=glass;zoom[9]=200;zoom[6]=6;zoom[7]=7;zoom[35]=8;
+    CHECK(same_zoom_domain(glass,zoom)&&glass_topology(glass,zoom));
+    zoom[11]=26;zoom[13]=24;
+    CHECK(glass_topology(glass,zoom));
+    for(unsigned i:{0u,1u,2u,3u,4u,5u,8u,16u,20u,21u,30u,36u}){
+        auto other=zoom;++other[i];
+        CHECK(!same_zoom_domain(glass,other));
+    }
+    Failures failures;
+    failures.rejected(glass,9302,true);
+    auto variant=glass;variant[12]+=36;
+    CHECK(!failures.provisional(glass,9302)&&failures.provisional(glass,9303));
+    CHECK(!failures.provisional(variant,9303)&&!failures.provisional(glass,9304));
+    CHECK(!failures.cooling(variant,9304));
+    failures.rejected(variant,9303,true);
+    CHECK(failures.cooling(variant,9303)&&!failures.cooling(variant,9304));
+    CHECK(!failures.provisional(variant,9304));
+    auto foreign=variant;foreign[5]++;
+    failures.rejected(foreign,9303,true);
+    CHECK(failures.cooling(foreign,9304));
+    failures.rejected(variant,9305,true);
+    CHECK(failures.cooling(variant,9306));
+    failures.competing=true;
+    CHECK(!failures.provisional(glass,9303));
+    failures.clear();
+    CHECK(!failures.provisional(glass,9303));
+    auto sortA=glass;
+    sortA[8]=4;sortA[12]=182721;sortA[13]=138;
+    auto sortB=sortA;sortB[12]+=414;
+    CHECK(bf2oe_ads_lock::legacy_sort_candidate(sortA,sortB));
+    CHECK(bf2oe_ads_lock::legacy_sort_candidate(sortB,sortA));
+    ++sortB[12];CHECK(!bf2oe_ads_lock::legacy_sort_candidate(sortA,sortB));
+    --sortB[12];++sortB[20];CHECK(!bf2oe_ads_lock::legacy_sort_candidate(sortA,sortB));
+    std::vector<uint32_t> raw(99);std::vector<uint8_t> picked(99);
+    for(int y=2;y<=6;y++){
+        for(int x=2;x<=6;++x){raw[11*y+x]=0xff010000u;picked[11*y+x]=1;}
+        raw[11*y+9]=0xff010000u;
+    }
+    auto exact=[&](){return seed_run_model::matches_selected_rows(raw,picked,11,9,2,2,10,7);};
+    CHECK(exact());
+    picked[25]=0;CHECK(!exact());
+    picked[25]=1;
+    for(int x=4;x<=6;++x){raw[22+x]=0;picked[22+x]=0;}
+    raw[27]=0xff010000u;
+    CHECK(!exact()); // the closer unselected run cannot replace the chosen row
+    ZoomReturn handoff;
+    CHECK(!handoff.allows(glass,zoom,1,.306f,.306f));
+    handoff.observe(glass,1,.776f,.776f);
+    CHECK(!handoff.allows(glass,zoom,1,.776f,.776f));
+    CHECK(!handoff.allows(glass,zoom,1,.50f,.306f));
+    handoff.observe(glass,1,.7563f,.306f);
+    auto sorted=glass;sorted[12]+=96;
+    handoff.observe(sorted,1,.308f,.306f);
+    CHECK(handoff.allows(sorted,zoom,1,.306f,.306f));
+    CHECK(!handoff.allows(glass,zoom,1,.306f,.306f));
+    CHECK(!handoff.allows(sorted,zoom,2,.306f,.306f));
+    CHECK(!handoff.allows(sorted,zoom,1,1.1f,1.1f));
+    for(unsigned i:{0u,1u,2u,3u,4u,5u,8u,11u,13u,16u,20u,21u,30u,36u}){
+        auto other=zoom;++other[i];
+        CHECK(!handoff.allows(sorted,other,1,.306f,.306f));
+    }
+    handoff.clear();
+    CHECK(!handoff.allows(sorted,zoom,1,.306f,.306f));
+    ++zoom[13];CHECK(!glass_topology(glass,zoom));
+    return 0;
+}

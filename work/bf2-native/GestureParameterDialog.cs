@@ -1,0 +1,22 @@
+using System; using System.Drawing; using System.Windows.Forms;
+namespace BF2Patcher { internal sealed class GestureParameterDialog : Form {
+ readonly NumericUpDown duration=new ClickToEditNumericUpDown{Minimum=0,Maximum=40,Increment=1,Width=110};
+ readonly NumericUpDown enter=new ClickToEditNumericUpDown{Minimum=0,Maximum=40,Increment=1,Width=110};
+ readonly NumericUpDown x=Axis(),y=Axis(),z=Axis();
+ static NumericUpDown Axis(){return new ClickToEditNumericUpDown{Minimum=-30,Maximum=30,DecimalPlaces=1,Increment=0.1m,Width=110};}
+ public int EnterPercent {get{return (int)enter.Value;}}
+ public int ExitPercent {get{return (int)duration.Value;}}
+ public int XMm {get{return (int)(x.Value*10);}} public int YMm {get{return (int)(y.Value*10);}} public int ZMm {get{return (int)(z.Value*10);}}
+ public GestureParameterDialog(int ms):this(18,ms,0,0,0){}
+ public GestureParameterDialog(int ep,int ms,int xm,int ym,int zm){
+ Text="手势过渡与位置 [实验性]";ClientSize=new Size(510,415);Font=new Font("Microsoft YaHei UI",10);StartPosition=FormStartPosition.CenterParent;FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=MinimizeBox=false;
+ var panel=new FlowLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(14),FlowDirection=FlowDirection.TopDown,WrapContents=false};Controls.Add(panel);
+ enter.Value=ep;duration.Value=ms;x.Value=xm/10m;y.Value=ym/10m;z.Value=zm/10m;
+ Add(panel,"进入过渡（总时长%）",enter);Add(panel,"退出过渡（总时长%）",duration);Add(panel,"左右 X（+右 / −左，厘米）",x);Add(panel,"上下 Y（+上 / −下，厘米）",y);Add(panel,"前后 Z（+前 / −后，厘米）",z);
+ panel.Controls.Add(new Label{Text="偏移只用于左手手势，0保持动作原位置。每轴范围±30厘米。\r\n以玩家视角为准：X正右负左，Y正上负下，Z正前负后。\r\n进入默认18%、退出22%；各0–40%，0为该侧直接切换。\r\n确定后点击主界面的应用按钮写入游戏EXE。",Width=475,Height=96});
+ var buttons=new FlowLayoutPanel{Width=475,Height=38};panel.Controls.Add(buttons);var reset=new Button{Text="恢复默认值",Width=125};reset.Click+=(s,e)=>{enter.Value=18;duration.Value=22;x.Value=y.Value=z.Value=0;};var ok=new Button{Text="确定",DialogResult=DialogResult.OK};var cancel=new Button{Text="取消",DialogResult=DialogResult.Cancel};buttons.Controls.Add(reset);buttons.Controls.Add(ok);buttons.Controls.Add(cancel);AcceptButton=ok;CancelButton=cancel;
+ 
+ }
+ static void Add(FlowLayoutPanel panel,string label,Control input){var row=new FlowLayoutPanel{Width=475,Height=38};row.Controls.Add(new Label{Text=label,Width=260,Height=28,TextAlign=ContentAlignment.MiddleLeft});row.Controls.Add(input);panel.Controls.Add(row);}
+}}
+

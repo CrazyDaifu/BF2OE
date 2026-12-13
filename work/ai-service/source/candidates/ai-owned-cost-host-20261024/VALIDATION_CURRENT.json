@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "identity": {
+    "ai-owned-cost-host-20261024\\mailbox.py": "181c9c6fb6570bc4912bffff6451c7e10fe3ecea9fb2d7b73bfb9c5f6632c66a",
+    "ai-owned-cost-host-20261024\\backend.py": "482a22683d16074631332abea591a88cd0d168bb958712ff3fa582698c82f65c",
+    "ai-owned-cost-host-20261024\\native_mailbox.cpp": "a7dc4ee025fdb1d9227cbbcd73c6d5b11d0555cf22c75b4b1e07bebbe43e2748",
+    "ai-owned-cost-host-20261024\\native_mailbox.dll": "d44d33bf4703980c1e40cff42f0bc632948c8054965b0f42a7bfcb90e3cb8a13",
+    "ai-owned-cost-host-20261024\\cost_descriptor.py": "54d3e6a5a207de806b83724ae5ae5239ef7d03ad97221e615580d7cf94c15fe8",
+    "ai-owned-cost-host-20261024\\plan.py": "8d3a02e6758820e4774e6aad05bba4e94053feb336d4a397717e15b155e2ccaf",
+    "ai-owned-cost-host-20261024\\test_host.py": "a3a7632e4cad902015214db8afb6e57b88a0bfc713604d630e97972b5b1e65c7",
+    "ai-owned-cost-host-20261024\\qualification.py": "779aa5a92993add3166db20f6d7f820ac12daa48a1be8bd4306c7d6adab76493",
+    "ai-native-mailbox-20261024\\fixtures.py": "26519a18b38ac7782be3c3e39db7835eb1eaeb0539707959c2dcfb17660b6962",
+    "ai-local-read-batch-20261024\\fixture_memory.cpp": "4b3e4b801959fb0c2b3f53a127beedeb01f227ed1efe26da571386a21d2d6b96",
+    "ai-local-read-batch-20261024\\fixture_memory.exe": "4ffe47914eeece264e908c5408b077fca8cf1749a2278ef31eaa10ec6f8aa607",
+    "ai-minimal-producer-20261020\\windows_reader.py": "2c74b572f0bd4a5e9ead1d7e1fe4dbc28ddd8494f86c839272a5a4716931a662",
+    "ai-worker-prepared-20261024\\plan.py": "8b547f02abf93903bb706b5b82e9cd01f7072251c4b01bf92320912974b6dfdf",
+    "ai-native-plan-20261024\\plan.py": "41b0e6b203896a9adca60474ddfa8daf9230445bc1d48c0b3528206be025cb3f"
+  },
+  "receipt": "G:\\Battlefield2\\BF2NativeModifier\\temp\\dot497fix\\work\\ai-service\\source\\candidates\\ai-owned-cost-host-20261024\\fixture-results\\1793529676262508900\\RESULT.json",
+  "scope": "FINITE_SAVED_PACKET_COST_DESCRIPTOR_HOST_CST1_WITH_ACTUAL_X86_GEN_RPM_AND_SAVED_NATIVE_OWNER_PROOFS_NOT_GAME"
+}

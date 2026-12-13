@@ -1,0 +1,4880 @@
+{
+  "BF2OECKXP/meta/native.identity": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/back.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/close.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/first.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/layout/launcher.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/layout/panel.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/init.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/last.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/next.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/open.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/pick0.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/pick1.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/pick2.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/pick3.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/pick4.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/pick5.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/pick6.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/pick7.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/prev.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/reset.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/slot1.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/slot2.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/slot3.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/slot4.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/slot5.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/slot6.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/slot7.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/slot8.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "BF2OECKXP/ui/actions/toggle.con": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/card.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/divider.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/header.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/hover.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/idle.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/nav_first.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/nav_last.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/nav_next.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/nav_prev.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/01b04c533385cc1900019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/0468de341e84f16200019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/0616dffdb034d91b00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/0673849e3c92764400019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/07e0eab39e8f8bad00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/0815ad1b81a05c4100019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/0a6914f307add28900019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/0e9450ab0e28fec900019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/11a2e8187d55c8d600019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/12327d6b69ea77fd00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/1574b9cf821be47900019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/15879546c5440e3c00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/15aa520b3f1ce19900019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/15d5018965fca89300019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/167824c248eb6a7400019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/16e45e68a2470e6600019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/17a3c64a60a1f7ac00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/1b28ce020d50052800019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/1bbb4980166f565600019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/1c1f487e6decbc1800019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/1c8e5ec71bfbe2b900019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/1fa5c2bd29a9af8f000067a0.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/2039900a578463f400019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/223e42012c0951c300019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/23104678054360ba00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/23b5a3d5d2cb6b5f00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/255c103eb7419e9c00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/259f37be636d358c00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/2883c22c81ef957e00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/29420c6aa12e280800019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/29d91edcc614fdca0003a0a0.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/2ead28d86b962d7e00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/304c5b66535db2bc00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/319898a32a20636900019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/31a185f9c82d043f00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/33a3f22ce478c74a00000a98.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/33e14c89e997c62b00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/34d4506e215868e800019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/34fada2f1b11d16500001ea0.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/360c813808c506b600019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/36a8a5ca3c4b957000019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/372873a0c25d293600019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/39255712bdb118c000019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/3ac982955162f74f00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/3ade7f062df7127c00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/3b542b318c84962700019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/3b8a0ac5f6c0495f00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/3c070566cb32080800019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/43c891374490ea8d001d4c80.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/43ce7ed68e91c3100003a0a0.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/448f7ab2ddc4fde400019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/4578124990b348bb00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/480104de119f455800019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/49790c0b14152e1900019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/4b8ab44a80493aec00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/4d5dede4faff4c8e00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/4e88bd74f964c68200019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/505650f57dedc8a30002a9f0.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/5090933a9f48e96000019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/5126357cf6bb7e5e00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/52a5aaf84150630a00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/52bc835fce6f71d500019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/53015b856b9ff36300019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/544e230ae2b092a400019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/57401d76b2b5e05c00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/5758bebd6f5cb79f00007620.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/59512f7df915378f00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/5a93818b30e810e900019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/5ad197770d8632d500019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/5be236f186ba606300019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/5bebd80accd342ec00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/5c56aa802efb3c0a00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/5dcd68b2a76da08400008bc0.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/5dd51004befcbeda00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/5e2ad14e35a47e94000067a0.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/6223f4d64186249000019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/636c232631e5d71400019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/64918a73ca93b7ad00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/649cb75f465a5ea100019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/65359ad952eb3ea300019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/67bf644ff628dbb100019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/6943c0c110ae0ec700019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/69fac52019c3b35600019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/6ef0b57950a6742b00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/7037674e06efabc400019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/70b2b149a7af45cf00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/714ba3ce8cfc526400019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/737fd350b75cbe5a00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/74375b2edd59a06800019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/751ef6a6b11e59e800019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/752afd092401625b00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/75ea139f26477e3900019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/76dcf945212fb7d700019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/771e4ba77216230900019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/77b45e9149e3d61b00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/77c680853ad133bb00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/7880c10045b1170e00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/7b07b3d02eb60f8e00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/7c23fc99dd0249df00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/7f5c9e6e99e5f2d000019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/813a7b634958f6a100019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/823068781bb7f67200019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/8236d260afd9bea200019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/842a01fcacbb338e00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/87338df7617777dd00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/894b9a00211602a600019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/89a61f28d833d2be00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/8a09e1d11f4bd8fb00005800.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/8aa5d501924c30a700008bc0.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/8c1983b18f6e1fe700019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/8c631e972d0d4ed900019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/8c8ef5b51f4fb76700019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/8ddb92663fa5626000019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/8ed6511c77298cd600034510.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/8f480a12e709261400019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/8f968f47570cef2900034510.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/9321c02e1771bd9c00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/932fb4fa0d0d728800019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/94009eb29f97205c00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/94db92bf561eab7d00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/9553fabda5bd8fef00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/9643c1a7b52e7cf100019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/96e895cdeca8e62f00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/97a948d90d83526700008bc0.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/97b67738d08e06f600027180.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/98cc0cfdcaeb9dab0003a0a0.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/9a6b59a75a1e5af900019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/9aa1744da787609700019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/9bd4ddf8acef04a600019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/a12de3c49972d10200019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/a1e315a1d2dd772f00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/a378a6f99bc3b53700019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/a40d266b5b89981100019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/a5e2b0cc71ce214200019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/a60d1c6c8b25b56a00000a98.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/a8176165f42eb00300019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/aa6c81bb7c42016100019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/aabd8f024987c60800019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/ab33b62a5b4d9ba000019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/ab3c02188d3b971200019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/abd4af750d63b64b0003a0a0.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/ac228b5224e1ed2c00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/ac82a792d9c3810400019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/ad3384e81174cc7a00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/aef27da67781538400019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/b0ea0a9e97d8d5a400019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/b1af7e8b2ab430ad00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/b1d8a25e95c42d0800019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/b2ca3aeb9a3f002d00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/b447b0acaf6032c600019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/b5546ad5d6c8823300019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/b5599a7b8ab6c65500019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/b5600d7d2c1cc35b000067a0.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/b59e0226e3d16d0c00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/b82e7fec91e81ea200034510.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/b8857b380e1fc23a00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/b8a743373dbd1ab100019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/b8dbf6810e2addbb00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/bb2e948f8928b3b500019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/bd3db0b50550355700019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/bdb5b1f0e45d38da00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/bec51fb18b19da0b0003a0a0.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/c09a2484d18c750200019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/c0cd4e12a1833e1400019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/c13c23040f0313ea00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/c183fd5719806f4900019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/c1efb37ff59df23500019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/c25e526b7806fdbd0003a0a0.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/c29ce10f56f373e500019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/c3349d42d5205bc000019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/c4c8ad59de3f88e300019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/c50582e5fab1245700019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/c619b67c802a8a9200019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/c857562c919d26ae00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/cac65e93c1e5134100019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/cc2b563ed4ebf55000019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/cc580831a93ce19700019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/cdc9efe778d88dc900019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/cdffce250ead808300019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/cec5f460fd6f6ee200019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/d2211cd941690aab00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/d32fa36fbced340d00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/d6e611998d9f92fb00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/d80fd7663e6f48c800019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/d849706fba54af9d00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/d9fe45e5b75bd05f00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/db6d797b59f5d3b100019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/dc35f6d81878ecde00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/dc54980417ec9ad600019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/dd7e46ad1e0f879700019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/ddb2e6e01e93c19e00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/deaa3bb5494d082700019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/dfbb32df490498e500019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/e127a10b104f521900019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/e1752fa550aeecc300019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/e18cf5e9e8b0708b00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/e81002a80c3f361a00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/e829c74d0921a25700019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/e90a418fa3d64e9d00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/e9bfa35a9fa1e3f800019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/eb0127e20846b33000019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/eb5f7820e1a7efca00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/ee35073f90b8a38d00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/ee7e78d1564e4b1f00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/ef45def4e79f98ae00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/eff0a5b0cdd4b82a00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/f0f034ad7bf0b77f00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/f1ee47056d4aba2f00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/f22b5e847e5322a20003a0a0.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/f2c781cf10e6a8f900034510.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/f3398d7478b5909200019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/f36aef4125a2e7d700019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/f3779a5cf75aa5ce00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/f435e1f7a1255e6100019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/f480c89f620562a100019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/f5c1d3253dd175c300019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/f6ee1bef698c6c7100019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/f7c2dbbc272393ee00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/f98f0407626ba94d00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/fa84122589b81f8f00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/fb55652aee52062800019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/fbcffb623e5f0c2800019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/fc02c2eb90645fe900019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/fd0033e9b77ea61b00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/fd7a4fcdc15415db00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/fdf341dbd632e18d00019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/fdfb96238ea878d500019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/normalized/fed236a7f697b5c500019d00.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/panel.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/pressed.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/probe.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/scroll.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  },
+  "HUD/Texture/Ingame/BF2OECKXP/selected.dds": {
+    "date_time": [
+      2026,
+      10,
+      10,
+      0,
+      0,
+      0
+    ],
+    "compress_type": 8,
+    "comment": "",
+    "extra": "",
+    "create_system": 0,
+    "create_version": 20,
+    "extract_version": 20,
+    "internal_attr": 0,
+    "external_attr": 25165824
+  }
+}

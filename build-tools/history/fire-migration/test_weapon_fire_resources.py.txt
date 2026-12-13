@@ -1,0 +1,307 @@
+"""Portable checks for the resource migration and exact shared BAFs."""
+from pathlib import Path
+import argparse, io, json, re, subprocess, sys, zipfile
+import update_weapon_fire_resources as m
+
+def expect_rejection(fn):
+    try: fn()
+    except ValueError: return
+    raise AssertionError('Unreviewed input was admitted')
+
+def check_native_archive(objects, graph, plan, reference_path, compact_path):
+    prefix = m.NATIVE_MCX_PREFIX.removeprefix('Objects/').casefold()
+    names = {name.casefold(): name for name in objects.namelist()}
+    graph_member = prefix.removesuffix('animations/1p/') + 'animationsystem1p.inc'
+    reviewed = plan['mcxSharedAimTransitions']
+    expected = {path.removeprefix('Objects/').casefold()
+                for path in m.native_mcx_paths(graph, reviewed['clipCount']).values()}
+    assert len(expected) == reviewed['clipCount']
+    assert len(names) == len(objects.infolist())
+    assert expected == {name for name in names if name.startswith(prefix) and name.endswith('.baf')}
+    assert m.NATIVE_MCX_TRACKS.removeprefix('Objects/').casefold() not in names
+    assert objects.read(names[graph_member]) == graph
+    registry = json.loads((m.ROOT/'build-tools/weapon-profiles.json').read_text())
+    for row in registry['profiles']:
+        profile = row['profile'].removeprefix('Objects/').casefold()
+        source = m.ROOT/'build-tools'/Path(row['source']).parent/'BF2OE'/Path(row['profile']).name
+        assert objects.read(names[profile]) == source.read_bytes(), profile
+        assert profile.rsplit('/',1)[0]+'/weapon.con' not in names
+    mk47 = next(row for row in registry['profiles'] if row['symbol']=='Mk47')
+    mk47_graph = mk47['graph'].removeprefix('Objects/').casefold()
+    mk47_prefix = mk47_graph.rsplit('/',1)[0] + '/animations/1p/'
+    mk47_raw = objects.read(names[mk47_graph])
+    assert mk47_raw == (m.ROOT/'build-tools'/mk47['source']).read_bytes()
+    mk47_bafs = {name for name in names if name.startswith(mk47_prefix) and name.endswith('.baf')}
+    for command in (rb'animationSystem\.createAnimation', rb'animationBundle\.addAnimation'):
+        paths = re.findall(rb'^'+command+rb' (\S+)',mk47_raw,re.M)
+        assert {path.decode('ascii').removeprefix('Objects/').casefold() for path in paths} == mk47_bafs
+    for name in mk47_bafs:
+        assert m.baf_tracks(objects.read(names[name]))
+    if compact_path:
+        with zipfile.ZipFile(compact_path) as compact:
+            old = {name.casefold(): name for name in compact.namelist()}
+            old_graph = compact.read(old[graph_member])
+            materialized = m.plain_mcx_assets(compact, old_graph, plan)
+            assert {path.casefold() for path in materialized} == expected
+            for path, body in materialized.items():
+                assert objects.read(names[path.casefold()]) == body, path
+    if reference_path:
+        with zipfile.ZipFile(reference_path) as reference:
+            old = {name.casefold(): name for name in reference.namelist()}
+            graph_row = next(row for row in plan['graphs'] if '/RIF_MCX_MULTI/' in row['path'])
+            assert m.migrate_graph(reference.read(old[graph_member]), graph_row, plan) == graph
+            original_names = {prefix + new.casefold(): prefix + old.casefold()
+                              for old,new in plan['neutralBodyNames']['paths'].items()}
+            for name in expected:
+                assert objects.read(names[name]) == reference.read(old[original_names.get(name,name)]), name
+            m16_prefix = 'weapons/handheld/bf4_m16a4/'
+            m16_members = {name for name in names if name.startswith(m16_prefix)}
+            assert m16_members == {name for name in old if name.startswith(m16_prefix)}
+            for name in m16_members:
+                assert objects.read(names[name]) == reference.read(old[name]), name
+    for name in expected:
+        assert m.baf_tracks(objects.read(names[name]))
+    print(f'NATIVE PASS: {len(expected)} MCX and {len(mk47_bafs)} MK47 BAFs, graph closure without shared tracks')
+
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--baseline-zip',type=Path)
+    parser.add_argument('--native-objects-zip',type=Path)
+    parser.add_argument('--native-reference-zip',type=Path)
+    parser.add_argument('--native-compact-zip',type=Path)
+    parser.add_argument('--revision22-zip',type=Path)
+    parser.add_argument('--revision19-zip',type=Path)
+    parser.add_argument('--revision20-zip',type=Path)
+    parser.add_argument('--revision21-zip',type=Path)
+    args=parser.parse_args()
+    plan=json.loads(m.PLAN.read_text());root=m.ROOT
+    tracked=[root/r['path'] for r in plan['graphs']+plan['sidecars']]+[root/plan['pack']['path']]
+    tracked += [root/r['path'] for r in plan.get('buildContracts', [])]
+    before={p:m.sha(p.read_bytes()) for p in tracked}
+    subprocess.run([sys.executable,str(Path(m.__file__)),'--check'],check=True)
+    assert before=={p:m.sha(p.read_bytes()) for p in tracked},'Default check wrote files'
+    active=plan['nativeLocation']
+    attachment_sharing=plan['attachmentSharing']
+    empty_cleanup=plan['emptyFastCleanup']
+    registered=plan['registeredCleanup']
+    aliases=m.attachment_aliases(plan)
+    virtual={m.private_member(alias['altPath']) for alias in aliases}
+    assert len(virtual)==50
+    assert [sum(len(alias['spans'])==n for alias in aliases) for n in range(3)]==[3,35,12]
+    previous_aliases=m.attachment_aliases(plan,'bone57Sharing')
+    assert len(virtual - {m.private_member(alias['altPath']) for alias in previous_aliases})==11
+    graph=(root/next(row['path'] for row in plan['graphs'] if '/RIF_MCX_MULTI/' in row['path'])).read_bytes()
+    detached=plan['detachedActionsCleanup']
+    names=plan['neutralBodyNames']
+    reviewed=plan['plainMcxBodies']
+    deduplicated=plan['deduplicatedMcxBodies']
+    retired=plan['retiredMcxBodies']
+    layered=plan['layeredMcxBodies']
+    shared_idle=plan['sharedIdleMcxBodies']
+    side_fallbacks=plan['retiredMcxSideFallbacks']
+    empty_reload=plan['mcxNativeEmptyReload']
+    main_exit=plan['mcxSharedMainExit']
+    fast_reload=plan['mcxSharedFastReload']
+    side_entry=plan['mcxSharedSideEntry']
+    shared_aim=plan['mcxSharedAimTransitions']
+    assert m.matches_current_mcx_graph(graph,plan)
+    assert len(m.native_mcx_paths(graph,shared_aim['clipCount']))==21
+    tokens=set(graph.lower().split())
+    for name in detached['retiredPaths']+detached['retiredBundles']+detached['retiredTriggers']:
+        assert name.lower().encode('ascii') not in tokens
+    removed = {*retired['retiredPaths'], *side_fallbacks['retiredPaths'], *empty_reload['sharedPaths'], *main_exit['sharedPaths'], *fast_reload['sharedPaths'], *side_entry['sharedPaths'], *shared_aim['retiredPaths'], *shared_aim['sharedPaths']}
+    for name in {*reviewed['sharedPaths'], *reviewed['retiredPaths'], *deduplicated['sharedPaths'], *layered['sharedPaths'], *shared_idle['sharedPaths'], *removed}:
+        assert (m.NATIVE_MCX_PREFIX+name).lower().encode('ascii') not in tokens
+    for name in (*reviewed['retiredBundles'], *retired['retiredBundles'], *side_fallbacks['retiredBundles'], *shared_aim['retiredBundles']):
+        assert name.lower().encode('ascii') not in tokens
+    assert len(re.findall(rb'^animationSystem\.createBundle ',graph,re.M))==74
+    for old,new in names['paths'].items():
+        assert (m.NATIVE_MCX_PREFIX+old).lower().encode('ascii') not in tokens
+        retained=(m.NATIVE_MCX_PREFIX+new).lower().encode('ascii') in tokens
+        assert retained == (new not in removed), new
+    assert b'animationSystem.createTrigger MessageTrigger reload' in graph
+    bundles = dict(re.findall(rb'^animationSystem\.createBundle (\S+)\r?\n((?:animationBundle\.[^\r\n]+\r?\n)+)',graph,re.M))
+    for side_fire in m.MCX_SIDE_FIRE_BUNDLES:
+        lines = bundles[side_fire].splitlines()
+        assert b'animationBundle.fadeInTime 0.025' in lines
+        assert b'animationBundle.fadeOutTime 0.06' in lines
+        assert b'animationBundle.abruptPlayback 1' in lines
+    native_reload_path = (m.NATIVE_MCX_PREFIX+'1p_CQ300_reload_base.baf').encode('ascii')
+    for name, fade in ((b'reload',b'0.4'), (b'ac_CQ300_reload_base',b'0.25'), (b'ac_CQ300_reload_alt',b'0.25')):
+        lines = bundles[name].splitlines()
+        assert b'animationBundle.addAnimation '+native_reload_path in lines
+        assert b'animationBundle.fadeOutTime '+fade in lines
+    aim_path = (m.NATIVE_MCX_PREFIX+'1p_MCXSE_tozoom.baf').encode('ascii')
+    assert re.search(rb'^animationSystem\.createAnimation '+re.escape(aim_path)+rb'\r?\nanimationManager\.looping 0\r?\nanimationManager\.length 0\.15\r?$',graph,re.M)
+    backward = {name.encode('ascii') for name in main_exit['backwardBundles']}
+    side_to_main = {name.encode('ascii') for name in shared_aim['backwardBundles']}
+    assert {name for name, body in bundles.items() if b'animationBundle.playBackward 1' in body.splitlines()}==backward|side_to_main
+    for name in backward:
+        assert set(bundles[name].splitlines())=={
+            b'animationBundle.playBackward 1', b'animationBundle.isLooping 0',
+            b'animationBundle.fadeInTime 0', b'animationBundle.fadeOutTime .10',
+            b'animationBundle.addAnimation '+aim_path}
+    switch_path = (m.NATIVE_MCX_PREFIX+'1p_normal_to_side.baf').encode('ascii')
+    assert re.search(rb'^animationSystem\.createAnimation '+re.escape(switch_path)+rb'\r?\nanimationManager\.length 0\.30000000\r?\nanimationManager\.looping 0\r?$',graph,re.M)
+    for name in side_to_main:
+        assert set(bundles[name].splitlines())=={
+            b'animationBundle.playBackward 1', b'animationBundle.isLooping 0',
+            b'animationBundle.fadeInTime 0', b'animationBundle.fadeOutTime 0.18',
+            b'animationBundle.addAnimation '+switch_path}
+    for name in (b'ac_normal_to_side_base', b'ac_normal_to_side_alt', b'ac_aim_transition'):
+        assert set(bundles[name].splitlines())=={
+            b'animationBundle.isLooping 0', b'animationBundle.fadeInTime 0',
+            b'animationBundle.fadeOutTime 0', b'animationBundle.addAnimation '+switch_path}
+    side_path = (m.NATIVE_MCX_PREFIX+'1p_enter_side.baf').encode('ascii')
+    assert re.search(rb'^animationSystem\.createAnimation '+re.escape(side_path)+rb'\r?\nanimationManager\.length 0\.15\r?\nanimationManager\.looping 0\r?$',graph,re.M)
+    for name, fade_out in ((b'ac_aim_enter_side', b'0'), (b'ac_enter_side_base', b'0'),
+                           (b'ac_enter_side_alt', b'0'), (b'ac_MCX_balanced_enter_side_base', b'.001'),
+                           (b'ac_MCX_balanced_enter_side_alt', b'.001')):
+        assert set(bundles[name].splitlines())=={
+            b'animationBundle.isLooping 0', b'animationBundle.fadeInTime 0',
+            b'animationBundle.fadeOutTime '+fade_out, b'animationBundle.addAnimation '+side_path}
+    tactical_path = (m.NATIVE_MCX_PREFIX+'1p_MCX_reload_tactical.baf').encode('ascii')
+    assert re.search(rb'^animationSystem\.createAnimation '+re.escape(tactical_path)+rb'\r?\nanimationManager\.length 1\.2\r?\nanimationManager\.looping 0\r?$',graph,re.M)
+    for prefix, fade_in, fade_out in ((b'ac_CQ300_reload_fast_', b'0.1', b'0.15'),
+                                      (b'ac_MCX_reload_tactical_double_', b'.08', b'.15')):
+        for variant in (b'base', b'alt'):
+            assert set(bundles[prefix+variant].splitlines())=={
+                b'animationBundle.isLooping 0', b'animationBundle.fadeInTime '+fade_in,
+                b'animationBundle.fadeOutTime '+fade_out,
+                b'animationBundle.addAnimation '+tactical_path}
+    assert re.search(rb'^animationSystem\.createTrigger MessageTrigger reload\r?\nanimationTrigger\.addBundle reload\r?$',graph,re.M)
+    mcx_profile = (root/'build-tools/weapon-profile-sources/RIF_MCX_MULTI/BF2OE/RIF_MCX_MULTI.ini').read_bytes()
+    fields = {tokens[0]: tokens[1:] for tokens in (line.split() for line in mcx_profile.splitlines())
+              if tokens and tokens[0] != b'rem'}
+    retired = (b'action.reload.empty', b'candidate.reload.empty', b'sound.reload.empty', b'reload.empty.')
+    assert not any(key.lower().startswith(retired) for key in fields)
+    assert 'rem 空仓换弹始终使用 BF2 原版换弹的动画、时长和声音。' in mcx_profile.decode('utf-8').splitlines()
+    for key in (b'Action.aim.side.in', b'Action.aim.mainToSide'):
+        assert fields[key] == [], key
+    for key in (b'Action.aim.side.out', b'Action.aim.sideToMain'):
+        assert key not in fields, key
+    assert b'animationSystem.createTrigger Trigger ac_weapon_deploy_first' in graph
+    assert b'McxSharedAttachmentOpen' not in (root/'work/native/assemble.py').read_bytes()
+    assert b'McxSharedAttachment' not in (root/'work/native/custom_kit_p349/UnifiedMcxResource.hpp').read_bytes()
+    if args.native_objects_zip:
+        with zipfile.ZipFile(args.native_objects_zip) as archive:
+            check_native_archive(archive,graph,plan,args.native_reference_zip,args.native_compact_zip)
+    for contract in plan.get('buildContracts', []):
+        source=(root/contract['path']).read_bytes()
+        result=m.verify_resource_pack_build_contract(contract,plan,root,source)
+        assert result['buildContract']=='PASS' and result['state']=='new'
+        # Unrelated orchestration edits are outside this migration's contract.
+        appended=source+b'\n# Unrelated build orchestration comment.\n'
+        assert m.verify_resource_pack_build_contract(contract,plan,root,appended)['buildContract']=='PASS'
+        stale=source.replace(b"sha(pack.read_bytes())==packMeta['sha256'].lower()",
+                             b"sha(pack.read_bytes())=='stale-resource-identity'",1)
+        assert stale!=source
+        expect_rejection(lambda:m.verify_resource_pack_build_contract(contract,plan,root,stale))
+    for row in plan['graphs']:
+        b=(root/row['path']).read_bytes();assert m.migrate_graph(b,row,plan)==b
+        if 'mk47' in row['path']:
+            assert m.transform(b,True)==b
+            assert m.sha(m.structural_bytes(b))==row['structureSHA256']
+        expect_rejection(lambda:m.migrate_graph(b+b'\n',row,plan))
+        refs=re.findall(rb'^animationBundle.addAnimation (\S*_fire\S*)',b,re.M|re.I)
+        assert len(set(refs))==2
+        assert len(refs)==(3 if 'mk47' in row['path'] else 9)
+    # Exercise the actual drop loader and crawl loader/startup identity chain.
+    m.verify_identity_bindings(plan)
+    crawl_path=root/'work/crawl/crawl_bindings.hpp'
+    crawl=crawl_path.read_bytes()
+    crawl_row=next(row for row in plan['sidecars'] if row['path']=='work/crawl/crawl_bindings.hpp')
+    assert m.sha(crawl.split(b'\r\n',1)[1])==crawl_row['preservedTailSHA256']
+    assert crawl.count(b'\n')==crawl.count(b'\r\n')
+    encode_identity = lambda value: b','.join(str(x).encode('ascii') for x in bytes.fromhex(value))
+    stale=crawl.replace(encode_identity(active['nativeIdentityHex']),encode_identity(plan['cleanup']['nativeIdentityHex']),1)
+    assert stale!=crawl
+    expect_rejection(lambda:m.verify_identity_bindings(plan,{crawl_path:stale}))
+    startup=(root/'work/crawl/startup_mount.hpp').read_bytes()
+    loader=(root/'work/crawl/crawl_loader.cpp').read_bytes()
+    drop=(root/'work/drop/payload.cpp').read_bytes()
+    assert b'StartupZipValid(f,size,StartupReadFile,CrawlIdentity)' in startup
+    assert b'bytes[i]!=CrawlIdentity[i]' in loader
+    assert b'bytes[i]!=PackExpectedIdentity[i]' in drop
+    # Inventory all source declarations of the resource-pack magic, catching
+    # additional identity copies even if not listed by the migration author.
+    declared=set()
+    expected=bytes.fromhex(active['nativeIdentityHex'])
+    for source in (root/'work').rglob('*'):
+        if source.suffix not in ('.h','.hpp','.cpp'): continue
+        for match in re.finditer(rb'(\w+)\[56\]\s*=\s*\{([^}]+)\}',source.read_bytes()):
+            try: value=bytes(int(v.strip()) for v in match[2].split(b','))
+            except ValueError: continue
+            if not value.startswith(b'BF2NMRP1'): continue
+            assert value==expected,source
+            declared.add((source.relative_to(root).as_posix(),match[1].decode()))
+    assert declared=={(row['path'],row['symbol']) for row in plan['identityBindings']}
+    raw=(root/plan['pack']['path']).read_bytes();assert m.migrate_pack(raw,plan)==raw
+    expect_rejection(lambda:m.migrate_pack(raw+b'\0',plan))
+    with zipfile.ZipFile(io.BytesIO(raw)) as z:
+        discarded={row['path'] for row in plan['archiveMembers']
+                   if row['path'].startswith('mcx/') or row['path'] in (m.M16_PACK_CLIP,m.M16_PACK_GRAPH)}
+        changed_metadata={'meta/manifest.json','meta/native.identity','meta/version.txt'}
+        assert set(z.namelist()) == {row['path'] for row in plan['archiveMembers']} - discarded
+        assert active['mcxClips']==0 and not any(n.startswith('mcx/') for n in z.namelist())
+        assert not {m.M16_PACK_CLIP,m.M16_PACK_GRAPH} & set(z.namelist())
+        for row in plan['archiveMembers']:
+            if row['path'] not in discarded | changed_metadata:
+                assert m.sha(z.read(row['path'])) == row['newSHA256']
+        manifest=json.loads(z.read('meta/manifest.json'))
+        for asset in manifest['assets']:
+            b=z.read(asset['path']);assert len(b)==asset['bytes'];assert m.sha(b)==asset['sha256'].lower()
+        assert manifest['packRevision'] == active['revision']
+        assert len(manifest['assets']) == active['assets']
+        assert m.sha(m.canonical(manifest['assets']))==active['catalogSHA256']
+        assert z.read('meta/native.identity').hex()==active['nativeIdentityHex']
+
+        def check_previous_pack(previous_raw, level, state):
+            assert m.pack_state(previous_raw,plan)==state
+            assert m.migrate_pack(previous_raw,plan)==raw
+            with zipfile.ZipFile(io.BytesIO(previous_raw)) as previous:
+                assert [name for name in previous.namelist() if name not in discarded]==z.namelist()
+                changed={n for n in z.namelist() if previous.read(n)!=z.read(n)}
+                assert changed==changed_metadata
+                assert {m.M16_PACK_CLIP,m.M16_PACK_GRAPH} <= set(previous.namelist())
+            print(f"REV{plan[level]['revision']} PASS: all weapon animations relocated; unrelated bytes retained")
+
+        if args.revision19_zip:
+            check_previous_pack(args.revision19_zip.read_bytes(),'attachmentSharing','attachment-sharing')
+        if args.revision20_zip:
+            check_previous_pack(args.revision20_zip.read_bytes(),'bodySharing','body-sharing')
+        if args.revision21_zip:
+            check_previous_pack(args.revision21_zip.read_bytes(),'bone57Sharing','bone57-sharing')
+        if args.revision22_zip:
+            check_previous_pack(args.revision22_zip.read_bytes(),'poseSharing','pose-sharing')
+        if args.baseline_zip:
+            with zipfile.ZipFile(args.baseline_zip) as baseline:
+                prefix='BF2OE_495_R9_LocalRecovery/'
+                for row in plan['graphs']:
+                    old=baseline.read(prefix+row['path']);new=(root/row['path']).read_bytes()
+                    assert m.checked(old,row)=='old';assert m.migrate_graph(old,row,plan)==new
+                    assert m.sha(m.structural_bytes(old))==row['structureSHA256']
+                oldraw=baseline.read(prefix+plan['pack']['path'])
+                fire_shared=m.migrate_fire_pack(oldraw,plan)
+                assert m.checked(fire_shared,plan['pack'])=='new'
+                revision16, proof=m.retire_unused_mcx_clips(fire_shared,plan,plan['cleanup']['revision'])
+                assert proof==plan['cleanup']
+                revision17, proof=m.retire_registered_mcx_clips(revision16,plan)
+                assert proof=={key:registered[key] for key in proof}
+                revision18, proof=m.retire_empty_fast_mcx_clips(revision17,plan)
+                assert proof=={key:empty_cleanup[key] for key in proof}
+                revision19, proof=m.share_private_mcx_attachments(revision18,plan)
+                assert proof=={key:attachment_sharing[key] for key in proof}
+                check_previous_pack(revision19,'attachmentSharing','attachment-sharing')
+                assert all(m.migrate_pack(previous,plan)==raw
+                           for previous in (oldraw,fire_shared,revision16,revision17,revision18))
+                with zipfile.ZipFile(io.BytesIO(oldraw)) as oldz:
+                    assert [name for name in oldz.namelist() if name not in discarded]==z.namelist()
+                    changed=[n for n in z.namelist() if oldz.read(n)!=z.read(n)]
+                    assert set(changed)==changed_metadata
+                    assert all(oldz.read(n)==z.read(n) for n in z.namelist() if n.lower().endswith('.baf'))
+                    assert m.sha(m.structural_bytes(oldz.read('mcx/AnimationSystem1p.inc')))==plan['privateStructureSHA256']
+                    print('BASELINE PASS: weapon animations relocated and unrelated BAF bytes retained')
+    print('PASS: exact identities, standard MCX BAF graph closure, retained bytes, read-only/idempotent checks')
+if __name__=='__main__': main()

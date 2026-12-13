@@ -1,0 +1,11 @@
+PASS actual ai_product_runtime.cpp x86 declaration-only compilation (NOT MSVC/Windows SDK/link qualification)
+         U BF2OE_AiNativeCleanupShim
+         U _GLOBAL_OFFSET_TABLE_
+         U _InterlockedCompareExchange
+         U _InterlockedExchange
+         U _ZN17bf2oe_ai_receipts25configure_native_receiptsERKNS_22NativeReceiptCallbacksERKNS_23NativeReceiptOperationsEj
+         U _ZN17bf2oe_ai_receipts33configure_native_receipts_cleanupEPU8thiscallFhPvE
+         U _ZN17bf2oe_ai_receipts44reset_native_receipts_cleanup_before_publishEv
+         U _ZN19bf2oe_ai_transition20install_native_hooksERKNS_17InstallOperationsERKNS_18FinalBuildIdentityERKNS_15NativeCallbacksERKNS_18CleanupHookBindingEj
+         U _ZN19bf2oe_ai_transition25read_final_build_identityERNS_18FinalBuildIdentityE
+         U __fastfail

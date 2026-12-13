@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-31T01:56:36.447815+00:00",
+  "passed": true,
+  "testsRun": 11,
+  "failures": 0,
+  "errors": 0,
+  "elapsedSeconds": 0.11,
+  "execution": "R27 executed unchanged 11-test session suite against current passthrough source; additional controllerStages tests have a separate receipt.",
+  "command": "work/ai-service/runtime/python/python.exe -X utf8 -B work/ai-service/source/candidates/ai-session-telemetry-20261024/test_session_telemetry.py",
+  "tests": [
+    "atomic_replacement_concurrent_reader_sees_complete_json",
+    "due_gates_factory_and_forced_stage_is_immediate",
+    "final_good_receipts_and_error_still_preserve_true_worker_exit",
+    "final_worker_zero_requires_explicit_exit_and_cleanup_receipts",
+    "history_is_bounded_and_periodic_samples_do_not_append",
+    "lane_and_joint_worker_caps_and_mode_are_real",
+    "live_identity_schema_and_worker_snapshot_do_not_drain",
+    "missing_and_stale_never_invent_zero_or_normal_health",
+    "pid_creation_nonce_mismatch_is_rejected",
+    "size_limit_and_file_failure_preserve_last_complete_file",
+    "unknown_counters_stay_null_and_cumulative_cannot_regress"
+  ],
+  "identity": {
+    "session_telemetry.py": "81651E1600BA215099EC7C7B2A7A1AF9CF2FB1DB44A2567F0421C4A64620ABB4",
+    "test_session_telemetry.py": "0601A6F428C4D5B3AED2C17C39FEACDA57D95866E9361CDC1B4E3F3732D6D0C5",
+    "qualification.py": "8857E13BDEA19BE9C9BD4879D9342C5DD979E12360D9DFEFA04217448504A3A0"
+  },
+  "scope": "Standard-library live telemetry component unit tests only; no engine scan, native worker, joint lifecycle, game or performance acceptance."
+}

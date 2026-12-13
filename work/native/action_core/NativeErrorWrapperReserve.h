@@ -1,0 +1,16 @@
+#pragma once
+// Full native rebuilds reserve the accepted 449-byte error wrapper inside their
+// own executable code section. Its RVA is obtained from the fresh export map.
+#define ERROR_WRAPPER_NOP16 __asm nop __asm nop __asm nop __asm nop __asm nop __asm nop __asm nop __asm nop __asm nop __asm nop __asm nop __asm nop __asm nop __asm nop __asm nop __asm nop
+extern "C" __declspec(naked) void NativeErrorWrapperReserve(){
+ ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16
+ ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16
+ ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16
+ ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16
+ ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16
+ ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16
+ ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16 ERROR_WRAPPER_NOP16
+ __asm nop
+ __asm ret
+}
+#undef ERROR_WRAPPER_NOP16

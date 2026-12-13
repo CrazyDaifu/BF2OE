@@ -1,0 +1,121 @@
+--- a/work/native/missing_texture_startup/missing_texture_startup.cpp
++++ b/work/native/missing_texture_startup/missing_texture_startup.cpp
+@@ -1,6 +1,10 @@
+ #include "missing_texture_startup.hpp"
+ #include <intrin.h>
+ #include "ai_route.hpp"
++#include "ai_native_receipts.hpp"
++
++extern "C" FARPROC WINAPI MissingTextureObserveProcedure(HMODULE,LPCSTR);
++extern "C" BOOL WINAPI MissingTextureObserveFreeLibrary(HMODULE);
+ #include "lens_renderer_identity.hpp"
+ #include "../widescreen_hud/renderer_identity.hpp"
+ #include "audio_route.hpp"
+@@ -338,34 +342,39 @@
+             diagnostic("Lens MVP renderer initialization rejected",errorOr(ERROR_GEN_FAILURE));
+     }
+ }
+-static bool publishObservers(DWORD* loadA,DWORD* loadExA) {
+-    const DWORD beforeA=reinterpret_cast<DWORD>(context.originalLoadA);
+-    const DWORD beforeEx=reinterpret_cast<DWORD>(context.originalLoadExA);
+-    // Both fixed B420 slots lie in one original IAT page. Preflight both before
+-    // changing it; CAS detects a foreign write after VirtualProtect as well.
+-    if(*loadA!=beforeA||*loadExA!=beforeEx)return false;
++static bool publishObservers(DWORD* loadA,DWORD* loadExA,DWORD* procedure,DWORD* freeLibrary) {
++    const bool receipts=BF2OEAIAsyncBridgeRequested()!=0;
++    if(receipts&&!bf2oe_ai_receipts::native_receipts_ready())return false;
++    struct Slot { DWORD* at; DWORD before,after; };
++    Slot slots[4]={
++        {loadA,reinterpret_cast<DWORD>(context.originalLoadA),reinterpret_cast<DWORD>(&MissingTextureObserveLoadA)},
++        {loadExA,reinterpret_cast<DWORD>(context.originalLoadExA),reinterpret_cast<DWORD>(&MissingTextureObserveLoadExA)},
++        {procedure,reinterpret_cast<DWORD>(context.procedure),reinterpret_cast<DWORD>(&MissingTextureObserveProcedure)},
++        {freeLibrary,reinterpret_cast<DWORD>(context.ai.freeLibrary),reinterpret_cast<DWORD>(&MissingTextureObserveFreeLibrary)}};
++    const unsigned count=receipts?4:2;
++    for(unsigned i=0;i<count;++i)if(!slots[i].at||*slots[i].at!=slots[i].before)return false;
++    // All four B420 IAT slots are in the same original page. Publication runs
++    // on startup's only engine thread, BEFORE any native owner can enter.
+     DWORD old=0;
+     if(!context.platform.VirtualProtect(loadExA,0x104,PAGE_READWRITE,&old))return false;
+-    bool publishedA=false,publishedEx=false;
+-    if(*loadExA==beforeEx) {
+-        publishedA=static_cast<DWORD>(_InterlockedCompareExchange(
+-            reinterpret_cast<volatile LONG*>(loadA),reinterpret_cast<LONG>(&MissingTextureObserveLoadA),
+-            static_cast<LONG>(beforeA)))==beforeA;
+-        if(publishedA)publishedEx=static_cast<DWORD>(_InterlockedCompareExchange(
+-            reinterpret_cast<volatile LONG*>(loadExA),reinterpret_cast<LONG>(&MissingTextureObserveLoadExA),
+-            static_cast<LONG>(beforeEx)))==beforeEx;
+-    }
+-    if(publishedA&&!publishedEx) {
+-        // Do not overwrite a third party that replaced our published observer.
+-        _InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(loadA),
+-            static_cast<LONG>(beforeA),reinterpret_cast<LONG>(&MissingTextureObserveLoadA));
++    unsigned published=0;
++    for(;published<count;++published) {
++        const Slot& slot=slots[published];
++        if(static_cast<DWORD>(_InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(slot.at),
++            static_cast<LONG>(slot.after),static_cast<LONG>(slot.before)))!=slot.before)break;
++    }
++    const bool complete=published==count;
++    bool clean=true;
++    if(!complete)while(published) {
++        const Slot& slot=slots[--published];
++        if(static_cast<DWORD>(_InterlockedCompareExchange(reinterpret_cast<volatile LONG*>(slot.at),
++            static_cast<LONG>(slot.before),static_cast<LONG>(slot.after)))!=slot.after)clean=false;
+     }
+     DWORD ignored=0;
+     const BOOL restored=context.platform.VirtualProtect(loadExA,0x104,old,&ignored);
+-    if(!restored)context.platform.OutputDebugStringA("BF2OE missing texture startup: IAT protection restore failed\n");
+-    // A published observer always retains valid original/API/main addresses,
+-    // including protection failure; no state reset or release follows failure.
+-    return publishedA&&publishedEx&&restored;
++    if(!clean||!restored)context.platform.OutputDebugStringA("BF2OE native startup: observer publication rollback/protection unconfirmed; startup must stop\n");
++    // Never reset receipt storage/trampolines after uncertain publication.
++    return complete&&clean&&restored;
+ }
+ static void observeAudioModules() {
+     context.platform.AcquireSRWLockExclusive(&audioRouteLock);
+@@ -393,10 +402,12 @@
+     DWORD* procedure=kernelSlot(base,nt,"GetProcAddress");
+     DWORD* loadA=kernelSlot(base,nt,"LoadLibraryA");
+     DWORD* loadExA=kernelSlot(base,nt,"LoadLibraryExA");
++    DWORD* freeLibrary=kernelSlot(base,nt,"FreeLibrary");
+     if(module!=reinterpret_cast<DWORD*>(base+0x47F148) ||
+        procedure!=reinterpret_cast<DWORD*>(base+0x47F14C) ||
+        loadA!=reinterpret_cast<DWORD*>(base+0x47F1B8) ||
+-       loadExA!=reinterpret_cast<DWORD*>(base+0x47F0B8) || !*module || !*procedure)return false;
++       loadExA!=reinterpret_cast<DWORD*>(base+0x47F0B8) ||
++       freeLibrary!=reinterpret_cast<DWORD*>(base+0x47F17C) || !*module || !*procedure)return false;
+     context.module=reinterpret_cast<GetModuleHandleAFn>(*module);
+     context.procedure=reinterpret_cast<GetProcAddressFn>(*procedure);
+     HMODULE kernel=context.module("kernel32.dll"),user=context.module("user32.dll");
+@@ -423,7 +434,7 @@
+             "audio 1.2.0 official trio identified; basic compatibility checks passed":
+             "audio custom trio; compatibility unconfirmed; basic compatibility checks passed",0);
+     }
+-    if(!publishObservers(loadA,loadExA)) {
++    if(!publishObservers(loadA,loadExA,procedure,freeLibrary)) {
+         context.platform.OutputDebugStringA("BF2OE missing texture startup: LoadLibrary IAT publication rejected\n");
+         if(BF2OEAudioEnhancementEnabled())bf2oe_audio_route::fail(context.ai,context.audioState,errorOr(ERROR_INVALID_FUNCTION));
+         return false;
+@@ -493,9 +504,20 @@
+     using namespace bf2oe_missing_texture_startup;
+     return dispatchLoad(path,file,flags,true,_ReturnAddress(),bf2oe_ai_route::selected_identity(BF2OEAIAsyncBridgeRequested()!=0));
+ }
++extern "C" FARPROC WINAPI MissingTextureObserveProcedure(HMODULE module,LPCSTR name) {
++    using namespace bf2oe_missing_texture_startup;
++    FARPROC original=context.procedure(module,name);
++    const DWORD error=context.platform.GetLastError();
++    FARPROC observed=bf2oe_ai_receipts::observe_procedure(module,name,original,_ReturnAddress());
++    context.setLastError(error);
++    return observed;
++}
++extern "C" BOOL WINAPI MissingTextureObserveFreeLibrary(HMODULE module) {
++    return bf2oe_ai_receipts::observe_free_library(module,_ReturnAddress());
++}
+ extern "C" int __stdcall MissingTextureWinMain(HINSTANCE mainModule,HINSTANCE previousModule,LPSTR commandLine,int show) {
+     const BOOL startup=BF2OEMissingTextureStartup(mainModule);
+-    if(BF2OEAudioEnhancementEnabled()&&!startup)return ERROR_DLL_INIT_FAILED;
++    if((BF2OEAudioEnhancementEnabled()||BF2OEAIAsyncBridgeRequested())&&!startup)return ERROR_DLL_INIT_FAILED;
+     using WinMainFn=int (__stdcall*)(HINSTANCE,HINSTANCE,LPSTR,int);
+     auto original=reinterpret_cast<WinMainFn>(reinterpret_cast<BYTE*>(mainModule)+0x2C50);
+     return original(mainModule,previousModule,commandLine,show);

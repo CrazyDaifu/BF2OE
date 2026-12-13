@@ -1,0 +1,7 @@
+{
+  "Status": "PASS",
+  "ConfigVersion": 142,
+  "Consumer": "central producer constant, no independent version literals",
+  "NativeTemplateAndHost": "MATCH",
+  "Gameplay": "NOT_ASSERTED"
+}

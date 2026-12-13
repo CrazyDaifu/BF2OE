@@ -1,0 +1,56 @@
+{
+  "image_sha256": "2f08d8fced27d8512fc0d0681c33a0eb066947af08d156b191744cc89f4ac257",
+  "image_base": "0x400000",
+  "windows": [
+    {
+      "name": "menu_call_and_test",
+      "va": "0x40bddb",
+      "rva": "0xbddb",
+      "bytes": "ff522884c0"
+    },
+    {
+      "name": "menu_false_destructor_return",
+      "va": "0x40c133",
+      "rva": "0xc133",
+      "bytes": "8d4dece8d5c3ffff5e5b8be55dc21400"
+    },
+    {
+      "name": "rotation_first_write",
+      "va": "0x4dc66e",
+      "rva": "0xdc66e",
+      "bytes": "c781e8020000003c1c46"
+    },
+    {
+      "name": "rotation_defer_return",
+      "va": "0x4dc6b0",
+      "rva": "0xdc6b0",
+      "bytes": "5dc20400"
+    },
+    {
+      "name": "load_entry_trampoline",
+      "va": "0x4cea60",
+      "rva": "0xcea60",
+      "bytes": "558bec81ecac010000"
+    },
+    {
+      "name": "load_success_state",
+      "va": "0x4cf048",
+      "rva": "0xcf048",
+      "bytes": "c7870001000002000000"
+    },
+    {
+      "name": "outer_post_menu_call",
+      "va": "0x40cff9",
+      "rva": "0xcff9",
+      "bytes": "e812350300"
+    },
+    {
+      "name": "original_post_menu_callee",
+      "va": "0x440510",
+      "rva": "0x40510",
+      "bytes": "a081439a00c3"
+    }
+  ],
+  "executed_game_or_dll": false,
+  "native_compiled_or_installed": false
+}

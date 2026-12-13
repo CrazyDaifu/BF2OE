@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "bootstrap": "/Menu/BF2OECKXP/ui/init.con",
+  "layout": [
+    "ui/layout/launcher.con",
+    "ui/layout/panel.con"
+  ],
+  "actions": "ui/actions",
+  "textureRoot": "HUD/Texture/Ingame/BF2OECKXP",
+  "slotNodes": [
+    "CKXPSlot1",
+    "CKXPSlot2",
+    "CKXPSlot3",
+    "CKXPSlot4",
+    "CKXPSlot5",
+    "CKXPSlot6",
+    "CKXPSlot7",
+    "CKXPSlot8"
+  ],
+  "pickNodes": [
+    "CKXPPick0",
+    "CKXPPick1",
+    "CKXPPick2",
+    "CKXPPick3",
+    "CKXPPick4",
+    "CKXPPick5",
+    "CKXPPick6",
+    "CKXPPick7"
+  ],
+  "nativeCommands": [
+    "__ckxp_back",
+    "__ckxp_close",
+    "__ckxp_first",
+    "__ckxp_last",
+    "__ckxp_next",
+    "__ckxp_open",
+    "__ckxp_pick0",
+    "__ckxp_pick1",
+    "__ckxp_pick2",
+    "__ckxp_pick3",
+    "__ckxp_pick4",
+    "__ckxp_pick5",
+    "__ckxp_pick6",
+    "__ckxp_pick7",
+    "__ckxp_prev",
+    "__ckxp_reset",
+    "__ckxp_slot1",
+    "__ckxp_slot2",
+    "__ckxp_slot3",
+    "__ckxp_slot4",
+    "__ckxp_slot5",
+    "__ckxp_slot6",
+    "__ckxp_slot7",
+    "__ckxp_slot8",
+    "__ckxp_toggle"
+  ],
+  "defaultLauncherReference": {
+    "mapMaxiPos": [
+      -122,
+      -273
+    ],
+    "mapMaxiSize": [
+      512,
+      512
+    ],
+    "logicalCanvas": [
+      800,
+      600
+    ],
+    "mapCenterX": 534
+  },
+  "directZipEditingEnabled": false,
+  "runtimeLauncherSettings": {
+    "configVersion": 92,
+    "x": "custom-kit.launcher-x",
+    "y": "custom-kit.launcher-y",
+    "integer": true,
+    "rangeX": [
+      0,
+      620
+    ],
+    "rangeY": [
+      0,
+      574
+    ],
+    "buttonSize": [
+      180,
+      26
+    ],
+    "labelOffset": [
+      0,
+      3
+    ]
+  }
+}

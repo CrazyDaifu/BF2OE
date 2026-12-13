@@ -1,0 +1,9 @@
+PASS actual native receipt logic: configuration, scope, init, gate, absence, error preservation
+PASS init false kept false and actual native unload cleared generation
+PASS active-cleanup reached nonreturning hard fault (97)
+PASS still-loaded reached nonreturning hard fault (97)
+PASS query-unknown reached nonreturning hard fault (97)
+PASS release-failed reached nonreturning hard fault (97)
+PASS foreign-release reached nonreturning hard fault (97)
+PASS foreign-init reached nonreturning hard fault (97)
+PASS x86 declaration-only compile (not MSVC/Windows SDK)

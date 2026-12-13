@@ -1,0 +1,546 @@
+{
+  "schema": 1,
+  "archive_sha256": "9cc1e2b874c815b88696c37516c9efe38d64749c87bc6051b46a901b2103902f",
+  "loaded_files": [
+    "HUD/HudSetup/Basic/HudElementsActionIcons.con",
+    "HUD/HudSetup/Basic/HudElementsHitIndicationSP.con",
+    "HUD/HudSetup/Basic/HudElementsPlayer.con",
+    "HUD/HudSetup/Basic/HudElementsWeaponSelect.con",
+    "HUD/HudSetup/Basic/HudSetupBasic.con",
+    "HUD/HudSetup/Communication/Commander.con",
+    "HUD/HudSetup/Communication/HudElementsChat.con",
+    "HUD/HudSetup/Communication/HudElementsCommanderComm.con",
+    "HUD/HudSetup/Communication/HudElementsDemoCameraComm.con",
+    "HUD/HudSetup/Communication/HudElementsDemoPlayerName.con",
+    "HUD/HudSetup/Communication/HudElementsDemoRecComm.con",
+    "HUD/HudSetup/Communication/HudElementsRadioComm.con",
+    "HUD/HudSetup/Communication/HudElementsRadioVehicleComm.con",
+    "HUD/HudSetup/Communication/HudElementsSpottedComm.con",
+    "HUD/HudSetup/Communication/HudElementsSquadComm.con",
+    "HUD/HudSetup/Communication/HudElementsSquadLeaderComm.con",
+    "HUD/HudSetup/Communication/HudSetupCommunication.con",
+    "HUD/HudSetup/Communication/Radio.con",
+    "HUD/HudSetup/Communication/RadioVehicle.con",
+    "HUD/HudSetup/Communication/Squad.con",
+    "HUD/HudSetup/Communication/SquadLeader.con",
+    "HUD/HudSetup/GeneralHudSettings.con",
+    "HUD/HudSetup/HudElementsGameInfo.con",
+    "HUD/HudSetup/HudElementsHelp.con",
+    "HUD/HudSetup/HudElementsHit.con",
+    "HUD/HudSetup/HudElementsLast.con",
+    "HUD/HudSetup/HudElementsLevelsList.con",
+    "HUD/HudSetup/HudElementsScoreboard.con",
+    "HUD/HudSetup/HudElementsVoipList.con",
+    "HUD/HudSetup/HudSetupMain.con",
+    "HUD/HudSetup/KillText/AssetDynamicIndication.con",
+    "HUD/HudSetup/KillText/CustomizeIndication1Name.con",
+    "HUD/HudSetup/KillText/CustomizeIndication1Weapon.con",
+    "HUD/HudSetup/KillText/CustomizeIndication2Name.con",
+    "HUD/HudSetup/KillText/CustomizeIndication2Weapon.con",
+    "HUD/HudSetup/KillText/CustomizeIndication3Name.con",
+    "HUD/HudSetup/KillText/CustomizeIndication3Weapon.con",
+    "HUD/HudSetup/KillText/CustomizeIndication4Name.con",
+    "HUD/HudSetup/KillText/CustomizeIndication4Weapon.con",
+    "HUD/HudSetup/KillText/CustomizeIndication5Name.con",
+    "HUD/HudSetup/KillText/CustomizeIndication5Weapon.con",
+    "HUD/HudSetup/KillText/CustomizeIndication6Name.con",
+    "HUD/HudSetup/KillText/CustomizeIndication6Weapon.con",
+    "HUD/HudSetup/KillText/HudElementsAttackerName.con",
+    "HUD/HudSetup/KillText/HudElementsAttackerRank.con",
+    "HUD/HudSetup/KillText/HudElementsAttackerTitle.con",
+    "HUD/HudSetup/KillText/HudElementsAttackerWeapon.con",
+    "HUD/HudSetup/KillText/HudElementsDividedNumber.con",
+    "HUD/HudSetup/KillText/HudElementsGrandNumber.con",
+    "HUD/HudSetup/KillText/HudElementsIndication1.con",
+    "HUD/HudSetup/KillText/HudElementsIndication1Number.con",
+    "HUD/HudSetup/KillText/HudElementsIndication2.con",
+    "HUD/HudSetup/KillText/HudElementsIndication2Number.con",
+    "HUD/HudSetup/KillText/HudElementsIndication3.con",
+    "HUD/HudSetup/KillText/HudElementsIndication3Number.con",
+    "HUD/HudSetup/KillText/HudElementsIndication4.con",
+    "HUD/HudSetup/KillText/HudElementsIndication4Number.con",
+    "HUD/HudSetup/KillText/HudElementsIndication5.con",
+    "HUD/HudSetup/KillText/HudElementsIndication5Number.con",
+    "HUD/HudSetup/KillText/HudElementsIndication6.con",
+    "HUD/HudSetup/KillText/HudElementsIndication6Number.con",
+    "HUD/HudSetup/KillText/HudElementsKillIcon1.con",
+    "HUD/HudSetup/KillText/HudElementsKillIcon2.con",
+    "HUD/HudSetup/KillText/HudElementsNameDogtag.con",
+    "HUD/HudSetup/KillText/HudElementsScoringNumber.con",
+    "HUD/HudSetup/KillText/HudSetupKillText.con",
+    "HUD/HudSetup/SpawnInterface/HudElementsChoiceMenu.con",
+    "HUD/HudSetup/SpawnInterface/HudElementsCommander.con",
+    "HUD/HudSetup/SpawnInterface/HudElementsCommanderMenu.con",
+    "HUD/HudSetup/SpawnInterface/HudElementsCommanderRadio.con",
+    "HUD/HudSetup/SpawnInterface/HudElementsMap.con",
+    "HUD/HudSetup/SpawnInterface/HudElementsMapMenu.con",
+    "HUD/HudSetup/SpawnInterface/HudElementsSpawn.con",
+    "HUD/HudSetup/SpawnInterface/HudElementsSquadLeaderMenu.con",
+    "HUD/HudSetup/SpawnInterface/HudElementsSquadsNew.con",
+    "HUD/HudSetup/SpawnInterface/HudSetupSpawnInterface.con",
+    "HUD/HudSetup/Vehicles/HudElementsAh1zCoPilot.con",
+    "HUD/HudSetup/Vehicles/HudElementsAh1zPilot.con",
+    "HUD/HudSetup/Vehicles/HudElementsBTR90Driver.con",
+    "HUD/HudSetup/Vehicles/HudElementsF15CoPilot.con",
+    "HUD/HudSetup/Vehicles/HudElementsF15Pilot.con",
+    "HUD/HudSetup/Vehicles/HudElementsF18CoPilot.con",
+    "HUD/HudSetup/Vehicles/HudElementsF18Pilot.con",
+    "HUD/HudSetup/Vehicles/HudElementsF35Pilot.con",
+    "HUD/HudSetup/Vehicles/HudElementsHavocCoPilot.con",
+    "HUD/HudSetup/Vehicles/HudElementsHavocPilot.con",
+    "HUD/HudSetup/Vehicles/HudElementsJ10Pilot.con",
+    "HUD/HudSetup/Vehicles/HudElementsLAV25APCDriver.con",
+    "HUD/HudSetup/Vehicles/HudElementsM1A2Driver.con",
+    "HUD/HudSetup/Vehicles/HudElementsM6LinebackerDriver.con",
+    "HUD/HudSetup/Vehicles/HudElementsMi17Pilot.con",
+    "HUD/HudSetup/Vehicles/HudElementsMig29Pilot.con",
+    "HUD/HudSetup/Vehicles/HudElementsSu30CoPilot.con",
+    "HUD/HudSetup/Vehicles/HudElementsSu30Pilot.con",
+    "HUD/HudSetup/Vehicles/HudElementsSu34CoPilot.con",
+    "HUD/HudSetup/Vehicles/HudElementsSu34Pilot.con",
+    "HUD/HudSetup/Vehicles/HudElementsT90Driver.con",
+    "HUD/HudSetup/Vehicles/HudElementsTunguskaDriver.con",
+    "HUD/HudSetup/Vehicles/HudElementsType95AADriver.con",
+    "HUD/HudSetup/Vehicles/HudElementsType98Driver.con",
+    "HUD/HudSetup/Vehicles/HudElementsUh60.con",
+    "HUD/HudSetup/Vehicles/HudElementsVehicleBasic.con",
+    "HUD/HudSetup/Vehicles/HudElementsWZ551Driver.con",
+    "HUD/HudSetup/Vehicles/HudElementsZ10CoPilot.con",
+    "HUD/HudSetup/Vehicles/HudElementsZ10Pilot.con",
+    "HUD/HudSetup/Vehicles/HudElementsZ8Pilot.con",
+    "HUD/HudSetup/Vehicles/HudSetupPlayerNames.con",
+    "HUD/HudSetup/Vehicles/HudSetupVehicles.con",
+    "HUD/HudSetup/Weapons/HudElementsATS.con",
+    "HUD/HudSetup/Weapons/HudElementsAcog.con",
+    "HUD/HudSetup/Weapons/HudElementsDefibrillator.con",
+    "HUD/HudSetup/Weapons/HudElementsDelta.con",
+    "HUD/HudSetup/Weapons/HudElementsEoTech.con",
+    "HUD/HudSetup/Weapons/HudElementsFGM142.con",
+    "HUD/HudSetup/Weapons/HudElementsGenericWeapon.con",
+    "HUD/HudSetup/Weapons/HudElementsHD33.con",
+    "HUD/HudSetup/Weapons/HudElementsHKXM25.con",
+    "HUD/HudSetup/Weapons/HudElementsIGLA.con",
+    "HUD/HudSetup/Weapons/HudElementsJGM4.con",
+    "HUD/HudSetup/Weapons/HudElementsJackhammer.con",
+    "HUD/HudSetup/Weapons/HudElementsKobra.con",
+    "HUD/HudSetup/Weapons/HudElementsLaserPainter.con",
+    "HUD/HudSetup/Weapons/HudElementsM145.con",
+    "HUD/HudSetup/Weapons/HudElementsM16m203.con",
+    "HUD/HudSetup/Weapons/HudElementsM4.con",
+    "HUD/HudSetup/Weapons/HudElementsPKA.con",
+    "HUD/HudSetup/Weapons/HudElementsPKAS.con",
+    "HUD/HudSetup/Weapons/HudElementsPSO1.con",
+    "HUD/HudSetup/Weapons/HudElementsPredator.con",
+    "HUD/HudSetup/Weapons/HudElementsPrisma.con",
+    "HUD/HudSetup/Weapons/HudElementsRMR.con",
+    "HUD/HudSetup/Weapons/HudElementsReflex.con",
+    "HUD/HudSetup/Weapons/HudElementsStinger.con",
+    "HUD/HudSetup/Weapons/HudElementsWASPDefence.con",
+    "HUD/HudSetup/Weapons/HudElementsWrench.con",
+    "HUD/HudSetup/Weapons/HudSetupPonyWeapons.con",
+    "HUD/HudSetup/Weapons/HudSetupWeapons.con",
+    "HUD/HudSetup/hudElementsServerInfo.con"
+  ],
+  "missing_runs": [
+    "HUD/HudSetup/Basic/HudElementsGameInfo.con"
+  ],
+  "case_fallbacks": [
+    [
+      "HUD/HudSetup/Weapons/HudElementsJackHammer.con",
+      "HUD/HudSetup/Weapons/HudElementsJackhammer.con"
+    ],
+    [
+      "HUD/HudSetup/HudElementsServerInfo.con",
+      "HUD/HudSetup/hudElementsServerInfo.con"
+    ]
+  ],
+  "rules": [
+    {
+      "node": "BottomLeftStaticHud",
+      "expected_parent": "BottomLeftStatic",
+      "anchor": "left",
+      "source": {
+        "kind": "Split",
+        "parent": "BottomLeftStatic",
+        "name": "BottomLeftStaticHud",
+        "args": "",
+        "path": "HUD/HudSetup/GeneralHudSettings.con",
+        "line": 47
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "BottomLeftAnimateHud",
+      "expected_parent": "BottomLeftAnimate",
+      "anchor": "left",
+      "source": {
+        "kind": "Split",
+        "parent": "BottomLeftAnimate",
+        "name": "BottomLeftAnimateHud",
+        "args": "",
+        "path": "HUD/HudSetup/GeneralHudSettings.con",
+        "line": 52
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "VoipList",
+      "expected_parent": "IngameHud",
+      "anchor": "left",
+      "source": {
+        "kind": "Split",
+        "parent": "IngameHud",
+        "name": "VoipList",
+        "args": "",
+        "path": "HUD/HudSetup/HudElementsVoipList.con",
+        "line": 2
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "PlayerNames",
+      "expected_parent": "IngameHud",
+      "anchor": "left",
+      "source": {
+        "kind": "Transform",
+        "parent": "IngameHud",
+        "name": "PlayerNames",
+        "args": "135 460 119 60",
+        "path": "HUD/HudSetup/Vehicles/HudSetupPlayerNames.con",
+        "line": 4
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "BottomRightAnimateHud",
+      "expected_parent": "BottomRightAnimate",
+      "anchor": "right",
+      "source": {
+        "kind": "Split",
+        "parent": "BottomRightAnimate",
+        "name": "BottomRightAnimateHud",
+        "args": "",
+        "path": "HUD/HudSetup/GeneralHudSettings.con",
+        "line": 37
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "BottomRightStaticHud",
+      "expected_parent": "BottomRightStatic",
+      "anchor": "right",
+      "source": {
+        "kind": "Split",
+        "parent": "BottomRightStatic",
+        "name": "BottomRightStaticHud",
+        "args": "",
+        "path": "HUD/HudSetup/GeneralHudSettings.con",
+        "line": 42
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "ItemSelectionHud",
+      "expected_parent": "IngameHud",
+      "anchor": "right",
+      "source": {
+        "kind": "Transform",
+        "parent": "IngameHud",
+        "name": "ItemSelectionHud",
+        "args": "658 141 140 420",
+        "path": "HUD/HudSetup/Basic/HudElementsWeaponSelect.con",
+        "line": 2
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "VoipIcon",
+      "expected_parent": "IngameHud",
+      "anchor": "right",
+      "source": {
+        "kind": "Split",
+        "parent": "IngameHud",
+        "name": "VoipIcon",
+        "args": "",
+        "path": "HUD/HudSetup/HudElementsVoipList.con",
+        "line": 18
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "MinSizeAlpha",
+      "expected_parent": "IngameHud",
+      "anchor": "right",
+      "source": {
+        "kind": "Split",
+        "parent": "IngameHud",
+        "name": "MinSizeAlpha",
+        "args": "",
+        "path": "HUD/HudSetup/SpawnInterface/HudElementsMap.con",
+        "line": 26
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "MinSizeMap",
+      "expected_parent": "IngameHud",
+      "anchor": "right",
+      "source": {
+        "kind": "Split",
+        "parent": "IngameHud",
+        "name": "MinSizeMap",
+        "args": "",
+        "path": "HUD/HudSetup/SpawnInterface/HudElementsMap.con",
+        "line": 34
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "TicketInfo",
+      "expected_parent": "IngameHud",
+      "anchor": "right",
+      "source": {
+        "kind": "Split",
+        "parent": "IngameHud",
+        "name": "TicketInfo",
+        "args": "",
+        "path": "HUD/HudSetup/SpawnInterface/HudElementsMap.con",
+        "line": 41
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "WarningIconBackground",
+      "expected_parent": "IngameHud",
+      "anchor": "right",
+      "source": {
+        "kind": "Picture",
+        "parent": "IngameHud",
+        "name": "WarningIconBackground",
+        "args": "699 290 36 36",
+        "path": "HUD/HudSetup/Basic/HudElementsActionIcons.con",
+        "line": 3
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "WarningIcon",
+      "expected_parent": "IngameHud",
+      "anchor": "right",
+      "source": {
+        "kind": "Picture",
+        "parent": "IngameHud",
+        "name": "WarningIcon",
+        "args": "701 292 32 32",
+        "path": "HUD/HudSetup/Basic/HudElementsActionIcons.con",
+        "line": 11
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "CloseToMedicBackground",
+      "expected_parent": "IngameHud",
+      "anchor": "right",
+      "source": {
+        "kind": "Picture",
+        "parent": "IngameHud",
+        "name": "CloseToMedicBackground",
+        "args": "660 250 36 36",
+        "path": "HUD/HudSetup/Basic/HudElementsActionIcons.con",
+        "line": 20
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "CloseToMedic",
+      "expected_parent": "IngameHud",
+      "anchor": "right",
+      "source": {
+        "kind": "Picture",
+        "parent": "IngameHud",
+        "name": "CloseToMedic",
+        "args": "666 257 24 25",
+        "path": "HUD/HudSetup/Basic/HudElementsActionIcons.con",
+        "line": 28
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "CloseToRepairBackground",
+      "expected_parent": "IngameHud",
+      "anchor": "right",
+      "source": {
+        "kind": "Picture",
+        "parent": "IngameHud",
+        "name": "CloseToRepairBackground",
+        "args": "738 250 36 36",
+        "path": "HUD/HudSetup/Basic/HudElementsActionIcons.con",
+        "line": 37
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "CloseToRepair",
+      "expected_parent": "IngameHud",
+      "anchor": "right",
+      "source": {
+        "kind": "Picture",
+        "parent": "IngameHud",
+        "name": "CloseToRepair",
+        "args": "743 255 27 28",
+        "path": "HUD/HudSetup/Basic/HudElementsActionIcons.con",
+        "line": 45
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "CloseToAmmoBackground",
+      "expected_parent": "IngameHud",
+      "anchor": "right",
+      "source": {
+        "kind": "Picture",
+        "parent": "IngameHud",
+        "name": "CloseToAmmoBackground",
+        "args": "699 250 36 36",
+        "path": "HUD/HudSetup/Basic/HudElementsActionIcons.con",
+        "line": 54
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "CloseToAmmo",
+      "expected_parent": "IngameHud",
+      "anchor": "right",
+      "source": {
+        "kind": "Picture",
+        "parent": "IngameHud",
+        "name": "CloseToAmmo",
+        "args": "705 256 26 26",
+        "path": "HUD/HudSetup/Basic/HudElementsActionIcons.con",
+        "line": 62
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "CloseToMineBackground",
+      "expected_parent": "IngameHud",
+      "anchor": "right",
+      "source": {
+        "kind": "Picture",
+        "parent": "IngameHud",
+        "name": "CloseToMineBackground",
+        "args": "738 290 36 36",
+        "path": "HUD/HudSetup/Basic/HudElementsActionIcons.con",
+        "line": 71
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "CloseToMine",
+      "expected_parent": "IngameHud",
+      "anchor": "right",
+      "source": {
+        "kind": "Picture",
+        "parent": "IngameHud",
+        "name": "CloseToMine",
+        "args": "740 292 32 32",
+        "path": "HUD/HudSetup/Basic/HudElementsActionIcons.con",
+        "line": 79
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "ParachuteIcon",
+      "expected_parent": "IngameHud",
+      "anchor": "right",
+      "source": {
+        "kind": "Picture",
+        "parent": "IngameHud",
+        "name": "ParachuteIcon",
+        "args": "664 296 29 27",
+        "path": "HUD/HudSetup/Basic/HudElementsActionIcons.con",
+        "line": 96
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    },
+    {
+      "node": "ParachuteBackground",
+      "expected_parent": "IngameHud",
+      "anchor": "right",
+      "source": {
+        "kind": "Picture",
+        "parent": "IngameHud",
+        "name": "ParachuteBackground",
+        "args": "660 290 36 36",
+        "path": "HUD/HudSetup/Basic/HudElementsActionIcons.con",
+        "line": 88
+      },
+      "native": "candidate_after_plain_shader_and_verified_layout_hook",
+      "shader_compat": "blocked_until_position_matrix_path_verified"
+    }
+  ],
+  "protected": [
+    "Chat",
+    "IngameChat",
+    "ChatList",
+    "IngameChatInput",
+    "MedalArea",
+    "MapSplit",
+    "Minimap",
+    "Scoreboard",
+    "CommanderInterfaceBottom",
+    "CommanderInterfaceLeft",
+    "CommanderInterfaceTop",
+    "CommanderInterfaceMap",
+    "KillIconRow1",
+    "KillIconRow2",
+    "HeadshotSplit"
+  ],
+  "minimap": {
+    "node": "Minimap",
+    "parent": "MapSplit",
+    "mini_position": [
+      197,
+      -300
+    ],
+    "max_position": [
+      -122,
+      -273
+    ],
+    "commander_position": [
+      -161,
+      -281
+    ],
+    "action": "offset mini X only, never whole MapSplit"
+  },
+  "shader_compat": {
+    "ready": false,
+    "known_k": 0.75,
+    "known_aspect": "16:9",
+    "pre_scale_delta": "anchor*(1-k)/k",
+    "post_scale_delta": "anchor*(1-k)",
+    "unknown_aspect_action": "refuse; no generic fixed-.75 compensation"
+  }
+}

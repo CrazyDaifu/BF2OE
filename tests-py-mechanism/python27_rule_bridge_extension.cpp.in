@@ -1,0 +1,89 @@
+// Appended to the authored native catalog/progression fixture by the test driver.
+// Traveler engine operations remain explicit doubles; unlock uses real headers.
+#include <stdio.h>
+// @REASON_ENUM@
+struct TravelerStats {U events,queued,commits,applied,cancelled,noPool,failed,captureRejected,lastReason,lastCaptureReason,selectionReason;};
+static TravelerStats CustomKitP349TravelerTrace={};
+struct FixtureHistory {void clear(){}};
+static FixtureHistory BotHistory,TravelerHistory;
+static bool TravelerEnabled(U){return false;}
+static bool TravelerPublish(U,U,U,U,bool,U*){return false;}
+static bool CommitTraveler(U,U){return false;}
+static bool CancelTraveler(U,U){return false;}
+static U fixtureUiNotices=0;
+static void NotifyProgressionUi(){++fixtureUiNotices;}
+#include "python_bridge.hpp"
+
+static ProgressionPyObject* fixtureState(ProgressionPyObject*,ProgressionPyObject* args){
+ if(!ProgressionPython.parse(args,""))return 0;
+ return ProgressionPython.build("{s:i,s:i,s:i,s:i,s:i,s:i}","level",(int)fixture_level(1,2,2),"kills",(int)fixture_kills(1,2,2),"sequence",(int)fixture_seq(),"mode",(int)fixture_mode(),"errors",(int)Progression.errors,"rule_errors",(int)ProgressionRuleErrors);
+}
+static ProgressionPyObject* fixtureGate(ProgressionPyObject*,ProgressionPyObject* args){
+ int level=0;if(!ProgressionPython.parse(args,"i",&level))return 0;
+ return ProgressionPython.boolean(fixture_allows(1,2,2,(U)level)!=0);
+}
+static ProgressionPyObject* fixtureContextGate(ProgressionPyObject*,ProgressionPyObject* args){
+ int team,position,slot,level;if(!ProgressionPython.parse(args,"iiii",&team,&position,&slot,&level))return 0;
+ return ProgressionPython.boolean(ProgressionAllows((U)team,(U)position,(U)slot,(U)level));
+}
+static ProgressionPyObject* fixtureContextState(ProgressionPyObject*,ProgressionPyObject* args){
+ int team,position,slot;if(!ProgressionPython.parse(args,"iii",&team,&position,&slot))return 0;
+ if(team<1||team>2||position<0||position>6||slot<1||slot>8)return ProgressionPyError("invalid authored context");
+ U at=ProgressionIndex((U)team,(U)position,(U)slot);
+ return ProgressionPython.build("{s:i,s:i,s:i,s:i}","kills",(int)Progression.kills[at],"level",(int)Progression.levels[at],"notices",(int)ProgressionNoticeCount,"team",(int)ProgressionActiveTeam);
+}
+static ProgressionPyObject* fixtureBorrowedGate(ProgressionPyObject*,ProgressionPyObject* args){
+ int team,position,slot,level;if(!ProgressionPython.parse(args,"iiii",&team,&position,&slot,&level))return 0;
+ DirectoryReadBorrow borrow;if(!borrow.live())return ProgressionPython.boolean(0);
+ return ProgressionPython.boolean(ProgressionAllows((U)team,(U)position,(U)slot,(U)level));
+}
+static ProgressionPyObject* fixtureSetupShared(ProgressionPyObject*,ProgressionPyObject* args){
+ if(!ProgressionPython.parse(args,""))return 0;fixture_init();classRestricted=true;CustomKitP349DirectoryTrace.count=0;
+ const char* kits[]={"US_Assault","US_Medic","CH_Assault","CH_Medic"};
+ for(U team=1;team<=2;team++)for(U k=0;k<2;k++){
+  U pos=k?5:2;strcpy(CustomKitP349ExternalTrace.kits[(team-1)*7+pos],kits[(team-1)*2+k]);
+  for(U slot=2;slot<=3;slot++)for(U rank=0;rank<3;rank++){
+   DirectoryRow& r=rows[CustomKitP349DirectoryTrace.count++];
+   U level=rank?(slot==2?(k?(rank==1?3:9):(rank==1?2:5)):(k?(rank==1?7:12):(rank==1?1:4))):0;
+   r={team,pos,slot,0,WeaponType,level};
+   const char* source=slot==2?(k?"medic_pistol":"pistol"):(k?"medic_rifle":"rifle");
+   if(rank==0)strcpy(r.name,source);else sprintf_s(r.name,"fixture_%u_%u_%u_%u",team,pos,slot,rank);
+  }
+ }
+ return ProgressionPython.boolean(1);
+}
+static const char* fixtureRejectMode=0;
+static const char* __cdecl fixtureUnsupportedVersion(){return "2.7.18 (upstream fixture; not BF2 fork)";}
+static const char* __cdecl fixtureMissingVersion(){return 0;}
+static void* __stdcall fixtureResolver(void* module,const char* name){
+ if(fixtureRejectMode){
+  if(!strcmp(fixtureRejectMode,"version")&&!strcmp(name,"Py_GetVersion"))return (void*)fixtureUnsupportedVersion;
+  if(!strcmp(fixtureRejectMode,"null_version")&&!strcmp(name,"Py_GetVersion"))return (void*)fixtureMissingVersion;
+  if(!strcmp(fixtureRejectMode,"decref")&&!strcmp(name,"Py_DecRef"))return 0;
+  if(!strcmp(fixtureRejectMode,"export")&&!strcmp(name,"Py_BuildValue"))return 0;
+ }
+ return (void*)GetProcAddress((HMODULE)module,name);
+}
+static ProgressionPyObject* fixtureReject(ProgressionPyObject*,ProgressionPyObject* args){
+ const char* mode=0;if(!ProgressionPython.parse(args,"s",&mode))return 0;
+ fixtureRejectMode=mode;
+ U accepted=CustomKitP349InitPythonBridge((void*)GetModuleHandleA("dice_py.dll"),(void*)fixtureResolver);
+ fixtureRejectMode=0;
+ if(!accepted)return 0; // The production rejection must leave a Python exception.
+ return ProgressionPython.boolean(1);
+}
+static ProgressionPyMethod fixtureMethods[]={
+ {"state",fixtureState,1,"Read actual progression state in the authored directory."},
+ {"gate",fixtureGate,1,"Query actual progression admission for the authored slot."},
+ {"context_gate",fixtureContextGate,1,"Query actual admission across authored contexts."},
+ {"context_state",fixtureContextState,1,"Read projected shared progression."},
+ {"borrowed_gate",fixtureBorrowedGate,1,"Query admission inside an existing directory borrow."},
+ {"setup_shared",fixtureSetupShared,1,"Seed distinct authored class level sequences."},
+ {"reject",fixtureReject,1,"Exercise production bridge rejection diagnostics."},
+ {0,0,0,0}
+};
+extern "C" __declspec(dllexport) void __cdecl initbf2oe_rule_chain_probe(){
+ fixture_init();
+ if(!CustomKitP349InitPythonBridge((void*)GetModuleHandleA("dice_py.dll"),(void*)fixtureResolver))return;
+ ProgressionPython.initModule("bf2oe_rule_chain_probe",fixtureMethods,"Authored BF2 rule chain fixture, not game execution.",0,1012);
+}

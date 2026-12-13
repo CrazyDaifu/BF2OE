@@ -1,0 +1,21 @@
+{
+  "scope": "OFFLINE_SYNTHETIC_WIRE",
+  "passed": 14,
+  "cases": [
+    "thread_persistent_stream",
+    "process_persistent_stream",
+    "bad_magic",
+    "bad_version",
+    "zero_batches",
+    "truncated",
+    "trailing",
+    "scope",
+    "time_range",
+    "duplicate",
+    "nan",
+    "bad_team",
+    "sequence_repeat",
+    "epoch_backwards"
+  ],
+  "native_integration": false
+}

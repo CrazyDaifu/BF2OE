@@ -1,0 +1,34 @@
+#pragma once
+#include "mcx_optic_protocol.hpp"
+
+// In B420 the HUD manager owns HudVehicleInformation at +130, and registers
+// that object's +A0 address as the integer named "GuiIndex". Read it afresh;
+// zoom transitions, SIDE overrides and later native updates all write here.
+namespace bf2oe_hud_gui {
+enum Sight : unsigned { NativeAim=1, GenericSide, DedicatedMain, McxBaseMain };
+inline unsigned mcx_sight(unsigned optic,bool side){
+    if(optic!=bf2oe_mcx_optic::Base&&optic!=bf2oe_mcx_optic::Combined)return 0;
+    return McxBaseMain+2u*(optic-bf2oe_mcx_optic::Base)+unsigned(side);
+}
+inline bool sight_matches_optic(unsigned sight,bf2oe_mcx_optic::State optic){
+    if(sight<McxBaseMain)return sight!=0&&optic==bf2oe_mcx_optic::Unknown;
+    const unsigned main=mcx_sight(optic,false);
+    return main!=0&&(sight==main||sight==main+1);
+}
+inline unsigned* current_slot(unsigned char* game){
+    if(!game)return nullptr;
+    auto* manager=*reinterpret_cast<unsigned char**>(game+0x610890);
+    if(!manager||*reinterpret_cast<unsigned char**>(manager)!=game+0x526130)return nullptr;
+    auto* info=*reinterpret_cast<unsigned char**>(manager+0x130);
+    if(!info||*reinterpret_cast<unsigned char**>(info)!=game+0x531c18)return nullptr;
+    return reinterpret_cast<unsigned*>(info+0xa0);
+}
+inline unsigned optical_alt(unsigned hip,unsigned alt){
+    if(!alt||alt>0x7fffffffu||alt==hip)return 0;
+    // The native four-tick presentation is not an optical ADS reticle.
+    return alt==4||alt==5||alt==9?0:alt;
+}
+inline unsigned distinct_ads(unsigned visible,unsigned hip,unsigned alt){
+    return visible==alt?optical_alt(hip,alt):0;
+}
+}

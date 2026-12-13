@@ -1,0 +1,97 @@
+{
+  "scope": "Actual mounted MOD MenuShader entries compiled offline by FXC or D3DX; no live game inspection",
+  "sources": [
+    {
+      "archive": "G:/BF2/mods/bf2ori/Shaders_client.zip",
+      "archiveSHA256": "7f034be9ad606ecde74c0bc75f315279c0c0d714440a31dc54363a9081e8abbd",
+      "entry": "PortedMenuShader.fx",
+      "sourceSHA256": "3ee1728483a4cc4d2222ef0d9074149e560bbdac86223f97d88380bff4e8d223",
+      "bytes": 4939
+    },
+    {
+      "archive": "G:\\BF2\\mods\\bf2\\Shaders_client.zip",
+      "archiveSHA256": "8e68ded8ca1508aa197caa0b58e8a19e76993d150ad891cc45a89b59d4347f71",
+      "entry": "PortedMenuShader.fx",
+      "sourceSHA256": "5a5bf097d7d0dcfbe0ca541029c0d33798743568e4835bfaadcff4a392e33a95",
+      "bytes": 20083
+    },
+    {
+      "archive": "G:\\BF2\\mods\\escape\\Shaders_client.zip",
+      "archiveSHA256": "e9207b1054952f3ccb0fd9be3dd7ab0821ef9bdfbe9a81dd38d186a6fc26e7da",
+      "entry": "PortedMenuShader.fx",
+      "sourceSHA256": "5ffd49f590eaddae42b50311e5c55992abd58e9509d146d29620793ba7a5695d",
+      "bytes": 5564
+    },
+    {
+      "archive": "G:/BF2/mods/zcf/objects/shaders_client.zip",
+      "archiveSHA256": "d87de6e2c5ae38a038126921290bed140944db3bc01f60115404c9f0c28a0d6f",
+      "entry": "PortedMenuShader.fx",
+      "sourceSHA256": "3ee1728483a4cc4d2222ef0d9074149e560bbdac86223f97d88380bff4e8d223",
+      "bytes": 4939,
+      "sharedPasses": "QuadWithTexture: notex,tex,masked all use vsFFP / vs_1_1"
+    }
+  ],
+  "files": [
+    {
+      "path": "bf2ori-vsFFP-vs_1_1-d3dx29.bin",
+      "sha256": "a7064e6adc78af1ffdf8aa363bc4d9bccd28ded7c8c403dbac8911e5102b2645",
+      "bytes": 524,
+      "compiler": "x86 d3dx9_29.dll 9.11.519.0000 D3DXCompileShader",
+      "entry": "vsFFP",
+      "profile": "vs_1_1",
+      "flags": 0,
+      "words": 131,
+      "slots": 19
+    },
+    {
+      "path": "bf2-vsFFP-vs_3_0.bin",
+      "sha256": "dce61cb051f971c8845c4ba7b3a8c265f80adf80f8dc52e4bde7340906067fb1",
+      "bytes": 560
+    },
+    {
+      "path": "bf2-vsFFPChat-vs_3_0.bin",
+      "sha256": "45b56553cd74635b37a122a0900039c7d62cde5a60cee9f5d9f5be81d4872cba",
+      "bytes": 4008
+    },
+    {
+      "path": "bf2-vsFFPMasked-vs_3_0.bin",
+      "sha256": "3bb50937ed12623ebc8ce167ddb10f4f8c5d96d09160b2907bbf022f19bcaf9c",
+      "bytes": 2964
+    },
+    {
+      "path": "escape-vsFFP-vs_1_1.bin",
+      "sha256": "f20f94e32582ee3df8bd0a460c508ce0fbf780faf1b3fe66c715aaa45f9eb9ea",
+      "bytes": 500
+    },
+    {
+      "path": "escape-vsFFP-vs_3_0.bin",
+      "sha256": "f747868f1f35fa1624c865ed7bd7d90348a179ea00cdcc2931b7ec4f7cd7e9fc",
+      "bytes": 548
+    },
+    {
+      "path": "escape-vsFFPMasked-vs_3_0.bin",
+      "sha256": "dce61cb051f971c8845c4ba7b3a8c265f80adf80f8dc52e4bde7340906067fb1",
+      "bytes": 560
+    },
+    {
+      "path": "recbz-vsFFPChat-vs_3_0.bin",
+      "sha256": "a0b4fa25827ec6f2a2a1d34213a5255b144d0817de990a31e8f2edaa64e96d93",
+      "bytes": 3780
+    },
+    {
+      "path": "zcf-vsFFP-vs_1_1.bin",
+      "sha256": "ead9a7e8a5a972b4e3a7b7e98134136ccea2a526f5237dc10897c83f643a9971",
+      "bytes": 512
+    }
+  ],
+  "specialChatSource": {
+    "extractedSource": "temp\\hud-recbz-r14-20261029\\shader-mounts\\RECBZ_RUSH_shaders_client.zip_PortedMenuShader.fx",
+    "sourceSHA256": "c1fca2d6bd3b3149ac8e74f664ecaa913b49ca3e8b18a9e881176025bb50c30d",
+    "bodyHLSL": "temp\\hud-recbz-r14-20261029\\position-review\\recbz-chat.hlsl",
+    "bodySHA256": "a5a04765ca495de13ccefb9036735c30e966d99f7165ce8bbbda45b76a225eb1",
+    "entry": "vsFFPChat",
+    "profile": "vs_3_0",
+    "optimization": "/O3",
+    "bodyUnchanged": true
+  }
+}

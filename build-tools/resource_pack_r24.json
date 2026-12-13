@@ -1,0 +1,708 @@
+{
+  "archiveSha256": "bd3f951e4e6f7d21b4eacae37a0dc5ea2b14574fbf09422a0293f71ede0a3045",
+  "archiveBytes": 243082,
+  "stockCollisionPath": "Weapons/Handheld/USRIF_M4/Meshes/usrif_m4.collisionmesh",
+  "stockCollisionFNV1a": 489921197,
+  "members": {
+    "common/animations/crawl/1p/bf2nm_crawl_m249_native_pose_a1.baf": {
+      "kind": "crawl",
+      "bytes": 4265,
+      "sha256": "7fd74d2c2f64d0968e12788a640ba864c41bd899e1da84efe85691b7eb0308c9"
+    },
+    "common/animations/crawl/1p/bf2nm_crawl_m249_scar_arms_a1.baf": {
+      "kind": "crawl",
+      "bytes": 11265,
+      "sha256": "1d3e7f3274c80e0fac35fc0fd4e10e82b66f9294254e6e199b4f44d76a810066"
+    },
+    "common/animations/crawl/1p/bf2nm_crawl_m249_scar_backward_a1.baf": {
+      "kind": "crawl",
+      "bytes": 9679,
+      "sha256": "f7b10ed5981c6c509f30cbe94327d5dc11f2704e37fd803e5d2d04feb39449db"
+    },
+    "common/animations/crawl/1p/bf2nm_crawl_m249_scar_left_a1.baf": {
+      "kind": "crawl",
+      "bytes": 9659,
+      "sha256": "3f45b5f29872fbc3cd4c5da305078e08fdecedf9b9f73c28266b79d38ff5bd18"
+    },
+    "common/animations/crawl/1p/bf2nm_crawl_m249_scar_right_a1.baf": {
+      "kind": "crawl",
+      "bytes": 9611,
+      "sha256": "4a7f4ed22fc0d3cac6fc61cdc51f547124448b7a90da1d8e497f7ed17cf5769d"
+    },
+    "common/animations/crawl/1p/bf2nm_crawl_m4_body_motion_a1.bin": {
+      "kind": "crawl",
+      "bytes": 11372,
+      "sha256": "ffcd2a5b4c9e3417c792c2ac55efb89ef6b30bee877bfaa69469411d32557469"
+    },
+    "common/animations/crawl/1p/bf2nm_crawl_m4_pronebackward_1p_anim_a1.baf": {
+      "kind": "crawl",
+      "bytes": 15631,
+      "sha256": "84def15a29f03f32bba95c460567dc20ee52f54f162f3b11801ab0ff16a6337c"
+    },
+    "common/animations/crawl/1p/bf2nm_crawl_m4_proneforward_1p_anim_a1.baf": {
+      "kind": "crawl",
+      "bytes": 18187,
+      "sha256": "c936e5f45620d5a97fc58850a44b9855e46ae3aa8bbd679c4a91904a438488e0"
+    },
+    "common/animations/crawl/1p/bf2nm_crawl_m4_proneleft_1p_anim_a1.baf": {
+      "kind": "crawl",
+      "bytes": 16137,
+      "sha256": "93de2c687d288296b15338efb7e47ad6b50e154238ae53e6e3b1f1a055479b71"
+    },
+    "common/animations/crawl/1p/bf2nm_crawl_m4_proneright_1p_anim_a1.baf": {
+      "kind": "crawl",
+      "bytes": 16469,
+      "sha256": "387a89f8a2a174405ed2006fab2973cec023c7f969ca24fee337ab1ab559338e"
+    },
+    "common/animations/crawl/1p/bf2nm_crawl_m67_loaded_backward_a1.baf": {
+      "kind": "crawl",
+      "bytes": 22573,
+      "sha256": "f4c624c578d4a10b93bd10dd5166f53d593de358ec498a9dee8db7c669a300ee"
+    },
+    "common/animations/crawl/1p/bf2nm_crawl_m67_loaded_forward_a1.baf": {
+      "kind": "crawl",
+      "bytes": 23991,
+      "sha256": "445a0435d6f9a95114da93474e3fc01412961d2628c1de5d4b435a2b1acece37"
+    },
+    "common/animations/crawl/1p/bf2nm_crawl_m67_loaded_left_a1.baf": {
+      "kind": "crawl",
+      "bytes": 22537,
+      "sha256": "90aec0d65302a04438c338842819b7a3695ee7c51f8c24893e3f95ff2efacddf"
+    },
+    "common/animations/crawl/1p/bf2nm_crawl_m67_loaded_right_a1.baf": {
+      "kind": "crawl",
+      "bytes": 22385,
+      "sha256": "752858fdef86f67fb66fe7e4caf959dd07da56b51b6f21643680d22dbdb1efe4"
+    },
+    "common/animations/crawl/1p/bf2nm_crawl_m67_normal_backward_a1.baf": {
+      "kind": "crawl",
+      "bytes": 22573,
+      "sha256": "7ad63710d053d2b48dd208cad881d763e4f24e0b4bd9377a1c81a51f303d20ae"
+    },
+    "common/animations/crawl/1p/bf2nm_crawl_m67_normal_forward_a1.baf": {
+      "kind": "crawl",
+      "bytes": 23983,
+      "sha256": "476e2e59be4da4aea2ff41967d0c5d46d9f29b1ecc36b51b55e57f7d6132d051"
+    },
+    "common/animations/crawl/1p/bf2nm_crawl_m67_normal_left_a1.baf": {
+      "kind": "crawl",
+      "bytes": 22537,
+      "sha256": "de652d3af7bcd6fdd5ac3b26f77b2f1cfbde8d73bc14629fbca7b86cf6e84ea1"
+    },
+    "common/animations/crawl/1p/bf2nm_crawl_m67_normal_right_a1.baf": {
+      "kind": "crawl",
+      "bytes": 22385,
+      "sha256": "394f54f0b629cf68acd39bc01c5b0008a89736679b7d9270ea237fbc1997656e"
+    },
+    "gestures/PLAYER_CONFIRM_sorry1.baf": {
+      "kind": "gesture",
+      "bytes": 5081,
+      "sha256": "d0c45e6c9b23957efafd37f912d9617fef5bbda9ee47a4c62f5f972fbaab9bba"
+    },
+    "gestures/PLAYER_CONFIRM_sorry2.baf": {
+      "kind": "gesture",
+      "bytes": 5561,
+      "sha256": "03d162f54d4fcb977c70b6a6d29a72d6b58e43f5fc163d4c5d3ec6dcf752f729"
+    },
+    "gestures/PLAYER_CONFIRM_thankyou1.baf": {
+      "kind": "gesture",
+      "bytes": 4093,
+      "sha256": "d6dd783d869069a3963ff91df610096dbb9e2e9e0791e1313b730dd8f27c7515"
+    },
+    "gestures/PLAYER_CONFIRM_thankyou2.baf": {
+      "kind": "gesture",
+      "bytes": 5157,
+      "sha256": "3cd4c193fc7023c72517e903cda3f1a3be2c76535da2eaa4599162257b667215"
+    },
+    "gestures/PLAYER_TACTICS_followme1.baf": {
+      "kind": "gesture",
+      "bytes": 5559,
+      "sha256": "e04088d3b0b89f3136575a39f605101908de5dd4e1e0aef6fb36de0c0b7841e6"
+    },
+    "gestures/PLAYER_TACTICS_followme2.baf": {
+      "kind": "gesture",
+      "bytes": 5139,
+      "sha256": "ceefec89c4575abf320a1b434b5cd38e7d2a6e9f4e9778e7d63196305d3af7eb"
+    },
+    "gestures/PLAYER_TACTICS_gogogo1.baf": {
+      "kind": "gesture",
+      "bytes": 3643,
+      "sha256": "60fd27750cb62ed86f7dba0b0a42eeb42f98a2ad687e51552e1ce1d08c1849b2"
+    },
+    "gestures/PLAYER_TACTICS_gogogo2.baf": {
+      "kind": "gesture",
+      "bytes": 3313,
+      "sha256": "5795cf7ecaaba69511be8265ee07361b8e3739fca880b98aad0ff4f036b62a55"
+    },
+    "gestures/backup1.baf": {
+      "kind": "gesture",
+      "bytes": 3741,
+      "sha256": "df1a3f304ec3a9a87d7a3bac9e716c1e9c8b5738ccf768ff80565a862a416c11"
+    },
+    "gestures/backup2.baf": {
+      "kind": "gesture",
+      "bytes": 4613,
+      "sha256": "5aff39f9a224ae1fa43d770344d73e0b044a1c627e1b99cd028604943d1b223f"
+    },
+    "gestures/medic1.baf": {
+      "kind": "gesture",
+      "bytes": 2751,
+      "sha256": "0e5e6fdc101eb43a1c6c0c59a643ab1d0a8c95c8d99485c68a573c6df484f8a8"
+    },
+    "gestures/medic2.baf": {
+      "kind": "gesture",
+      "bytes": 5377,
+      "sha256": "2400130a6d11949803877ea54a6844a17bcf8441ccf3a369fd81e2b929881bdb"
+    },
+    "gestures/need_ammo1.baf": {
+      "kind": "gesture",
+      "bytes": 4503,
+      "sha256": "e5046e185c8330e5c8d555819f45b748c65cad9dead230fd3eb44245be8642cb"
+    },
+    "gestures/need_ammo2.baf": {
+      "kind": "gesture",
+      "bytes": 7463,
+      "sha256": "93c0fba85decb93751cafffa036cac62ec528b345fcaf7450c48f4f1b3ce36e1"
+    },
+    "gestures/negative1.baf": {
+      "kind": "gesture",
+      "bytes": 2637,
+      "sha256": "8066c709c7764d7d2cb04cfc4d9689922d05863dd2161ba41e58cb98d03ceeed"
+    },
+    "gestures/negative2.baf": {
+      "kind": "gesture",
+      "bytes": 2289,
+      "sha256": "c0b259718e3c8a4fc560eca43b760f7ff86c63c86396c6e947431a0385023d26"
+    },
+    "gestures/req_pickup1.baf": {
+      "kind": "gesture",
+      "bytes": 2405,
+      "sha256": "040e5223f95a80bf4d223a547c24ce69f967569880c7b1e53158c6d423b0d9f1"
+    },
+    "gestures/req_pickup2.baf": {
+      "kind": "gesture",
+      "bytes": 6821,
+      "sha256": "72a894988fb910f5f634208525a32c5242d926cba907b6849d56d88dae8088d7"
+    },
+    "gestures/roger_that1.baf": {
+      "kind": "gesture",
+      "bytes": 3601,
+      "sha256": "ccc844c576710b72f1920835bd97d2c9e080af29d5c16eef166cc6704cceefef"
+    },
+    "gestures/roger_that2.baf": {
+      "kind": "gesture",
+      "bytes": 4521,
+      "sha256": "cb93caee9b8adc464066cb627cc342633d89a7f756d6d814ab9996ca1c2ec37b"
+    },
+    "gestures/spotted1.baf": {
+      "kind": "gesture",
+      "bytes": 10057,
+      "sha256": "acc8227e96b2c81b0d13d90bf0a809fa0151939be38b9bb639a1a1ebae31ed47"
+    },
+    "gestures/spotted2.baf": {
+      "kind": "gesture",
+      "bytes": 10057,
+      "sha256": "a666129abdae95af81d60daa91e6c829db951f25e6fcafe0169555b1750e4c19"
+    },
+    "objects/weapons/handheld/bf2nm_shared_m4/meshes/bf2nm_shared_m4_col_a1.collisionmesh": {
+      "kind": "collision",
+      "bytes": 1594,
+      "sha256": "65461eb1c56c0b1cab25ad6738f75ed86e3ba40624b4ac1356c7c586f471b0cf"
+    }
+  },
+  "manifest": {
+    "aliases": {},
+    "archiveName": "BF2OE.resources.zip",
+    "assets": [
+      {
+        "bindingMode": "collision-manager-name",
+        "bytes": 1594,
+        "consumers": [
+          "real-equipment-drop"
+        ],
+        "dependencies": [],
+        "id": "shared.collision.m4.a1",
+        "interfaceRevision": 1,
+        "namespace": "shared",
+        "nativeName": "bf2nm_shared_m4_col_a1",
+        "origin": "Stock BF2 M4 collision bytes; preserved source hash",
+        "path": "objects/weapons/handheld/bf2nm_shared_m4/meshes/bf2nm_shared_m4_col_a1.collisionmesh",
+        "sha256": "65461EB1C56C0B1CAB25AD6738F75ED86E3BA40624B4AC1356C7C586F471B0CF",
+        "side": "shared",
+        "type": "collisionmesh"
+      },
+      {
+        "bindingMode": "animation-file-path",
+        "bytes": 16137,
+        "consumers": [
+          "handheld-crawl"
+        ],
+        "dependencies": [],
+        "id": "crawl.animation.m4.proneleft.a1",
+        "interfaceRevision": 1,
+        "namespace": "crawl",
+        "nativeName": "bf2nm_crawl_m4_proneleft_1p_anim_a1",
+        "origin": "Tutorial BY\u4fc4\u6bdb\u5b50\u666e\u4eac 2014.6.3; byte-identical MW_SCAR snapshot",
+        "path": "common/animations/crawl/1p/bf2nm_crawl_m4_proneleft_1p_anim_a1.baf",
+        "runtimeSkeletonDependency": "Objects/soldiers/Common/Animations/1p_setup.ske; 0..57 IDs only; skeleton semantics audited separately",
+        "sha256": "93DE2C687D288296B15338EFB7E47AD6B50E154238AE53E6E3B1F1A055479B71",
+        "side": "client",
+        "type": "animation"
+      },
+      {
+        "bindingMode": "animation-file-path",
+        "bytes": 16469,
+        "consumers": [
+          "handheld-crawl"
+        ],
+        "dependencies": [],
+        "id": "crawl.animation.m4.proneright.a1",
+        "interfaceRevision": 1,
+        "namespace": "crawl",
+        "nativeName": "bf2nm_crawl_m4_proneright_1p_anim_a1",
+        "origin": "Tutorial BY\u4fc4\u6bdb\u5b50\u666e\u4eac 2014.6.3; byte-identical MW_SCAR snapshot",
+        "path": "common/animations/crawl/1p/bf2nm_crawl_m4_proneright_1p_anim_a1.baf",
+        "runtimeSkeletonDependency": "Objects/soldiers/Common/Animations/1p_setup.ske; 0..57 IDs only; skeleton semantics audited separately",
+        "sha256": "387A89F8A2A174405ED2006FAB2973CEC023C7F969CA24FEE337AB1AB559338E",
+        "side": "client",
+        "type": "animation"
+      },
+      {
+        "bindingMode": "animation-file-path",
+        "bytes": 15631,
+        "consumers": [
+          "handheld-crawl"
+        ],
+        "dependencies": [],
+        "id": "crawl.animation.m4.pronebackward.a1",
+        "interfaceRevision": 1,
+        "namespace": "crawl",
+        "nativeName": "bf2nm_crawl_m4_pronebackward_1p_anim_a1",
+        "origin": "Tutorial BY\u4fc4\u6bdb\u5b50\u666e\u4eac 2014.6.3; byte-identical MW_SCAR snapshot",
+        "path": "common/animations/crawl/1p/bf2nm_crawl_m4_pronebackward_1p_anim_a1.baf",
+        "runtimeSkeletonDependency": "Objects/soldiers/Common/Animations/1p_setup.ske; 0..57 IDs only; skeleton semantics audited separately",
+        "sha256": "84DEF15A29F03F32BBA95C460567DC20EE52F54F162F3B11801AB0FF16A6337C",
+        "side": "client",
+        "type": "animation"
+      },
+      {
+        "bindingMode": "animation-file-path",
+        "bytes": 18187,
+        "consumers": [
+          "handheld-crawl"
+        ],
+        "dependencies": [],
+        "id": "crawl.animation.m4.proneforward.a1",
+        "interfaceRevision": 1,
+        "namespace": "crawl",
+        "nativeName": "bf2nm_crawl_m4_proneforward_1p_anim_a1",
+        "origin": "Tutorial BY\u4fc4\u6bdb\u5b50\u666e\u4eac 2014.6.3; byte-identical MW_SCAR snapshot",
+        "path": "common/animations/crawl/1p/bf2nm_crawl_m4_proneforward_1p_anim_a1.baf",
+        "runtimeSkeletonDependency": "Objects/soldiers/Common/Animations/1p_setup.ske; 0..57 IDs only; skeleton semantics audited separately",
+        "sha256": "C936E5F45620D5A97FC58850A44B9855E46AE3AA8BBD679C4A91904A438488E0",
+        "side": "client",
+        "type": "animation"
+      },
+      {
+        "bindingMode": "presentation-motion-table",
+        "bytes": 11372,
+        "consumers": [
+          "handheld-crawl"
+        ],
+        "dependencies": [],
+        "id": "crawl.motion.m4.body.a1",
+        "interfaceRevision": 1,
+        "layout": "CRAWLRM1; 4 directions x101 frames x7 float32; parent-resource coordinate delta, not BAF",
+        "namespace": "crawl",
+        "nativeName": "bf2nm_crawl_m4_body_motion_a1",
+        "origin": "Relative torus*mesh1 tutorial trajectory; tutorial camera/hands excluded",
+        "path": "common/animations/crawl/1p/bf2nm_crawl_m4_body_motion_a1.bin",
+        "sha256": "FFCD2A5B4C9E3417C792C2AC55EFB89EF6B30BEE877BFAA69469411D32557469",
+        "side": "client",
+        "skeletonSHA256": "9ebc4fc2316751d3e6b7753c5e3597ecf01507fc2a0d964b41e2deb2013b91e5",
+        "type": "presentation-motion"
+      },
+      {
+        "bindingMode": "animation-file-redirect",
+        "bytes": 4265,
+        "consumers": [
+          "handheld-crawl"
+        ],
+        "dependencies": [],
+        "id": "crawl.animation.m249.native.a1",
+        "interfaceRevision": 1,
+        "namespace": "crawl",
+        "nativeName": "bf2nm_crawl_m249_native_pose_a1",
+        "origin": "Retargeted tutorial forward root trajectory on actual bf4_m249 own prone grip",
+        "path": "common/animations/crawl/1p/bf2nm_crawl_m249_native_pose_a1.baf",
+        "sha256": "7FD74D2C2F64D0968E12788A640BA864C41BD899E1DA84EFE85691B7EB0308C9",
+        "side": "client",
+        "type": "animation"
+      },
+      {
+        "bindingMode": "native-directional-bundle",
+        "bytes": 9659,
+        "consumers": [
+          "handheld-crawl"
+        ],
+        "dependencies": [],
+        "id": "crawl.animation.m249.left.a1",
+        "interfaceRevision": 1,
+        "namespace": "crawl",
+        "nativeName": "bf2nm_crawl_m249_scar_left_a1",
+        "origin": "P17 60-frame arm-only tracks1..53; native camera/equipment tracks retained",
+        "path": "common/animations/crawl/1p/bf2nm_crawl_m249_scar_left_a1.baf",
+        "sha256": "3F45B5F29872FBC3CD4C5DA305078E08FDECEDF9B9F73C28266B79D38FF5BD18",
+        "side": "client",
+        "type": "animation"
+      },
+      {
+        "bindingMode": "native-directional-bundle",
+        "bytes": 9611,
+        "consumers": [
+          "handheld-crawl"
+        ],
+        "dependencies": [],
+        "id": "crawl.animation.m249.right.a1",
+        "interfaceRevision": 1,
+        "namespace": "crawl",
+        "nativeName": "bf2nm_crawl_m249_scar_right_a1",
+        "origin": "P17 60-frame arm-only tracks1..53; native camera/equipment tracks retained",
+        "path": "common/animations/crawl/1p/bf2nm_crawl_m249_scar_right_a1.baf",
+        "sha256": "4A7F4ED22FC0D3CAC6FC61CDC51F547124448B7A90DA1D8E497F7ED17CF5769D",
+        "side": "client",
+        "type": "animation"
+      },
+      {
+        "bindingMode": "native-directional-bundle",
+        "bytes": 9679,
+        "consumers": [
+          "handheld-crawl"
+        ],
+        "dependencies": [],
+        "id": "crawl.animation.m249.backward.a1",
+        "interfaceRevision": 1,
+        "namespace": "crawl",
+        "nativeName": "bf2nm_crawl_m249_scar_backward_a1",
+        "origin": "P17 60-frame arm-only tracks1..53; native camera/equipment tracks retained",
+        "path": "common/animations/crawl/1p/bf2nm_crawl_m249_scar_backward_a1.baf",
+        "sha256": "F7B10ED5981C6C509F30CBE94327D5DC11F2704E37FD803E5D2D04FEB39449DB",
+        "side": "client",
+        "type": "animation"
+      },
+      {
+        "bindingMode": "native-directional-bundle",
+        "bytes": 11265,
+        "consumers": [
+          "handheld-crawl"
+        ],
+        "dependencies": [],
+        "id": "crawl.animation.m249.scararms.a1",
+        "interfaceRevision": 1,
+        "namespace": "crawl",
+        "nativeName": "bf2nm_crawl_m249_scar_arms_a1",
+        "origin": "P17 60-frame arm-only tracks1..53; native camera/equipment tracks retained",
+        "path": "common/animations/crawl/1p/bf2nm_crawl_m249_scar_arms_a1.baf",
+        "sha256": "1D3E7F3274C80E0FAC35FC0FD4E10E82B66F9294254E6E199B4F44D76A810066",
+        "side": "client",
+        "type": "animation"
+      },
+      {
+        "bindingMode": "native-directional-bundle",
+        "bytes": 22537,
+        "consumers": [
+          "handheld-crawl"
+        ],
+        "dependencies": [],
+        "id": "crawl.animation.m67.normal.left.a1",
+        "interfaceRevision": 1,
+        "namespace": "crawl",
+        "nativeName": "bf2nm_crawl_m67_normal_left_a1",
+        "origin": "P15 60-frame SCAR crawl; per-equipment grip and rigid parts",
+        "path": "common/animations/crawl/1p/bf2nm_crawl_m67_normal_left_a1.baf",
+        "sha256": "DE652D3AF7BCD6FDD5AC3B26F77B2F1CFBDE8D73BC14629FBCA7B86CF6E84EA1",
+        "side": "client",
+        "type": "animation"
+      },
+      {
+        "bindingMode": "native-directional-bundle",
+        "bytes": 22385,
+        "consumers": [
+          "handheld-crawl"
+        ],
+        "dependencies": [],
+        "id": "crawl.animation.m67.normal.right.a1",
+        "interfaceRevision": 1,
+        "namespace": "crawl",
+        "nativeName": "bf2nm_crawl_m67_normal_right_a1",
+        "origin": "P15 60-frame SCAR crawl; per-equipment grip and rigid parts",
+        "path": "common/animations/crawl/1p/bf2nm_crawl_m67_normal_right_a1.baf",
+        "sha256": "394F54F0B629CF68ACD39BC01C5B0008A89736679B7D9270EA237FBC1997656E",
+        "side": "client",
+        "type": "animation"
+      },
+      {
+        "bindingMode": "native-directional-bundle",
+        "bytes": 22573,
+        "consumers": [
+          "handheld-crawl"
+        ],
+        "dependencies": [],
+        "id": "crawl.animation.m67.normal.backward.a1",
+        "interfaceRevision": 1,
+        "namespace": "crawl",
+        "nativeName": "bf2nm_crawl_m67_normal_backward_a1",
+        "origin": "P15 60-frame SCAR crawl; per-equipment grip and rigid parts",
+        "path": "common/animations/crawl/1p/bf2nm_crawl_m67_normal_backward_a1.baf",
+        "sha256": "7AD63710D053D2B48DD208CAD881D763E4F24E0B4BD9377A1C81A51F303D20AE",
+        "side": "client",
+        "type": "animation"
+      },
+      {
+        "bindingMode": "native-directional-bundle",
+        "bytes": 23983,
+        "consumers": [
+          "handheld-crawl"
+        ],
+        "dependencies": [],
+        "id": "crawl.animation.m67.normal.forward.a1",
+        "interfaceRevision": 1,
+        "namespace": "crawl",
+        "nativeName": "bf2nm_crawl_m67_normal_forward_a1",
+        "origin": "P15 60-frame SCAR crawl; per-equipment grip and rigid parts",
+        "path": "common/animations/crawl/1p/bf2nm_crawl_m67_normal_forward_a1.baf",
+        "sha256": "476E2E59BE4DA4AEA2FF41967D0C5D46D9F29B1ECC36B51B55E57F7D6132D051",
+        "side": "client",
+        "type": "animation"
+      },
+      {
+        "bindingMode": "native-directional-bundle",
+        "bytes": 22537,
+        "consumers": [
+          "handheld-crawl"
+        ],
+        "dependencies": [],
+        "id": "crawl.animation.m67.loaded.left.a1",
+        "interfaceRevision": 1,
+        "namespace": "crawl",
+        "nativeName": "bf2nm_crawl_m67_loaded_left_a1",
+        "origin": "P15 60-frame SCAR crawl; per-equipment grip and rigid parts",
+        "path": "common/animations/crawl/1p/bf2nm_crawl_m67_loaded_left_a1.baf",
+        "sha256": "90AEC0D65302A04438C338842819B7A3695EE7C51F8C24893E3F95FF2EFACDDF",
+        "side": "client",
+        "type": "animation"
+      },
+      {
+        "bindingMode": "native-directional-bundle",
+        "bytes": 22385,
+        "consumers": [
+          "handheld-crawl"
+        ],
+        "dependencies": [],
+        "id": "crawl.animation.m67.loaded.right.a1",
+        "interfaceRevision": 1,
+        "namespace": "crawl",
+        "nativeName": "bf2nm_crawl_m67_loaded_right_a1",
+        "origin": "P15 60-frame SCAR crawl; per-equipment grip and rigid parts",
+        "path": "common/animations/crawl/1p/bf2nm_crawl_m67_loaded_right_a1.baf",
+        "sha256": "752858FDEF86F67FB66FE7E4CAF959DD07DA56B51B6F21643680D22DBDB1EFE4",
+        "side": "client",
+        "type": "animation"
+      },
+      {
+        "bindingMode": "native-directional-bundle",
+        "bytes": 22573,
+        "consumers": [
+          "handheld-crawl"
+        ],
+        "dependencies": [],
+        "id": "crawl.animation.m67.loaded.backward.a1",
+        "interfaceRevision": 1,
+        "namespace": "crawl",
+        "nativeName": "bf2nm_crawl_m67_loaded_backward_a1",
+        "origin": "P15 60-frame SCAR crawl; per-equipment grip and rigid parts",
+        "path": "common/animations/crawl/1p/bf2nm_crawl_m67_loaded_backward_a1.baf",
+        "sha256": "F4C624C578D4A10B93BD10DD5166F53D593DE358EC498A9DEE8DB7C669A300EE",
+        "side": "client",
+        "type": "animation"
+      },
+      {
+        "bindingMode": "native-directional-bundle",
+        "bytes": 23991,
+        "consumers": [
+          "handheld-crawl"
+        ],
+        "dependencies": [],
+        "id": "crawl.animation.m67.loaded.forward.a1",
+        "interfaceRevision": 1,
+        "namespace": "crawl",
+        "nativeName": "bf2nm_crawl_m67_loaded_forward_a1",
+        "origin": "P15 60-frame SCAR crawl; per-equipment grip and rigid parts",
+        "path": "common/animations/crawl/1p/bf2nm_crawl_m67_loaded_forward_a1.baf",
+        "sha256": "445A0435D6F9A95114DA93474E3FC01412961D2628C1DE5D4B435A2B1ACECE37",
+        "side": "client",
+        "type": "animation"
+      }
+    ],
+    "buildState": "GENERIC_STANDARD70_SLOT_CANDIDATE",
+    "candidateId": "p17-slot-policy-arm-only",
+    "defaultGestureCount": 22,
+    "defaultGestureRevision": "web-r08-baf-22-spotted-20261203",
+    "editableDirectories": [
+      "gestures/"
+    ],
+    "featureNamespaces": {
+      "handheld-crawl": "crawl",
+      "modern-reload": "mreload",
+      "real-equipment-drop": "redrop",
+      "slide": "slide"
+    },
+    "features": {
+      "handheld-crawl": {
+        "availabilityPolicy": "verified-private-file-or-original-native-path",
+        "bindings": {
+          "backward": {
+            "assetId": "crawl.animation.m4.pronebackward.a1",
+            "bindingMode": "animation-file-path"
+          },
+          "body-motion": {
+            "assetId": "crawl.motion.m4.body.a1",
+            "bindingMode": "presentation-motion-table"
+          },
+          "crawl.animation.m249.backward.a1": {
+            "assetId": "crawl.animation.m249.backward.a1",
+            "bindingMode": "native-directional-bundle"
+          },
+          "crawl.animation.m249.left.a1": {
+            "assetId": "crawl.animation.m249.left.a1",
+            "bindingMode": "native-directional-bundle"
+          },
+          "crawl.animation.m249.right.a1": {
+            "assetId": "crawl.animation.m249.right.a1",
+            "bindingMode": "native-directional-bundle"
+          },
+          "crawl.animation.m249.scararms.a1": {
+            "assetId": "crawl.animation.m249.scararms.a1",
+            "bindingMode": "native-directional-bundle"
+          },
+          "crawl.animation.m67.loaded.backward.a1": {
+            "assetId": "crawl.animation.m67.loaded.backward.a1",
+            "bindingMode": "native-directional-bundle"
+          },
+          "crawl.animation.m67.loaded.forward.a1": {
+            "assetId": "crawl.animation.m67.loaded.forward.a1",
+            "bindingMode": "native-directional-bundle"
+          },
+          "crawl.animation.m67.loaded.left.a1": {
+            "assetId": "crawl.animation.m67.loaded.left.a1",
+            "bindingMode": "native-directional-bundle"
+          },
+          "crawl.animation.m67.loaded.right.a1": {
+            "assetId": "crawl.animation.m67.loaded.right.a1",
+            "bindingMode": "native-directional-bundle"
+          },
+          "crawl.animation.m67.normal.backward.a1": {
+            "assetId": "crawl.animation.m67.normal.backward.a1",
+            "bindingMode": "native-directional-bundle"
+          },
+          "crawl.animation.m67.normal.forward.a1": {
+            "assetId": "crawl.animation.m67.normal.forward.a1",
+            "bindingMode": "native-directional-bundle"
+          },
+          "crawl.animation.m67.normal.left.a1": {
+            "assetId": "crawl.animation.m67.normal.left.a1",
+            "bindingMode": "native-directional-bundle"
+          },
+          "crawl.animation.m67.normal.right.a1": {
+            "assetId": "crawl.animation.m67.normal.right.a1",
+            "bindingMode": "native-directional-bundle"
+          },
+          "forward": {
+            "assetId": "crawl.animation.m4.proneforward.a1",
+            "bindingMode": "animation-file-path"
+          },
+          "left": {
+            "assetId": "crawl.animation.m4.proneleft.a1",
+            "bindingMode": "animation-file-path"
+          },
+          "m249-backward": {
+            "assetId": "crawl.animation.m249.backward.a1",
+            "bindingMode": "native-directional-bundle"
+          },
+          "m249-left": {
+            "assetId": "crawl.animation.m249.left.a1",
+            "bindingMode": "native-directional-bundle"
+          },
+          "m249-native-prone": {
+            "assetId": "crawl.animation.m249.scararms.a1",
+            "bindingMode": "animation-file-redirect"
+          },
+          "m249-right": {
+            "assetId": "crawl.animation.m249.right.a1",
+            "bindingMode": "native-directional-bundle"
+          },
+          "right": {
+            "assetId": "crawl.animation.m4.proneright.a1",
+            "bindingMode": "animation-file-path"
+          }
+        },
+        "requiredAssets": [
+          "crawl.animation.m4.proneleft.a1",
+          "crawl.animation.m4.proneright.a1",
+          "crawl.animation.m4.pronebackward.a1",
+          "crawl.animation.m4.proneforward.a1",
+          "crawl.motion.m4.body.a1",
+          "crawl.animation.m249.native.a1",
+          "crawl.animation.m249.scararms.a1",
+          "crawl.animation.m249.left.a1",
+          "crawl.animation.m249.right.a1",
+          "crawl.animation.m249.backward.a1",
+          "crawl.animation.m67.normal.left.a1",
+          "crawl.animation.m67.normal.right.a1",
+          "crawl.animation.m67.normal.backward.a1",
+          "crawl.animation.m67.normal.forward.a1",
+          "crawl.animation.m67.loaded.left.a1",
+          "crawl.animation.m67.loaded.right.a1",
+          "crawl.animation.m67.loaded.backward.a1",
+          "crawl.animation.m67.loaded.forward.a1"
+        ],
+        "resourceContractVersion": 1
+      },
+      "real-equipment-drop": {
+        "availabilityPolicy": "native-kit-fallback",
+        "bindings": {
+          "collision-fallback": {
+            "assetId": "shared.collision.m4.a1",
+            "bindingMode": "collision-manager-name"
+          }
+        },
+        "requiredAssets": [
+          "shared.collision.m4.a1"
+        ],
+        "resourceContractVersion": 1
+      }
+    },
+    "gestureDurationMs": 1000,
+    "gestureFormat": "BAFv4-left26",
+    "gestureFrames": 60,
+    "layoutVersion": 1,
+    "modifierCompatibility": {
+      "requiredLoaderApi": 1,
+      "validatedModifierReleases": [],
+      "validatedNativeCandidates": []
+    },
+    "mountPrefix": "bf2nm_resources",
+    "namingConventionVersion": 1,
+    "nativeIdentity": {
+      "formatVersion": 1,
+      "path": "meta/native.identity",
+      "size": 56
+    },
+    "packId": "bf2-native-modifier-resources",
+    "packRevision": 24,
+    "packVersion": "0.4.0",
+    "resourceApiVersion": 1,
+    "schemaVersion": 1,
+    "sharedNamespace": "shared"
+  }
+}

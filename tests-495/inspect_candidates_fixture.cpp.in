@@ -1,0 +1,322 @@
+#include <cstdio>
+#include <cstring>
+#include <stdexcept>
+#include <initializer_list>
+#define __thiscall
+#define __fastcall
+using u8=unsigned char;using u32=unsigned int;
+#include "AmmoProfilePolicy.h"
+#include "WeaponProfileRegistration.h"
+template<class T>static T& field(void* p,u32 off){return *(T*)((u8*)p+off);}
+@@ROUTES@@
+@@GESTURE@@
+static WeaponProfile::Profile testProfile;
+static struct {WeaponProfile::Profile profile;u32 generation;} WeaponProfiles[1];
+static const char* const genericSource="Objects/Weapons/Handheld/MW_HK416/BF2OE/MW_HK416.ini";
+static const char* const otherSource="Objects/Weapons/Handheld/Other/BF2OE/MW_HK416.ini";
+static u32 contextData[32],rootData[20],hipData[16],detachedNormal[16],idleData[16],randomData[16],fireData[16],factoryData[5],compData[4],weaponData[120],ammoData[24],node[4],listHead[4],soundData[4];
+static u32 playNode[4],instance[22],olderInstance[22];
+static u32 still[16],custom[2][16],native[2][16],fireBundle[16],bundleHeads[2][2],records[2][5];
+static void* const context=contextData;
+static void* rootChildren[2],*hipChildren[2],*idleChildren[1],*nativeBundles[2],*modeBundles[1];
+static float packetData[74];
+static void* processed_packet=packetData;
+static u32 processed_block=0;
+static struct {bool inspectMode=true,modernReload=true;u32 inspectMs=300;} RuntimeConfig;
+static const u32 inspect_request_ms=100;
+struct ActionOwnerSession{void* context;bool active;};
+static ActionOwnerSession inspect_ticket_owner={},inspect_playback_owner={},reload_gesture_owner={},reload_fast_owner={};
+static struct {void *actor,*weapon,*context,*instance,*bundle,*child,*idle;} inspect_playback;
+static void* reload_fast_actor;
+static void* reload_fast_weapon;
+static u32 reload_fast_at;
+static bool safeNow=true,playSucceeds=true,firstPersonConfigured=true,namedStill=true,rejectOnDraw=false,rejectOnPlay=false;
+static bool registerPlay=true;
+static bool directAvailable=false;
+static u32 directReads=0;
+static u32 ticks,draws,lastPool,drawIndex,customPlays,nativePlays,modePlays,modeSounds,automaticPlays,lastPriority;
+static float lastRate;
+static void* lastBundle;
+static void* lastTrigger;
+static void* playedTrigger;
+static void* normalAlias;
+static const char* lastCue;
+static int checks;
+static const char* failure;
+static void check(bool okay,const char* why){++checks;if(!okay){failure=why;throw std::runtime_error(why);}}
+static void* local_actor(){return factoryData;}
+static void* inspect_weapon(void*){return weaponData;}
+namespace LocalInfantryAccess {static bool aliveAndControlled(void* actor){return actor==local_actor();}}
+static void* reload_ammo(void*){return ammoData;}
+static bool ActionOwnerLive(ActionOwnerSession& o,void* a,void* w){return o.active&&a==local_actor()&&w==weaponData;}
+static bool ActionOwnerCapture(ActionOwnerSession& o,void*,void*){o={context,true};return true;}
+static void ActionOwnerClear(ActionOwnerSession& o){o={};}
+static u32 clock_ms(){return ticks;}
+static bool inspect_safe(void*,void*,void*){return safeNow;}
+static bool InspectKeepStill(void*){return safeNow;}
+static bool InspectPlaying(void*){return false;}
+static void InspectClearPlayback(){inspect_playback={};ActionOwnerClear(inspect_playback_owner);}
+static void InspectStartSound(const WeaponProfile::SoundReference& sound){lastCue=sound.name;}
+static bool TrackInspect(void*,void*,void*,void*,void*){return true;}
+static bool WeaponFireAsset(void* asset){return asset!=nullptr;}
+static int WeaponProfileIndex(void*){return firstPersonConfigured?0:-1;}
+static int WeaponProfileBinding(void*,void*){return firstPersonConfigured?0:-1;}
+static const char* WeaponProfileTemplateName(void* weapon,u32& length){
+ if(weapon!=weaponData)return nullptr;
+ length=8;return "MW_HK416";
+}
+static u32 WeaponVariantIndex(u32 count){
+ if(rejectOnDraw)AmmoProfile::Reject(genericSource);
+ lastPool=count;if(count<2)return 0;++draws;return drawIndex%count;
+}
+static void* aim_mode_named_object(void*,const char* name){
+ if(!std::strcmp(name,"normal"))return normalAlias;
+ if(!std::strcmp(name,"still"))return namedStill?still:nullptr;
+ if(!std::strcmp(name,"InspectA"))return custom[0];
+ if(!std::strcmp(name,"InspectAlias"))return custom[0];
+ if(!std::strcmp(name,"InspectB"))return custom[1];
+ return nullptr;
+}
+static void* DirectInspectBundle(void* factory,const char* source,u32 slot,const char* name){
+ check(factory==factoryData&&source&&std::strcmp(source,genericSource)==0&&slot==0&&
+       std::strcmp(name,"inspect/fidget.baf")==0,"BAF binding sees exact weapon source and candidate");
+ ++directReads;
+ return directAvailable?custom[0]:nullptr;
+}
+static bool other_selection(void*,u32){return false;}
+static bool quick_movement_active(void*){return false;}
+static bool ReloadKeyCanStartFast(void*,void*){return false;}
+static void ReloadKeyReset(){reload_gesture.phase=ReloadKeyIdle;ActionOwnerClear(reload_gesture_owner);}
+static void ReloadFastClear(){reload_fast_actor=nullptr;ActionOwnerClear(reload_fast_owner);}
+namespace actioninput {struct ButtonEdges{bool pressed,released;};}
+using EventMethod=void(*)(void*,u32);
+static void modeSound(void*,u32){++modeSounds;}
+static void addPlayingInstance(void* playingNode,void* playingInstance){
+ field<void*>(playingNode,0)=field<void*>(listHead,0);
+ field<void*>(playingNode,8)=playingInstance;
+ field<void*>(listHead,0)=playingNode;
+ ++field<u32>(context,0x64);
+}
+static void* customPlay(void*,void* trigger,void* bundle,u32 priority,float,float rate){
+ ++customPlays;lastTrigger=trigger;lastBundle=bundle;lastPriority=priority;lastRate=rate;
+ if(rejectOnPlay)AmmoProfile::Reject(genericSource);
+ if(!playSucceeds)return nullptr;
+ field<void*>(instance,8)=bundle;
+ field<void*>(instance,0xc)=playedTrigger?playedTrigger:trigger;
+ if(registerPlay)addPlayingInstance(playNode,instance);
+ return instance;
+}
+static bool nativePlay(void* trigger,void*){
+ if(trigger==fireData)++modePlays;
+ else if(trigger==idleData)++nativePlays;
+ return playSucceeds;
+}
+static bool idleAuto(void*,void*){++automaticPlays;return true;}
+template<class T>static T engine(u32 addr){
+ if(addr==0x7f7a20)return reinterpret_cast<T>(&customPlay);
+ if(addr==0x7feec0)return reinterpret_cast<T>(&nativePlay);
+ if(addr==0x7ff0c0)return reinterpret_cast<T>(&idleAuto);
+ if(addr==0x608790)return reinterpret_cast<T>(&modeSound);
+ return reinterpret_cast<T>(addr);
+}
+#include "PlaybackInstanceList.h"
+#include "WeaponActionFades.h"
+@@FUNCTIONS@@
+static void reset(int added,bool hasIdle,bool hasMode){
+ for(void* buffer:{(void*)contextData,(void*)rootData,(void*)hipData,(void*)idleData,(void*)randomData,(void*)fireData})std::memset(buffer,0,64);
+ std::memset(&testProfile,0,sizeof testProfile);
+ for(int i=0;i<added;i++){
+  auto& ref=testProfile.inspect[i];ref.mode=WeaponProfile::Explicit;std::strcpy(ref.base,i?"InspectB":"InspectA");
+  auto& cue=testProfile.inspectSounds[i];cue.mode=WeaponProfile::Explicit;std::strcpy(cue.name,i?"SoundB":"SoundA");
+ }
+ WeaponProfiles[0].profile=testProfile;WeaponProfiles[0].generation=1;
+ AmmoProfile::Remove(genericSource);AmmoProfile::Remove(otherSource);
+ std::memset(instance,0,sizeof instance);
+ std::memset(olderInstance,0,sizeof olderInstance);
+ field<void*>(context,0x48)=factoryData;field<void*>(context,0x50)=rootData;
+ field<void*>(context,0x60)=listHead;field<u32>(context,0x64)=0;field<void*>(listHead,0)=listHead;
+ field<void*>(factoryData,0)=(void*)0x940c74;field<void*>(factoryData,4)=hipData;field<void*>(factoryData,8)=still;
+ field<void*>(rootData,0)=(void*)0x941610;field<u32>(rootData,0x30)=4;
+ rootChildren[0]=nullptr;rootChildren[1]=hipData;
+ field<void**>(rootData,0x18)=rootChildren;field<void**>(rootData,0x1c)=rootChildren+2;
+ field<void*>(hipData,0)=(void*)0x941c60;
+ normalAlias=hipData;
+ u32 count=0;if(hasIdle)hipChildren[count++]=idleData;if(hasMode)hipChildren[count++]=fireData;
+ field<void**>(hipData,0x18)=hipChildren;field<void**>(hipData,0x1c)=hipChildren+count;
+ field<void*>(idleData,0)=(void*)0x941cb0;field<void*>(randomData,0)=(void*)0x9415c0;
+ idleChildren[0]=randomData;field<void**>(idleData,0x18)=idleChildren;field<void**>(idleData,0x1c)=idleChildren+1;
+ nativeBundles[0]=native[0];nativeBundles[1]=native[1];field<void**>(randomData,8)=nativeBundles;field<void**>(randomData,0xc)=nativeBundles+2;
+ field<void*>(fireData,0)=(void*)0x941408;field<u32>(fireData,0x30)=8;
+ modeBundles[0]=fireBundle;field<void**>(fireData,8)=modeBundles;field<void**>(fireData,0xc)=modeBundles+1;
+ for(void* bundle:{(void*)still,(void*)custom[0],(void*)custom[1],(void*)native[0],(void*)native[1],(void*)fireBundle}){
+  std::memset(bundle,0,64);field<void*>(bundle,0)=(void*)1;field<float>(bundle,0x1c)=1;
+ }
+ for(u32 i=0;i<2;i++){
+  field<u32>(custom[i],8)=1;field<void*>(custom[i],4)=bundleHeads[i];
+  field<void*>(bundleHeads[i],0)=field<void*>(bundleHeads[i],4)=records[i];
+  field<void*>(records[i],0)=bundleHeads[i];field<void*>(records[i],0xc)=&testProfile;
+ }
+ field<void*>(weaponData,0x1a4)=compData;field<void*>(compData,0)=(void*)0x8f6ca0;
+ field<void*>(compData,4)=context;field<u8>(weaponData,0x1cc)=1;
+ field<void*>(weaponData,0x190)=soundData+1;field<void*>(soundData,0)=weaponData;field<void*>(soundData+1,0)=(void*)0x8f5f30;
+ inspect_ticket={};inspect_playback={};inspect_ticket_owner={};inspect_playback_owner={};reload_gesture={};reload_gesture_owner={};
+ safeNow=playSucceeds=firstPersonConfigured=namedStill=true;rejectOnDraw=rejectOnPlay=false;
+ registerPlay=true;playedTrigger=nullptr;
+ ticks=10;draws=lastPool=drawIndex=customPlays=nativePlays=modePlays=modeSounds=automaticPlays=lastPriority=0;lastBundle=lastTrigger=nullptr;lastCue=nullptr;
+ lastRate=0;
+ directAvailable=false;directReads=0;
+}
+static float hold(){
+ auto* actor=local_actor();auto* w=inspect_weapon(actor);
+ check(!ReloadKeyDecision(packetData,actor,w,true,{true,false},1),"initial R held under owned input");
+ ticks+=RuntimeConfig.inspectMs;
+ return ReloadKeyDecision(packetData,actor,w,true,{false,false},0);
+}
+static void playQueued(bool idle=true) {
+ InspectFallback(context);
+ if(idle)InspectIdle(idleData,nullptr,context);
+}
+static void useGeneric(){
+ firstPersonConfigured=false;
+ AmmoProfile::Copy(testProfile.weapon,"MW_HK416");
+ check(AmmoProfile::StoreProfile(genericSource,testProfile),"mounted generic profile accepted");
+}
+static void checkCandidateFades(){
+ using namespace WeaponProfile;
+ for(bool generic:{false,true})for(u32 chosen=0;chosen<2;chosen++){
+  reset(2,false,true);drawIndex=chosen;
+  std::strcpy(testProfile.inspect[1].base,"InspectAlias");
+  testProfile.inspectSounds[1]=testProfile.inspectSounds[0];
+  testProfile.fades[InspectDeclarationStart]={0.0f,0.125f,FadeIn|FadeOut};
+  testProfile.fades[InspectDeclarationStart+1]={0.0f,0.375f,FadeOut};
+  if(generic)useGeneric();else WeaponProfiles[0].profile=testProfile;
+  field<float>(custom[0],0x20)=0.25f;field<float>(custom[0],0x24)=0.5f;
+  field<void*>(olderInstance,8)=native[0];
+  WeaponActionFadeState(olderInstance)={FadeIn,0.625f,0.0f};
+  WeaponActionFadeState(instance).fadeIn=0.75f;
+  addPlayingInstance(node,olderInstance);
+  check(!hold()&&inspect_ticket.route==InspectAnimation,"configured candidate fades qualify through long R");
+  playQueued(false);
+  check(lastPool==2&&draws==1&&customPlays==1&&lastBundle==custom[0]&&lastRate==1.0f,
+        "same Bundle, rate and sound with distinct fades form two candidates");
+  const auto& fades=WeaponActionFadeState(instance);
+  check(inspect_playback.instance==instance&&fades.mask==(chosen?FadeOut:(FadeIn|FadeOut))&&
+        fades.fadeIn==(chosen?0.75f:0.0f)&&fades.fadeOut==(chosen?0.375f:0.125f),
+        "actual play member gets its selected fades including explicit zero and inherited direction");
+  const auto& olderFades=WeaponActionFadeState(olderInstance);
+  check(olderFades.mask==FadeIn&&olderFades.fadeIn==0.625f&&
+        field<float>(custom[0],0x20)==0.25f&&field<float>(custom[0],0x24)==0.5f,
+        "selected inspect leaves the original resource and earlier member unchanged");
+ }
+ for(bool wrongTrigger:{false,true}){
+  reset(1,false,true);
+  WeaponProfiles[0].profile.fades[InspectDeclarationStart]={0.125f,0.0f,FadeIn};
+  if(wrongTrigger)playedTrigger=detachedNormal;else registerPlay=false;
+  check(!hold(),"inspect candidate queued before validating returned member");
+  playQueued(false);
+  check(customPlays==1&&!inspect_playback.instance&&!lastCue&&!WeaponActionFadeState(instance).mask,
+        "unlisted return or member with a different owner never receives fades");
+ }
+}
+static void cases(){
+ check(sizeof(void*)==4,"x86 graph layout");
+ checkCandidateFades();
+ for(bool present:{false,true}){
+  reset(1,true,true);directAvailable=present;
+  std::strcpy(testProfile.inspect[0].base,"inspect/fidget.baf");
+  testProfile.actionLengths[WeaponProfile::InspectDeclarationStart]=0.5f;
+  useGeneric();
+  check(!hold()&&inspect_ticket.route==InspectAnimation,"a missing direct clip falls through to native idle");
+  playQueued();
+  check(directReads>0&&customPlays==(present?1u:0u)&&nativePlays==(present?0u:1u),
+        "direct BAF only takes over if materialized");
+  check(present?lastRate==2.0f:lastCue==nullptr,"use requested speed/cue only for accepted direct BAF");
+ }
+ for(u32 chosen=0;chosen<2;chosen++){
+  reset(2,false,true);drawIndex=chosen;
+  std::strcpy(WeaponProfiles[0].profile.inspect[1].base,"InspectAlias");
+  WeaponProfiles[0].profile.inspectSounds[1]=WeaponProfiles[0].profile.inspectSounds[0];
+  WeaponProfiles[0].profile.actionLengths[WeaponProfile::InspectDeclarationStart]=0.5f;
+  WeaponProfiles[0].profile.actionLengths[WeaponProfile::InspectDeclarationStart+1]=2.0f;
+  check(!hold()&&inspect_ticket.route==InspectAnimation,"shared Bundle can have two timed candidates");
+  playQueued(false);
+  check(lastPool==2&&customPlays==1&&lastBundle==custom[0]&&lastRate==(chosen?0.5f:2.0f),
+        "chosen candidate uses its own rate");
+  check(field<float>(custom[0],0x1c)==1.0f,"per-play duration preserves the native Bundle");
+ }
+ reset(0,true,true);check(!hold()&&inspect_ticket.route==InspectAnimation,"native idle wins over fire mode");
+ playQueued();check(nativePlays==1&&!draws&&!modePlays&&!customPlays,"native only makes no outer draw");
+ reset(1,false,true);check(!hold()&&inspect_ticket.route==InspectAnimation,"custom wins over fire mode");
+ playQueued(false);check(customPlays==1&&!draws&&!modePlays&&!std::strcmp(lastCue,"SoundA"),"custom only keeps its cue");
+ reset(1,false,true);useGeneric();
+ normalAlias=detachedNormal;
+ field<void*>(detachedNormal,0)=(void*)0x941c60;
+ field<u32>(detachedNormal,0x24)=654;
+ field<u32>(hipData,0x24)=321;
+ check(!hold()&&inspect_ticket.route==InspectAnimation,"renamed HIP remains eligible despite detached normal alias");
+ playQueued(false);
+ check(customPlays==1&&lastTrigger==hipData&&lastPriority==321&&!modePlays,"configured inspect uses attached HIP trigger and priority");
+ reset(1,false,true);useGeneric();normalAlias=nullptr;
+ check(!hold()&&inspect_ticket.route==InspectAnimation,"global normal alias is not required");
+ playQueued(false);check(customPlays==1&&lastTrigger==hipData,"renamed HIP is used without a normal alias");
+ reset(1,false,true);useGeneric();namedStill=false;
+ check(!hold()&&inspect_ticket.route==InspectAnimation,"standalone configured clip needs neither still nor native inspect");
+ playQueued(false);
+ check(customPlays==1&&lastBundle==custom[0]&&lastCue&&!std::strcmp(lastCue,"SoundA")&&!nativePlays&&!modePlays,
+       "without a still alias the selected custom clip retains its paired sound");
+ reset(1,false,true);useGeneric();
+ field<void**>(rootData,0x1c)=rootChildren+1;
+ check(!hold(),"invalid root vector leaves the custom request to native behavior");
+ playQueued(false);check(!customPlays,"configured inspect does not accept a one-child ADS root");
+ reset(1,false,true);useGeneric();
+ field<u32>(hipData,0x24)=9001;
+ check(!hold(),"overriding priority leaves the custom request to native behavior");
+ playQueued(false);check(!customPlays,"configured inspect rejects a protected HIP layer");
+ for(u32 i=0;i<3;i++){
+  reset(2,true,true);drawIndex=i;check(!hold(),"mixed route consumes long hold");playQueued();
+  check(draws==1&&lastPool==3&&!modePlays,"two authored choices and one original path take a single draw");
+  if(i==2)check(nativePlays==1&&!customPlays&&!lastCue,"native choice retains original dispatch");
+  else check(!nativePlays&&customPlays==1&&lastBundle==custom[i]&&!std::strcmp(lastCue,i?"SoundB":"SoundA"),"selected authored choice keeps its own cue");
+ }
+ reset(0,false,true);check(!hold()&&inspect_ticket.route==InspectFireModeAnimation,"no inspect chooses mode-change animation");playQueued(false);
+ check(modePlays==1&&modeSounds==1&&!draws&&!customPlays&&!nativePlays,"fallback only plays the original model cue and sound");
+ reset(0,false,false);check(hold()==1&&!inspect_ticket.ready,"all resources absent preserves ordinary R behavior");playQueued(false);
+ check(!modePlays&&!nativePlays&&!customPlays,"no fabricated animation");
+ reset(1,false,true);check(!hold(),"resource survives input route");playSucceeds=false;playQueued(false);
+ check(customPlays==1&&!modePlays&&!modeSounds,"failed custom allocation never reaches mode change");
+ reset(1,false,true);
+ field<void*>(listHead,0)=node;field<u32>(context,0x64)=1;field<void*>(node,0)=listHead;
+ field<void*>(node,8)=instance;field<void*>(instance,8)=custom[0];
+ check(!hold()&&inspect_ticket.route==InspectAnimation,"busy custom resource is still an inspect route");
+ playQueued(false);check(!draws&&!customPlays&&!modePlays,"temporarily busy custom does not leak to fallback");
+ reset(0,true,true);field<u8>(native[0],0x2b)=1;check(!hold()&&inspect_ticket.route==InspectFireModeAnimation,"looping idle excluded");
+ playQueued();check(modePlays==1&&!nativePlays&&automaticPlays==1,"automatic idle remains available to the engine");
+ reset(1,true,true);check(!hold(),"queue inspect before native Idle hook");drawIndex=1;
+ InspectIdle(idleData,nullptr,context);check(draws==1&&lastPool==2&&nativePlays==1&&!modePlays&&!customPlays,"native Idle hook first still makes a single draw");
+ reset(0,true,true);InspectIdle(idleData,nullptr,context);check(automaticPlays==1&&!nativePlays&&!modePlays,"no manual request leaves original automatic idle");
+ for(u32 i=0;i<3;i++){
+  reset(2,true,true);useGeneric();drawIndex=i;
+  check(!hold()&&inspect_ticket.route==InspectAnimation,"unregistered firearm uses configured inspect");
+  playQueued();check(draws==1&&lastPool==3&&!modePlays,"generic choices and native idle use the same single draw");
+  if(i==2)check(nativePlays==1&&!customPlays&&!lastCue,"generic profile leaves the native idle intact");
+  else check(!nativePlays&&customPlays==1&&lastBundle==custom[i]&&!std::strcmp(lastCue,i?"SoundB":"SoundA"),"generic choice preserves its paired sound");
+ }
+ reset(1,true,true);useGeneric();
+ check(AmmoProfile::StoreProfile(otherSource,testProfile),"second source loaded for conflict test");
+ check(!hold(),"native idle remains available for duplicate generic profile");
+ playQueued();check(nativePlays==1&&!customPlays&&!lastCue,"conflicting generic sources cannot select a clip");
+ reset(1,false,true);useGeneric();check(!hold(),"generic choice queued before source invalidation");
+ rejectOnDraw=true;playQueued(false);
+ check(!customPlays&&!lastCue&&!modePlays,"invalidated generic source cannot play a stale snapshot");
+ reset(1,false,true);testProfile.fades[WeaponProfile::InspectDeclarationStart]={0.25f,0.0f,WeaponProfile::FadeIn};
+ useGeneric();check(!hold(),"generic choice queued before Play reentry");
+ rejectOnPlay=true;playQueued(false);
+ check(customPlays==1&&!lastCue&&!inspect_playback.instance&&field<float>(instance,0x10)==1.0f&&
+       !WeaponActionFadeState(instance).mask,
+       "proven playback retired after reentrant source change without stale audio or fades");
+}
+#include <windows.h>
+extern "C" void WINAPI Run(HWND,HINSTANCE,LPSTR,int){
+ try{cases();}catch(...){}
+ if(FILE* f=std::fopen("inspect-fixture.txt","w")){std::fprintf(f,"%d\n%s\n",checks,failure?failure:"");std::fclose(f);}
+}

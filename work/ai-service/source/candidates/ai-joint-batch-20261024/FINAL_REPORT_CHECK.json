@@ -1,0 +1,382 @@
+{
+  "passed": true,
+  "scope": "Offline report assembly using real artificial joint sessions; no debugger for this assembly, so overall combined pass correctly false.",
+  "summary": {
+    "passed": false,
+    "sessions": [
+      {
+        "session": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-batch-20261024\\launcher-results\\1792773439673947700-1d817c3d\\temp\\runs\\ai-joint-batch-20261024\\1792773440061406700\\round-1",
+        "status": "passed",
+        "coverage_available": true,
+        "lanes": {
+          "local": {
+            "adopted": 18,
+            "output_verified": 18,
+            "released": 18,
+            "maximum_reply_or_publication_nodes": 2,
+            "rare_coverage": {
+              "adoption_iteration": 0,
+              "configured": 0,
+              "alternate_terminal": 0,
+              "negative_start": 0
+            },
+            "publisher_transport": {
+              "protocol": "PWB1",
+              "calls": 37,
+              "sent_bytes": 315376,
+              "received_bytes": 17940,
+              "packet_original_bytes": 1179648,
+              "packet_wire_bytes": 314784,
+              "proof_original_bytes": 1179648,
+              "proof_wire_bytes": 14112
+            },
+            "proof_wire_fraction_of_old_hex_payload": 0.0059814453125,
+            "worker_transport": [
+              {
+                "transport": "binary-v1",
+                "lane": "local",
+                "sent_batches": 10,
+                "completed_batches": 10,
+                "dropped_jobs": 0,
+                "request_bytes": 1728,
+                "response_bytes": 2860,
+                "write_calls": 11,
+                "encode_ns": 172700,
+                "decode_ns": 350000,
+                "pending_batches": 0,
+                "quit_acknowledged": true
+              }
+            ],
+            "worker_exit_codes": [
+              0
+            ],
+            "worker_cleanup_errors": [],
+            "allocation_base": 4282384384,
+            "above_2g": true,
+            "missed_ring_slots": 0,
+            "navigation_cancel_entries": 0,
+            "canceled_requests": 0,
+            "slot_reuses": 16
+          },
+          "cluster": {
+            "adopted": 43,
+            "output_verified": 43,
+            "released": 43,
+            "maximum_reply_or_publication_nodes": 3,
+            "rare_coverage": {
+              "long_path_replies_over_201": 0,
+              "long_path_adopted_over_201": 0,
+              "maximum_validation_words": 51,
+              "packets_over_old_6000_word_capacity": 0
+            },
+            "publisher_transport": {
+              "protocol": "PWB1",
+              "calls": 88,
+              "sent_bytes": 2167660,
+              "received_bytes": 33613,
+              "packet_original_bytes": 2883584,
+              "packet_wire_bytes": 2166252,
+              "proof_original_bytes": 2818048,
+              "proof_wire_bytes": 24596
+            },
+            "proof_wire_fraction_of_old_hex_payload": 0.004364013671875,
+            "worker_transport": [
+              {
+                "transport": "binary-v1",
+                "lane": "cluster",
+                "sent_batches": 44,
+                "completed_batches": 44,
+                "dropped_jobs": 0,
+                "request_bytes": 3880,
+                "response_bytes": 11436,
+                "write_calls": 45,
+                "encode_ns": 445900,
+                "decode_ns": 1452800,
+                "pending_batches": 0,
+                "quit_acknowledged": true
+              }
+            ],
+            "worker_exit_codes": [
+              0
+            ],
+            "worker_cleanup_errors": [],
+            "allocation_base": 4287168512,
+            "above_2g": true,
+            "missed_ring_slots": 0,
+            "slot_reuses": 42,
+            "pending_advance_skips": 49
+          }
+        },
+        "simultaneous_seconds": 1.0071959,
+        "worker_threads": 4,
+        "all_native_owners_restored_freed": true,
+        "checks": [
+          "two concurrent search lanes",
+          "binary worker replies",
+          "PWB1 exact publisher proofs",
+          "original-owner validation",
+          "native output",
+          "matched release",
+          "final ring drain",
+          "high-address allocation",
+          "cooperative stop and restoration"
+        ],
+        "limitations": [
+          "Long cluster paths and rare local branches require observed counters; zero means not exercised.",
+          "Wire byte comparison is a representation comparison, not measured latency, CPU saving or FPS.",
+          "One finite map session; no seamless map replacement or custom-kit-enabled compatibility claim."
+        ]
+      },
+      {
+        "session": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-batch-20261024\\launcher-results\\1792773439673947700-1d817c3d\\temp\\runs\\ai-joint-batch-20261024\\1792773440061406700\\round-2",
+        "status": "passed",
+        "coverage_available": true,
+        "lanes": {
+          "local": {
+            "adopted": 16,
+            "output_verified": 16,
+            "released": 16,
+            "maximum_reply_or_publication_nodes": 2,
+            "rare_coverage": {
+              "adoption_iteration": 0,
+              "configured": 0,
+              "alternate_terminal": 0,
+              "negative_start": 0
+            },
+            "publisher_transport": {
+              "protocol": "PWB1",
+              "calls": 37,
+              "sent_bytes": 315376,
+              "received_bytes": 17620,
+              "packet_original_bytes": 1179648,
+              "packet_wire_bytes": 314784,
+              "proof_original_bytes": 1179648,
+              "proof_wire_bytes": 13792
+            },
+            "proof_wire_fraction_of_old_hex_payload": 0.005845811631944444,
+            "worker_transport": [
+              {
+                "transport": "binary-v1",
+                "lane": "local",
+                "sent_batches": 9,
+                "completed_batches": 9,
+                "dropped_jobs": 0,
+                "request_bytes": 1556,
+                "response_bytes": 2578,
+                "write_calls": 10,
+                "encode_ns": 168200,
+                "decode_ns": 308700,
+                "pending_batches": 0,
+                "quit_acknowledged": true
+              }
+            ],
+            "worker_exit_codes": [
+              0
+            ],
+            "worker_cleanup_errors": [],
+            "allocation_base": 4282384384,
+            "above_2g": true,
+            "missed_ring_slots": 0,
+            "navigation_cancel_entries": 0,
+            "canceled_requests": 0,
+            "slot_reuses": 16
+          },
+          "cluster": {
+            "adopted": 42,
+            "output_verified": 42,
+            "released": 42,
+            "maximum_reply_or_publication_nodes": 3,
+            "rare_coverage": {
+              "long_path_replies_over_201": 0,
+              "long_path_adopted_over_201": 0,
+              "maximum_validation_words": 51,
+              "packets_over_old_6000_word_capacity": 0
+            },
+            "publisher_transport": {
+              "protocol": "PWB1",
+              "calls": 86,
+              "sent_bytes": 2118395,
+              "received_bytes": 32839,
+              "packet_original_bytes": 2818048,
+              "packet_wire_bytes": 2117019,
+              "proof_original_bytes": 2752512,
+              "proof_wire_bytes": 24024
+            },
+            "proof_wire_fraction_of_old_hex_payload": 0.004364013671875,
+            "worker_transport": [
+              {
+                "transport": "binary-v1",
+                "lane": "cluster",
+                "sent_batches": 43,
+                "completed_batches": 43,
+                "dropped_jobs": 0,
+                "request_bytes": 3792,
+                "response_bytes": 11177,
+                "write_calls": 44,
+                "encode_ns": 412100,
+                "decode_ns": 1311200,
+                "pending_batches": 0,
+                "quit_acknowledged": true
+              }
+            ],
+            "worker_exit_codes": [
+              0
+            ],
+            "worker_cleanup_errors": [],
+            "allocation_base": 4287168512,
+            "above_2g": true,
+            "missed_ring_slots": 0,
+            "slot_reuses": 41,
+            "pending_advance_skips": 50
+          }
+        },
+        "simultaneous_seconds": 1.0028228,
+        "worker_threads": 4,
+        "all_native_owners_restored_freed": true,
+        "checks": [
+          "two concurrent search lanes",
+          "binary worker replies",
+          "PWB1 exact publisher proofs",
+          "original-owner validation",
+          "native output",
+          "matched release",
+          "final ring drain",
+          "high-address allocation",
+          "cooperative stop and restoration"
+        ],
+        "limitations": [
+          "Long cluster paths and rare local branches require observed counters; zero means not exercised.",
+          "Wire byte comparison is a representation comparison, not measured latency, CPU saving or FPS.",
+          "One finite map session; no seamless map replacement or custom-kit-enabled compatibility claim."
+        ]
+      },
+      {
+        "session": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-batch-20261024\\launcher-results\\1792773439673947700-1d817c3d\\temp\\runs\\ai-joint-batch-20261024\\1792773440061406700\\round-3",
+        "status": "passed",
+        "coverage_available": true,
+        "lanes": {
+          "local": {
+            "adopted": 18,
+            "output_verified": 18,
+            "released": 18,
+            "maximum_reply_or_publication_nodes": 2,
+            "rare_coverage": {
+              "adoption_iteration": 0,
+              "configured": 0,
+              "alternate_terminal": 0,
+              "negative_start": 0
+            },
+            "publisher_transport": {
+              "protocol": "PWB1",
+              "calls": 37,
+              "sent_bytes": 315376,
+              "received_bytes": 17940,
+              "packet_original_bytes": 1179648,
+              "packet_wire_bytes": 314784,
+              "proof_original_bytes": 1179648,
+              "proof_wire_bytes": 14112
+            },
+            "proof_wire_fraction_of_old_hex_payload": 0.0059814453125,
+            "worker_transport": [
+              {
+                "transport": "binary-v1",
+                "lane": "local",
+                "sent_batches": 10,
+                "completed_batches": 10,
+                "dropped_jobs": 0,
+                "request_bytes": 1728,
+                "response_bytes": 2860,
+                "write_calls": 11,
+                "encode_ns": 174400,
+                "decode_ns": 348500,
+                "pending_batches": 0,
+                "quit_acknowledged": true
+              }
+            ],
+            "worker_exit_codes": [
+              0
+            ],
+            "worker_cleanup_errors": [],
+            "allocation_base": 4282384384,
+            "above_2g": true,
+            "missed_ring_slots": 0,
+            "navigation_cancel_entries": 0,
+            "canceled_requests": 0,
+            "slot_reuses": 16
+          },
+          "cluster": {
+            "adopted": 43,
+            "output_verified": 43,
+            "released": 43,
+            "maximum_reply_or_publication_nodes": 3,
+            "rare_coverage": {
+              "long_path_replies_over_201": 0,
+              "long_path_adopted_over_201": 0,
+              "maximum_validation_words": 51,
+              "packets_over_old_6000_word_capacity": 0
+            },
+            "publisher_transport": {
+              "protocol": "PWB1",
+              "calls": 87,
+              "sent_bytes": 2118411,
+              "received_bytes": 33432,
+              "packet_original_bytes": 2818048,
+              "packet_wire_bytes": 2117019,
+              "proof_original_bytes": 2818048,
+              "proof_wire_bytes": 24596
+            },
+            "proof_wire_fraction_of_old_hex_payload": 0.004364013671875,
+            "worker_transport": [
+              {
+                "transport": "binary-v1",
+                "lane": "cluster",
+                "sent_batches": 44,
+                "completed_batches": 44,
+                "dropped_jobs": 0,
+                "request_bytes": 3880,
+                "response_bytes": 11436,
+                "write_calls": 45,
+                "encode_ns": 377600,
+                "decode_ns": 1189400,
+                "pending_batches": 0,
+                "quit_acknowledged": true
+              }
+            ],
+            "worker_exit_codes": [
+              0
+            ],
+            "worker_cleanup_errors": [],
+            "allocation_base": 4287168512,
+            "above_2g": true,
+            "missed_ring_slots": 0,
+            "slot_reuses": 42,
+            "pending_advance_skips": 52
+          }
+        },
+        "simultaneous_seconds": 1.0142111,
+        "worker_threads": 4,
+        "all_native_owners_restored_freed": true,
+        "checks": [
+          "two concurrent search lanes",
+          "binary worker replies",
+          "PWB1 exact publisher proofs",
+          "original-owner validation",
+          "native output",
+          "matched release",
+          "final ring drain",
+          "high-address allocation",
+          "cooperative stop and restoration"
+        ],
+        "limitations": [
+          "Long cluster paths and rare local branches require observed counters; zero means not exercised.",
+          "Wire byte comparison is a representation comparison, not measured latency, CPU saving or FPS.",
+          "One finite map session; no seamless map replacement or custom-kit-enabled compatibility claim."
+        ]
+      }
+    ],
+    "access_violation_records": 0,
+    "debugger_detached": false,
+    "target_alive": true,
+    "limitation": "Finite joint functional/communication exercise. Rare branches require observed counters; no FPS or seamless map lifecycle acceptance."
+  }
+}

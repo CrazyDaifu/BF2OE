@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "identity": {
+    "publisher_connection.py": "180570a301931b8bcacfaec7d18ae620495640591b8c80bcd9aed6bd05b7f7d3",
+    "shared_mapping.py": "a8521572bd8da05fba1d526d044dea67ab09abcc13954f2964cac6524e5893e0",
+    "shared_access.cpp": "67295b156a071285b1aea588a8d2a16fbcaa81f50fb0f1225e989fdd94a4bb04",
+    "shared_access.dll": "9f16269604c3835011a2094b27c81738e5cba33db465627379925780d0d85260",
+    "fixture_mapping.cpp": "ea292de83f9a5d3f7dbf36abf37e23f904857761e3fee3c1a6a91851220968fb",
+    "fixture_mapping.exe": "5bd6b6966cb617b14186a49fb5952c9293971766b68bc83a9b14f274a5b079b1",
+    "test_batch_lock.py": "dd334deb87135bc910f20ebee3b0ecd342f23d4d74f0cebbc73f06e69d3a7d3b",
+    "qualification.py": "979e1d7350fa165f86a2a0d25e113e8f8f9160dda60ab3ea3a4599ded86f6e5b"
+  },
+  "receipt": "fixture-results/1792888764620800300/RESULT.json",
+  "scope": "ACTUAL_OWNED_X86_MAPPING_X64_BATCH_LOCK_NOT_GAME_OR_OWNER_ALGORITHM"
+}

@@ -1,0 +1,102 @@
+#pragma once
+#include "sight_probe_service.hpp"
+#include "sight_mesh_acquisition.hpp"
+#include "sight_pose_source.hpp"
+
+namespace bf2oe_sight_render {
+using bf2oe_ads_sight::Owner;
+using bf2oe_sight_pose::Projection;
+struct View {
+    Owner owner;
+    Projection projection;
+    unsigned thread,generation,revision,ownerId,proof,at,partCount;
+};
+static SRWLOCK lock=SRWLOCK_INIT;
+static View view{};
+static unsigned sequence=0;
+static HMODULE retainedRenderer;
+static bool installed;
+
+static bool same(const Owner& a,const Owner& b) {
+    return std::memcmp(&a,&b,sizeof(a))==0;
+}
+static bool same(const Projection& a,const Projection& b) {
+    return a.id==b.id&&a.slopeX==b.slopeX&&a.slopeY==b.slopeY&&a.nearZ==b.nearZ;
+}
+static unsigned next() {return sequence==0xffffffffu?0u:++sequence;}
+
+static bf2oe_sight::Sight sightKey() {
+    const auto& o=view.owner;
+    const auto& p=view.projection;
+    return {o.meshTemplate,view.ownerId,o.lod,o.branch,o.level,p.id,p.slopeX,p.slopeY,p.nearZ};
+}
+
+static void __cdecl capture(const Owner& owner,const Projection& projection,
+                             const bf2oe_sight_pose::Matrix (&matrices)[16],unsigned partCount) {
+    if(!TryAcquireSRWLockExclusive(&lock))return;
+    const unsigned generation=bf2oe_sight::Generation(),revision=bf2oe_sight::Revision(owner.meshTemplate);
+    const unsigned thread=GetCurrentThreadId();
+    if(!generation||!revision) {
+        view={};
+        ReleaseSRWLockExclusive(&lock);
+        return;
+    }
+    if(!same(view.owner,owner)||!same(view.projection,projection)||view.thread!=thread||
+       view.generation!=generation||view.revision!=revision||view.partCount!=partCount)
+        view={owner,projection,thread,generation,revision,next(),0,0,partCount};
+    if(view.ownerId) {
+        bf2oe_sight::Matrix parts[16];
+        static_assert(sizeof(parts)==sizeof(matrices),"Sight matrix handoff");
+        std::memcpy(parts,matrices,sizeof(parts));
+        view.at=GetTickCount();
+        if(bf2oe_sight::Observe(sightKey(),parts,partCount)==bf2oe_sight::Overlay) {
+            if(!view.proof)view.proof=next();
+        } else view.proof=0;
+    }
+    ReleaseSRWLockExclusive(&lock);
+}
+
+static int resolve(const Owner& owner,unsigned& proof) {
+    using namespace bf2oe_ads_sight;
+    if(!view.ownerId)return bf2oe_sight::Revision(owner.meshTemplate)?NoDraw:NoRevision;
+    if(view.thread!=GetCurrentThreadId())return WrongThread;
+    if(!same(view.owner,owner))return ChangedView;
+    if(proof&&proof!=view.proof)return LostProof;
+    if(!proof&&DWORD(GetTickCount()-view.at)>250u)return StaleDraw;
+    // The near view is shared across passes. Only the actual ADS draw owns
+    // its projection. capture() changes ownerId on a new projection, and
+    // sightKey() binds collection to the last validated draw.
+    // Reload stops stable-ADS captures. Collect once at entry without waiting
+    // for a further draw or submitting a pose from the reload animation.
+    const int result=proof?bf2oe_sight::Overlay:bf2oe_sight::Collect(sightKey(),view.partCount);
+    if(view.generation!=bf2oe_sight::Generation()||view.revision!=bf2oe_sight::Revision(owner.meshTemplate))
+        return NoRevision;
+    if(result!=bf2oe_sight::Overlay)return result==bf2oe_sight::Normal?Ordinary:Unresolved;
+    if(!view.proof)view.proof=next();
+    proof=view.proof;
+    return proof?Fullscreen:LostProof;
+}
+
+static int __cdecl lookup(const Owner* owner,unsigned* proof) {
+    if(!owner||owner->size!=sizeof(*owner)||!proof)return bf2oe_ads_sight::InvalidOwner;
+    if(!TryAcquireSRWLockExclusive(&lock))return bf2oe_ads_sight::Busy;
+    const int status=resolve(*owner,*proof);
+    ReleaseSRWLockExclusive(&lock);
+    return status;
+}
+
+static bf2oe_ads_sight::Lookup bind(HMODULE renderer,bf2oe_ads_sight::Read read) {
+    if(retainedRenderer)return installed&&retainedRenderer==renderer?&lookup:nullptr;
+    if(!renderer||!read||GetModuleHandleW(L"RendDX9.dll")!=renderer)return nullptr;
+    HMODULE retained=nullptr;
+    if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+        reinterpret_cast<LPCWSTR>(renderer),&retained))return nullptr;
+    if(!bf2oe_sight::Start()) {FreeLibrary(retained);return nullptr;}
+    if(!bf2oe_sight_mesh::Install(renderer)) {bf2oe_sight::Stop();FreeLibrary(retained);return nullptr;}
+    // The renderer and the DLL owning its published hooks stay resident.
+    retainedRenderer=retained;
+    installed=bf2oe_sight_pose::install(renderer,read,&capture);
+    if(!installed) {bf2oe_sight_mesh::Disable();bf2oe_sight::Stop();}
+    return installed?&lookup:nullptr;
+}
+}

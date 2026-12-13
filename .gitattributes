@@ -1,0 +1,2 @@
+# Some authenticated input files are text. Archive and checkout must preserve bytes.
+* -text

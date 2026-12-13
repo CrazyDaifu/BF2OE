@@ -1,0 +1,43 @@
+{
+  "status": "PASS",
+  "scope": "Source-derived GNU-as leaf and actual patch-builder in private memory; no Windows product build/game",
+  "canonicalSHA256": "2f08d8fced27d8512fc0d0681c33a0eb066947af08d156b191744cc89f4ac257",
+  "patches": [
+    {
+      "Group": "force-recoil-return",
+      "Offset": 1140143,
+      "Before": "8a00",
+      "After": "b001"
+    },
+    {
+      "Group": "sprint-fire",
+      "Offset": 1732012,
+      "Before": "0f8413feffff",
+      "After": "909090909090"
+    },
+    {
+      "Group": "jump-fire",
+      "Offset": 1760903,
+      "Before": "8b02",
+      "After": "33c0"
+    },
+    {
+      "Group": "persistent-weapon-crosshair",
+      "Offset": 5262536,
+      "Before": "f0194b00",
+      "After": "0070af00"
+    }
+  ],
+  "sourceThunkHex": "c6810401000000c20400",
+  "combinationProjections": 16,
+  "rebaseDeltas": [
+    0,
+    1048576,
+    536870912
+  ],
+  "failClosedCases": 6,
+  "sourceThunkAbiCases": 27,
+  "actualPeRelocationCases": 4,
+  "exactEvidenceWindows": 0,
+  "originalResearchCoverageNotRecounted": true
+}

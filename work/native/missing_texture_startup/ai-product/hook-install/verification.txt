@@ -1,0 +1,10 @@
+PASS 49 focused hook transaction cases (5 seams, rollback fault injection, x86 rel32)
+PASS 49 focused hook transaction cases (5 seams, rollback fault injection, x86 rel32)
+PASS 7 offline final-build stamp cases; stock SHA input-only, 14 windows; no PE executed
+PASS final producer/catalog roundtrip, idempotent restamp, stale-input rejection; no PE executed
+In file included from ai_native_hook_install.hpp:3,
+                 from ai_native_hook_install.cpp:1:
+native_hooks_x86.hpp:22:85: warning: ‘thiscall’ attribute is used for non-class method [-Wattributes]
+   22 | typedef unsigned char (__thiscall* OriginalServerLoad)(void* server, void* mapConfig);
+      |                                                                                     ^
+PASS x86 Win32 installer declaration-shim compile-only (NOT MSVC/Windows SDK/link/runtime validation)

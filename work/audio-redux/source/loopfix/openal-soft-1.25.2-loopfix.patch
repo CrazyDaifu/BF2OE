@@ -1,0 +1,24 @@
+--- a/al/source.cpp
++++ b/al/source.cpp
+@@ -2426,10 +2426,8 @@
+         {
+             CheckSize(1);
+             auto played = ALint{0};
+-            /* Buffers on a looping source are in a perpetual state of PENDING,
+-             * so don't report any as PROCESSED.
+-             */
+-            if(!Source->mLooping && Source->mSourceType == AL_STREAMING
++            /* BF2 LoopFix: report processed streaming buffers while looping. */
++            if(Source->mSourceType == AL_STREAMING
+                 && Source->mState != AL_INITIAL)
+             {
+                 const auto Current = std::invoke([Source,Context]() -> const VoiceBufferItem*
+@@ -3573,8 +3571,6 @@
+     auto const source = LookupSource(context, src);
+     if(source->mSourceType != AL_STREAMING)
+         context->throw_error(AL_INVALID_VALUE, "Unqueueing from a non-streaming source {}", src);
+-    if(source->mLooping)
+-        context->throw_error(AL_INVALID_VALUE, "Unqueueing from looping source {}", src);
+ 
+     /* Make sure enough buffers have been processed to unqueue. */
+     const auto bids = std::views::counted(buffers, nb);

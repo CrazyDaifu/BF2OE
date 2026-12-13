@@ -1,0 +1,178 @@
+{
+  "passed": true,
+  "scope": "FINITE_SAVED_GAME_PACKET_MODEL_AND_REAL_READPROCESSMEMORY_ON_OWNED_FIXTURE_NOT_GAME",
+  "source": "G:\\Battlefield2\\BF2AIDLLModifier\\temp\\runs\\ai-joint-terminal-20261024\\1792787124641069900\\round-1\\local",
+  "saved_projection": [
+    {
+      "request_id": 21,
+      "nodes": 22,
+      "reference_reader_calls": 96,
+      "batched_reader_calls": 88,
+      "reference_reader_bytes": 6012,
+      "batched_reader_bytes": 6044,
+      "full_packet_equal": true,
+      "all_projected_words_equal": true
+    },
+    {
+      "request_id": 7699,
+      "nodes": 116,
+      "reference_reader_calls": 370,
+      "batched_reader_calls": 362,
+      "reference_reader_bytes": 112484,
+      "batched_reader_bytes": 112516,
+      "full_packet_equal": true,
+      "all_projected_words_equal": true
+    },
+    {
+      "request_id": 16963,
+      "nodes": 5,
+      "reference_reader_calls": 36,
+      "batched_reader_calls": 28,
+      "reference_reader_bytes": 2540,
+      "batched_reader_bytes": 2572,
+      "full_packet_equal": true,
+      "all_projected_words_equal": true
+    },
+    {
+      "request_id": 34437,
+      "nodes": 16,
+      "reference_reader_calls": 72,
+      "batched_reader_calls": 64,
+      "reference_reader_bytes": 11364,
+      "batched_reader_bytes": 11396,
+      "full_packet_equal": true,
+      "all_projected_words_equal": true
+    }
+  ],
+  "boundaries": [
+    "same_reader_next_packet_cost_mutation_rejected",
+    "cost_mutation_after_vector_read_rejected",
+    "unreadable_merge_is_rejected_without_read",
+    "query_exception_propagated",
+    "short_merged_read_rejected",
+    "generation_drift_freshly_rejected",
+    "selected_geometry_mutation_still_rejected",
+    "duplicate_cost_pointer_preserves_ordered_packet",
+    "cost_records_across_page_boundary_not_merged",
+    "cost_gap_above_64_bytes_not_merged",
+    "actual_rpm_changed_cost_rejected",
+    "actual_virtualquery_guard_page_rejected"
+  ],
+  "real_rpm": {
+    "samples": [
+      {
+        "request_id": 21,
+        "reference": {
+          "rpm_calls": 96,
+          "rpm_requested_bytes": 6012,
+          "virtual_query_ex_calls": 0,
+          "query_handle_open_calls": 0,
+          "query_identity_api_calls": 0
+        },
+        "batched": {
+          "rpm_calls": 88,
+          "rpm_requested_bytes": 6044,
+          "virtual_query_ex_calls": 1,
+          "query_handle_open_calls": 1,
+          "query_identity_api_calls": 3
+        },
+        "exact_packet_equal": true
+      },
+      {
+        "request_id": 7699,
+        "reference": {
+          "rpm_calls": 370,
+          "rpm_requested_bytes": 112484,
+          "virtual_query_ex_calls": 0,
+          "query_handle_open_calls": 0,
+          "query_identity_api_calls": 0
+        },
+        "batched": {
+          "rpm_calls": 362,
+          "rpm_requested_bytes": 112516,
+          "virtual_query_ex_calls": 1,
+          "query_handle_open_calls": 1,
+          "query_identity_api_calls": 3
+        },
+        "exact_packet_equal": true
+      },
+      {
+        "request_id": 16963,
+        "reference": {
+          "rpm_calls": 36,
+          "rpm_requested_bytes": 2540,
+          "virtual_query_ex_calls": 0,
+          "query_handle_open_calls": 0,
+          "query_identity_api_calls": 0
+        },
+        "batched": {
+          "rpm_calls": 28,
+          "rpm_requested_bytes": 2572,
+          "virtual_query_ex_calls": 1,
+          "query_handle_open_calls": 1,
+          "query_identity_api_calls": 3
+        },
+        "exact_packet_equal": true
+      },
+      {
+        "request_id": 34437,
+        "reference": {
+          "rpm_calls": 72,
+          "rpm_requested_bytes": 11364,
+          "virtual_query_ex_calls": 0,
+          "query_handle_open_calls": 0,
+          "query_identity_api_calls": 0
+        },
+        "batched": {
+          "rpm_calls": 64,
+          "rpm_requested_bytes": 11396,
+          "virtual_query_ex_calls": 1,
+          "query_handle_open_calls": 1,
+          "query_identity_api_calls": 3
+        },
+        "exact_packet_equal": true
+      }
+    ],
+    "reference_rpm_calls": 574,
+    "batched_rpm_calls": 542,
+    "virtual_query_ex_calls": 4,
+    "steady_state_read_and_query_calls_saved": 28,
+    "reference_requested_bytes": 132400,
+    "batched_requested_bytes": 132528,
+    "limitation": "Actual API counters on a private x86 fixture. Formal generation is RPM here but shared memory in game. One-time query-handle/identity calls shown separately. No game CPU, latency, or FPS claim."
+  },
+  "metrics": {
+    "pack_calls": 23,
+    "pack_succeeded": 14,
+    "native_call_ns": 7214300,
+    "seed_encode_ns": 2227000,
+    "reader_calls": 2319,
+    "reader_bytes": 351396,
+    "reader_callback_ns": 4188200,
+    "validation_words": 6608,
+    "encoded_check_bytes": 40784,
+    "readability_callbacks": 21,
+    "virtual_query_ex_calls": 6,
+    "cost_batch_read_calls": 25,
+    "cost_batch_read_bytes": 1156,
+    "query_handle_open_calls": 4,
+    "query_handle_close_calls": 4,
+    "query_identity_api_calls": 12,
+    "span_seed_cache_hits": 2195,
+    "span_seed_cache_misses": 627,
+    "span_seed_cache_entries": 627
+  },
+  "identity": {
+    "ai-local-read-batch-20261024\\mailbox.py": "ec1a489a8c0db9a3678be8d6f162bbffb49f2629cae6a2448e702b7526dcfb5f",
+    "ai-local-read-batch-20261024\\backend.py": "e2d1bd7a5cef84e91c899ee4eab21c6bb71dc3f84b144fae86c7db991e3f1676",
+    "ai-local-read-batch-20261024\\native_mailbox.cpp": "85fe07e124f6d8b8c69b4e61bab38fbb929c87a2c04c0c5e6aea1053381f96d3",
+    "ai-local-read-batch-20261024\\native_mailbox.dll": "2c42e9d2ca86829d51a0a15c5d2fa2d8868592c6f8f73f1c1346a3980cf4d880",
+    "ai-local-read-batch-20261024\\fixtures.py": "94a980d9cf7a41f5fc591c776917cc16845aac0080e91ac3dbbc4818b9a00796",
+    "ai-local-read-batch-20261024\\test_batch.py": "59ca1073a5c47077de21317d85dc79ee1a3f94fd5875997b2effac122bb60026",
+    "ai-local-read-batch-20261024\\fixture_memory.cpp": "4b3e4b801959fb0c2b3f53a127beedeb01f227ed1efe26da571386a21d2d6b96",
+    "ai-local-read-batch-20261024\\fixture_memory.exe": "4ffe47914eeece264e908c5408b077fca8cf1749a2278ef31eaa10ec6f8aa607",
+    "ai-native-plan-20261024\\plan.py": "41b0e6b203896a9adca60474ddfa8daf9230445bc1d48c0b3528206be025cb3f",
+    "ai-native-mailbox-20261024\\mailbox.py": "5896d35e06d15b89a577e0a662c1a4a8da1a64f18defdca30268cffd58204fcb",
+    "ai-native-mailbox-20261024\\native_mailbox.dll": "15a70336008ee0e722a7a66d96e99d3f7fe3563a689dc909bc110a2ccb4be8ca"
+  }
+}

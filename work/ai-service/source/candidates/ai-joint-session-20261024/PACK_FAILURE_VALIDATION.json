@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "testsRun": 1,
+  "identity": {
+    "pack_evidence.py": "fd9d9ae660a15e1f75d7a3edeea37858e2c4993af9aa676d914bcfc682418eaa",
+    "publisher.py": "a354fb56082148ea248aec9f11b961e7f5452a81701659dfc6b3e3e80f5997bd",
+    "test_pack_failures.py": "f1ae18d040e7847c703d1f40953bb0d2c485594929b7d29e1b9c7e2c50c11f0f"
+  },
+  "scope": "Actual Publisher.offer failure catch with injected planner/native pack errors; no engine access."
+}

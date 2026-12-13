@@ -1,0 +1,12 @@
+[
+  {
+    "case": "fixed",
+    "output": "PASS 27955 checks: production Extras and NativeIdentity, explicit engine doubles",
+    "exit": 0
+  },
+  {
+    "case": "old-owner-invalidation",
+    "output": "FAIL A provenance survives B global prune",
+    "exit": 2
+  }
+]

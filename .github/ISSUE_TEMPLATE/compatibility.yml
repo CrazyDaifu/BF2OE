@@ -1,0 +1,68 @@
+name: 兼容性反馈 / Compatibility
+description: 报告模组、渲染组件或特定环境的兼容性。 / Report an environment difference.
+body:
+  - type: markdown
+    attributes:
+      value: "请先搜索已有问题。公开附件请隐藏用户名、完整路径和会话标识。不要上传完整转储、整个诊断包或游戏文件。 / Redact private details before posting."
+  - type: input
+    id: revision
+    attributes:
+      label: 修改器版本 / BF2OE revision
+      description: 请填写窗口标题中的 R 编号。
+      placeholder: "R166"
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: 游戏和模组 / Game and mod
+      description: 请写游戏版本、模组名称及版本。原版请注明。
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: 运行环境 / Environment
+      description: Windows 版本、分辨率、显卡和渲染组件。没有使用替换组件也请说明。
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: 功能和场景 / Scenario
+      description: 相关功能、设置、地图、模式及其他复现条件。
+    validations:
+      required: true
+  - type: textarea
+    id: comparison
+    attributes:
+      label: 对照结果 / Comparison
+      description: 说明原版或停用相关组件后的结果。无法做对照时注明未测试。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps
+      description: 从启动或应用设置开始逐步列出，说明发生频率。
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果 / Expected
+      description: 你期望看到什么？
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际表现 / Actual
+      description: 发生了什么？请附错误提示原文。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 补充材料 / Evidence
+      description: 可选。只提供脱敏日志片段、截图或视频。

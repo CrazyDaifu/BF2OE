@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "testsRun": 3,
+  "failures": 0,
+  "errors": 0,
+  "elapsedSeconds": 0.012148500012699515,
+  "identity": {
+    "retention.py": "97c8392a7d547d24f4e9fd16b8f2f7fd0c139b137487f28a419f8b00303653c4",
+    "test_retention.py": "05f42adf58ab947a028e049da2b1cb7046b1f110dc55e0f68c82ae964a29011d"
+  },
+  "scope": "Isolated tracker-retention predicates, bounded tombstones, and JSONL export; no product process."
+}

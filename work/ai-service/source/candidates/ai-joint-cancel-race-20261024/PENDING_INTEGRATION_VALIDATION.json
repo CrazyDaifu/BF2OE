@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "identity": {
+    "test_pending_integration.py": "c84622ac8da707175b42e4b516e926cc9db1752abd64636b805fc3d3657d7e77",
+    "local_review.py": "f85e25b8833fffc9719f8252c72dbf55c63417f9c4234cce5698e6a0944bb3c3",
+    "runtime_telemetry.py": "951cf5e345b6a2fb254ee86801765e8fcf0da568fcb1a8df004dcff1b11d6ece",
+    "telemetry_component.py": "57e8b1dd52ad8a7a2df5be09cc0a1d93d84201d4c1728db553792b77613d83f2",
+    "telemetry_review.py": "fb001e3beba13a30fe2b26cbc63724597be921795918e3e45caa3e277c61f2ba",
+    "local_capture.py": "fa673faa8e432b72f3f9f6f0ee3bee001dd9f36e4013341d9bb5e0e53983b760",
+    "local_runtime.py": "a7ed6863223e1f78ebb0c3ca0243b3b9c0d9b0a8db96cbda24d1f4293e3e001b",
+    "lane.py": "8ba247dfbc5a6757cc5fd4069d047f2d2dcd181047bb3ec26ad489b824d36964"
+  },
+  "checks": [
+    "bound raw1 waiting separated from final adoption and native intervals",
+    "actual local JSON retains ready/skips/fault/host-held/gauge counters",
+    "active gauge may drop, cumulative skip regression rejected"
+  ],
+  "scope": "Pure host/actual JSON integration; native and game execution require their separate receipts."
+}

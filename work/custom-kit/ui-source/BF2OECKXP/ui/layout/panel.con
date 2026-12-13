@@ -1,0 +1,446 @@
+hudBuilder.createSplitNode TopLayerHud CKXPPanel
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createPictureNode CKXPPanel CKXPBackground 100 90 600 430
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/panel
+hudBuilder.createPictureNode CKXPPanel CKXPHeader 262 90 438 44
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/header
+hudBuilder.createPictureNode CKXPPanel CKXPDivider 260 148 1 326
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/divider
+hudBuilder.createTextNode CKXPPanel CKXPTitle 274 103 95 23
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 2
+hudBuilder.setTextNodeString "LOADOUT"
+hudBuilder.setNodeColor 1 0.82 0.38 1
+hudBuilder.createTextNode CKXPPanel CKXPVersion 632 108 45 14
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "BF2OE"
+hudBuilder.setNodeColor 0.88 0.90 0.92 1
+hudBuilder.createTextNode CKXPPanel CKXPMessage 374 103 250 25
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 2
+hudBuilder.setTextNodeString "Primary weapon"
+hudBuilder.setNodeColor 1 0.82 0.38 1
+hudBuilder.createTextNode CKXPPanel CKXPStatus 274 135 410 20
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "Current match equipment"
+hudBuilder.setNodeColor 0.88 0.90 0.92 1
+hudBuilder.createTextNode CKXPPanel CKXPWheelHint 274 151 410 18
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "Wheel: 3 items  |  Shift + wheel: 8"
+hudBuilder.setNodeColor 0.61 0.67 0.72 1
+hudBuilder.createTextNode CKXPPanel CKXPEmpty 274 294 410 36
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 0
+hudBuilder.setTextNodeString "No available items in this match."
+hudBuilder.setNodeColor 0.61 0.67 0.72 1
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createPictureNode CKXPPanel CKXPSlotBack1 108 100 146 48
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/card
+hudBuilder.createPictureNode CKXPPanel CKXPSlotRule1 108 149 146 1
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/divider
+hudBuilder.createPictureNode CKXPPanel CKXPSlotSelected1 108 100 146 48
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/selected
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createButtonNode CKXPPanel CKXPSlot1 108 100 146 48
+hudBuilder.setButtonNodeMouseArea 0 0 146 48
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/slot1.con" 0
+hudBuilder.createTextNode CKXPPanel CKXPSlotTitle1 112 103 16 11
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "01"
+hudBuilder.setNodeColor 0.88 0.90 0.92 1
+hudBuilder.createPictureNode CKXPPanel CKXPSlotIcon1 130 104 114 29
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/probe
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createTextNode CKXPPanel CKXPSlotValue1 116 132 132 16
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.61 0.67 0.72 1
+hudBuilder.createPictureNode CKXPPanel CKXPSlotBack2 108 151 146 48
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/card
+hudBuilder.createPictureNode CKXPPanel CKXPSlotRule2 108 200 146 1
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/divider
+hudBuilder.createPictureNode CKXPPanel CKXPSlotSelected2 108 151 146 48
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/selected
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createButtonNode CKXPPanel CKXPSlot2 108 151 146 48
+hudBuilder.setButtonNodeMouseArea 0 0 146 48
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/slot2.con" 0
+hudBuilder.createTextNode CKXPPanel CKXPSlotTitle2 112 154 16 11
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "02"
+hudBuilder.setNodeColor 0.88 0.90 0.92 1
+hudBuilder.createPictureNode CKXPPanel CKXPSlotIcon2 130 155 114 29
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/probe
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createTextNode CKXPPanel CKXPSlotValue2 116 183 132 16
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.61 0.67 0.72 1
+hudBuilder.createPictureNode CKXPPanel CKXPSlotBack3 108 202 146 48
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/card
+hudBuilder.createPictureNode CKXPPanel CKXPSlotRule3 108 251 146 1
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/divider
+hudBuilder.createPictureNode CKXPPanel CKXPSlotSelected3 108 202 146 48
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/selected
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createButtonNode CKXPPanel CKXPSlot3 108 202 146 48
+hudBuilder.setButtonNodeMouseArea 0 0 146 48
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/slot3.con" 0
+hudBuilder.createTextNode CKXPPanel CKXPSlotTitle3 112 205 16 11
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "03"
+hudBuilder.setNodeColor 0.88 0.90 0.92 1
+hudBuilder.createPictureNode CKXPPanel CKXPSlotIcon3 130 206 114 29
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/probe
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createTextNode CKXPPanel CKXPSlotValue3 116 234 132 16
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.61 0.67 0.72 1
+hudBuilder.createPictureNode CKXPPanel CKXPSlotBack4 108 253 146 48
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/card
+hudBuilder.createPictureNode CKXPPanel CKXPSlotRule4 108 302 146 1
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/divider
+hudBuilder.createPictureNode CKXPPanel CKXPSlotSelected4 108 253 146 48
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/selected
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createButtonNode CKXPPanel CKXPSlot4 108 253 146 48
+hudBuilder.setButtonNodeMouseArea 0 0 146 48
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/slot4.con" 0
+hudBuilder.createTextNode CKXPPanel CKXPSlotTitle4 112 256 16 11
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "04"
+hudBuilder.setNodeColor 0.88 0.90 0.92 1
+hudBuilder.createPictureNode CKXPPanel CKXPSlotIcon4 130 257 114 29
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/probe
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createTextNode CKXPPanel CKXPSlotValue4 116 285 132 16
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.61 0.67 0.72 1
+hudBuilder.createPictureNode CKXPPanel CKXPSlotBack5 108 304 146 48
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/card
+hudBuilder.createPictureNode CKXPPanel CKXPSlotRule5 108 353 146 1
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/divider
+hudBuilder.createPictureNode CKXPPanel CKXPSlotSelected5 108 304 146 48
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/selected
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createButtonNode CKXPPanel CKXPSlot5 108 304 146 48
+hudBuilder.setButtonNodeMouseArea 0 0 146 48
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/slot5.con" 0
+hudBuilder.createTextNode CKXPPanel CKXPSlotTitle5 112 307 16 11
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "05"
+hudBuilder.setNodeColor 0.88 0.90 0.92 1
+hudBuilder.createPictureNode CKXPPanel CKXPSlotIcon5 130 308 114 29
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/probe
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createTextNode CKXPPanel CKXPSlotValue5 116 336 132 16
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.61 0.67 0.72 1
+hudBuilder.createPictureNode CKXPPanel CKXPSlotBack6 108 355 146 48
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/card
+hudBuilder.createPictureNode CKXPPanel CKXPSlotRule6 108 404 146 1
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/divider
+hudBuilder.createPictureNode CKXPPanel CKXPSlotSelected6 108 355 146 48
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/selected
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createButtonNode CKXPPanel CKXPSlot6 108 355 146 48
+hudBuilder.setButtonNodeMouseArea 0 0 146 48
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/slot6.con" 0
+hudBuilder.createTextNode CKXPPanel CKXPSlotTitle6 112 358 16 11
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "06"
+hudBuilder.setNodeColor 0.88 0.90 0.92 1
+hudBuilder.createPictureNode CKXPPanel CKXPSlotIcon6 130 359 114 29
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/probe
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createTextNode CKXPPanel CKXPSlotValue6 116 387 132 16
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.61 0.67 0.72 1
+hudBuilder.createPictureNode CKXPPanel CKXPSlotBack7 108 406 146 48
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/card
+hudBuilder.createPictureNode CKXPPanel CKXPSlotRule7 108 455 146 1
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/divider
+hudBuilder.createPictureNode CKXPPanel CKXPSlotSelected7 108 406 146 48
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/selected
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createButtonNode CKXPPanel CKXPSlot7 108 406 146 48
+hudBuilder.setButtonNodeMouseArea 0 0 146 48
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/slot7.con" 0
+hudBuilder.createTextNode CKXPPanel CKXPSlotTitle7 112 409 16 11
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "07"
+hudBuilder.setNodeColor 0.88 0.90 0.92 1
+hudBuilder.createPictureNode CKXPPanel CKXPSlotIcon7 130 410 114 29
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/probe
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createTextNode CKXPPanel CKXPSlotValue7 116 438 132 16
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.61 0.67 0.72 1
+hudBuilder.createPictureNode CKXPPanel CKXPSlotBack8 108 457 146 48
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/card
+hudBuilder.createPictureNode CKXPPanel CKXPSlotRule8 108 506 146 1
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/divider
+hudBuilder.createPictureNode CKXPPanel CKXPSlotSelected8 108 457 146 48
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/selected
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createButtonNode CKXPPanel CKXPSlot8 108 457 146 48
+hudBuilder.setButtonNodeMouseArea 0 0 146 48
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/slot8.con" 0
+hudBuilder.createTextNode CKXPPanel CKXPSlotTitle8 112 460 16 11
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "08"
+hudBuilder.setNodeColor 0.88 0.90 0.92 1
+hudBuilder.createPictureNode CKXPPanel CKXPSlotIcon8 130 461 114 29
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/probe
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createTextNode CKXPPanel CKXPSlotValue8 116 489 132 16
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.61 0.67 0.72 1
+hudBuilder.createPictureNode CKXPPanel CKXPSelected0 274 174 398 33
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/selected
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createButtonNode CKXPPanel CKXPPick0 274 174 398 33
+hudBuilder.setButtonNodeMouseArea 0 0 398 33
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/pick0.con" 0
+hudBuilder.setButtonNodeConCmd "sound.playSound kitSelect" 0
+hudBuilder.createTextNode CKXPPanel CKXPRow0 284 175 260 18
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.88 0.90 0.92 1
+hudBuilder.createTextNode CKXPPanel CKXPMeta0 284 193 260 13
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.61 0.67 0.72 1
+hudBuilder.createPictureNode CKXPPanel CKXPIcon0 550 174 120 32
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/probe
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createPictureNode CKXPPanel CKXPSelected1 274 210 398 33
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/selected
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createButtonNode CKXPPanel CKXPPick1 274 210 398 33
+hudBuilder.setButtonNodeMouseArea 0 0 398 33
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/pick1.con" 0
+hudBuilder.setButtonNodeConCmd "sound.playSound kitSelect" 0
+hudBuilder.createTextNode CKXPPanel CKXPRow1 284 211 260 18
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.88 0.90 0.92 1
+hudBuilder.createTextNode CKXPPanel CKXPMeta1 284 229 260 13
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.61 0.67 0.72 1
+hudBuilder.createPictureNode CKXPPanel CKXPIcon1 550 210 120 32
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/probe
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createPictureNode CKXPPanel CKXPSelected2 274 246 398 33
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/selected
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createButtonNode CKXPPanel CKXPPick2 274 246 398 33
+hudBuilder.setButtonNodeMouseArea 0 0 398 33
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/pick2.con" 0
+hudBuilder.setButtonNodeConCmd "sound.playSound kitSelect" 0
+hudBuilder.createTextNode CKXPPanel CKXPRow2 284 247 260 18
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.88 0.90 0.92 1
+hudBuilder.createTextNode CKXPPanel CKXPMeta2 284 265 260 13
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.61 0.67 0.72 1
+hudBuilder.createPictureNode CKXPPanel CKXPIcon2 550 246 120 32
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/probe
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createPictureNode CKXPPanel CKXPSelected3 274 282 398 33
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/selected
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createButtonNode CKXPPanel CKXPPick3 274 282 398 33
+hudBuilder.setButtonNodeMouseArea 0 0 398 33
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/pick3.con" 0
+hudBuilder.setButtonNodeConCmd "sound.playSound kitSelect" 0
+hudBuilder.createTextNode CKXPPanel CKXPRow3 284 283 260 18
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.88 0.90 0.92 1
+hudBuilder.createTextNode CKXPPanel CKXPMeta3 284 301 260 13
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.61 0.67 0.72 1
+hudBuilder.createPictureNode CKXPPanel CKXPIcon3 550 282 120 32
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/probe
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createPictureNode CKXPPanel CKXPSelected4 274 318 398 33
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/selected
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createButtonNode CKXPPanel CKXPPick4 274 318 398 33
+hudBuilder.setButtonNodeMouseArea 0 0 398 33
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/pick4.con" 0
+hudBuilder.setButtonNodeConCmd "sound.playSound kitSelect" 0
+hudBuilder.createTextNode CKXPPanel CKXPRow4 284 319 260 18
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.88 0.90 0.92 1
+hudBuilder.createTextNode CKXPPanel CKXPMeta4 284 337 260 13
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.61 0.67 0.72 1
+hudBuilder.createPictureNode CKXPPanel CKXPIcon4 550 318 120 32
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/probe
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createPictureNode CKXPPanel CKXPSelected5 274 354 398 33
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/selected
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createButtonNode CKXPPanel CKXPPick5 274 354 398 33
+hudBuilder.setButtonNodeMouseArea 0 0 398 33
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/pick5.con" 0
+hudBuilder.setButtonNodeConCmd "sound.playSound kitSelect" 0
+hudBuilder.createTextNode CKXPPanel CKXPRow5 284 355 260 18
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.88 0.90 0.92 1
+hudBuilder.createTextNode CKXPPanel CKXPMeta5 284 373 260 13
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.61 0.67 0.72 1
+hudBuilder.createPictureNode CKXPPanel CKXPIcon5 550 354 120 32
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/probe
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createPictureNode CKXPPanel CKXPSelected6 274 390 398 33
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/selected
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createButtonNode CKXPPanel CKXPPick6 274 390 398 33
+hudBuilder.setButtonNodeMouseArea 0 0 398 33
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/pick6.con" 0
+hudBuilder.setButtonNodeConCmd "sound.playSound kitSelect" 0
+hudBuilder.createTextNode CKXPPanel CKXPRow6 284 391 260 18
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.88 0.90 0.92 1
+hudBuilder.createTextNode CKXPPanel CKXPMeta6 284 409 260 13
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.61 0.67 0.72 1
+hudBuilder.createPictureNode CKXPPanel CKXPIcon6 550 390 120 32
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/probe
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createPictureNode CKXPPanel CKXPSelected7 274 426 398 33
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/selected
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createButtonNode CKXPPanel CKXPPick7 274 426 398 33
+hudBuilder.setButtonNodeMouseArea 0 0 398 33
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/pick7.con" 0
+hudBuilder.setButtonNodeConCmd "sound.playSound kitSelect" 0
+hudBuilder.createTextNode CKXPPanel CKXPRow7 284 427 260 18
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.88 0.90 0.92 1
+hudBuilder.createTextNode CKXPPanel CKXPMeta7 284 445 260 13
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "-"
+hudBuilder.setNodeColor 0.61 0.67 0.72 1
+hudBuilder.createPictureNode CKXPPanel CKXPIcon7 550 426 120 32
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/probe
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createPictureNode CKXPPanel CKXPTrack 687 174 3 288
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/divider
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createPictureNode CKXPPanel CKXPThumb 687 174 3 36
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/scroll
+hudBuilder.setNodeShowVariable DemoRecInterfaceShow
+hudBuilder.createTextNode CKXPPanel CKXPHelp 274 473 410 17
+hudBuilder.setTextNodeStyle Fonts/scoreboardFont_8.dif 2
+hudBuilder.setTextNodeString "Click to apply. Changes appear on next deployment."
+hudBuilder.setNodeColor 0.61 0.67 0.72 1
+hudBuilder.createButtonNode CKXPPanel CKXPFirst 274 493 38 25
+hudBuilder.setButtonNodeMouseArea 0 0 38 25
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/first.con" 0
+hudBuilder.createPictureNode CKXPPanel CKXPFirstLabel 281 497 24 17
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/nav_first
+hudBuilder.createButtonNode CKXPPanel CKXPPrev 318 493 38 25
+hudBuilder.setButtonNodeMouseArea 0 0 38 25
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/prev.con" 0
+hudBuilder.createPictureNode CKXPPanel CKXPPrevLabel 325 497 24 17
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/nav_prev
+hudBuilder.createButtonNode CKXPPanel CKXPNext 362 493 38 25
+hudBuilder.setButtonNodeMouseArea 0 0 38 25
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/next.con" 0
+hudBuilder.createPictureNode CKXPPanel CKXPNextLabel 369 497 24 17
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/nav_next
+hudBuilder.createButtonNode CKXPPanel CKXPLast 406 493 38 25
+hudBuilder.setButtonNodeMouseArea 0 0 38 25
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/last.con" 0
+hudBuilder.createPictureNode CKXPPanel CKXPLastLabel 413 497 24 17
+hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/nav_last
+hudBuilder.createButtonNode CKXPPanel CKXPReset 530 493 148 25
+hudBuilder.setButtonNodeMouseArea 0 0 148 25
+hudBuilder.setButtonNodeTexture 1 Ingame/BF2OECKXP/idle
+hudBuilder.setButtonNodeTexture 2 Ingame/BF2OECKXP/pressed
+hudBuilder.setButtonNodeTexture 3 Ingame/BF2OECKXP/hover
+hudBuilder.setButtonNodeConCmd "run /Menu/BF2OECKXP/ui/actions/reset.con" 0
+hudBuilder.createTextNode CKXPPanel CKXPResetLabel 530 496 148 20
+hudBuilder.setTextNodeStyle Fonts/hudFontLocalBold_9.dif 0
+hudBuilder.setTextNodeString "Restore native"
+hudBuilder.setNodeColor 0.88 0.90 0.92 1
+Console.run __ckxp_ready

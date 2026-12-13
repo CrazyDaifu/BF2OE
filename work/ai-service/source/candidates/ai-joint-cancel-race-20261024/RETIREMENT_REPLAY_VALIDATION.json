@@ -1,0 +1,67 @@
+{
+  "passed": true,
+  "testsRun": 4,
+  "failures": 0,
+  "errors": 0,
+  "source": "G:\\Battlefield2\\BF2AIDLLModifier\\temp\\runs\\ai-joint-local-pending-20261024\\1792817278216677400\\round-1\\local",
+  "requestId": 2101,
+  "evidenceLevel": "offline replay of unchanged actual game journals; mutated cases are synthetic",
+  "validation": {
+    "actual_request2101": {
+      "kind": "negative_goal",
+      "slot": 2,
+      "cookie": 2101,
+      "readySequence": 2103,
+      "releaseSequence": 2109,
+      "clearSequence": 2111,
+      "raw": 1,
+      "iteration": 0,
+      "result": 0,
+      "reason": 10,
+      "attempts": 0,
+      "commit": 0,
+      "skips": 0,
+      "releaseReturnRva": "0xB2F02"
+    },
+    "actual126Replay": {
+      "proofs": 126,
+      "success": 116,
+      "terminal": 9,
+      "nativeRetiredUnused": 1,
+      "unclosed": 0,
+      "pendingAbort": null,
+      "stopFlag": 0,
+      "engineReads": 0,
+      "sourcePackets": 126,
+      "sourceProofs": 126,
+      "sourceEvents": 1118,
+      "ledger": {
+        "adopted_success": 116,
+        "adopted_terminal": 9,
+        "native_retired_unused": 1
+      }
+    },
+    "mutatedCounterexamples": {
+      "cases": [
+        "wordcheck",
+        "release_identity",
+        "attempted",
+        "release_count",
+        "proof_error"
+      ],
+      "allStop": true,
+      "source": "copies of real request2101 proof with one specified DWORD changed; synthetic policy tests"
+    },
+    "fullVerifierCounterexamples": [
+      "skip",
+      "commit",
+      "consumer"
+    ]
+  },
+  "identity": {
+    "publisher.py": "0aed4990a1ca18fc8c7596b03fd889ba64872e8bbeff31c5df0cc4a0e9f6e679",
+    "flow_ledger.py": "4e7dea6074795e5bf1dd8531ea15c0d042d236a0209b236951854222247e38fb",
+    "test_retirement_replay.py": "40651b0c068fe2cbb683f66861c352eecaa9d87572c275f092b5fcd3a79473c2"
+  },
+  "scope": "Actual terminal verifier, success readset/cost verifier and Publisher.harvest/finalize. Journal-backed reader only, no BF2 attach, target access, native execution or new game acceptance."
+}

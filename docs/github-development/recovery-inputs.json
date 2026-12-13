@@ -1,0 +1,99 @@
+{
+  "schema": 2,
+  "release": "5.2.0",
+  "toolchainVerifiedAt": "R158",
+  "toolchain": {
+    "pythonWindowsX64": "3.14.3",
+    "zlibRuntime": "1.3.1",
+    "msvcVerified": "14.51.36231",
+    "windowsSdkVerified": "10.0.28000.0",
+    "dependencies": "requirements-build.txt"
+  },
+  "localOriginalGameInputs": [
+    {
+      "path": "BF2.exe",
+      "bytes": 6556160,
+      "sha256": "2f08d8fced27d8512fc0d0681c33a0eb066947af08d156b191744cc89f4ac257",
+      "generated": "work/inputs/stock-bf2-150.gz",
+      "canonicalEngineSHA256": "f34587e6975df383ff7e43ab30175f4e365d784ed79302e7fcf8a1fe3b8f1f0c"
+    },
+    {
+      "path": "AIDLL.dll",
+      "bytes": 1507328,
+      "sha256": "4f56fa54a540e91844fa654cf25b09e261463b66db58bb1498f540df197db00b",
+      "generated": "work/bf2-native/Assets/BF2OE.AIDLL.V022.dll",
+      "producer": "build-tools/prepare_ai_inputs.py"
+    },
+    {
+      "path": "BF2Audio.dll",
+      "bytes": 307200,
+      "sha256": "f8f9ae26dc93c929745541ea587e978bb1122d0a093c212edbe81a3116303d28",
+      "generated": "work/bf2-native/Assets/BF2AudioRedux-1.3.0.zip",
+      "producer": "build-tools/prepare_audio_inputs.py"
+    },
+    {
+      "path": "mods/bf2/Objects_client.zip or Objects_server.zip",
+      "member": "Weapons/Handheld/USRIF_M4/Meshes/usrif_m4.collisionmesh",
+      "bytes": 1594,
+      "sha256": "65461eb1c56c0b1cab25ad6738f75ed86e3ba40624b4ac1356c7c586f471b0cf",
+      "generated": "work/inputs/BF2OE.resources.zip",
+      "producer": "build-tools/prepare_resource_inputs.py"
+    }
+  ],
+  "packagedInputs": [
+    {
+      "path": "work/ai-service/development/PACKAGE_MANIFEST.json",
+      "role": "Pinned Python runtime PE and two authenticated service source helpers",
+      "bytes": 8127,
+      "sha256": "b9047c38a2b2cbeb3263e350c396de5595a20c79d290562c402d5c4ba5fc4c8d"
+    },
+    {
+      "path": "work/ai-service/runtime/python/LICENSE.txt",
+      "role": "CPython 3.12.14 x64 and bundled notices",
+      "bytes": 25066,
+      "sha256": "886a0ead2d89030ee62dbff52b04e47ab91998341295bb9c56fb952b4e081c7a"
+    },
+    {
+      "path": "work/bf2-native/Assets/BF2OE.CPython27.Runtime.Bundle.zip",
+      "role": "Pinned BF2-CPython 2.7.12 x86 runtime",
+      "bytes": 6486245,
+      "sha256": "3dbf785137d04fa6628ad42c49e09117eb208d027d866a2e89c6272efece21b7"
+    },
+    {
+      "path": "work/bf2-native/Assets/BF2OE.CPython27.asset-manifest.json",
+      "role": "BF2-CPython upstream tag, revision and member hashes",
+      "bytes": 32455,
+      "sha256": "a3e74fd07a65bf4934d0f8cddafc16e8e94ada58ee18f171b84919968891cf83"
+    },
+    {
+      "path": "work/audio-redux/openal-inputs/BF2OpenAL.dll",
+      "role": "AudioRedux 1.3.0 matched proxy",
+      "bytes": 140288,
+      "sha256": "55c83c65e22a17a38591a1ea79ef9c64932c6c8e49f1ca939365cc1675524c15"
+    },
+    {
+      "path": "work/audio-redux/openal-inputs/BF2OpenAL_EAXBase.dll",
+      "role": "AudioRedux 1.3.0 matched backend",
+      "bytes": 1915392,
+      "sha256": "1bb45d148caa589d9d2f8e49a89740a57cb8a774cfc296ef12e0592682173387"
+    },
+    {
+      "path": "work/custom-kit/zip-metadata.json",
+      "role": "CustomKit pack metadata, compiled from ui-source",
+      "bytes": 99843,
+      "sha256": "69dd5f3ea44d0fb3c7168064431bc0d2152815c9de86c5acae882ff6eb2c7a07"
+    },
+    {
+      "path": "build-tools/resource_pack_r24.json",
+      "role": "R24 animation member and collision lock",
+      "bytes": 27590,
+      "sha256": "fe3f2249fdf930b5ee6c582eaecc8f909be08c18287992327ebc48678666cdad"
+    },
+    {
+      "path": "diagnostics/PresentMon-2.3.1-x64.exe",
+      "role": "Optional Intel PresentMon diagnostics in the complete package",
+      "bytes": 421312,
+      "sha256": "364e5d98d4d134bd54dd25c22ed2ca2f4883f8bc3ed6502bee0c151e3436d30c"
+    }
+  ]
+}

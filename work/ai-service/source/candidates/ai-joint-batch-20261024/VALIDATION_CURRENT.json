@@ -1,0 +1,131 @@
+{
+  "passed": true,
+  "identity": {
+    "ai-joint-batch-20261024\\run.py": "8327965b8b6763c3ce9b58d3003b14fc7c71db584aacaf81cf7114c1a6171c04",
+    "ai-joint-batch-20261024\\lane.py": "807a3dea14d2a7cd32ccced44500d7c9858efac65486fed9be79b9c4da3481af",
+    "ai-joint-batch-20261024\\local_capture.py": "14f33fdc8d90b91dacbb84d1e7676bc0029fe02297d77ee43ce47ae96089c89f",
+    "ai-joint-batch-20261024\\process_guard.py": "1998d65660543affadb4a9095fb526db467bdee295b881696a7413b79d735747",
+    "ai-joint-batch-20261024\\session_lock.py": "4c431aedf85b4e222487ba8cfa81ab5b4e9864327dc8597cee66d5ea4c5082d8",
+    "ai-joint-batch-20261024\\worker_lifetime.py": "a50aeda154719e2ba51b34f760c9c527dc20ad7b350689ff460198a09570c524",
+    "ai-joint-batch-20261024\\lifecycle.py": "778d5c41126709aa0d9b2d0806737aac78d2d5983546382b371b5ba77c604d0d",
+    "ai-joint-batch-20261024\\publisher.py": "24578861b01d2554b264c4c07db8a4d45b9e123ac31a113887b8822aad23f58a",
+    "ai-joint-batch-20261024\\publisher_connection.py": "50d98785c0d279922779fdea421b908a57ee94c461523fb1a7cf089960380818",
+    "ai-joint-batch-20261024\\publisher_wire.hpp": "7eabdba85b492376fa436ef7bb53e0972f3281f3a426c6c316a6ef374020ab04",
+    "ai-joint-batch-20261024\\cluster_runtime.py": "b3b001b980a6c4661eb1be223f711878554a5055540f4d108a2319425ce16c2d",
+    "ai-joint-batch-20261024\\coverage.py": "c5cf56b5039d10275f2744748c0bd8632a44b995611b2fd7a5eb6cd4751a558b",
+    "ai-local-controller-20261023\\run.py": "72a17442f73c5d89a06c627e75217103de344c0f8d06388a9be945e976b88596",
+    "ai-joint-batch-20261024\\local\\observer_timed.exe": "8530985ee1a16cfce37061a625cc1bc59ba23eb35043a5fad2dbdb8d9179f110",
+    "ai-joint-batch-20261024\\cluster\\observer_timed.exe": "1fe9ca9004b76680fc7162a3f517149a79e32dcc98ec07465994b2e5c87b9759",
+    "ai-path-expanded-20261023\\payload.py": "9f369ae33bab34f2e356f3bdf3de1330cbcadf34023cf51cd9770fe2b9a8e648",
+    "ai-path-expanded-20261023\\mailbox.py": "95ccdc41d672c399e26e577dc10a9dd7d00ebfa0c1a2faf89f6cf7da45a05d7d",
+    "ai-path-expanded-20261023\\plan.py": "e10ea31e5269e9ed54d9bba2f8fa313b57ff1d30bae8e6d0861d5d5740ccfbeb",
+    "ai-compute-batch-20261024\\payload.py": "f46fbde0ba4f989895ab1f8602a8d38495488129a72db0fe7c39a3dc239b06e2",
+    "ai-compute-batch-20261024\\mailbox.py": "a4c0f868fd522f70c90047c72ef679ff0d037956ddb1bc3709cc0f79b1a93802",
+    "ai-compute-batch-20261024\\realtime_reader.py": "a316b3edd4f051149c9e1849e3e0a8b032dca1f3dbba956103dbe4a7b9373386",
+    "ai-compute-batch-20261024\\qualification.py": "ccff1beb335190393bc41ad12651f62dbfdc0163b0f7ff8a323024d7417f8e0c",
+    "ai-worker-transport-20261024\\service.py": "9a994c8888c9d199befd069bce1ef4b3e8fcbdb2b0e821b319f2dbb20dc77416",
+    "ai-worker-transport-20261024\\local_worker.exe": "1bac75acf4f640808303f2087181f03fbf7001e044e02ddb40e469eb0638496e",
+    "ai-worker-transport-20261024\\cluster_worker.exe": "2813feae2e95f9087cdeff523317dbb38b3bc517b94766da1127e8f7d8e123aa",
+    "ai-worker-transport-20261024\\qualification.py": "b186d625176b6c8c5c4cfdb9334e14fdae5074c6ccccf30c486f36dbc8b89fad",
+    "ai-preparation-address-20261023\\warmup.py": "a0983b4595ed678b873dddef64cfc94999417f8c7bbd22c78edb948864ea630f",
+    "ai-preparation-address-20261023\\observe.py": "bb0e9ce065c5b1a831c8a77a70d7efcd079fa7b9fce627d9d539741b716a939e",
+    "ai-preparation-address-20261023\\payload.py": "4c449dd18b8185f2e5a78afb46aa0a03fbf8d0678646acff26eca1bf995e0607",
+    "ai-preparation-address-20261023\\observer_timed.exe": "46ab294ad0f57cecdff9d3b5cf734e58be514bbaec3a9dcb6af6ce83493298b8",
+    "ai-cluster-preparation-small-20261023\\preparation.py": "f8c0875ffaa93f10bd1f68187f2cb6320ec73d20216950ca5d7beda3ea959671",
+    "ai-cluster-preparation-small-20261023\\prepare_cli.py": "6588f361a76a231c8b86d4910bb539072d2c3a68d9d6e7d6bc1cc77957f59936",
+    "ai-cluster-preparation-small-20261023\\run.py": "d81903cf0e39c2e9179547ad57c7b1c73445707e104cc6130a7e9767b62f5e37",
+    "ai-cluster-preparation-small-20261023\\payload.py": "0f2cf4b7a184201bf219e4cf5962bdbe01842fd4b2e89187eea9c9ee4ce7fd40",
+    "ai-cluster-preparation-small-20261023\\observe.py": "b2dd03715af74ab9d4aef5f759a30da3c3650122e72ffbdce443da1b3c0d3508",
+    "ai-cluster-preparation-small-20261023\\realtime_reader.py": "d86f548ba7f1f55e3f79b896ee75747889715da985a22625199ba1dc3eea69bb",
+    "ai-cluster-preparation-small-20261023\\connection.py": "a054453accd397635327411fc2d98cb9164d65d9aaf37fb9fa129ab70f7f5355",
+    "ai-cluster-preparation-small-20261023\\observer_timed.exe": "370a5a3074646cc1b8e57687ddbcfbe7a5df528dd533c7a44539a7bcea50303a",
+    "ai-cluster-preparation-small-20261023\\mailbox.py": "9c49a64aab006a19776009ba7a94a4595fee57020c639ccf9c60adb3515d42a1",
+    "ai-cluster-preparation-small-20261023\\service.py": "110a1e7a8f175631b9579b46f8a3418e6589804aad4a51ddc0839956023c5cab",
+    "ai-cluster-preparation-small-20261023\\identity_gate.py": "5fa4c58cd764bfecb018a4eb8f019c487fdf44801d58053240cd52aabe5345c7"
+  },
+  "qualification": {
+    "joint": {
+      "normal": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-batch-20261024\\fixture-results\\1792773407795834100-459b8dff\\RESULT.json",
+      "controller_loss_armed": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-batch-20261024\\fixture-results\\1792773301314651500-0bf78fec\\RESULT.json",
+      "controller_loss_active": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-batch-20261024\\fixture-results\\1792773301306622000-7b2ace74\\RESULT.json",
+      "restart": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-batch-20261024\\fixture-results\\1792773271575917800-6564cba9\\RESULT.json",
+      "peer_failure_cluster": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-batch-20261024\\fixture-results\\1792773271571629600-77c3835c\\RESULT.json",
+      "peer_failure_local": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-batch-20261024\\fixture-results\\1792773271565158200-3683adc6\\RESULT.json",
+      "stop": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-batch-20261024\\fixture-results\\1792773213248132500-f4f4dd6c\\RESULT.json",
+      "grow": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-batch-20261024\\fixture-results\\1792773213233434300-9df169c1\\RESULT.json",
+      "empty": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-joint-batch-20261024\\fixture-results\\1792773213233434300-713a6fc0\\RESULT.json"
+    },
+    "components": {
+      "ai-worker-transport-20261024": {
+        "passed": true,
+        "receipt": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-worker-transport-20261024\\fixture-results\\1792773034500841800\\RESULT.json",
+        "saved_game_requests": 2336,
+        "cluster512_nodes": 512,
+        "identity": {
+          "source/candidates/ai-worker-transport-20261024/service.py": "9A994C8888C9D199BEFD069BCE1EF4B3E8FCBDB2B0E821B319F2DBB20DC77416",
+          "source/candidates/ai-worker-transport-20261024/binary.hpp": "B97824EA2543CDA157F5CFB8973CE47DB06E2D982A8E44B62951097CF2700049",
+          "source/candidates/ai-worker-transport-20261024/qualification.py": "B186D625176B6C8C5C4CFDB9334E14FDAE5074C6CCCCF30C486F36DBC8B89FAD",
+          "source/candidates/ai-worker-transport-20261024/local_worker.cpp": "2D2B6B516193303C9433C2276CF1E9019BB8A3058C3653171F23AC89084C4962",
+          "source/candidates/ai-worker-transport-20261024/cluster_worker.cpp": "6BE38DF4153DBB1BD8574AB41B42769630237C0319516021A61295DBDF1D710A",
+          "source/candidates/ai-worker-transport-20261024/local_worker.exe": "1BAC75ACF4F640808303F2087181F03FBF7001E044E02DDB40E469EB0638496E",
+          "source/candidates/ai-worker-transport-20261024/cluster_worker.exe": "2813FEAE2E95F9087CDEFF523317DBB38B3BC517B94766DA1127E8F7D8E123AA",
+          "source/candidates/ai-path-expanded-20261023/worker.cpp": "67C3E17B1E13478006D94C63F16A013B3F3DA1EDCB07A8FD5A856049803707B1",
+          "source/candidates/ai-path-expanded-20261023/clock_bridge.dll": "FA8468ED08AF62884C9D5E85917858B82898DE51995B0779C82EA440ECF69DA4",
+          "source/candidates/ai-cluster-pending-20261023/worker.cpp": "8D0A46EA3F09EA9487195AA0647F57691F4FEB14450D54281CA2AC58E0A79AFA"
+        }
+      },
+      "ai-compute-batch-20261024": {
+        "identity": {
+          "payload.py": "f46fbde0ba4f989895ab1f8602a8d38495488129a72db0fe7c39a3dc239b06e2",
+          "observer_timed.exe": "77a2a0b80cbcaeb6e20c141d1b413bf8b8f44ca25070685059d1cfe5826adccf",
+          "mailbox.py": "a4c0f868fd522f70c90047c72ef679ff0d037956ddb1bc3709cc0f79b1a93802",
+          "worker.exe": "63ef42102294c99be95acd332d7cc9359489a5f8cdaf4ceb17ab4495df84d690"
+        },
+        "native_receipts": {
+          "normal-512-normal": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792773192819462100-normal-512-normal\\RESULT.json",
+          "truncated_stream": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772995254607100-truncated_stream-512-normal\\RESULT.json",
+          "word_overflow": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772995236904800-word_overflow-512-normal\\RESULT.json",
+          "word_mismatch": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772995236394600-word_mismatch-512-normal\\RESULT.json",
+          "range_overflow": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772989875697700-range_overflow-512-normal\\RESULT.json",
+          "zero_block": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772989847766300-zero_block-512-normal\\RESULT.json",
+          "bytes_overflow": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772989847766300-bytes_overflow-512-normal\\RESULT.json",
+          "bad_parent": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772984512759900-bad_parent-512-normal\\RESULT.json",
+          "over_nodes": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772984498752900-over_nodes-512-normal\\RESULT.json",
+          "changed_word": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772984497406000-changed_word-512-normal\\RESULT.json",
+          "normal-201-normal": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772972024723000-normal-201-normal\\RESULT.json",
+          "normal-512-empty": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772972023726300-normal-512-empty\\RESULT.json",
+          "normal-512-grow": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772972009344500-normal-512-grow\\RESULT.json",
+          "normal-320-normal": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772972009344500-normal-320-normal\\RESULT.json",
+          "normal-202-normal": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\compute-results\\1792772972009344500-normal-202-normal\\RESULT.json"
+        },
+        "fp_configurations": [
+          [
+            "0",
+            "0"
+          ],
+          [
+            "0",
+            "1"
+          ],
+          [
+            "2",
+            "0"
+          ],
+          [
+            "2",
+            "1"
+          ],
+          [
+            "3",
+            "0"
+          ],
+          [
+            "3",
+            "1"
+          ]
+        ],
+        "saved_replay": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-compute-batch-20261024\\replay-results\\1792773135545047200\\RESULT.json"
+      }
+    }
+  }
+}

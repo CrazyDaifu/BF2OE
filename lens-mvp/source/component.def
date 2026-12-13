@@ -1,0 +1,5 @@
+EXPORTS
+    BF2OELensMVPInitialize
+    BF2OELensMVPSwimEntryInitialize
+    BF2OELensMVPAdsSightInitialize
+    BF2OE_ResolveNativeHudShowDraw

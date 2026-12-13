@@ -1,0 +1,404 @@
+{
+  "version": "4.8.5 N28 D6.3",
+  "componentName": "BF2OE.LensMVP.dll",
+  "nativePending": false,
+  "componentSha256": "67ba428efa53aaeeef702ef80304770d5cb5698084e88fbb8f7dfc54c421ac74",
+  "componentBytes": 945152,
+  "legacyAddonName": "BF2AK105LocalLens.addon32",
+  "legacyAddonSha256": [
+    "cc6fd4ca054aa52b490730f9ec18ed14991a9e9caad7428ae4e65e5432b18559",
+    "9f0d694b874724aeb3d86536c864c774f1c47485f9114ad092ecb841af42a82b"
+  ],
+  "componentSource": "lens-mvp/output/BF2OE.LensMVP.dll",
+  "startupAllowsComponent": true,
+  "perDeviceInitiallyEnabled": true,
+  "toggleKey": "F9",
+  "automaticScopeDetection": true,
+  "fovCompensation": true,
+  "legacyAddonSources": [
+    "BF2AK105LocalLens.addon32",
+    "BF2AK105LocalLens.deployed-disabled"
+  ],
+  "abi": {
+    "settingsBytes": 48,
+    "initializeExport": "BF2OELensMVPInitialize",
+    "callingConvention": "cdecl",
+    "argumentCount": 3,
+    "enabled": 1,
+    "ratio": 1.5,
+    "profile": 1,
+    "adsCallback": "main-resident typed cdecl committed-local-ADS query",
+    "readFov": "main-resident typed cdecl raw FOV Sample reader",
+    "readFovType": "int(__cdecl*)(bf2oe_fov_probe::Sample*)",
+    "fovSampleBytes": 116,
+    "fovSampleSemantics": "Native raw words plus actual bounded producer compensation ticket; Present epoch is not a proven world-frame",
+    "fovOriginalPrefixBytes": 92,
+    "receiverFields": [
+      "receiverSerial",
+      "receiver",
+      "receiverVptr",
+      "receiverSlot18",
+      "receiverRawBits",
+      "receiverThread"
+    ],
+    "effectControl": "requests0/1/2/3 retained;4 returns current causal camera-ticket ratio;5 coupled/uncoupled mode;6 uncoupled fresh admission;7 validated mask refresh interval; unsupported0 rejects; request8=0x4c010000|(spatialPercent<<8)|displayDivisor, unsupported/invalid defaults half and 20; request9=current Normal camera/weapon threshold admission only, never substitutes final effect ticket; request10=read-only FOV diagnostic snapshot, no effect authorization; D55 requests11/12/13/20=current-held-weapon raw/gain/status/epoch diagnostics;14..19/21=ADS reference status/counters/epoch diagnostics, read-only and never effect authorization; requests22..26=completed camera current/target/default/scale/CPU-return output float bit snapshots;27=completion epoch, matching before/after required, pending/invalid is Unknown; no authorization; D56 request28=mode notification,29=successful current composite receipt learning,30=current receipt query,31=read-only episode status",
+    "minimumMagnificationOffset": 28,
+    "ratioDefault": 1.5,
+    "preserveLensDetailsOffset": 32,
+    "preserveLensDetailsDefault": 1,
+    "regionScalePercentOffset": 36,
+    "regionScalePercentType": "signed-int32",
+    "regionScalePercentDefault": -4,
+    "legacySettingsBytes": 36,
+    "legacyRegionScalePercent": -4,
+    "effectFlagsOffset": 40,
+    "effectFlags": {
+      "magnification": 1,
+      "thermal": 2,
+      "adsReticleClip": 4,
+      "enemyHighlight": 8
+    }
+  },
+  "adsOnly": true,
+  "diagnosticPath": "BF2OE/logs/BF2OE.LensMVP.log",
+  "role": "N28_D63_MARKER_RECOVERY_DIAGNOSTICS",
+  "roleDesiredMagnification": 1.5,
+  "minimumNativeMagnification": 1.7,
+  "nativeMagnificationComparator": ">",
+  "nativeMagnificationPolicyApplied": true,
+  "magnificationApplied": true,
+  "fovApplied": true,
+  "kernelCapability": "D63 adds one bounded delayed retry per canonical marked name only after post-timeout GPU initial_seed_empty, with F6 evidence for discovery/binding/budget/recovery decisions. Current shader SampleDiffuseMap binding, current native texture ownership, geometry/proof gates and all original proof/frame/global budgets remain. Direct managed-output upgrades do not require older build hashes. CV114/semantics19/defaults unchanged.",
+  "knownDiagnosticComponents": [
+    {
+      "stage": "M5 D1",
+      "sha256": "c9946a827eef002d566f080e70b5cf49ea446ea22354c8b1a9bdfa49e8f3a358",
+      "bytes": 248832,
+      "role": "coverage diagnostic; upgrade input, not M6 ABI24 carrier"
+    }
+  ],
+  "applicationMeaning": "Production capability/owned checks; not a BF2 visual acceptance claim",
+  "magnificationRange": [
+    1.1,
+    4.0
+  ],
+  "magnificationStep": 0.1,
+  "minimumNativeMagnificationRange": [
+    1.0,
+    8.0
+  ],
+  "forceTestKey": "F8",
+  "forceTestMeaning": "ADS compatible local magnification only; original native FOV; threshold bypass",
+  "normalKey": "F9",
+  "automaticHeavyDiagnostics": false,
+  "gpuAllocationLifetime": "owned same-device allocations reused across ADS/mode; Reset/destroy/failure/size-format changes retire them",
+  "preserveLensDetailsDefault": true,
+  "depthWritesByComposite": false,
+  "auxiliaryRawDevice": true,
+  "regionScalePercentDefault": -4,
+  "regionScalePercentRange": [
+    -50,
+    50
+  ],
+  "regionScalePercentStep": 1,
+  "regionScaleMeaning": "bbox-centered linear composite-mask scale after original admission; no native depth changes",
+  "recognitionMeaning": "Normal and Force share complete NEW recognition gates; Normal additionally requires current camera/threshold pre-admission and final causal ticket. Original depth/retained PS, mask proof and GPU row qualification unchanged.",
+  "nativeMagnificationSource": "D56 early FOV episode follows actual native ADS progress; legacy independent transitionMs remains persisted for compatibility but is not used by this mode.",
+  "exitTailMeaning": "Only current same-owner/native camera ticket can supply a compensation tail; no entry/exit opacity fade; invalid current lens state stops immediately.",
+  "defaultTriggerAssociation": "ceil_tenth(max(1.7,1.1*S,1.1*S/K)), capped at 8; only still-linked values follow S/K edits; valid manual/saved values retained",
+  "normalRecognition": "Legacy K1 plus full NEW recognition with native request9 pre-admission and original final Normal camera ticket",
+  "forceRecognition": "legacy K1 plus experimental native-occlusion opening, including bounded unknown-Technique candidates",
+  "lateReadyFovMeaning": "Unknown first genuine native p>0 episode optimistically uses early FOV. Normal episode end without successful current lens composite becomes Deferred, not proof of no lens. Next ADS stays raw native FOV plus fixed configured inner ratio while recognizing; successful current composite restores early eligibility for next ADS only. Never switch current episode; no three-second lens-truth timeout.",
+  "newProbeBudget": {
+    "maxPerPresent": 1,
+    "failedRetryMs": 250,
+    "negativeMemoCapacity": 32,
+    "maskCache": true
+  },
+  "maskRefresh": {
+    "defaultFrames": 2,
+    "minimumFrames": 1,
+    "maximumFrames": 30,
+    "currentSceneEveryFrame": true,
+    "cacheScope": "same selected owner/draw/domain; explicit user allowed up to N-1 Present intervals of screen-mask lag; never camera tickets"
+  },
+  "fovControls": {
+    "enabledDefault": true,
+    "compensationPercentDefault": 100,
+    "transitionMsDefault": 0,
+    "partialCompensation": "Existing strength semantics retained; independent K progressively adjusts coupled final magnification; OFF/strength0/trigger<S retains uncoupled inner postprocess"
+  },
+  "manualCapture": {
+    "key": "F7",
+    "path": "BF2OE/logs/lens-captures",
+    "meaning": "user-marked missed physical lens; diagnostics only, never automatic admission",
+    "images": "explicit F7 only; bounded frame readback then CPU writer; scene JPEG quality0.90/raw lossless exact PNG; no BMP fallback",
+    "modeRequired": "F8 Force ON only",
+    "recognizedLensRequired": false,
+    "markKind": "missing-lens",
+    "sceneFormat": "JPEG",
+    "sceneQuality": 0.9,
+    "rawFormat": "PNG",
+    "rawPixelsExact": true,
+    "textureMarkerDiagnostic": "For selected current F7 details, read marker before auxiliary redraw, max4; separate manualMarkerReads and owned name/status/reason. D63 retains bindingSampler (null unresolved), bindingTextureId, bindingShaderId and samplerResolution. Legacy sampler0TextureId is paired with sampler0Evaluated, true only for an actually queried resolved slot0. No slot3 texture is labeled sampler0. Manual diagnostics never authorize a lens."
+  },
+  "visualTransition": {
+    "enterMs": 0,
+    "exitMs": 0,
+    "temporalOpacityFade": false,
+    "currentSceneOnly": true,
+    "edgeFeatherShortSidePercent": 5,
+    "edgeFeatherPixels": [
+      4,
+      12
+    ],
+    "edgeDirection": "inward only; never expands mask"
+  },
+  "manualCaptureRevision": "N27 true current1P projection/position witness required for reserved typed details/images; world retains generic shares; sceneJPEG90/rawPNG; same128/8/2 input budget",
+  "performanceCapture": {
+    "key": "F6",
+    "modeRequired": "Off, Normal or Force; F6 CPU-only capture permitted in all three modes",
+    "recognizedLensRequired": false,
+    "path": "BF2OE/logs/lens-performance",
+    "markKind": "performance",
+    "imagesRequested": false,
+    "historyFrames": 120,
+    "followingFramesMaximum": 60,
+    "followingMsMaximum": 1000,
+    "timingMeaning": "CPU elapsed ticks including API waits; not GPU duration; Present interval is not world-frame proof",
+    "stages": [
+      "legacyRaster",
+      "gpuSummaryIncludingReadback",
+      "legacyFullReadback",
+      "newRawRaster",
+      "newVisibleRaster",
+      "newRawReadback",
+      "newVisibleReadback",
+      "cpuSelect",
+      "cpuRim",
+      "maskCacheUpload",
+      "composite",
+      "selectedNativeDraw",
+      "detailRedraw",
+      "F7Capture",
+      "markerOverlay",
+      "liveMaskRaster",
+      "liveBoundsReduction"
+    ],
+    "counters": [
+      "candidates",
+      "selectedLegacy",
+      "selectedNew",
+      "maskCacheReuse",
+      "maskCacheRefresh",
+      "legacyProbe",
+      "newProbe",
+      "legacyFullReadbacks",
+      "summaryAttempts",
+      "newFullReadbacks",
+      "retrySkipped",
+      "otherCandidateDeferred",
+      "legacyRegionRejected",
+      "newRegionRejected"
+    ],
+    "diagnostic": {
+      "version": 60,
+      "frameStride": 64,
+      "timingMeaning": "Whole sampled frame incurs per-draw QPC overhead; exclude sampled and mode-transition frames from overall FPS AB. Counts are full, timed calls are sampled. Inclusive timers overlap and must not be added to child timers or legacy stages.",
+      "modeMeaning": "Per-frame mode is frame-end mode; an automatic switch to Off may include earlier enabled work.",
+      "costs": [
+        "clearEffect",
+        "adsQuery",
+        "tryHeadInclusive",
+        "nonAdsClearProbe",
+        "wrapperPrefixInclusive"
+      ],
+      "legacyIndicesUnchanged": true,
+      "radialMeaning": "radialShaderActive means PS selected only; GPU guards are not read back. distanceActive and legacy radialValid remain false; radialBounds, steps=8 and mask-query budget=14 recorded.",
+      "adsFollowMeaning": "adsIdentityLocked/currentMaskReady/liveFollowBlocked/currentMaskFrame/actualMaskDivisor/liveMaskDraws/liveBoundsBuilds/liveComposites/lockAcquires recorded; currentMaskReady does not claim GPU bounds validity (GPU-only, not read back).",
+      "seedMeaning": "seedIdentityLocked, proof reason/attempts/accepted, follow submissions, visible captures, row builds and composite submissions recorded; coverage GPU-only, not read back; submissions do not prove pixels were magnified."
+    }
+  },
+  "markerNotice": {
+    "waiting": "orange",
+    "waitingMinimumMs": 1000,
+    "saved": "green_after_actual_save",
+    "failed": "red",
+    "modeRefusal": "F7 only: orange_enable_F8_zero_capture; F6 permits Off/Normal/Force",
+    "modeStatus": "F8/F9 actual state independent3s notice"
+  },
+  "modPostProcessZoom": {
+    "property": "LensDisableModPostProcessZoomEnabled",
+    "stableKey": "lens.disable-mod-postprocess-zoom.enabled",
+    "defaultEnabled": true,
+    "nativeConfigOffset": 532,
+    "group": "lens-disable-mod-postprocess-zoom",
+    "independentOfLensComponent": true,
+    "applies": "next_game_start_script_command_loading",
+    "scope": "WeaponHud PP tvInterference<0 only; tvdistortionFreq=1; other postprocess/blur retained"
+  },
+  "inheritedComponentSha256": "c4d56917feb6a7ddb57abc83beb91eea434bc6e70abd528635dc235e337c8951",
+  "inheritedComponentBytes": 441856,
+  "displayResolution": {
+    "modeDefault": 1,
+    "modeValues": [
+      0,
+      1,
+      2
+    ],
+    "divisors": [
+      1,
+      2,
+      4
+    ],
+    "scope": "CPU-selected display mask only; full scene/selection unchanged. D4 current-GPU-mask follow uses full-resolution divisor1 explicitly reported, independent of saved CPU display resolution.",
+    "cpuUploadOptimization": "Divisor2/4 deterministic display_mask_upload Plan: sparse precomputed intervals and zero background; dense original covered path; identical conservative output bits. Divisor1 original path retained. CPU cache/upload bucket only; readbacks unchanged."
+  },
+  "spatialTransition": {
+    "defaultPercent": 20,
+    "rangePercent": [
+      0,
+      100
+    ],
+    "scope": "GPU radial approximation on current CPU display-mask or GPU-summary mask support; no CPU distance field or weight texture",
+    "geometry": "Optical-center to mask-boundary ray; conservative bounding box and fixed eight binary-search steps provide lower radius estimate, then inset by one actual radial pixel using rsqrt(dot(direction,direction)); cubic transition, no exact digital-boundary-zero guarantee",
+    "percentMeaning": "Outer fraction of the center-to-boundary radius; zero selects original shader path",
+    "supportedShape": "Approximate star-shaped aperture with optical center inside; holes/non-star-shaped support may be discontinuous or inaccurate and are not exhaustively detected",
+    "guards": "Center inside; four bilinear scene-source footprint mask checks; failing guards use identity UV; no four-neighbor output boundary probes",
+    "sampling": "At most 14 mask queries (original clip 1 + center 1 + bisection 8 + source footprint 4) plus one scene sample; explicit LOD; single scene UV displacement",
+    "newRenderTargetOrReadback": false,
+    "cpuDistanceOrWeightUpload": false,
+    "buildStatus": "SOURCE_ONLY_SIXTEEN_FXC_SHADERS_AND_WINDOWS_BUILD_REQUIRED"
+  },
+  "adsStableGpuMask": {
+    "scope": "Qualified legacy whole-component route only",
+    "admission": "Initial native-depth-preserving capture plus whole-draw GPU summary",
+    "steadyState": "Matched ADS identity and current geometry; fresh full-resolution ID1 mask and current GPU 1x1 bounds",
+    "actualMaskDivisor": 1,
+    "cpuSummaryReadbackInSteadyState": false,
+    "failure": "Follow blocked until ADS restart; unsupported/new/CPU-subcomponent routes use existing path",
+    "gpuBoundsValidity": "GPU-only; not read back to CPU",
+    "performanceStatus": "Source verified only; actual CPU/GPU time and FPS require runtime comparison",
+    "currentDrawCorrection": "D4.1 locked baseVertex/firstIndex variants may receive at most one full current validation per frame; transfer identity only after successful composite. Other identity differences retain existing guards."
+  },
+  "newRouteIndexAdvance": {
+    "scope": "37-word key identical except index12 draw.first",
+    "behavior": "No artificial blank frame; run current complete raw+visible readback, selector, rim and material validation immediately",
+    "reuseAcrossDrawFirst": false,
+    "remainingCost": "NEW route double full readbacks unchanged; no claim of NEW performance fixed"
+  },
+  "newGpuSeedComponent": {
+    "admission": "Full NEW recognition in Normal or Force; Normal first request9 current admission then original final camera ticket. Exact row equality and non-MSAA/domain gates remain. Recognized identity may wait for a ticket without repeated readback; non-row-exact pending identity grants no GPU follow.",
+    "steadyState": "Current native depth/stencil-tested visible ID1 raster; current 1xH FP32 row intervals and bbox; no CPU readback/selector/rim/mask upload on follow branch",
+    "guarantee": "Current visible four-connected seed-component subset before region scale; not whole-component completeness or historical bitmap containment",
+    "shapeLimit": "Complex concavities or nearer disconnected runs can truncate output; future visible bridges may enlarge current seed component",
+    "gpuEmptyOrInvalid": "Shader discards current output, identity retained, no readback-triggered immediate CPU fallback",
+    "apiFailure": "Clear identity and block reacquisition for ADS episode, original route permitted; serious restore failure disables component",
+    "controls": "CPU cache display resolution/refresh controls do not reduce current GPU full-resolution visible raster or row extraction",
+    "acceptance": "Portable source tests only; Windows FXC/GPU/game behavior and performance pending"
+  },
+  "finalMagnificationCoefficient": {
+    "stableKey": "lens.final-magnification-coefficient-permille",
+    "default": 1.1,
+    "range": [
+      1,
+      2
+    ],
+    "step": 0.1,
+    "nativeOffset": 544,
+    "couplingGate": "configured weapon trigger >= configured inner lens ratio; equality allowed, actual weapon > trigger retained",
+    "formula": "C/(1+(K-1)*(I-1)/(S-1)); K1 exact coefficient bypass; D53 late-ready completion feeds C before one final camera mapping",
+    "migration": "missing key1100; valid saved fields unchanged",
+    "lensSettingsAbiUnchanged": 40
+  },
+  "initialMode": "Normal when feature enabled; F9 toggles Normal/Off, F8 Force; successful Reset preserves user mode; failed Reset inactive; fatal state never auto-revives",
+  "normalPendingIdentity": {
+    "admission": "request9 verified current camera observation, strict target>trigger in coupled and uncoupled modes; not a render or compensation ticket",
+    "pending": "Same identity waits without recapture/readback/row build; final request6 or request2/request4 remains required",
+    "rowPermission": "Exact row proof may follow after ticket ready; recognition-only pending must reprove fully and grants no GPU follow",
+    "timeout": "Separate3s pending timeout, retire identity/arm and suspend until ADS exit even after previous success; owner/ADS/reset cleanup retained",
+    "diagnostics": [
+      "pendingIdentity",
+      "pendingRows",
+      "regionRejectReason",
+      "retryCooldown",
+      "frameProbeBudget",
+      "normalAdmission",
+      "finalFov"
+    ],
+    "limits": "Does not claim to fix separately observed ~300ms initial Force rejection/cooldown delay; new CPU camera observation cost not measured"
+  },
+  "newInitialProbeOrdering": {
+    "order": "Current visible capture/readback and CPU selection first; if selection invalid, skip raw capture/readback; valid selection continues raw capture/readback and original rim/material proof",
+    "benefit": "Invalid-selection attempts avoid one full raw capture/readback; successful recognition retains both reads",
+    "limits": "No added one-pixel synchronous gate or GPU algorithm change; not a measured FPS or latency improvement"
+  },
+  "modPostProcessSuppressionDefault": true,
+  "d55DiagnosticScope": "Per-Present12 named early-gate counts plus alphaCandidatePassed; completed CPU camera return snapshot only, not GPU/presented image proof. 100ms visual oscillation remains under investigation; this package adds evidence, not a claimed fix.",
+  "manualCaptureMeaning": "Manual F7 captureVersion63/buildRole N28_D63_MARKER_RECOVERY_DIAGNOSTICS; existing bounded attempts and image/detail quotas retained. Production-matched current raw+visible pair where available; quota/pair degradation explicitly reported. Manual capture is not rendering permission.",
+  "maximumComponentExtent": {
+    "stableKey": "lens.maximum-component-extent-percent",
+    "property": "LensMaximumComponentExtentPercent",
+    "defaultPercent": 80,
+    "minimumPercent": 1,
+    "hardMaximumPercent": 85,
+    "nativeOffset": 548,
+    "configVersion": 114,
+    "request": 32,
+    "unsupportedOrInvalidFallbackPercent": 80,
+    "settingsBytes": 40,
+    "basis": "raw component bbox before display region scaling; both width and height at most min(native viewport width,height) times the configured percentage",
+    "migration": "preserve valid prior keys; new missing/invalid field defaults80"
+  },
+  "textureMarker": {
+    "status": "D63_SOURCE_REVIEW_PENDING_WINDOWS_AND_GAME_TEST",
+    "automatic": true,
+    "newUserSetting": false,
+    "filenameRule": "The complete current Texture1 name contains the contiguous ASCII-case-insensitive token BF2OELENS anywhere. No leading underscore, terminal position, basename-only scope or extension requirement. Name match alone does not grant effect permission; all existing current-binding and geometry/proof checks still apply.",
+    "materialScope": "Texture1 first map; compare the owned current native texture against the freshly retained D3D texture at the original current shader SampleDiffuseMap semantic sampler. No fixed sampler0 assumption, no arbitrary all-sampler search, no Texture2 marker permission. Unsupported/ambiguous sampler metadata cannot authorize marked proof.",
+    "hipPreparation": "Existing bounded2/frame8/sec visible eligible material name/current-owner hints only; ADS-only LOD names may be discovered later; no baked HIP mask",
+    "proofPolicy": "Only a verified CURRENT Texture1/native texture match selects MarkedVisibleComponent exterior-rim policy. AutomaticClosedRim remains the default. CPU/GPU retain visible connected component membership, internal visibility/raw consistency, ownership, configured extent and FOV gates; certificate auto5701/marked5702 must match requested policy.",
+    "assetMutation": "No automatic rename, DDS modification or material Technique change",
+    "configVersion": 114,
+    "nameNormalization": "ASCII case and slash normalization, optional trailing .dds only for hint/recovery identity; original raw wrapper name retained in diagnostics.",
+    "timeoutRecovery": "After initial search timeout, bounded current-name discovery retains the four distinct canonical-name recovery limit per ADS. Only a post-timeout GPU proof returning initial_seed_empty may schedule one additional retry for that same name, delayed at least250ms and still subject to original proof/frame/global budgets. Other failures, repeated empties, resets or stale identities do not create unbounded restarts.",
+    "samplerBinding": {
+      "semantic": "SampleDiffuseMap",
+      "source": "Current original pixel shader CTAB, unique valid 2D sampler plus declared/use tokens; unsupported or ambiguous metadata never grants marked proof",
+      "slotRange": [
+        0,
+        15
+      ],
+      "cacheEntries": 16,
+      "cacheLifetime": "COM-pinned shader objects, released by existing reset/destroy cleanup",
+      "coldResolveBudget": "At most2 new shader parses per frame and8 per second; cache hits do not reset the budget",
+      "currentProof": "Fresh resolved-slot GetTexture, native Texture1 reread and current pixel-shader identity recheck; no all-sampler scan or stale texture cache",
+      "failure": "Unsupported marker; ordinary strict automatic path remains available under existing gates"
+    },
+    "recoveryDiagnostics": {
+      "captureVersion": 63,
+      "f6Stage": "N28_D63_F6_marker_recovery_diagnostics",
+      "fields": [
+        "samplerResolution",
+        "markerSamplerColdReads",
+        "markerSamplerBudgetSkips",
+        "markerSeedRetries",
+        "markerSeedRetryArmed",
+        "markerRecoveryReason"
+      ],
+      "measurement": "Existing current sampler-resolution/cache/recovery state only; no extra D3D query/readback for these diagnostics",
+      "retrySignal": "Only the existing compact GPU decode flags8/12 transientSeedEmpty scheduling hint; original outcome/stage/rejection classification preserved",
+      "maskKeyScope": "No production mask_key change; existing current binding revalidation still rejects changed diffuse slot texture even when slot0 remains identical",
+      "counterMeaning": "markerSamplerColdReads/markerSamplerBudgetSkips are cumulative staticFacts snapshots (not per-frame deltas); markerSeedRetries/markerSeedRetryArmed are per-frame events. samplerResolution is the last production name/binding result in the frame, not overwritten by manual F7 reads."
+    }
+  },
+  "d59DefaultsPolicy": {
+    "settingsSemanticsVersion": 19,
+    "configVersion": 114,
+    "changedFields": 20,
+    "migration": "Only valid recovered values equal the explicitly registered old defaults migrate for source semantics1..18 or exact registered legacy recipes. Semantics19+ keeps explicit values. Missing/invalid fields use current defaults.",
+    "ambiguity": "Old manual values equal old defaults cannot be distinguished; they follow the user-authorized default migration."
+  },
+  "managedUpgradePolicy": "Replace current BF2OE/bin component regardless existing hash, with complete transaction backup/recovery; preserve legacy root DLL; verify current bundled payload identity, no previous-build registration.",
+  "runtimeAcceptance": "D63 source work only at package preparation; actual Windows compilation, GUI/D3D9 and gameplay acceptance must be established separately. No old build identity is an upgrade prerequisite."
+}

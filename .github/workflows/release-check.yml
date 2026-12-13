@@ -1,0 +1,30 @@
+name: Release source identity
+on:
+  push:
+    tags:
+      - 'R[0-9]*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check reachable history
+        run: python3 -X utf8 -B build-tools/public_check.py --history
+      - name: Compare tag and source configuration
+        if: github.ref_type == 'tag'
+        run: python3 -X utf8 -B build-tools/release_gate.py --tag "$GITHUB_REF_NAME"
+      - name: Check branch configuration for a manual rehearsal
+        if: github.ref_type != 'tag'
+        run: python3 -X utf8 -B build-tools/release_gate.py
+      - name: Test packaging with synthetic data
+        run: python3 -X utf8 -B build-tools/test_release_gate.py
+      - name: Verify source export without publishing
+        run: python3 -X utf8 -B build-tools/source_package.py export --output-dir "$RUNNER_TEMP/release-check"

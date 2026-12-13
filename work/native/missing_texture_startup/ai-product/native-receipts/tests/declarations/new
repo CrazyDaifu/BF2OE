@@ -1,0 +1,3 @@
+#pragma once
+// Declaration-only placement-new counterpart; no CRT dependency test.
+inline void* operator new(__SIZE_TYPE__,void* at) noexcept { return at; }

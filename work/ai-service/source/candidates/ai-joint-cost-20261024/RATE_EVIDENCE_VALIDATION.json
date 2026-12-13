@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "testsRun": 8,
+  "failures": 0,
+  "errors": 0,
+  "elapsedSeconds": 0.09746930000255816,
+  "identity": {
+    "monitoring.py": "a9f5d122838e5f6dae0ba50b2d16d6a39173b8d452f8e3ecb01dc1d83d4e03f5",
+    "test_rate_evidence.py": "e2034a5ac9a35182e904d5045f264625c0231f730d8ef1fd0de1998ac39a2c6e"
+  },
+  "scope": "Synthetic-clock actual JSON writer/RateConsumer evidence; no game, worker or engine scan."
+}

@@ -1,0 +1,204 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="X-UA-Compatible" content="IE=edge"><title>BF2OE 武器动作使用说明</title><style>body{margin:0;background:#f3f6fa;color:#202a35;font:15px "Microsoft YaHei",sans-serif;line-height:1.7}#nav{position:fixed;top:0;left:0;bottom:0;width:205px;overflow:auto;background:#193b60;padding:18px 14px}#nav strong{display:block;color:#fff;margin:0 4px 10px}#nav a{display:block;color:#eef5ff;text-decoration:none;padding:8px 4px;border-bottom:1px solid #406080}#nav a:focus,#nav a:hover{background:#2c5079}#content{margin-left:235px;max-width:1080px;padding:24px 30px}h1{font-size:27px;color:#000;margin:0 0 6px}h2{font-size:23px;color:#000;margin-top:0}h3{font-size:14px;color:#000;margin-bottom:5px}section{background:#fff;border:1px solid #dde4ed;padding:22px 25px;margin:22px 0}table{border-collapse:collapse;width:100%;margin:12px 0 18px;table-layout:fixed}th,td{border:1px solid #d9d9d9;padding:9px 11px;vertical-align:top;word-wrap:break-word}th{color:#fff;background:#193b60;text-align:left}tr:nth-child(even){background:#f2f5f8}.note{font-weight:bold;border-left:4px solid #b8831f;background:#fff8e8;padding:10px 13px}pre{font:13px/1.55 Consolas,monospace;white-space:pre;overflow-x:auto;padding:12px;background:#f2f4f7;border:1px solid #e1e6ec}#hint{color:#596774}.path{font-size:12px;color:#596774;word-wrap:break-word}@media(max-width:760px){#nav{position:static;width:auto;padding:12px 18px}#nav a{display:inline-block;border:0;margin-right:12px;padding:4px 0}#content{margin:0;padding:18px 12px}section{padding:18px 14px}th,td{padding:7px 6px;font-size:13px}h1{font-size:24px}h2{font-size:21px}}@media print{#nav{display:none}#content{margin:0;padding:0;max-width:none}section{page-break-before:always;border:0;margin:0;padding:0}section:first-of-type{page-break-before:auto}pre{white-space:pre-wrap;word-wrap:break-word}h2,h3{page-break-after:avoid}tr{page-break-inside:avoid}}.required{color:#a12622;font-weight:bold}.value-hint{color:#596774}.required .value-hint{color:inherit}p{overflow-wrap:break-word;word-wrap:break-word}</style></head><body><div id="nav" role="navigation" aria-label="目录"><strong>武器动作说明</strong><a href="#start">放置与填写</a><a href="#aim">瞄准与镜内效果</a><a href="#reload">拔枪、换弹和检视</a><a href="#mcx">MCX 示例</a><a href="#blank">空白 INI 模板</a></div><div id="content" role="main"><h1>BF2OE 武器动作使用说明</h1><div id="hint">同名 INI，按需填写</div><section id="start"><h2>放置与填写</h2><p class="required">BF2OE 子目录与 .tweak 同层。INI 要与 .tweak 同名，用 UTF-8 保存。</p><pre>Objects_server.zip
+└── Weapons/
+    └── Handheld/
+        └── RIF_MCX_MULTI/
+            ├── RIF_MCX_MULTI.tweak
+            └── BF2OE/
+                └── RIF_MCX_MULTI.ini</pre><p>从「空白 INI 模板」复制全文，按需填值。改完重启游戏。</p><p>检视可填 BAF 文件名。其余动作栏填武器已有的动作名，首次拔枪填触发器名。Sound 栏填原版 Sound 模板名。</p><p>有时长栏的动作可在下一行填 animationManager.length，例如 animationManager.length 0.35。留空用原时长。除检视外，时长可填 0.001–60 秒。</p><p>animationBundle.fadeInTime 和 animationBundle.fadeOutTime 写在时长栏之后、Sound 栏之前。两项可填 0–60 秒，留空沿用默认，0 表示立即切换。动作留空时忽略时长和淡入淡出；只有拔枪、非空仓和快换候选支持填 off。</p><p>用「配置离线预检」核对语法。按原目录解压武器文件后，还可检查检视 BAF、Sound 声明和本地音频。</p></section><section id="aim"><h2>瞄准与镜内效果</h2><p>开火沿用原版动画图，原有的随机或顺序播放照常。</p><p>Fire.sprint 控制奔跑开火，Fire.jump 控制跳跃开火。两项可分别填写。留空跟随修改器全局设置，on 对当前武器开启，off 沿用原版开火规则。</p><p>开启「双瞄准模式切换」后，符合条件的普通武器可使用通用侧瞄；已有双瞄动画图的武器可用 INI 接入专用侧瞄。</p><p>接入专用侧瞄时，Action.aim.side.in、Action.aim.mainToSide、Action.idle.sidezoom 至少填一栏，并确保实际动画图的对应分支和动作有效。未填的侧瞄动作沿用配套图，待机借主瞄待机。侧瞄进退镜共用同一动作，时长沿用主瞄入镜。主瞄和侧瞄来回切换共用设定时长，侧瞄待机填一轮的时长。</p><p>为已接入专用侧瞄的武器添加翻镜时，同时填写 Action.optic.hip.toAlt 和 Action.optic.hip.toBase；两段使用不同动画，只动同一配件骨，时长可分别填写。淡入淡出在本段时长内混合起始和目标姿态，留空按动画原样采样。Sound 栏留空或填 off 不另播。开镜后短按装备栏 1 的近战快捷键切换主侧瞄，长按 400 毫秒翻镜。</p><p>Aim.side.zoomFov 填 0–3 弧度，最多三位小数。留空同主瞄，0 用腰射视野。Hud.crosshair.side 填原版准星编号，留空或填 off 隐藏。省略此行沿用侧瞄默认准星。</p><p>镜内效果需要开启「镜片区域识别」并识别到镜片。Lens.Magnification 填 0 关闭本枪放大，1 允许放大（默认，仍受全局放大开关限制）。Lens.PostProcess 填 0 关闭后处理（默认），1 启用热成像，2 高亮镜内可见的敌方步兵。高亮带横纹，默认橙色，可在修改器中调整颜色；放大与后处理可独立设置。</p></section><section id="reload"><h2>拔枪、换弹和检视</h2><p>首次拔枪留空用原版 startup。Sound.deploy.first 和 Sound.deploy.1 分别配首次、普通拔枪，留空或填 off 用原声。已适配武器可随机选两个普通拔枪动作，Sound.deploy.2 只随第 2 项播放。</p><p>空仓的动作、时长和音效都用原版。已适配武器的非空仓与快换各自抽选，装填时点随所选时长调整。快换动作两栏留空时借非空仓动作及其时长，再按全局倍率加速。.1 填 off 关闭整组，.2 填 off 只关第 2 项。</p><p>开启「长按换弹键触发空闲／检视动作」后，腰射时长按换弹键，在可用的原版 idle 和两项自定义检视中抽选。没有可用检视时尝试播放开火模式切换动作，不改变实际开火模式。把 BAF 放在武器的 Animations/1p 下，例如填 Candidate.inspect.1 inspect.baf。也可填已有的单段、非循环、无事件动作名。</p><p>检视时长填正数秒值，留空用动画图时长。直读 BAF 时，留空按帧数除以 24，默认淡入 0.2 秒、淡出 0.1 秒。音效按原速播放，动作结束时停止。</p><p>检视和换弹的音效随同号动作选中。使用单采样、loopCount 1 的 Sound。检视留空或填 off 不另播。换弹留空用默认声，填 off 用原声。</p><p>Ammo.chamber 控制支持的本地弹匣武器膛内留弹：留空按容量阈值判断（默认排除不超过 3 发），on 跳过阈值，off 关闭；不支持的装填方式仍用原版。Reload.ads 留空跟随全局，off 对本枪关闭，on 仍受全局开关限制。Crawl.mode 留空跟随全局和装备栏，0 关闭，1 使用原动作贴地，2 使用真实匍匐；不安全结构保留原版。</p></section><section id="mcx"><h2>MCX 示例</h2><p>文件名为 RIF_MCX_MULTI.ini，动作名对应配套动画图。填两个动作名时依次为 BASE、ALT。</p><h3>MCX 完整配置</h3><pre><code>rem 放在武器的 BF2OE 子目录，文件名与 .tweak 同名。
+
+rem 镜内放大 0 关闭、1 开启（默认）。后处理 0 关闭（默认）、1 热成像、2 高亮显示敌人。
+Lens.Magnification
+Lens.PostProcess
+
+rem 普通拔枪，两项都有效时随机，两栏都空用原版。可按 BASE、ALT 顺序填两个名字。
+rem 第 2 项用单动画，时长和重播标志须与第 1 项一致。第 1 项留空时对照原版。
+rem 拔枪音效用一人称单采样 Sound，留空或 off 用原声。
+Candidate.deploy.1          ac_MCXSEOFF_deploy_base
+Sound.deploy.1
+Candidate.deploy.2
+Sound.deploy.2
+
+rem 首次拔枪填 Trigger 名，留空用原版 startup。
+Action.deploy.first         ac_weapon_deploy_first
+Sound.deploy.first
+
+rem 侧瞄待机。留空借主瞄的待机摆动。可按 BASE、ALT 成对填写。
+Action.idle.sidezoom
+
+rem 长按 R 时，原版 idle 和两项自定义检视一起抽。没有检视时尝试播放切换开火模式动作。
+rem 音效填同号 Sound，或写在动作行的 | 后。留空或 off 不另播，原版 idle 用自身音效。
+Candidate.inspect.1
+Sound.inspect.1
+Candidate.inspect.2
+Sound.inspect.2
+
+rem 侧瞄入镜、主瞄转侧瞄。留空用配套动画图。可按 BASE、ALT 成对填写。
+rem 自定义入镜的时长须与原动作一致。
+Action.aim.side.in
+Action.aim.mainToSide
+
+rem 侧瞄 FOV 用弧度（0–3，最多三位小数，如 0.8）。留空同当前主瞄，0 用腰射视野。
+Aim.side.zoomFov
+
+rem 翻镜用腰射动作，开镜时共用。留空用配套图，自定义须对齐原动作的时长和淡出。
+rem 音效用单采样 Sound，留空或 off 不另播。
+Action.optic.hip.toAlt
+Sound.optic.hip.toAlt         S_RIF_MCX_MULTI_BF2OE_MagnifierClose
+Action.optic.hip.toBase
+Sound.optic.hip.toBase        S_RIF_MCX_MULTI_BF2OE_MagnifierOpen
+
+rem 侧瞄准星填原版 GuiIndex。留空或 off 隐藏。
+Hud.crosshair.side    off
+
+rem 空仓用原版动画、时长和声音。
+rem 非空仓和快换各自抽选，按选中的动作计时。两个动作名按 BASE、ALT 排列。
+rem 非空仓留空用原版。快换借非空仓动作时按全局倍率加速。
+rem 动作 .1 填 off 关整组，.2 填 off 只关第 2 项。
+rem 音效填同号 Sound，也可写在动作行的 | 后。留空用本组默认声，off 用原声。
+
+rem 非空仓
+Candidate.reload.normal.1  ac_CQ300_reload_fast_base
+Sound.reload.normal.1         S_RIF_MCX_MULTI_BF2OE_TacticalReload
+Candidate.reload.normal.2
+Sound.reload.normal.2
+
+rem 快换
+Candidate.reload.fast.1    ac_MCX_reload_tactical_double_base
+Sound.reload.fast.1           S_RIF_MCX_MULTI_BF2OE_FastReload
+Candidate.reload.fast.2
+Sound.reload.fast.2
+
+rem 留膛。留空按弹匣容量阈值，on 跳过阈值，off 关闭。
+Ammo.chamber
+
+rem 匍匐。留空跟随全局和装备栏。0 关闭，1 原动作贴地，2 真实匍匐。
+Crawl.mode
+
+rem ADS 换弹。留空跟随全局，off 单枪关闭。on 仍受全局开关限制。
+Reload.ads
+</code></pre></section><section id="blank"><h2>空白 INI 模板</h2><p>所有配置栏都可留空；其中 Hud.crosshair.side 留空会隐藏侧瞄准星，省略该行才沿用默认。「复制全文」只复制 INI，行尾填写提示不会复制。</p><p class="required">保存时须改为与武器 .tweak 同名的 .ini，放在该武器的 BF2OE 子目录。</p><p class="required">填写自定义检视、第二拔枪或第二非空仓音效时，须先填写同号动作。</p><h3>空白 INI 全文</h3><pre><code>rem 放在武器的 BF2OE 子目录，文件名与 .tweak 同名。
+rem 每栏都可留空；侧瞄准星留空会隐藏，省略该行才沿用默认。Sound 栏填脚本中已登记的 Sound 模板名。
+rem 时长写在动作下一行，留空用原时长。除检视外，时长可填 0.001–60 秒。
+rem 淡入淡出可填 0–60 秒，留空沿用默认，0 表示立即切换。淡入淡出只影响画面衔接。
+rem 动作留空时忽略时长和淡入淡出。只有拔枪、非空仓和快换候选支持填 off。
+
+rem 镜内效果需开启镜片区域识别并识别到镜片。放大 0 关闭、1 允许放大（默认，仍受全局放大开关限制）。
+rem 后处理 0 关闭（默认）、1 热成像、2 高亮镜内可见的敌方步兵。
+Lens.Magnification<span class="value-hint">    0 关闭，1 放大（默认）</span>
+Lens.PostProcess<span class="value-hint">    0 关闭（默认），1 热成像，2 高亮显示敌人</span>
+
+rem 普通拔枪默认用原版动作。已适配武器可填两项并随机。
+rem 第 2 项为单段动画，时长和重播规则须与第 1 项或原版一致。
+rem 拔枪音效留空或填 off 用原声。
+Candidate.deploy.1<span class="value-hint">    普通拔枪动作名，留空用原版</span>
+animationBundle.fadeInTime<span class="value-hint">    淡入（秒），留空沿用默认，0 无混合时间</span>
+animationBundle.fadeOutTime<span class="value-hint">    淡出（秒），留空沿用默认，0 无混合时间</span>
+Sound.deploy.1<span class="value-hint">    普通拔枪音效名，留空用原声</span>
+<span class="required">Candidate.deploy.2<span class="value-hint">    第二个拔枪动作名（使用同号音效时必填）</span></span>
+animationBundle.fadeInTime<span class="value-hint">    淡入（秒），留空沿用默认，0 无混合时间</span>
+animationBundle.fadeOutTime<span class="value-hint">    淡出（秒），留空沿用默认，0 无混合时间</span>
+Sound.deploy.2<span class="value-hint">    第二个拔枪音效名，留空用原声</span>
+
+rem 首次拔枪填 Trigger 名，留空用原版 startup。
+Action.deploy.first<span class="value-hint">    首次拔枪触发器名，留空用原版</span>
+animationManager.length<span class="value-hint">    播放时长（秒），留空用原时长</span>
+animationBundle.fadeInTime<span class="value-hint">    淡入（秒），留空沿用默认，0 无混合时间</span>
+animationBundle.fadeOutTime<span class="value-hint">    淡出（秒），留空沿用默认，0 无混合时间</span>
+Sound.deploy.first<span class="value-hint">    首次拔枪音效名，留空用原声</span>
+
+rem 侧瞄待机。留空借主瞄待机。已适配武器可按 BASE、ALT 填两个动作名。
+rem 侧瞄待机时长指循环一轮。
+Action.idle.sidezoom<span class="value-hint">    侧瞄待机动作名，留空借主瞄摆动</span>
+animationManager.length<span class="value-hint">    播放时长（秒），留空用原时长</span>
+animationBundle.fadeInTime<span class="value-hint">    淡入（秒），留空沿用默认，0 无混合时间</span>
+animationBundle.fadeOutTime<span class="value-hint">    淡出（秒），留空沿用默认，0 无混合时间</span>
+
+rem 开启长按换弹键触发检视后，腰射时长按换弹键，从原版 idle 与有效自定义动作中抽选。
+rem 无可用检视时尝试播放开火模式切换动作，不改变实际开火模式。
+rem 检视可填动作名，或相对于 Animations/1p 的 BAF 文件名。
+rem 检视时长填正数秒值。留空用原时长，直读 BAF 则按帧数除以 24。
+rem 直读 BAF 的默认淡入为 0.2 秒，默认淡出为 0.1 秒。
+rem 音效填同号 Sound，留空或填 off 不另播。
+<span class="required">Candidate.inspect.1<span class="value-hint">    动作名或 BAF 文件名（使用同号音效时必填）</span></span>
+animationManager.length<span class="value-hint">    播放时长（秒），留空用原时长</span>
+animationBundle.fadeInTime<span class="value-hint">    淡入（秒），留空沿用默认，0 无混合时间</span>
+animationBundle.fadeOutTime<span class="value-hint">    淡出（秒），留空沿用默认，0 无混合时间</span>
+Sound.inspect.1<span class="value-hint">    检视音效名，留空不另播</span>
+<span class="required">Candidate.inspect.2<span class="value-hint">    动作名或 BAF 文件名（使用同号音效时必填）</span></span>
+animationManager.length<span class="value-hint">    播放时长（秒），留空用原时长</span>
+animationBundle.fadeInTime<span class="value-hint">    淡入（秒），留空沿用默认，0 无混合时间</span>
+animationBundle.fadeOutTime<span class="value-hint">    淡出（秒），留空沿用默认，0 无混合时间</span>
+Sound.inspect.2<span class="value-hint">    第二个检视音效名，留空不另播</span>
+
+rem 侧瞄进退镜共用同一动作，时长沿用主瞄入镜。动作留空用配套图。
+Action.aim.side.in<span class="value-hint">    侧瞄入镜动作名，时长沿用主瞄入镜</span>
+animationBundle.fadeInTime<span class="value-hint">    淡入（秒），留空沿用默认，0 无混合时间</span>
+animationBundle.fadeOutTime<span class="value-hint">    淡出（秒），留空沿用默认，0 无混合时间</span>
+rem 主侧瞄来回切换共用同一时长。动作留空用配套图。
+Action.aim.mainToSide<span class="value-hint">    主瞄转侧瞄动作名，留空用配套图</span>
+animationManager.length<span class="value-hint">    播放时长（秒），留空用原时长</span>
+animationBundle.fadeInTime<span class="value-hint">    淡入（秒），留空沿用默认，0 无混合时间</span>
+animationBundle.fadeOutTime<span class="value-hint">    淡出（秒），留空沿用默认，0 无混合时间</span>
+
+rem 侧瞄视野用弧度，0–3，最多三位小数。留空同当前主瞄，0 用腰射视野。
+Aim.side.zoomFov<span class="value-hint">    侧瞄视野 0–3 弧度，留空同主瞄</span>
+
+rem 翻镜填对应方向的动作。通用武器两条都填，均用同一配件骨。
+rem 翻镜音效留空或填 off 不另播。
+Action.optic.hip.toAlt<span class="value-hint">    切到 ALT 的腰射动作名</span>
+animationManager.length<span class="value-hint">    播放时长（秒），留空用原时长</span>
+animationBundle.fadeInTime<span class="value-hint">    淡入（秒），留空沿用默认，0 无混合时间</span>
+animationBundle.fadeOutTime<span class="value-hint">    淡出（秒），留空沿用默认，0 无混合时间</span>
+Sound.optic.hip.toAlt<span class="value-hint">    切到 ALT 的 Sound 模板名，留空不另播</span>
+Action.optic.hip.toBase<span class="value-hint">    切回 BASE 的腰射动作名</span>
+animationManager.length<span class="value-hint">    播放时长（秒），留空用原时长</span>
+animationBundle.fadeInTime<span class="value-hint">    淡入（秒），留空沿用默认，0 无混合时间</span>
+animationBundle.fadeOutTime<span class="value-hint">    淡出（秒），留空沿用默认，0 无混合时间</span>
+Sound.optic.hip.toBase<span class="value-hint">    切回 BASE 的 Sound 模板名，留空不另播</span>
+
+rem 侧瞄准星填原版 GuiIndex。留空或 off 隐藏，删去此行沿用侧瞄默认。
+Hud.crosshair.side<span class="value-hint">    侧瞄准星编号，留空隐藏，省略沿用默认</span>
+
+rem 空仓用原版动画、时长和声音。
+rem 非空仓和快换各自抽选，装填时点随所选时长调整。双名称按 BASE、ALT 填。
+rem 非空仓留空用原版。快换留空借非空仓动作及其时长，再按全局倍率加速。
+rem 动作 .1 填 off 关整组，.2 填 off 只关第 2 项。
+rem 音效填同号 Sound。留空用本组默认声，off 用原声。
+
+rem 非空仓
+Candidate.reload.normal.1<span class="value-hint">    非空仓换弹动作名，留空用原版</span>
+animationManager.length<span class="value-hint">    播放时长（秒），留空用原时长</span>
+animationBundle.fadeInTime<span class="value-hint">    淡入（秒），留空沿用默认，0 无混合时间</span>
+animationBundle.fadeOutTime<span class="value-hint">    淡出（秒），留空沿用默认，0 无混合时间</span>
+Sound.reload.normal.1<span class="value-hint">    非空仓换弹音效名，留空用默认声</span>
+<span class="required">Candidate.reload.normal.2<span class="value-hint">    第二个非空仓换弹动作名（使用同号音效时必填）</span></span>
+animationManager.length<span class="value-hint">    播放时长（秒），留空用原时长</span>
+animationBundle.fadeInTime<span class="value-hint">    淡入（秒），留空沿用默认，0 无混合时间</span>
+animationBundle.fadeOutTime<span class="value-hint">    淡出（秒），留空沿用默认，0 无混合时间</span>
+Sound.reload.normal.2<span class="value-hint">    第二个非空仓音效名，留空用本组默认声</span>
+
+rem 快换
+Candidate.reload.fast.1<span class="value-hint">    快换动作名，快换两栏都空时借非空仓</span>
+animationManager.length<span class="value-hint">    播放时长（秒），留空用原时长</span>
+animationBundle.fadeInTime<span class="value-hint">    淡入（秒），留空沿用默认，0 无混合时间</span>
+animationBundle.fadeOutTime<span class="value-hint">    淡出（秒），留空沿用默认，0 无混合时间</span>
+Sound.reload.fast.1<span class="value-hint">    快换音效名，留空用默认声</span>
+Candidate.reload.fast.2<span class="value-hint">    第二个快换动作名</span>
+animationManager.length<span class="value-hint">    播放时长（秒），留空用原时长</span>
+animationBundle.fadeInTime<span class="value-hint">    淡入（秒），留空沿用默认，0 无混合时间</span>
+animationBundle.fadeOutTime<span class="value-hint">    淡出（秒），留空沿用默认，0 无混合时间</span>
+Sound.reload.fast.2<span class="value-hint">    第二个快换音效名，留空用本组默认声</span>
+
+rem 膛内留弹适用于支持的本地弹匣武器。留空按容量阈值（默认排除不超过 3 发）；on 跳过阈值，off 关闭。
+Ammo.chamber<span class="value-hint">    留膛，on 跳过容量阈值，off 关闭</span>
+
+rem 匍匐。留空跟随全局和装备栏。0 关闭，1 原动作贴地，2 真实匍匐；不安全结构保留原版。
+Crawl.mode<span class="value-hint">    0 关，1 原动作贴地，2 真实匍匐</span>
+
+rem ADS 换弹。留空跟随全局，off 单枪关闭。on 仍受全局开关限制。
+Reload.ads<span class="value-hint">    瞄准换弹，off 单枪关闭，留空跟全局</span>
+
+rem 奔跑开火与跳跃开火。分别填写 on 开启，off 沿用原版，留空跟随修改器全局。
+Fire.sprint<span class="value-hint">    奔跑开火，on 开启，off 用原版，留空跟全局</span>
+Fire.jump<span class="value-hint">    跳跃开火，on 开启，off 用原版，留空跟全局</span>
+</code></pre></section></div></body></html>

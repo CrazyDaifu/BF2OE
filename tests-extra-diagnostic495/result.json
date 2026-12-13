@@ -1,0 +1,23 @@
+{
+  "passed": true,
+  "host_output": "PASS 15 checks; actual production header with mocked Win32 I/O, no BF2 run",
+  "integration_checks": {
+    "select_before_item_read": true,
+    "drop_before_erase": true,
+    "create_before_virtual": true,
+    "create_after_record": true,
+    "player_rebuild_before_native": true,
+    "bot_rebuild_before_native": true,
+    "explicit_sources": true,
+    "no_global_source": true,
+    "logger_no_game_field_reads": true,
+    "schema_no_runtime_config": true
+  },
+  "limitations": "Actual diagnostic header compiled and executed with Win32 I/O doubles. No Windows/native game execution or full MSVC runtime build. No gameplay correctness claim.",
+  "source_sha256": {
+    "extra_diagnostic.hpp": "ff9af9e74731f7a1d386d505db46b3e1373399ba2f9879b8ce3af37b5f36585c",
+    "editor.hpp": "5837eef0e90464852c86353d6b7ca8d29709ce498696ccafcc87406bf25632d4",
+    "bot_candidate.hpp": "a0e0b8edbe6bed2bc4c4d09dfb0e1abbfea4e0f21453f51961b5bd40b251e509",
+    "traveler.hpp": "8267ffb59a1c4a6e87fffe3dbdb8bbdf940ebebb19c5f0aa31f597cba565a535"
+  }
+}

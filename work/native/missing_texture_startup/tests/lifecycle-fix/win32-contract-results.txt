@@ -1,0 +1,1 @@
+PASS x86 declaration-shim compile-only contract (NOT Windows SDK/MSVC/link/runtime qualification)

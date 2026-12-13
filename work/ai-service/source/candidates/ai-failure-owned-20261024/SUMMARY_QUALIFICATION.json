@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "checks": [
+    "reused_resource_isolated_without_input_mutation",
+    "raw3_with_equal_zero_counter_is_unknown_cause",
+    "native_success_after_model_failure_is_visible",
+    "unbound_record_stays_unbound",
+    "changed_manager_does_not_merge",
+    "duplicate_request_rejected",
+    "duplicate_sequence_rejected",
+    "reply_generation_mismatch_rejected",
+    "empty_capture"
+  ],
+  "identity": {
+    "failure_summarize.py": "8d1553e2ee6bd410e0507ac7fdd33f235245af0aa239e308f0716d935a9f9a6e",
+    "test_failure_summarize.py": "67aeb82cfd78a23151749dd0d5c5953ecee049fae41c599e95e5b202f2dbcb3c"
+  }
+}

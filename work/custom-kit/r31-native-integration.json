@@ -1,0 +1,105 @@
+{
+  "schema": 1,
+  "baseSHA256": "a29a20fed4c5df590d61630b13fc29d102aaf566313cd5ef8102e9a1aa3a42aa",
+  "candidateSHA256": "3b2bc8d41af9c30ec32bb05a480fe00ef4a0d05138191e2adfcecd7b9a510d64",
+  "symbols": {
+    "AdmissionHook": 16740464,
+    "CreationTrace": 16811244,
+    "EnsureLivePrimary": 16741456,
+    "FactoryHook": 16741664,
+    "IconDefaultHook": 16741696,
+    "IconRefreshTraceHook": 16741728,
+    "IconUnlockHook": 16741776,
+    "KitConfig": 16764928,
+    "KitCounters": 16800912,
+    "KitInitializeTraceHook": 16741808,
+    "KitPathTrace": 16800960,
+    "KitSelectTraceHook": 16741840,
+    "LiveCommand": 16741888,
+    "LiveCounters": 16812780,
+    "LivePrimaryTrace": 16812728,
+    "MapUiTrace": 16811320,
+    "MatchState": 16812804,
+    "ObserveKitPath": 16745120,
+    "ObserveSetKit": 16745424,
+    "PrototypeEnabled": 16800956,
+    "RecycledPrimaryTrace": 16811276,
+    "RunCommandHook": 16746240,
+    "RunTrace": 16811368,
+    "SetKitHook": 16746624,
+    "UiBuildMask": 16812840,
+    "UiDispatch": 16811520,
+    "UiFileReport": 16811736,
+    "UiReady": 16812836
+  },
+  "hooks": [
+    {
+      "Group": "custom-kit",
+      "Offset": 1654395,
+      "Before": "8b068bceff5050",
+      "After": "e9a02aa6009090"
+    },
+    {
+      "Group": "custom-kit",
+      "Offset": 1660462,
+      "Before": "807dff000f84a9000000",
+      "After": "e93d0ea6009090909090"
+    },
+    {
+      "Group": "custom-kit",
+      "Offset": 424910,
+      "Before": "518bceff5058",
+      "After": "e9bdedb80090"
+    },
+    {
+      "Group": "custom-kit",
+      "Offset": 425536,
+      "Before": "508bceff5258",
+      "After": "e9fbeab80090"
+    },
+    {
+      "Group": "custom-kit",
+      "Offset": 2689860,
+      "Before": "558bec81ecfc000000",
+      "After": "e9b76f960090909090"
+    },
+    {
+      "Group": "custom-kit",
+      "Offset": 234690,
+      "Before": "558bec83ec38",
+      "After": "e9b9e7bb0090"
+    },
+    {
+      "Group": "custom-kit",
+      "Offset": 1663888,
+      "Before": "558bec83ec78",
+      "After": "e91b06a60090"
+    },
+    {
+      "Group": "custom-kit",
+      "Offset": 1660032,
+      "Before": "558bec83ec4c",
+      "After": "e94b15a60090"
+    },
+    {
+      "Group": "custom-kit",
+      "Offset": 424208,
+      "Before": "558bec81ec10020000",
+      "After": "e94bf0b80090909090"
+    },
+    {
+      "Group": "custom-kit",
+      "Offset": 11567804,
+      "Before": "00000000",
+      "After": "01000000"
+    }
+  ],
+  "defaultEnabled": false,
+  "weaponUnlockIndependent": true,
+  "configVersion": 90,
+  "configBytes": 368,
+  "gameWrites": false,
+  "sourcePayloadSHA256": "36248080883e25eac932880f143dc3da1f821a516854faa8920b76a439d5a4da",
+  "baseline": "R30 accepted host and R28 accepted generic Kit implementation",
+  "specialMap": "sniper_valley_II"
+}

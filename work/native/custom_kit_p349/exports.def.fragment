@@ -1,0 +1,33 @@
+    CustomKitP349Enabled DATA
+    CustomKitP349ChooseEditorEligibility
+    CustomKitP349CollectDirectory
+    CustomKitP349CommandHook
+    CustomKitP349ClickTrace DATA
+    CustomKitP349DirectoryTrace DATA
+    CustomKitP349DragTrace DATA
+    CustomKitP349EditorAdmissionHook
+    CustomKitP349EditorTrace DATA
+    CustomKitP349EligibilityTrace DATA
+    CustomKitP349ExternalTrace DATA
+    CustomKitP349IconDefaultHook
+    CustomKitP349IconUnlockHook
+    CustomKitP349InputDragTrace DATA
+    CustomKitP349InputWheelHook
+    CustomKitP349InteractionTrace DATA
+    CustomKitP349LifecycleTrace DATA
+    CustomKitP349LoadHook
+    CustomKitP349MountTrace DATA
+    CustomKitP349NativeIcon
+    CustomKitP349NativeWheelBatch
+    CustomKitP349NativeWheelTrace DATA
+    CustomKitP349ObserveMount
+    CustomKitP349OriginalIconTrace DATA
+    CustomKitP349QueryAvailableEquipmentIcon
+    CustomKitP349QueryEquipmentIcon
+    CustomKitP349ReceiveEditorHook
+    CustomKitP349ScrollEditor
+    CustomKitP349ScrollbarEvent
+    CustomKitP349SetKitHook
+    CustomKitP349UiLineTrace DATA
+    CustomKitP349ValidateIconResource
+    CustomKitP349WindowWheelHook

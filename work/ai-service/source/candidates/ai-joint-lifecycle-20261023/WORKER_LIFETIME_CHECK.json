@@ -1,0 +1,129 @@
+{
+  "passed": true,
+  "cases": [
+    {
+      "lane": "local",
+      "case": "normal",
+      "error": null,
+      "receipt": {
+        "reason": "finished",
+        "pid": 24704,
+        "returncode": 0,
+        "process_exited": true,
+        "live_threads": [],
+        "pipe_close_errors": [],
+        "pipes_closed": true
+      }
+    },
+    {
+      "lane": "local",
+      "case": "eof",
+      "error": "persistent worker stdout closed",
+      "receipt": {
+        "reason": "constructor_error",
+        "pid": 17852,
+        "returncode": 0,
+        "process_exited": true,
+        "live_threads": [],
+        "pipe_close_errors": [
+          "[Errno 22] Invalid argument"
+        ],
+        "pipes_closed": true
+      }
+    },
+    {
+      "lane": "local",
+      "case": "malformed",
+      "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+      "receipt": {
+        "reason": "constructor_error",
+        "pid": 48136,
+        "returncode": 1,
+        "process_exited": true,
+        "live_threads": [],
+        "pipe_close_errors": [
+          "[Errno 22] Invalid argument"
+        ],
+        "pipes_closed": true
+      }
+    },
+    {
+      "lane": "local",
+      "case": "finish_queue_error",
+      "error": "injected finish queue failure",
+      "receipt": {
+        "reason": "finish_error",
+        "pid": 63772,
+        "returncode": 1,
+        "process_exited": true,
+        "live_threads": [],
+        "pipe_close_errors": [
+          "[Errno 22] Invalid argument"
+        ],
+        "pipes_closed": true
+      }
+    },
+    {
+      "lane": "cluster",
+      "case": "normal",
+      "error": null,
+      "receipt": {
+        "reason": "finished",
+        "pid": 8784,
+        "returncode": 0,
+        "process_exited": true,
+        "live_threads": [],
+        "pipe_close_errors": [],
+        "pipes_closed": true
+      }
+    },
+    {
+      "lane": "cluster",
+      "case": "eof",
+      "error": "persistent worker stdout closed",
+      "receipt": {
+        "reason": "constructor_error",
+        "pid": 48624,
+        "returncode": 0,
+        "process_exited": true,
+        "live_threads": [],
+        "pipe_close_errors": [
+          "[Errno 22] Invalid argument"
+        ],
+        "pipes_closed": true
+      }
+    },
+    {
+      "lane": "cluster",
+      "case": "malformed",
+      "error": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+      "receipt": {
+        "reason": "constructor_error",
+        "pid": 22012,
+        "returncode": 1,
+        "process_exited": true,
+        "live_threads": [],
+        "pipe_close_errors": [
+          "[Errno 22] Invalid argument"
+        ],
+        "pipes_closed": true
+      }
+    },
+    {
+      "lane": "cluster",
+      "case": "finish_queue_error",
+      "error": "injected finish queue failure",
+      "receipt": {
+        "reason": "finish_error",
+        "pid": 60316,
+        "returncode": 1,
+        "process_exited": true,
+        "live_threads": [],
+        "pipe_close_errors": [
+          "[Errno 22] Invalid argument"
+        ],
+        "pipes_closed": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,155 @@
+// Includes unchanged production FireAimGate/AimModeHud headers and exact
+// extracted FineRpmInterval/ProneReloadPose bodies. Engine boundaries are mocks;
+// this host shared-library test makes no Windows ABI or in-game claim.
+#include <cstdint>
+#include <cstring>
+#include <cstdio>
+#include <stdexcept>
+#include "WeaponProfileRegistration.h"
+#define __cdecl
+#define __fastcall
+#define __thiscall
+#define FIRE_AIM_MOCK
+using u32=unsigned int;
+using u8=unsigned char;
+using U=unsigned int;
+struct {u32 mouseFix,proneReload,fireAdsEnabled,fineRpm,aimModeSwitch;} RuntimeConfig;
+static u8 actorBytes[16],weaponBytes[16],otherBytes[16],ammoBytes[16],zoomBytes[16],templateBytes[16],packetBytes[16],contextBytes[32],animationBytes[16];
+static void *actor=actorBytes,*weapon=weaponBytes;
+static bool have_input,raw_aim,aim_held,nativeBusy,nativeGeneralBusy,ammoBusy,animationBusy;
+static bool nativeInput,competingSelection,dedicatedAvailable,fallbackAvailable,keyAllowed,keyOwned,slideBlocksAim;
+static bool nativeReload,acceptedReload;
+static u32 poseCalls,poseRequested,checks,tick=100;
+static const char* failure="";
+static void check(bool okay,const char* why){++checks;if(!okay){failure=why;throw std::runtime_error(why);}}
+struct Cell{void* object;int offset;std::uintptr_t value;};
+static Cell cells[96];static unsigned used;
+static std::uintptr_t readCell(void* object,int offset){
+ if(object==contextBytes&&offset==4){u32 pose;std::memcpy(&pose,contextBytes+4,sizeof(pose));return pose;}
+ for(unsigned i=0;i<used;++i)if(cells[i].object==object&&cells[i].offset==offset)return cells[i].value;
+ return 0;
+}
+template<class T> static T field(void* object,int offset){return (T)readCell(object,offset);}
+template<class T> static void put(void* object,int offset,T value){
+ for(unsigned i=0;i<used;++i)if(cells[i].object==object&&cells[i].offset==offset){cells[i].value=(std::uintptr_t)value;return;}
+ check(used<96,"fixture cell bound");cells[used++]={object,offset,(std::uintptr_t)value};
+}
+static void setPose(u32 pose){std::memcpy(contextBytes+4,&pose,sizeof(pose));}
+static void* local_actor(){return actor;}
+static void* inspect_weapon(void*){return weapon;}
+static void* reload_ammo(void* w){return w?ammoBytes:0;}
+static u32 clock_ms(){return tick;}
+static u32 nativeTick(){return tick;}
+static bool originalBusy(void*){return nativeBusy;}
+static bool originalGeneralBusy(void*,void*,bool){return nativeGeneralBusy;}
+static bool originalInput(void*,u32){return nativeInput;}
+static bool componentBusy(void* item){return item==ammoBytes?ammoBusy:animationBusy;}
+static void originalPose(void*,u32 pose){++poseCalls;poseRequested=pose;setPose(pose);}
+using BusyMethod=bool (*)(void*,void*,bool);
+using BoolMethod=bool (*)(void*);
+template<class T> static T engine(u32 address){
+ if(address==0x5e0510)return (T)&originalGeneralBusy;
+ if(address==0x4c4420)return (T)&nativeTick;
+ if(address==0x4dc880)return (T)&originalInput;
+ if(address==0x7f6c90)return (T)&originalPose;
+ return (T)(std::uintptr_t)address;
+}
+template<class T> static T method(void*,u32){return (T)&componentBusy;}
+static bool (*fireVtable[28])(void*);
+static struct {bool (**vtable)(void*);} fireObject;
+static void* fire=&fireObject;
+static bool playing_reload(void*){return nativeReload;}
+static bool ReloadPostureAcceptedPlaying(void*){return acceptedReload;}
+struct AimModeContract{};
+static bool other_selection(void*,u32){return competingSelection;}
+static bool SlideBlocksAim(void*){return slideBlocksAim;}
+static bool aim_mode_capability(void*,AimModeContract&){return dedicatedAvailable;}
+static bool DefaultSideAvailable(void*){return fallbackAvailable;}
+static bool mcx_weapon_key_allowed(void*,void*,void*){return keyAllowed;}
+static bool McxM3CurrentKeyHudOwned(void*){return keyOwned;}
+static bool equals(const char* a,const char* b){return std::strcmp(a,b)==0;}
+#include "FireAimGate.h"
+#include "AimModeHud.h"
+#include "FineRpmTable.h"
+@@FINE_RPM_PRODUCTION@@
+@@PRONE_RELOAD_PRODUCTION@@
+@@RESOURCE_REQUEST_PRODUCTION@@
+
+static void reset(){
+ used=0;actor=actorBytes;weapon=weaponBytes;have_input=raw_aim=true;aim_held=false;
+ nativeBusy=nativeGeneralBusy=true;ammoBusy=animationBusy=false;
+ nativeInput=true;competingSelection=slideBlocksAim=false;dedicatedAvailable=fallbackAvailable=false;keyAllowed=keyOwned=false;
+ nativeReload=acceptedReload=false;poseCalls=0;fireVtable[0x6c/4]=originalBusy;fireObject.vtable=fireVtable;
+ put(weaponBytes,0x1cc,1u);put(weaponBytes,0x184,fire);put(weaponBytes,0x18c,(void*)zoomBytes);
+ put(weaponBytes,0x194,(void*)ammoBytes);put(weaponBytes,0x1a4,(void*)animationBytes);put(weaponBytes,0x1d0,0u);
+ put(ammoBytes,0x3c,0u);put(zoomBytes,-4,(void*)weaponBytes);put(zoomBytes,0,(void*)0x8f58f8);
+ put(zoomBytes,0xc,1u);put(zoomBytes,0x20,(void*)templateBytes);
+ put(templateBytes,8,31u);put(templateBytes,0x18,100u);put(templateBytes,0x1c,108u);
+}
+static void fireCases(){
+ reset();check(FireAimCanPass(fire,weaponBytes,7,31),"valid fire-to-ADS admission independent of retired toggle");
+ check(!FireAimBusyPolicy(fire,0,weaponBytes,7,31),"only admitted fire busy is bypassed");
+ check(!FireAimReconcileBusy(weaponBytes,zoomBytes),"reconcile accepts same admitted fire");
+ have_input=false;check(!FireAimCanPass(fire,weaponBytes,7,31),"missing/focus-cleared input cannot bypass busy");have_input=true;
+ raw_aim=false;check(!FireAimCanPass(fire,weaponBytes,7,31),"no ADS intent stays native");aim_held=true;check(FireAimCanPass(fire,weaponBytes,7,31),"held ADS remains admitted");aim_held=false;raw_aim=true;
+ check(!FireAimCanPass(fire,weaponBytes,8,31),"other event stays native");check(!FireAimCanPass(fire,weaponBytes,7,30),"other action stays native");
+ check(!FireAimCanPass(0,weaponBytes,7,31),"missing fire stays native");check(!FireAimCanPass(fire,0,7,31),"missing weapon stays native");
+ put(weaponBytes,0x1cc,0u);check(!FireAimCanPass(fire,weaponBytes,7,31),"inactive weapon stays native");put(weaponBytes,0x1cc,1u);
+ actor=0;check(!FireAimCanPass(fire,weaponBytes,7,31),"missing local actor stays native");actor=actorBytes;
+ weapon=otherBytes;check(!FireAimCanPass(fire,weaponBytes,7,31),"foreign weapon stays native");weapon=weaponBytes;
+ put(weaponBytes,0x184,(void*)otherBytes);check(!FireAimCanPass(fire,weaponBytes,7,31),"foreign fire owner stays native");put(weaponBytes,0x184,fire);
+ for(u32 state=2;state<=6;++state){put(ammoBytes,0x3c,state);check(!FireAimCanPass(fire,weaponBytes,7,31),"reload ammo states stay native");}put(ammoBytes,0x3c,0u);
+ put(zoomBytes,-4,(void*)otherBytes);check(!FireAimCanPass(fire,weaponBytes,7,31),"foreign zoom owner stays native");put(zoomBytes,-4,(void*)weaponBytes);
+ put(templateBytes,8,30u);check(!FireAimCanPass(fire,weaponBytes,7,31),"unknown zoom action stays native");put(templateBytes,8,31u);
+ put(templateBytes,0x1c,112u);check(!FireAimCanPass(fire,weaponBytes,7,31),"unknown zoom levels stay native");put(templateBytes,0x1c,108u);
+ put(weaponBytes,0x1d0,tick+1);check(FireAimReconcileBusy(weaponBytes,zoomBytes),"future equip time stays busy");put(weaponBytes,0x1d0,0u);
+ ammoBusy=true;check(FireAimReconcileBusy(weaponBytes,zoomBytes),"ammo busy stays busy");ammoBusy=false;
+ animationBusy=true;check(FireAimReconcileBusy(weaponBytes,zoomBytes),"animation busy stays busy");animationBusy=false;
+ nativeGeneralBusy=false;check(!FireAimReconcileBusy(weaponBytes,zoomBytes),"native not-busy remains not-busy");
+}
+static void hudCases(){
+ reset();check(AimModeHudSelect(packetBytes,0,14),"unknown/unprofiled weapon with no fallback keeps native HUD");
+ dedicatedAvailable=true;check(!AimModeHudSelect(packetBytes,0,14),"verified dedicated ADS consumes mode key for HUD only");
+ dedicatedAvailable=false;fallbackAvailable=true;check(!AimModeHudSelect(packetBytes,0,14),"verified ordinary fallback works without a dedicated profile");
+ slideBlocksAim=true;check(!aim_mode_input_allowed(actor,weapon,packetBytes),"active slide rejects SIDE during the initial zoom-out");
+ slideBlocksAim=false;check(aim_mode_input_allowed(actor,weapon,packetBytes),"SIDE admission resumes when the slide ends");
+ check(AimModeHudSelect(packetBytes,0,15),"other equipment keys stay native");
+ put(zoomBytes,0xc,0u);check(AimModeHudSelect(packetBytes,0,14),"HIP does not become permanently SIDE");put(zoomBytes,0xc,1u);
+ competingSelection=true;check(AimModeHudSelect(packetBytes,0,14),"competing explicit weapon selection stays native");competingSelection=false;
+ put(zoomBytes,0,(void*)0);check(AimModeHudSelect(packetBytes,0,14),"unknown zoom interface stays native");put(zoomBytes,0,(void*)0x8f58f8);
+ put(weaponBytes,0x1cc,0u);check(AimModeHudSelect(packetBytes,0,14),"inactive weapon keeps native HUD");put(weaponBytes,0x1cc,1u);
+ actor=0;check(AimModeHudSelect(packetBytes,0,14),"no local owner keeps native HUD");actor=actorBytes;
+ check(AimModeHudSelect(packetBytes,0,16),"unrecognized current weapon key remains native");keyAllowed=true;
+ check(AimModeHudSelect(packetBytes,0,16),"unowned MCX key remains native");keyOwned=true;check(!AimModeHudSelect(packetBytes,0,16),"owned valid MCX key suppresses HUD only");
+ nativeInput=false;check(!AimModeHudSelect(packetBytes,0,14),"missing original key is never invented");
+ check(!aim_mode_input_allowed(actorBytes,weaponBytes,0),"missing packet denied");
+}
+static void rpmCases(){
+ reset();std::memset(FineRpmCache,0,sizeof(FineRpmCache));
+ check(FineRpmInterval(0)==1,"missing fire retains safe interval");check(FineRpmInterval(fire)==1,"missing template retains safe interval");
+ put(fire,0x148,(void*)templateBytes);put(templateBytes,0x40,77u);
+ for(u32 rpm=1;rpm<=1800;++rpm){put(templateBytes,0x3c,rpm);u32 sum=0;for(u32 i=0;i<8;++i){put(fire,0x1c,i);sum+=FineRpmInterval(fire);}check(sum==FineRpmTable[rpm],"all supported RPMs retain exact eight-step schedule");}
+ put(templateBytes,0x3c,0u);check(FineRpmInterval(fire)==77,"zero RPM uses original");put(templateBytes,0x3c,1801u);check(FineRpmInterval(fire)==77,"out-of-range RPM uses original");
+}
+static void proneCases(){
+ reset();nativeReload=true;setPose(0);ProneReloadPose(contextBytes,0,2);check(!poseCalls&&field<u32>(contextBytes,4)==2,"active reload protects prone entry");
+ nativeReload=false;acceptedReload=true;ProneReloadPose(contextBytes,0,0);check(!poseCalls&&field<u32>(contextBytes,4)==0,"accepted owned reload protects prone exit");
+ acceptedReload=false;ProneReloadPose(contextBytes,0,2);check(poseCalls==1&&poseRequested==2,"no live reload stays native");
+ nativeReload=true;setPose(0);ProneReloadPose(contextBytes,0,1);check(poseCalls==2,"non-prone transition stays native");
+ setPose(2);ProneReloadPose(contextBytes,0,2);check(poseCalls==3,"same pose stays native");
+ setPose(4);ProneReloadPose(contextBytes,0,2);check(poseCalls==4,"unknown source pose stays native");
+ setPose(0);ProneReloadPose(contextBytes,0,4);check(poseCalls==5,"unknown target pose stays native");
+}
+static void resourceCases(){
+ check(UnifiedMcxResourceGraphPath("Objects/Weapons/Handheld/RIF_MCX_MULTI/AnimationSystem1p.inc"),"fixed capability admits exact resource path");
+ check(UnifiedMcxResourceGraphPath("/Weapons\\Handheld\\RIF_MCX_MULTI\\AnimationSystem1p.inc"),"existing path normalization preserved");
+ check(!UnifiedMcxResourceGraphPath("Objects/Weapons/Handheld/Unknown/AnimationSystem1p.inc"),"unknown weapon path denied");
+ check(!UnifiedMcxResourceGraphPath("Objects/Weapons/Handheld/RIF_MCX_MULTI/Other.inc"),"unapproved MCX resource denied");
+ char longPath[194];std::memset(longPath,'x',193);longPath[193]=0;check(!UnifiedMcxResourceGraphPath(longPath),"overlong resource denied");
+}
+extern "C" int fixed_native_run(){
+ checks=0;failure="";
+ try{for(u32 old=0;old<=1;++old){RuntimeConfig={old,old,old,old,old};fireCases();hudCases();rpmCases();proneCases();resourceCases();}}
+ catch(const std::exception&){return -1;}return (int)checks;
+}
+extern "C" const char* fixed_native_error(){return failure;}

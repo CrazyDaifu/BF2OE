@@ -1,0 +1,26 @@
+{
+  "passed": true,
+  "identity": {
+    "payload.py": "a14124c3d660ec732faa77434b3bc51c12b5af60ece97c08297c6c51308ea2ea",
+    "readset_codegen.py": "dad10a2c637e0ba688f990436b58ac46670fdfcccc07ff660e3a55ca9bcbb27a",
+    "cost_codegen.py": "2e21620b78e2fe2b0e13c4b27d295f919fe286e937106aacef8d70d26b56370d",
+    "layout.py": "4a06a61df3cd718e8fb95b783321fc6ffcce9920ac01e4b984da719e79823d33",
+    "hold_codegen.py": "963023d48d39d6dbb77333208362d951fd281e3f55704f655c41b947f6ec36cf",
+    "hold_layout.py": "2d25fac767811ea1456af879eea59ff53166e3d48a090c36003860c1d41c9b8b",
+    "hold_state.py": "e816a781c15be85bc59f55e859ea871eb3d7ef6c55db35fbdb1ad457c858e1a4",
+    "qualification.py": "52db1c91f11374e1886a9d6773daf320ce023f76497a417ce86ca5fefd5d8668",
+    "fixture_owner.cpp": "7f357552a7c5741aef2de5472a4c70885b7ac62292a17df30df425ca494553ed",
+    "fixture_owner.exe": "8a2e13dfe188753d93a2bd3f1849fe111a4c3757c990df2e1d58cda8f268786d",
+    "build_fixture.cmd": "32d324565844734a0398c4ce167a1309dcfce21bad7cb501f956030a16e25036",
+    "test_native.py": "97c25a65d3323027b0f29dfcec0aff72795c6ef9da042678202d1de622094b67",
+    "../ai-numeric-shadow-20261021/payload.py": "dc0ee65d5084f9719b7fd15c4329be897add17086911e9f1ddb860f89c9aeb44",
+    "../ai-owner-cost-readset-20261024/payload.py": "38c1ce148fc081c8d4b6279112350b77920cb3ec114f671c0b57ca74aceb70dd",
+    "../ai-owner-cost-readset-20261024/readset_codegen.py": "dad10a2c637e0ba688f990436b58ac46670fdfcccc07ff660e3a55ca9bcbb27a",
+    "../ai-owner-cost-readset-20261024/cost_codegen.py": "2e21620b78e2fe2b0e13c4b27d295f919fe286e937106aacef8d70d26b56370d",
+    "../ai-owner-cost-readset-20261024/layout.py": "4a06a61df3cd718e8fb95b783321fc6ffcce9920ac01e4b984da719e79823d33"
+  },
+  "receipt": "fixture-results\\1792815859630070400\\RESULT.json",
+  "native_cases": 51,
+  "game_status": "pending",
+  "scope": "Actual isolated x86 local hold/skip/adoption; B4150 consumer and full lifetime need joint fixture; no game or FPS acceptance."
+}

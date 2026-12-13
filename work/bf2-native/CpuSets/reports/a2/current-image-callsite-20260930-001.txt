@@ -1,0 +1,53 @@
+Static-only current image inspection; no process memory read or write.
+Path: G:\BF2\BF2.exe
+SHA256: B1838DBF2B7D346EE5FD8EB106EB713C01D86DAAADF02E247BDC4D89B7077D0F
+ImageBase: 0x400000 Machine: 0x14c
+D10EE call bytes: E8 4D BF 74 00 target RVA: 0x81d040
+Wrapper mask global RVA 0x81F014 initial value: 0x2
+
+[callsite]
+000D10EE: E8 4D BF 74 00           call 0xc1d040
+
+[wrapper original target setup]
+0081D057: 8B 88 80 F1 47 00        mov ecx, dword ptr [eax + 0x47f180]
+0081D05D: 8D 98 70 F4 0C 00        lea ebx, [eax + 0xcf470]
+
+[wrapper success-path original callback and return site]
+0081D1F1: F3 0F 10 44 24 28        movss xmm0, dword ptr [esp + 0x28]
+0081D1F7: 51                       push ecx
+0081D1F8: 8B CD                    mov ecx, ebp
+0081D1FA: F3 0F 11 04 24           movss dword ptr [esp], xmm0
+0081D1FF: FF D3                    call ebx
+0081D201: 88 44 24 28              mov byte ptr [esp + 0x28], al
+
+[wrapper success-path return]
+0081D2AA: 8A 44 24 28              mov al, byte ptr [esp + 0x28]
+0081D2AE: 5F                       pop edi
+0081D2AF: 5E                       pop esi
+0081D2B0: 5D                       pop ebp
+0081D2B1: 5B                       pop ebx
+0081D2B2: 83 C4 14                 add esp, 0x14
+0081D2B5: C2 04 00                 ret 4
+
+[original callback prologue]
+000CF470: 55                       push ebp
+000CF471: 8B EC                    mov ebp, esp
+000CF473: 53                       push ebx
+000CF474: 56                       push esi
+000CF475: 8B 75 08                 mov esi, dword ptr [ebp + 8]
+000CF478: 57                       push edi
+000CF479: 8B F9                    mov edi, ecx
+000CF47B: 8B 0D 80 EF 99 00        mov ecx, dword ptr [0x99ef80]
+000CF481: 8B 01                    mov eax, dword ptr [ecx]
+000CF483: 56                       push esi
+000CF484: FF 50 20                 call dword ptr [eax + 0x20]
+000CF487: 8B 0D 80 EF 99 00        mov ecx, dword ptr [0x99ef80]
+000CF48D: 8B 11                    mov edx, dword ptr [ecx]
+
+[original callback ret4]
+000CF5D9: 5F                       pop edi
+000CF5DA: 5E                       pop esi
+000CF5DB: B0 01                    mov al, 1
+000CF5DD: 5B                       pop ebx
+000CF5DE: 5D                       pop ebp
+000CF5DF: C2 04 00                 ret 4

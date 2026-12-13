@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "identity": {
+    "ai-owned-cost-snapshot-20261024\\snapshot.cpp": "78d977433377a8e880f344e52fecca85e42610a87489320b946aae1c6ee78a16",
+    "ai-owned-cost-snapshot-20261024\\snapshot.exe": "cb473eb59ce660643c0d0665a11a93e53decc719c33a37731af2e4e6ed967519",
+    "ai-owned-cost-snapshot-20261024\\test_snapshot.py": "08d80ab0e8713324280ef781cb00b702d9f4c617fc8d6aae94a06efaf13cb823",
+    "ai-owned-cost-snapshot-20261024\\qualification.py": "b911ea2c37c4dca46bfa67c92912815367e6116ca890400437644dbcbf6ab65a",
+    "ai-minimal-producer-20261020\\windows_reader.py": "2c74b572f0bd4a5e9ead1d7e1fe4dbc28ddd8494f86c839272a5a4716931a662"
+  },
+  "receipt": "G:\\Battlefield2\\BF2AIDLLModifier\\source\\candidates\\ai-owned-cost-snapshot-20261024\\fixture-results\\1792808034375827700\\RESULT.json",
+  "scope": "ACTUAL_OWNED_X86_FROZEN_SNAPSHOT_COST_DESCRIPTOR_AND_THREAD_RESUME_NOT_GAME"
+}

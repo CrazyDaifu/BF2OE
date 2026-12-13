@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "testsRun": 8,
+  "failures": 0,
+  "errors": 0,
+  "elapsedSeconds": 0.02588649999233894,
+  "identity": {
+    "session_guard.py": "61b17415183dca1238a26b0fa089d5af5971936ee15be981f15e11232ff8829c",
+    "test_session_guard.py": "fa878535f845ecf3398957a47ecf517fb5e3d469eddfdf200ce668e70de2ecd5"
+  },
+  "scope": "Finite local models; cooperative poll stop only, no game/watchdog/epoch acceptance."
+}

@@ -1,0 +1,198 @@
+{
+  "resourceLoadOnly": false,
+  "dropEnabled": true,
+  "resourcePack": {
+    "status": "BUILT_AND_HOST_READBACK_VERIFIED_RUNTIME_UNTESTED",
+    "file": "BF2OE.resources.zip",
+    "sha256": "0380785B0A008238D8F6067805B78B997A2FF74033B794BB88E3B2EC577F873A",
+    "packVersion": "0.1.0",
+    "packRevision": 1,
+    "resourceApiVersion": 1,
+    "mount": "bf2nm_resources",
+    "entry": "objects/weapons/handheld/bf2nm_shared_m4/meshes/bf2nm_shared_m4_col_a1.collisionmesh",
+    "assetBytes": 1594,
+    "assetSHA256": "65461EB1C56C0B1CAB25AD6738F75ED86E3BA40624B4AC1356C7C586F471B0CF",
+    "assetFNV1a": 489921197,
+    "payloadCatalogSHA256": "F87F36BD8FA45707052FDA4F5F6B6DC023D36A5BE7906EBF7908383AC88A7079",
+    "nativeIdentityHex": "4246324e4d52503101000000010000000100000001000000f87f36bd8fa45707052fda4f5f6b6dc023d36a5be7906ebf7908383ac88a7079",
+    "containsScripts": false,
+    "containsOnlyM4AndMetadata": true
+  },
+  "nativePhysicsStart": "lethal capture starts native physics; Kit entry retries only on creation failure",
+  "slotDiagnostic": {
+    "export": "RealEquipmentDropSlots",
+    "stride": 144,
+    "count": 256,
+    "nonAtomic": true
+  },
+  "mapUnloadFixed": false,
+  "dictionaryUsage": [
+    "U0043",
+    "U0044"
+  ],
+  "status": "PARAMETERIZED_REFERENCE_NOT_INTEGRATED_NOT_RUNTIME_TESTED",
+  "candidateSHA256": "73795D125AA59A6C3D170391F38AB4A676EE2CA6D59BC0CCC266C4AEF0388BB5",
+  "exports": {
+    "BootstrapTelemetry": 11518056,
+    "BridgeTelemetry": 11517964,
+    "DropEntryTelemetry": 11518532,
+    "FallbackTelemetry": 11518000,
+    "HookCaptureParticle": 11508432,
+    "HookCollision": 11508496,
+    "HookHealthCommit": 11508544,
+    "HookInit": 11508608,
+    "HookKitDestroy": 11508672,
+    "HookKitDropBegin": 11508736,
+    "HookKitFreeComplete": 11508800,
+    "HookKitGround": 11508848,
+    "HookKitMessage": 11508912,
+    "HookKitPickupBegin": 11508992,
+    "HookKitPoolPrepare": 11509056,
+    "HookKitReceived": 11509104,
+    "HookKitRenewBegin": 11509152,
+    "HookKitRenewId": 11509216,
+    "HookNativeWeaponFallGuard": 11509280,
+    "HookParticleMessage": 11509360,
+    "HookRootDestroy": 11509424,
+    "KitAuditRecords": 11555480,
+    "KitAuditTelemetry": 11518464,
+    "KitCleanupTelemetry": 11518436,
+    "KitRecycleTelemetry": 11518556,
+    "KitSwapTelemetry": 11518224,
+    "PackTelemetry": 11518296,
+    "PhysicsTelemetry": 11518384,
+    "PortableTelemetry": 11518024,
+    "RealEquipmentDropConfig": 11517952,
+    "RealEquipmentDropSlots": 11518616,
+    "RecoveryTelemetry": 11518140,
+    "RouteTelemetry": 11518164
+  },
+  "hooks": [
+    {
+      "va": 6410080,
+      "expected": "558bec83ec30",
+      "export": "HookNativeWeaponFallGuard",
+      "patched": "e9bbce4d0090"
+    },
+    {
+      "va": 7506256,
+      "expected": "8b4b148b01",
+      "export": "HookKitPoolPrepare",
+      "patched": "e9eb133d00"
+    },
+    {
+      "va": 7473120,
+      "expected": "568bf18b0d588fa000",
+      "export": "HookKitRenewBegin",
+      "patched": "e9bb953d0090909090"
+    },
+    {
+      "va": 7473152,
+      "expected": "8946108b0d588fa000",
+      "export": "HookKitRenewId",
+      "patched": "e9db953d0090909090"
+    },
+    {
+      "va": 5863103,
+      "expected": "83c4048bc6",
+      "export": "HookKitFreeComplete",
+      "patched": "e97c255600"
+    },
+    {
+      "va": 6410171,
+      "expected": "8bf08b068bce",
+      "export": "HookCaptureParticle",
+      "patched": "e910cb4d0090"
+    },
+    {
+      "va": 6410220,
+      "expected": "8b01ff501c",
+      "export": "HookCollision",
+      "patched": "e91fcb4d00"
+    },
+    {
+      "va": 6593280,
+      "expected": "558bec837d081d",
+      "export": "HookParticleMessage",
+      "patched": "e96b034b009090"
+    },
+    {
+      "va": 5850112,
+      "expected": "558bec8b4508",
+      "export": "HookKitMessage",
+      "patched": "e9ab58560090"
+    },
+    {
+      "va": 6953291,
+      "expected": "8b0d148f9700",
+      "export": "HookInit",
+      "patched": "e93082450090"
+    },
+    {
+      "va": 5937728,
+      "expected": "558bec568bf1",
+      "export": "HookKitPickupBegin",
+      "patched": "e9bb02550090"
+    },
+    {
+      "va": 7469952,
+      "expected": "558bec83ec10",
+      "export": "HookRootDestroy",
+      "patched": "e92ba33d0090"
+    },
+    {
+      "va": 5863056,
+      "expected": "558bec568bf1",
+      "export": "HookKitDestroy",
+      "patched": "e92b25560090"
+    },
+    {
+      "va": 5934928,
+      "expected": "558bec81ec94000000",
+      "export": "HookKitDropBegin",
+      "patched": "e9ab0c550090909090"
+    },
+    {
+      "va": 6850976,
+      "expected": "558bec83ec08",
+      "export": "HookHealthCommit",
+      "patched": "e99b11470090"
+    },
+    {
+      "va": 5935618,
+      "expected": "c786e0010000ffffffff",
+      "export": "HookKitGround",
+      "patched": "e9690a55009090909090"
+    },
+    {
+      "va": 5938039,
+      "expected": "899ef0010000",
+      "export": "HookKitReceived",
+      "patched": "e9f401550090"
+    }
+  ],
+  "codeVA": 11497472,
+  "codeSize": 13330,
+  "codeSHA256": "2360A9C85E43161FE65687E356ABFB632BA391C04FE05804E0134F95235D1665",
+  "reloadDropEnabled": false,
+  "particleDropEnabled": true,
+  "mass": 10,
+  "physicsSeconds": 2.5,
+  "kitSeconds": 20,
+  "configurationExport": "RealEquipmentDropConfig",
+  "parameterizedDurations": true,
+  "kitExpiryEvent": 32534,
+  "missingCollisionPolicy": "own physical mesh -> private resource-pack M4; unavailable pack keeps native bag",
+  "kitAppearanceChanged": true,
+  "bindTransformAndRequireMatrix": true,
+  "debugStaticDrop": false,
+  "mobilePhysicsComponentAllowed": false,
+  "limits": [
+    "Runtime untested component substitution",
+    "Only GenericFireArm source and native Kit vptr 8E5FB0 supported",
+    "Preserves existing Kit collision; mobile physics component must be null",
+    "256 bounded slot records; unsupported or capacity failures keep bag",
+    "Own collision structural check does not establish complete physics compatibility",
+    "No reload emission; native Particle during death drop, static Kit handoff on expiry; gameplay and 20-second expiry unverified"
+  ]
+}
