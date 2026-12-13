@@ -4,10 +4,12 @@
 
 | 项目 | 当前值 |
 | --- | --- |
-| 窗口版本、测试回执、标签及 Release 标题 | R168 |
+| 窗口版本、测试回执及 Git 标签 | R168 |
+| Release 标题 | R168 · 中英双语版 / English & Chinese |
+| Release 附件 | BF2OE_R168.exe、BF2OE_R168_Standalone_Hotfix.zip |
 | 玩家包（仅本地构建） | dist/BF2OE_R168/BF2OE_R168_Full.zip |
 | 包内程序 | BF2OE_R168/BF2OE_R168.exe |
-| 开发归档 | BF2OE_R168_Source.zip |
+| 本地导出文件 | BF2OE_R168_Source.zip |
 | 内部 ProgramVersion | 5.2.0 |
 | 设置语义版本 | 30 |
 | 持久键 | 204 |

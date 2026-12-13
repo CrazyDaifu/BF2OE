@@ -147,6 +147,8 @@ class SourcePackage(unittest.TestCase):
         updates[meta.STATE] = meta.render(read).encode()
         self.assertIn(('BF2OE_' + new + '_Full.zip').encode(), updates[meta.STATE])
         meta.check(read)
+        self.assertIn(f'| Release 标题 | {new} |'.encode(), updates[meta.STATE])
+        self.assertNotIn(b'_Standalone_Hotfix.zip', updates[meta.STATE])
 
     def test_internal_abi_drift(self):
         bad = dict(self.project, NativeConfigBytes=self.project['NativeConfigBytes'] + 4)

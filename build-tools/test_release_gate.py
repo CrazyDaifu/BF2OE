@@ -91,8 +91,13 @@ class ReleaseTests(unittest.TestCase):
             args.out = self.root/'with-exe'
             with patch.object(repo, 'git', return_value=json.dumps({'NativeSHA256': self.report['nativeSha256']})):
                 gate.prepare(args, self.revision, self.commit, notes)
-                self.assertEqual((args.out/args.exe.name).read_bytes(), b'fixture')
-                self.assertIn(gate.digest(args.exe), (args.out/'SHA256SUMS.txt').read_text())
+                self.assertEqual({p.name for p in args.out.iterdir()}, {'assets', 'RELEASE.md'})
+                uploads = args.out/'assets'
+                self.assertEqual({p.name for p in uploads.iterdir()}, {args.exe.name, self.source.name})
+                body = (args.out/'RELEASE.md').read_text(encoding='utf8')
+                for asset in (args.exe, self.source):
+                    self.assertEqual((uploads/asset.name).read_bytes(), asset.read_bytes())
+                    self.assertIn(gate.digest(asset) + '  ' + asset.name, body.splitlines())
                 args.exe.write_bytes(b'changed')
                 with self.assertRaisesRegex(ValueError, 'identity mismatch'):
                     gate.prepare(args, self.revision, self.commit, notes)

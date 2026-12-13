@@ -65,16 +65,20 @@ def render(read):
         raise ValueError('Settings semantics mismatch')
     recipes = shaders(read)
     base = project['BuildOutputSubdirectory']
+    title = 'R168 · 中英双语版 / English & Chinese' if revision == 'R168' else revision
+    kit = base + ('_Standalone_Hotfix.zip' if revision == 'R168' else '_Source.zip')
     return f"""# BF2OE {revision} 开发基线
 
 本页由 [release_metadata.py](../../build-tools/release_metadata.py) 生成。修改配置后运行 `python -X utf8 -B build-tools/source_package.py sync`。
 
 | 项目 | 当前值 |
 | --- | --- |
-| 窗口版本、测试回执、标签及 Release 标题 | {revision} |
+| 窗口版本、测试回执及 Git 标签 | {revision} |
+| Release 标题 | {title} |
+| Release 附件 | {base}.exe、{kit} |
 | 玩家包（仅本地构建） | dist/{base}/{base}_Full.zip |
 | 包内程序 | {base}/{base}.exe |
-| 开发归档 | {base}_Source.zip |
+| 本地导出文件 | {base}_Source.zip |
 | 内部 ProgramVersion | {project['ProgramVersion']} |
 | 设置语义版本 | {registry['settingsSemanticsVersion']} |
 | 持久键 | {registry['counts']['persistedCanonicalKeys']} |

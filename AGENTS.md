@@ -20,6 +20,14 @@
 - 更新轮次时修改 `project.json` 的输出目录和根目录 `CHANGELOG.md`，再执行 `python -X utf8 -B build-tools/source_package.py sync`。按[发版流程](docs/github-development/package-checklist.md)逐项纳入新增源码。正式源码包从已整合提交导出。
 - 核对源码、原生指令回放、渲染夹具和实机各自证明了什么。保留用户改动。构建输出、试验文件和日志留在 `temp/`、`build-logs/` 或 `dist/`，正式更新按版本标签固定提交。
 
+## 开发语言
+
+日常开发以中文为准。新增功能、界面文字、文档和更新说明无需同步翻译，也不要求多语言测试。仅在明确开展多语言工作时参考[R168 中英双语版](https://github.com/CrazyDaifu/BF2OE/releases/tag/R168)的完整工程。
+
+## GitHub 发布
+
+每次 Release 只上传一个玩家 EXE 和一个独立完整工程 ZIP。两项 SHA-256 写入发布正文。使用[发版检查](docs/github-development/package-checklist.md#github-release-附件)生成的 `assets/`，上传后核对附件数量和内容。
+
 ## 独立开发包
 
 发布开发包时遵循 [PUBLIC_BUILD.md](PUBLIC_BUILD.md)。下载者只需一个开发包和 Windows 编译工具链。新增依赖随包入库并更新输入清单，使用干净解压目录验证。

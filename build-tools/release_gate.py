@@ -221,8 +221,11 @@ def prepare(args, revision, commit, notes):
         if not body.strip():
             raise ValueError('Missing current changelog section')
         if not rehearsal:
-            body = (f'**Windows · BF2 1.5 B420 x86 · 单人 / Single-player**\n\n'
-                    f'玩家请下载 / Download `{exe.name}` from Assets.\n\n' + body)
+            body = (f'**Windows · BF2 1.5 B420 x86 · 单人游戏**\n\n'
+                    f'- 玩家下载 `{exe.name}`\n'
+                    f'- 完整工程下载 `{args.source.name}`\n\n'
+                    '解压工程包后运行 `SETUP_AND_BUILD.cmd`。构建需 Windows C++ 工具链，无需安装 BF2 或 Python。\n\n'
+                    + body)
     else:
         with ZipFile(args.source) as source:
             check_player(args.player, report, revision, commit, notes, player_inputs(source))
@@ -233,12 +236,19 @@ def prepare(args, revision, commit, notes):
                  f"未运行项目为 {skipped}。构建检查不包含游戏内表现。\n")
     checksums = ''.join(digest(p) + '  ' + p.name + '\n' for p in assets)
     args.out.mkdir(parents=True, exist_ok=False)
+    destination = args.out
+    if public_checkout and not rehearsal:
+        destination = args.out / 'assets'
+        destination.mkdir()
+        body += '\n## SHA-256\n\n```text\n' + checksums + '```\n'
+    else:
+        # Local CI rehearsal and internal package verification only.
+        (args.out / 'SHA256SUMS.txt').write_text(checksums, encoding='utf8', newline='\n')
     for p in assets:
-        copy = args.out / p.name
+        copy = destination / p.name
         shutil.copyfile(p, copy)
         if digest(copy) + '  ' + p.name + '\n' not in checksums:
             raise ValueError('File changed during staging: ' + p.name)
-    (args.out / 'SHA256SUMS.txt').write_text(checksums, encoding='utf8', newline='\n')
     (args.out / 'RELEASE.md').write_text(body, encoding='utf8', newline='\n')
     print('Local release files:', args.out)
 

@@ -10,7 +10,7 @@
 
 现有 `v5.2.0` 对应已验证玩家包的构建提交 `7dfc412`。已交付的 5.2.0 R160 及更早成品和标签保留原名。
 
-从 R161 起，每次交付不同成品使用下一个 R 编号。窗口、更新说明和测试回执使用同一编号，Git 标签和 GitHub Release 标题只写当轮编号，例如 `R167`。玩家包与源码包分别记录提交和 SHA-256。内部 `ProgramVersion`、ABI 和运行时指纹继续承担兼容校验。详见[输出对照](inputs-and-outputs.md)。
+从 R161 起，每次交付不同成品使用下一个 R 编号。窗口、更新说明和测试回执使用同一编号，Git 标签只写当轮编号。普通 Release 标题同标签，R168 的展示标题单独注明双语版。玩家包与源码包分别记录提交和 SHA-256。内部 `ProgramVersion`、ABI 和运行时指纹继续承担兼容校验。详见[输出对照](inputs-and-outputs.md)。
 
 ## 打包范围
 
@@ -77,16 +77,26 @@ AI Python 更新后，按仓库相对路径的 UTF-8 字典序逐文件累加路
 
 ## GitHub Release 附件
 
-R168 Standalone Hotfix 是完整开发包。以后所有发布必须保证单包具备全部项目输入。此后的源码 ZIP 与公开主线均须包含全部项目依赖。每次发布在 Assets 单独提供已构建的主程序、源码 ZIP 和 SHA256SUMS.txt。R167 保留为首次源码发布。
+每轮只上传两个文件。常规 Release 标题只用 R 编号。R168 的标签仍为 `R168`，展示标题为 `R168 · 中英双语版 / English & Chinese`。
 
-核对构建分支与公开分支的产品差异。使用同轮构建的原始 result.json 和 EXE，在公开标签对应的干净克隆中执行（路径按实际调整）。
+日常开发以中文为准。新增功能、界面文字、文档和更新说明无需同步翻译，也不要求多语言测试。仅在明确开展多语言工作时参考[R168 中英双语版](https://github.com/CrazyDaifu/BF2OE/releases/tag/R168)的完整工程。
+
+| 附件 | 内容 |
+| --- | --- |
+| `BF2OE_R编号.exe` | 已验证的玩家主程序 |
+| `BF2OE_R编号_Source.zip` | 独立完整工程，含源码、项目资源、游戏构建基底、Python 和离线依赖。只需此 ZIP 和 Windows 编译工具链。 |
+
+R168 保留已发布的完整工程名 `BF2OE_R168_Standalone_Hotfix.zip`。R167 是历史源码发布。GitHub 自动生成的 Source code 快照不计入手动附件，也不能代替完整工程。
+
+1. 核对公开提交与构建分支的产品差异、版本、组件和主程序哈希。公开提交与内部构建提交分别记录。用干净的公开标签检出目录执行下例，将示例编号和输入路径换成当轮实际值。
 
 ```cmd
-python -X utf8 -B build-tools/source_package.py export --output-dir ../source-R168
-python -X utf8 -B build-tools/release_gate.py --tag R168 --source ../source-R168/BF2OE_R168_Source.zip --exe ../BF2OE_R168.exe --report ../result.json --out ../release-R168
+python -X utf8 -B build-tools/source_package.py export --output-dir ../source-R169
+python -X utf8 -B build-tools/release_gate.py --tag R169 --source ../source-R169/BF2OE_R169_Source.zip --exe ../BF2OE_R169.exe --report ../result.json --out ../release-R169
 ```
 
-公开检查按轮次、组件构建结果、原生指纹和主程序哈希配对。公开提交与内部构建提交各自保留，不能据此认定两者提交号相同。工作流的 --source-check-only 只演练源码导出。标题用 R 编号，正文取 RELEASE.md。上传 EXE、Source ZIP 和校验文件，发布前核对附件，发布后下载回验。构建报告及诊断包留在本地。
+2. 仅上传生成的 `assets/` 目录里的 EXE 和工程 ZIP。用外层 `RELEASE.md` 作为正文，保留两条 SHA-256。不要附加校验文件、说明、补丁、运行库、内部 Full ZIP、构建报告或诊断包。缺件时修复完整工程，依照版本规则交付。工作流的 `--source-check-only` 只做本地演练。
+3. 在草稿和发布后各核对一次附件数量、名称与正文哈希。可运行 `gh release view R169 --json assets,body`。下载回验，完整工程单独解压运行 `VERIFY.cmd`，不得借用其他版本的文件。
 
 ## 内部完整包校验
 

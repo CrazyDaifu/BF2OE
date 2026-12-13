@@ -2,13 +2,13 @@
 
 [Download EXE and source](https://github.com/CrazyDaifu/BF2OE/releases/latest) · [简体中文](README.md) · [Player guide](docs/user/guide.en.md) · [Changelog](CHANGELOG.md)
 
-BF2OE is a Windows configuration tool for **Battlefield 2 1.5 B420 x86 single-player**. It supports first-person animation and aiming changes, movement, scopes, widescreen HUD adjustments, bots, kits and audio. The interface defaults to English. Use the language button at the top to switch to Chinese.
+BF2OE is a Windows configuration tool for **Battlefield 2 1.5 B420 x86 single-player**. It supports first-person animation and aiming changes, movement, scopes, widescreen HUD adjustments, bots, kits and audio. For the bilingual interface and localization reference project, use [R168 English & Chinese](https://github.com/CrazyDaifu/BF2OE/releases/tag/R168). It defaults to English. Regular development is in Chinese and does not require translations.
 
 ## Downloads
 
-Under Release assets, download **BF2OE_R168.exe** for Windows and select your game installation.
+Each release has two assets. Players download the Windows EXE. Developers download the complete project ZIP. Both SHA-256 hashes are in the release notes.
 
-**Developers** · [Download the standalone kit](https://github.com/CrazyDaifu/BF2OE/releases/download/R168/BF2OE_R168_Standalone_Hotfix.zip) or clone main. Run [SETUP_AND_BUILD.cmd](HOTFIX.md) on Windows with the C++ toolchain. No BF2 installation, system Python or extra downloads are needed to build. See [third-party notices](THIRD_PARTY_NOTICES.md).
+**Developers** · Choose `_Source.zip` (`_Standalone_Hotfix.zip` for R168) under [Releases](https://github.com/CrazyDaifu/BF2OE/releases/latest) or clone main. Run [SETUP_AND_BUILD.cmd](HOTFIX.md) with the Windows C++ toolchain. No BF2 installation, system Python or extra downloads are needed to build. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
 Run these offline checks in a Git clone without installing the game:
 

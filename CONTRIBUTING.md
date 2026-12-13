@@ -1,5 +1,7 @@
 # 参与 BF2OE 开发
 
+日常开发以中文为准。新增功能、界面文字、文档和更新说明无需同步翻译，也不要求多语言测试。仅在明确开展多语言工作时参考[R168 中英双语版](https://github.com/CrazyDaifu/BF2OE/releases/tag/R168)的完整工程。
+
 [English summary](#english) · [开发入口](START_HERE.md) · [功能路线](docs/github-development/feature-routes.md)
 
 ## 提交问题

@@ -6,6 +6,8 @@
 
 > 先读根目录的 `START_HERE.md`，按里面的入口定位我的需求，再根据当前源码做修改和定向验证。
 
+日常开发以中文为准。新增功能、界面文字、文档和更新说明无需同步翻译，也不要求多语言测试。仅在明确开展多语言工作时参考[R168 中英双语版](https://github.com/CrazyDaifu/BF2OE/releases/tag/R168)的完整工程。
+
 ## 上传更新与发起 PR
 
 请 AI 接手时可直接使用下面这段话，补上仓库地址和任务。
@@ -33,6 +35,8 @@
 | 想看一项改动怎么从设置走到验证 | [开发交接的三个示例](docs/github-development/README.md#三个接手示例)，覆盖 ADS 换弹默认值、武器 INI 和宽屏小地图。 |
 
 ## 定向验证与发版
+
+GitHub Release 仅上传玩家 EXE 和完整工程 ZIP，校验值随正文发布。详见[附件规则](docs/github-development/package-checklist.md#github-release-附件)。
 
 在 Git 检出目录用 [UPDATE.cmd](UPDATE.cmd) 查看本地已知的上游进度或比较指定分支。运行 `python -X utf8 -B build-tools/check_development.py plan` 查看当前改动涉及的模块和建议测试。运行 `python -X utf8 -B build-tools/check_development.py source` 做无需游戏输入的检查。其他入口见[按改动选择检查](docs/github-development/inputs-and-outputs.md#定向检查)。
 

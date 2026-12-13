@@ -6,14 +6,13 @@
 
 Use a working Windows installation of Battlefield 2 1.5 B420 x86 for single-player. Verify that the game and your mod can load a map before making changes. Some companion components need 64-bit Windows.
 
-Download the Windows **.exe** and `SHA256SUMS.txt` from the same release. In PowerShell, compare the hash for the exact file name. If it differs, stop and download again from the release.
+Download the Windows EXE. Compare its SHA-256 with the entry for that filename in the release notes. If it differs, stop and download again.
 
 ```powershell
 Get-FileHash -Algorithm SHA256 -Path .\BF2OE_R*.exe
-Get-Content -LiteralPath .\SHA256SUMS.txt
 ```
 
-1. Close the game. Run the downloaded BF2OE executable. English is selected by default. The tool requests administrator rights to update game files. Verify its source before granting access.
+1. Close the game. Run the downloaded BF2OE executable. For the English interface, use [R168](https://github.com/CrazyDaifu/BF2OE/releases/tag/R168), which defaults to English. The tool requests administrator rights to update game files. Verify its source before granting access.
 2. Confirm the R number in the title and the full path to `BF2.exe` at the top. Keep your own recoverable copy of any customized installation you want to preserve.
 3. Review the pending changes at the bottom, including defaults, then confirm the changes. This can replace `BF2.exe` and update companion files for HUD, AI, audio and mod resources. Re-read the target and check a single-player map. You can close the configuration window for normal gameplay.
 4. The game defaults to Python 2.3.4. Changing the runtime under **Resources & runtime** affects other mods in the same installation. Asynchronous pathfinding requires AI enhancement and is mutually exclusive with AI computation separation.

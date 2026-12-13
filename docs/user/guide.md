@@ -9,17 +9,15 @@
 | 下载项 | 用途 |
 | --- | --- |
 | `BF2OE_R编号.exe` | Windows 修改器，下载后直接运行 |
-| `BF2OE_R编号_Source.zip` | 开发者源码，需自行准备原版输入与工具链 |
-| `SHA256SUMS.txt` | 对照同一轮的EXE 和源码 ZIP 文件名及 SHA-256 |
+| `BF2OE_R编号_Source.zip` | 完整工程，R168 选 `BF2OE_R168_Standalone_Hotfix.zip`。构建只需 Windows 编译工具链 |
 
-如果该轮提供校验文件，在下载目录打开 PowerShell，运行下列命令。将输出与同一文件名的记录逐字符核对。校验不一致时停止，重新从同一条 Release 下载。
+在下载目录打开 PowerShell，将下列命令的输出与发布正文中同名文件的 SHA-256 核对。不一致时停止运行并重新下载。
 
 ```powershell
 Get-FileHash -Algorithm SHA256 -Path .\BF2OE_R*.exe
-Get-Content -LiteralPath .\SHA256SUMS.txt
 ```
 
-首次启动默认英文，点击窗口顶部的“中文”即可切换。模板和独立诊断工具不随单个 EXE 分发。
+[R168 中英双语版](https://github.com/CrazyDaifu/BF2OE/releases/tag/R168)首次启动默认英文，点击窗口顶部的“中文”即可切换。模板和独立诊断工具不随单个 EXE 分发。
 
 ## 首次应用
 
