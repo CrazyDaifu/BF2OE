@@ -31,6 +31,10 @@ python -X utf8 -B build-tools/check_development.py ai
 
 ## 参与开发
 
+**[下载后交给 AI：同步、上传与发起 PR](GITHUB.md)** · [可直接使用的任务示例](START_HERE.md#上传更新与发起-pr)
+
+即使已在 ZIP 解压目录修改，也可以先比对原包，再把改动提交到自己的分支。
+
 - 先读 [START_HERE.md](START_HERE.md) 和[当前开发基线](docs/github-development/current-state.md)。主线可能包含上一次交付后的开发改动。
 - 开发快照选 `_Source.zip`。GitHub 的 Source code 是标签源码，长期开发建议克隆仓库。已有 Git 副本可用 [UPDATE.cmd](UPDATE.cmd) 预览上游差异。
 - [构建与恢复](docs/github-development/build-and-recovery.md) · [功能路线](docs/github-development/feature-routes.md) · [原生证据](docs/reverse/README.md) · [贡献指南](CONTRIBUTING.md) · [发布流程](docs/github-development/package-checklist.md)

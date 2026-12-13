@@ -4,6 +4,7 @@ import hashlib
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 import json
+import os
 import runpy
 import subprocess
 import sys
@@ -75,9 +76,48 @@ def inputs():
     run('build-tools/test_feature_relations.py')
 
 
-def plan(paths, since):
+def zip_changes(path, root):
+    """Compare an extracted source directory to its original ZIP without extracting or staging."""
+    originals = {}
+    top = None
+    path = path.resolve()
+    with ZipFile(path) as z:
+        for item in z.infolist():
+            if item.is_dir():
+                continue
+            prefix, _, name = item.filename.partition('/')
+            if (not prefix or prefix in ('.', '..') or '\\' in item.filename or ':' in item.filename
+                    or any(p in ('', '.', '..') for p in name.split('/')) or name in originals):
+                raise ValueError('Invalid source ZIP path: ' + item.filename)
+            if originals and prefix != top:
+                raise ValueError('Expected a single top-level directory')
+            top = prefix
+            originals[name] = item
+        if not {'START_HERE.md', 'work/bf2-native/project.json'} <= originals.keys():
+            raise ValueError('Use the original BF2OE source ZIP, not the player package')
+        local = {}
+        for directory, dirs, names in os.walk(root):
+            folder = Path(directory)
+            ignored = {'__pycache__', '.git'}
+            if folder == root:
+                ignored.update(('temp', 'build-logs', 'dist', '.venv'))
+            dirs[:] = [n for n in dirs if n not in ignored and not (folder/n).is_symlink()]
+            for filename in names:
+                entry = folder / filename
+                if entry != path and not entry.is_symlink() and filename != '.git':
+                    local[entry.relative_to(root).as_posix()] = entry
+        modified = [name for name in originals.keys() & local.keys()
+                    if local[name].read_bytes() != z.read(originals[name])]
+        return dict(modified=sorted(modified), added=sorted(local.keys() - originals.keys()),
+                    deleted=sorted(originals.keys() - local.keys()))
+
+
+def plan(paths, since, original_zip=None):
     layers = {}
-    if not paths:
+    if original_zip:
+        layers = zip_changes(original_zip, ROOT)
+        paths = sorted(name for group in layers.values() for name in group)
+    elif not paths:
         package.require_checkout()
         staged = package.changed('--cached')
         unstaged = package.changed()
@@ -118,14 +158,16 @@ def main():
     compare.add_argument('archive', type=Path)
     query = commands.add_parser('plan', help='Suggest checks without executing tests')
     query.add_argument('paths', nargs='*', help='Explicit repository-relative paths')
-    query.add_argument('--since', help='Compare working files to this commit instead of HEAD')
+    base = query.add_mutually_exclusive_group()
+    base.add_argument('--since', help='Compare working files to this commit instead of HEAD')
+    base.add_argument('--original-zip', type=Path, help='Compare an extracted project to the original source ZIP')
     args = parser.parse_args()
     if args.group == 'ai-diff':
         compare_ai(args.archive)
     elif args.group == 'plan':
-        if args.paths and args.since:
-            parser.error('Choose explicit paths or --since')
-        plan(args.paths, args.since)
+        if args.paths and (args.since or args.original_zip):
+            parser.error('Choose explicit paths, --since or --original-zip')
+        plan(args.paths, args.since, args.original_zip)
     else:
         actions[args.group][0]()
         print('PASS', args.group)

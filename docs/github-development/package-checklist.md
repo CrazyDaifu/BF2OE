@@ -30,6 +30,8 @@
 
 ## 更新与整合
 
+提交到 GitHub、个人 Fork 和 PR 的具体操作见[协作指南](../../GITHUB.md)。`UPDATE.cmd` 用于取回上游改动，向远程上传使用 `git push`。
+
 [UPDATE.cmd](../../UPDATE.cmd) 适用于 Git 检出目录。它使用[项目解释器](../../build-tools/select_python.cmd)运行 [git_update.py](../../build-tools/git_update.py)。解压版没有 Git 历史，更新时请将新源码解压至另一个空目录，保留原有修改。
 
 | 在仓库根目录执行 | 行为 |

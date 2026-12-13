@@ -32,4 +32,6 @@ For a reproducible issue, include the R number, mod version, map, relevant optio
 
 ## Development
 
+**[AI handoff, ZIP changes, forks and pull requests](GITHUB.md#english-quick-route)**
+
 Clone the repository for ongoing work. GitHub's automatic source downloads reflect the tag. The main branch can contain later development changes. Start with [the source map](START_HERE.md), [current configuration](docs/github-development/current-state.md) and [contribution guide](CONTRIBUTING.md). Most technical documentation is in Chinese.

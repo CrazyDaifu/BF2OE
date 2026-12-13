@@ -2,6 +2,10 @@
 
 当前轮次和配置见[开发基线](docs/github-development/current-state.md)，目标 BF2 1.5 B420 x86。项目总入口见 [START_HERE.md](START_HERE.md)。包内目录为工作根，源码和复现所需的说明集中在此，历史会话和原开发机仅作补充资料。
 
+## GitHub 协作
+
+涉及下载工程后继续开发、上传改动、Fork、发起或更新 PR、审查及合并时，先读根目录 [GITHUB.md](GITHUB.md)，核对用户目标、原仓库、写入仓库和目标分支。先判断当前目录是源码 ZIP 解压副本还是 Git 克隆。只有 ZIP 时保留用户文件，将本次差异移到原仓库的克隆分支上。上传后核对远程提交号，发起 PR 后返回实际链接和检查状态。发起合并请求、执行合并和发布版本是三个独立操作。
+
 ## 改动从哪里进
 
 - 修改器入口、设置和安装在 [work/bf2-native](work/bf2-native)。界面分类查 `MainForm.WorkspaceCatalog.cs`，稳定设置键与默认值查 `settings-registry.json`。界面和待应用审阅用同一份设置草稿。应用前冻结目标与草稿，通过现行事务写入。

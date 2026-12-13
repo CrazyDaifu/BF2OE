@@ -47,6 +47,7 @@ python -X utf8 -B build-tools/check_development.py ai-diff work/artifacts/archit
 | 子命令 | 执行内容 | 所需条件 |
 | --- | --- | --- |
 | `plan` | 对照 [功能关系表](../../build-tools/feature-relations.json) 列出影响、建议组及未映射的路径，仅供选择测试 | Git，分别列出暂存、未暂存和未跟踪路径，`partiallyStaged` 为前两项的交集 |
+| `plan --original-zip ../BF2OE-main.zip` | 与下载时的原始源码 ZIP 逐文件比较，列出新增、修改、删除并建议测试 | 在原解压目录执行，无需 Git。见[贡献步骤](../../GITHUB.md) |
 | `plan --since HEAD~1` | 包含最近一次提交和其后的工作区改动 | 有上一个提交的 Git 检出目录 |
 | `plan work/bf2-native/settings-registry.json` | 仅分析指定相对路径，可传多个 | 可用于解压目录 |
 | `source` | [源码检查](../../build-tools/source_package.py)及[缺件、版本和归档测试](../../build-tools/test_source_package.py)、[本地 Git 更新测试](../../build-tools/test_git_update.py) | Git，无需游戏输入 |

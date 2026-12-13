@@ -8,6 +8,8 @@
 
 ## 提交改动
 
+[GitHub 协作指南](GITHUB.md)覆盖下载 ZIP 后接续、直接推送、个人 Fork、创建和更新 PR、解决冲突以及维护者合并。交给 AI 时请注明目标仓库和希望执行到哪一步。
+
 1. 从最新主线建立自己的分支。查看 [AGENTS.md](AGENTS.md)，定位实际入口和对应回归场景。
 2. 先执行 `python -X utf8 -B build-tools/check_development.py plan` 查看影响。只提交相关文件，明确纳入新增源码、资源和测试。
 3. 涉及功能时同步索引和技术路线。修改配置后按[更新与整合流程](docs/github-development/package-checklist.md#更新与整合)刷新投影。日常 PR 无需自行占用新的 R 编号。
@@ -16,4 +18,4 @@
 
 ## English
 
-Use a focused branch and describe the affected behavior. Read [START_HERE.md](START_HERE.md) and [the development checks](docs/github-development/inputs-and-outputs.md). Run `python -X utf8 -B build-tools/check_development.py source` in the Git checkout. Include test results and any untested scenarios. Leave release numbering to the maintainer. Never include personal logs, game originals or private settings.
+Read the [GitHub workflow](GITHUB.md#english-quick-route) for ZIP downloads and pull requests. Use a focused branch and describe the affected behavior. Read [START_HERE.md](START_HERE.md) and [the development checks](docs/github-development/inputs-and-outputs.md). Run `python -X utf8 -B build-tools/check_development.py source` in the Git checkout. Include test results and any untested scenarios. Leave release numbering to the maintainer. Never include personal logs, game originals or private settings.

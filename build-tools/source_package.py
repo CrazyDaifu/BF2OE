@@ -24,6 +24,9 @@ def paths(*args):
 
 
 def require_checkout():
+    if not (ROOT / '.git').exists():
+        raise ValueError('No Git checkout here. For a downloaded ZIP see GITHUB.md. '
+                         'Do not initialize or push the extracted directory.')
     if git('rev-parse', '--show-prefix').strip():
         raise ValueError('This source directory is inside another Git repository. Use a separate checkout.')
 

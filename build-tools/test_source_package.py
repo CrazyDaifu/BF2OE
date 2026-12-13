@@ -2,6 +2,8 @@
 from contextlib import redirect_stdout
 from io import BytesIO, StringIO
 import hashlib
+from pathlib import Path
+import tempfile
 import check_development as dev
 import json
 import unittest
@@ -56,6 +58,34 @@ class SourcePackage(unittest.TestCase):
         self.assertIn('inputs', report['suggestedGroups'])
         self.assertIn('settings', report['affected'])
         self.assertIn('other/unknown.txt', report['unmapped'])
+
+    def test_zip_handoff(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            archive = root / 'source.zip'
+            with ZipFile(archive, 'w') as z:
+                z.writestr('BF2OE-main/START_HERE.md', 'before')
+                z.writestr('BF2OE-main/work/bf2-native/project.json', '{}')
+                z.writestr('BF2OE-main/old.txt', 'old')
+            (root/'START_HERE.md').write_text('after')
+            (root/'work/bf2-native').mkdir(parents=True)
+            (root/'work/bf2-native/project.json').write_text('{}')
+            (root/'new.txt').write_text('new')
+            (root/'temp').mkdir()
+            (root/'temp/scratch.txt').write_text('ignore')
+            self.assertEqual(dev.zip_changes(archive, root),
+                             dict(modified=['START_HERE.md'], added=['new.txt'], deleted=['old.txt']))
+            self.assertFalse((root/'.git').exists())
+            self.assertEqual((root/'START_HERE.md').read_text(), 'after')
+
+    def test_reject_non_source_zip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ('player/guide.md', 'root/../escape'):
+                with ZipFile(root/'other.zip', 'w') as z:
+                    z.writestr(name, 'fixture')
+                with self.assertRaises(ValueError):
+                    dev.zip_changes(root/'other.zip', root)
 
     def test_ai_diff_distinguishes_changed_and_corrupt(self):
         name = 'source/candidates/ai-joint-cancel-race-20261024/product_controller.py'
