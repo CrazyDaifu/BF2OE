@@ -153,8 +153,17 @@ class SourcePackage(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'ConfigBytes'):
             meta.render(lambda name: json.dumps(bad).encode() if name == meta.PROJECT else package.read(name))
 
+    def test_standalone_inputs(self):
+        manifest = json.loads(package.read('docs/github-development/recovery-inputs.json'))
+        pinned = {r['path']: r['sha256'] for r in manifest['packagedInputs']}
+        for name in verifier.OFFLINE:
+            with self.subTest(name=name):
+                verifier.check_name(name)
+                self.assertIn(name, self.paths)
+                self.assertEqual(hashlib.sha256(package.read(name)).hexdigest(), pinned[name])
+
     def test_forbidden_outputs(self):
-        for name in ['dist/foo.txt', 'work/inputs/stock-bf2-150.gz', 'work/ai-service/shared_access.lib']:
+        for name in ['dist/foo.txt', 'work/inputs/stock-bf2-150-backup.gz', 'other/stock-bf2-150.gz', 'work/ai-service/shared_access.lib']:
             with self.subTest(name=name), self.assertRaises(ValueError):
                 verifier.check_name(name)
 
