@@ -8,18 +8,18 @@
 
 | 下载项 | 用途 |
 | --- | --- |
-| `BF2OE_R编号_Full.zip` | 玩家完整包，保留整个解压目录 |
+| `BF2OE_R编号.exe` | Windows 修改器，下载后直接运行 |
 | `BF2OE_R编号_Source.zip` | 开发者源码，需自行准备原版输入与工具链 |
-| `SHA256SUMS.txt` | 对照同一轮的两个 ZIP 文件名及 SHA-256 |
+| `SHA256SUMS.txt` | 对照同一轮的EXE 和源码 ZIP 文件名及 SHA-256 |
 
 如果该轮提供校验文件，在下载目录打开 PowerShell，运行下列命令。将输出与同一文件名的记录逐字符核对。校验不一致时停止，重新从同一条 Release 下载。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -Path .\BF2OE_R*_Full.zip
+Get-FileHash -Algorithm SHA256 -Path .\BF2OE_R*.exe
 Get-Content -LiteralPath .\SHA256SUMS.txt
 ```
 
-解压到独立目录。保留说明、`ProfileTemplates` 和诊断工具。主程序名与解压目录同名。`BF2OE.ProfileCheck.exe` 是配置检查工具。
+首次启动默认英文，点击窗口顶部的“中文”即可切换。模板和独立诊断工具不随单个 EXE 分发。
 
 ## 首次应用
 
@@ -33,13 +33,13 @@ Get-Content -LiteralPath .\SHA256SUMS.txt
 ## 按需启用
 
 - 宽屏 HUD 默认为关。模组已有自定义布局时先用原布局作对照，详见 [HUD 说明](../HUD_USER_GUIDE.md)。
-- 镜片识别、镜内放大、准星裁剪各有条件。单独调放大范围不会改变热成像和准星原始裁剪区域。武器 INI 的写法见玩家包内的武器动作系统使用说明。
+- 镜片识别、镜内放大、准星裁剪各有条件。单独调放大范围不会改变热成像和准星原始裁剪区域。武器 INI 的写法见源码包内的 `work/bf2-native/Tutorials/weapon-actions.html`。
 - AI 异步寻路需先启用 AI 增强，并关闭 AI 运算分离。性能对照使用同一地图和相近 Bot 数量，参见[采样指南](../AI_PERFORMANCE_USER_GUIDE.md)。
 - 游戏 Python 默认走原版 2.3.4。在「资源与环境」单独切换后，同一安装的其他模组也受影响。普通应用沿用已确认的选择。
 
 ## 升级和恢复
 
-**更新修改器**时先记下原窗口的 R 编号和重要选项，将新包解压到新的目录。选择原安装，检查读回结果。版本或设置身份不匹配时会进入默认设置与待重建流程，需要重新核对选项。只有确认应用才会写入。
+**更新修改器**时先记下原窗口的 R 编号和重要选项，从最新 Release 下载新编号的 EXE。选择原安装，检查读回结果。版本或设置身份不匹配时会进入默认设置与待重建流程，需要重新核对选项。只有确认应用才会写入。
 
 **恢复默认值**调整设置草稿，不能撤销游戏目录中的全部改动。
 
