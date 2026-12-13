@@ -75,6 +75,7 @@ class SourcePackage(unittest.TestCase):
             (root/'temp/scratch.txt').write_text('ignore')
             self.assertEqual(dev.zip_changes(archive, root),
                              dict(modified=['START_HERE.md'], added=['new.txt'], deleted=['old.txt']))
+            self.assertEqual(dev.zip_changes(archive, root/'work'/'..')['added'], ['new.txt'])
             self.assertFalse((root/'.git').exists())
             self.assertEqual((root/'START_HERE.md').read_text(), 'after')
 

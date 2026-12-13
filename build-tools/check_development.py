@@ -80,6 +80,8 @@ def zip_changes(path, root):
     """Compare an extracted source directory to its original ZIP without extracting or staging."""
     originals = {}
     top = None
+    # Windows TEMP can use a short name while resolve() returns the long one.
+    root = root.resolve()
     path = path.resolve()
     with ZipFile(path) as z:
         for item in z.infolist():
@@ -104,8 +106,11 @@ def zip_changes(path, root):
             dirs[:] = [n for n in dirs if n not in ignored and not (folder/n).is_symlink()]
             for filename in names:
                 entry = folder / filename
-                if entry != path and not entry.is_symlink() and filename != '.git':
-                    local[entry.relative_to(root).as_posix()] = entry
+                if entry.is_symlink() or filename == '.git':
+                    continue
+                if entry == path or (entry.suffix.lower() == '.zip' and entry.samefile(path)):
+                    continue
+                local[entry.relative_to(root).as_posix()] = entry
         modified = [name for name in originals.keys() & local.keys()
                     if local[name].read_bytes() != z.read(originals[name])]
         return dict(modified=sorted(modified), added=sorted(local.keys() - originals.keys()),
