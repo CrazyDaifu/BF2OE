@@ -4,7 +4,7 @@
 
 | 阶段 | 提交到源码的输入 | 本地生成及消费关系 |
 | --- | --- | --- |
-| 原版导入 | [导入器](../../build-tools/prepare_inputs.py)、V022 差分、R24 锁、AudioRedux 配方 | 从合法原件读取 BF2.exe、AIDLL.dll、BF2Audio.dll 和 M4 collisionmesh。生成 work/inputs 下的 stock-bf2-150.gz 和 BF2OE.resources.zip、两处 V022 和宿主音频 ZIP。旧路径的资源 ZIP 可忽略，升级后重新导入。 |
+| 原版导入 | [导入器](../../build-tools/prepare_inputs.py)、V022 差分、R24 锁、AudioRedux 配方 | 从合法原件读取 BF2.exe、AIDLL.dll、BF2Audio.dll 和 M4 collisionmesh。生成 work/inputs 下的 stock-bf2-150.gz 和 BF2OE.resources.zip、两处 V022 和宿主音频 ZIP。当前包已提供生成结果，正常构建无需导入。 |
 | 设置与原生 | [设置注册表](../../work/bf2-native/settings-registry.json)、[功能合同](../../work/bf2-native/feature-contracts.json)、[原生编排](../../work/build_current_native.py) | [生成器](../../work/bf2-native/generate_settings.py) 同步 C# 初始化、ABI JSON 和 C++ 头。保留已跟踪的投影，修改默认值后一起更新。原生、drop、crawl 由 build.py 的 stage 编译，错误包装器使用同一工具链的 BF2OE_ML。 |
 | R24 | [清单与绑定头](../../work/resource-pack/artifacts/0.4.0)、[40 个动作输入](../../work/resource-pack/r24-source)、[成员锁](../../build-tools/resource_pack_r24.json) | artifacts 这个子目录属于固定输入。导入生成的 ZIP 由 [宿主](../../work/bf2-native/build_current.py) 校验、复制并以 BF2OE.resources.zip 嵌入。核对 Drop、Crawl 和容器的身份一致性。 |
 | HUD 和 Lens | [HUD 源码](../../work/hud-product/component/src)、[镜片源码](../../lens-mvp/source) | [HUD 打包](../../work/hud-product/package_product.py) 根据当次原生模板生成绑定，编译 DLL 后生成加载器用的身份头。Lens 的 FXC 头由 `compile_lens_shaders` 重建，输入和生成头数量见[开发基线](current-state.md)，保留 coverage_shader.hpp 和两个 gpu_summary 头。 |
@@ -53,7 +53,7 @@ python -X utf8 -B build-tools/check_development.py ai-diff work/artifacts/archit
 | `source` | [源码检查](../../build-tools/source_package.py)及[缺件、版本和归档测试](../../build-tools/test_source_package.py)、[本地 Git 更新测试](../../build-tools/test_git_update.py) | Git，无需游戏输入 |
 | `ai` | AI 输入清单身份、动态加载链和离线会话测试 | 无需游戏输入 |
 | `build` | [报告](../../tests-495/test_build_release_report.py)与[检查分层](../../tests-495/test_build_validation_tiers.py)模拟测试 | Windows，无需游戏输入 |
-| `inputs` | [源码预检](../../build-tools/verify_buildkit.py)和[功能关系测试](../../build-tools/test_feature_relations.py) | Windows，先按[构建说明](build-and-recovery.md)导入原版 |
+| `inputs` | [源码预检](../../build-tools/verify_buildkit.py)和[功能关系测试](../../build-tools/test_feature_relations.py) | Windows，使用[随包输入](build-and-recovery.md) |
 
 `plan` 的 `unmapped` 需另查[功能路线](feature-routes.md)。建议列表里的专项夹具可能编译 EXE，仅在获得授权后运行。GitHub 的[源码工作流](../../.github/workflows/source.yml)在 Ubuntu 和 Windows 上运行 `source`、`ai` 和临时归档比对。Windows 另运行 `build` 模拟测试。
 

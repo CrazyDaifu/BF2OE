@@ -1,34 +1,10 @@
 # 构建与恢复
 
-**[Hotfix 构建指南](../../HOTFIX.md)** · 本工程已包含全部项目依赖。在 Windows 上运行 `SETUP_AND_BUILD.cmd`，无需另下补包。
+按[独立构建指南](../../HOTFIX.md)准备 Windows C++ 工具链。双击 `SETUP_AND_BUILD.cmd` 即可。先用 `VERIFY.cmd` 可单独检查输入。默认解压随包 Python 到工程临时目录，不需要系统 Python、游戏目录或网络。若显式设置 `BF2OE_PYTHON`，会使用指定解释器并由使用者管理其依赖。
 
-适用轮次见[开发基线](current-state.md)。从下载得到的源码目录重建，另准备一份受支持的 BF2 1.5 原版安装作为只读输入。
+## 维护者可选的输入重制
 
-## 下载与检查
-
-- 当前 `main` 已包含游戏侧 CPython 2.7、AI Python 3.12.14、OpenAL、PresentMon 及音频和 AI 处理数据。无需另找这些文件或安装这两套运行时。
-- 只有原 R168 标签和旧版源码包需要额外下载 [BuildInputs.zip](https://github.com/CrazyDaifu/BF2OE/releases/download/R168/BF2OE_R168_BuildInputs.zip)。解压到 `BUILD.cmd` 所在目录，合并 `build-tools`、`diagnostics`、`work`。确认 `build-tools/audio_frontend_recipe.json` 已就位。R167 是历史源码快照。
-- [输入清单](recovery-inputs.json)列出原版身份与工具版本。仅做源码检查时运行 `python -X utf8 -B build-tools/check_development.py source`。
-
-**English** · Clone main for all project dependencies. For the original R168 tag or old source ZIP, extract [BuildInputs.zip](https://github.com/CrazyDaifu/BF2OE/releases/download/R168/BF2OE_R168_BuildInputs.zip) next to `BUILD.cmd`. Install Python 3.14.3 x64, Visual Studio Desktop development with C++ (x86/x64), Windows SDK including x86 FXC and .NET Framework. Run the commands below in cmd.exe with the path to your unmodified BF2 installation. After verification, run `BUILD.cmd` to compile.
-
-## 快速开始
-
-- Windows 上安装 Visual Studio 的 **使用 C++ 的桌面开发**，含 MSVC x86/x64 工具和 Windows SDK。游戏、原生载体和 Lens 使用 x86，AI 服务还需要 x64。着色器需要 SDK 的 x86 FXC，WinForms 宿主用 .NET Framework 的 `csc.exe`。
-- 构建解释器使用 **Python 3.14.3 x64**。依赖已固定在 [requirements-build.txt](../../requirements-build.txt)，包括 `capstone 5.0.7`、`pefile 2024.8.26` 和 `unicorn 2.1.4`。
-- 源码解压到游戏目录以外的可写短路径，例如 `C:\dev\BF2OE`。部分 .NET Framework 资源夹具会展开多层目录。在源码根目录执行，游戏路径换成自己合法取得的原版安装。
-
-```cmd
-python -m venv .venv
-call .venv\Scripts\activate.bat
-python -m pip install -r requirements-build.txt
-python -X utf8 -B build-tools/prepare_inputs.py --game-root "C:\Games\Battlefield 2"
-VERIFY.cmd
-```
-
-两条 CMD 共用 [解释器选择](../../build-tools/select_python.cmd)。依次采用显式 BF2OE_PYTHON、激活的虚拟环境、根目录 .venv、用户安装的 3.14 和 PATH。显式值填写 python.exe 完整路径。仅在明确要求构建 EXE 时运行 `BUILD.cmd`。`BUILD.cmd --describe-output` 可查看启动器实际选中的解释器。也可用同一个解释器直接调用 `python -X utf8 -B build-tools/verify_buildkit.py` 和 `python -X utf8 -B build-tools/build.py`。完整恢复使用默认构建。日常复用已有配对结果时才用 `--host-only` 或 `--components-only`。需要扩展夹具时使用 `BUILD.cmd --full-validation`。
-
-## 原版导入和随包参考输入
+下表记录预处理输入的来源。包内已有结果。只有维护者需要从原件重新生成时，才用 [prepare_inputs.py](../../build-tools/prepare_inputs.py) 和原版安装。
 
 | 来源 | 内容与用途 |
 | --- | --- |

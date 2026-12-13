@@ -1,7 +1,5 @@
-# 公开开发包
+# 公开开发包 / Public development kit
 
-**[Hotfix 构建指南](HOTFIX.md)** · 本工程已包含全部项目依赖。在 Windows 上运行 `SETUP_AND_BUILD.cmd`，无需另下补包。
+每次发布都要提供一个可独立构建的开发包。所有项目输入、游戏构建基底、Python 及依赖随包交付。禁止依赖维护者电脑上的缓存、另一份源码、外部游戏安装或另行下载的补充包。工具链要求见[构建指南](HOTFIX.md)。
 
-当前主线随附构建用的两套 Python 运行时、OpenAL、PresentMon、音频与 AI 处理数据。先按[构建说明](docs/github-development/build-and-recovery.md)准备工具链并导入原版文件。
-
-The public tree includes the project-specific build inputs. Bring the Windows toolchain and an original BF2 1.5 B420 installation. See [build instructions](docs/github-development/build-and-recovery.md).
+Each developer kit must build from one archive with the documented Windows compiler toolchain. Verify from a clean extraction without borrowing any game files or project caches.

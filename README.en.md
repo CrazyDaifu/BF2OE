@@ -8,7 +8,7 @@ BF2OE is a Windows configuration tool for **Battlefield 2 1.5 B420 x86 single-pl
 
 Under Release assets, download **BF2OE_R168.exe** for Windows and select your game installation.
 
-**Developers** · Use [SETUP_AND_BUILD.cmd](HOTFIX.md) in this complete project. Only for the original R168 tag or old source archive, extract [BuildInputs.zip](https://github.com/CrazyDaifu/BF2OE/releases/download/R168/BF2OE_R168_BuildInputs.zip) next to `BUILD.cmd`. See [toolchain and game input instructions](docs/github-development/build-and-recovery.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+**Developers** · [Download the standalone kit](https://github.com/CrazyDaifu/BF2OE/releases/download/R168/BF2OE_R168_Standalone_Hotfix.zip) or clone main. Run [SETUP_AND_BUILD.cmd](HOTFIX.md) on Windows with the C++ toolchain. No BF2 installation, system Python or extra downloads are needed to build. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
 Run these offline checks in a Git clone without installing the game:
 

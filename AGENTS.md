@@ -19,3 +19,7 @@
 - 应用由宿主从已校验原版重建。游戏写入只用明确指定的测试副本或用户授权的目标。当前应用事务的暂存只用于本次失败恢复，恢复原版使用宿主内置原版。
 - 更新轮次时修改 `project.json` 的输出目录和根目录 `CHANGELOG.md`，再执行 `python -X utf8 -B build-tools/source_package.py sync`。按[发版流程](docs/github-development/package-checklist.md)逐项纳入新增源码。正式源码包从已整合提交导出。
 - 核对源码、原生指令回放、渲染夹具和实机各自证明了什么。保留用户改动。构建输出、试验文件和日志留在 `temp/`、`build-logs/` 或 `dist/`，正式更新按版本标签固定提交。
+
+## 独立开发包
+
+发布开发包时遵循 [PUBLIC_BUILD.md](PUBLIC_BUILD.md)。下载者只需一个开发包和 Windows 编译工具链。新增依赖随包入库并更新输入清单，使用干净解压目录验证。

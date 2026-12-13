@@ -1,19 +1,16 @@
-# BF2OE R168 Hotfix · 完整开发包
+# BF2OE R168 · 独立开发包 / Standalone developer kit
 
-**只解压这一个包即可。** 无需旧源码、BuildInputs.zip、玩家 EXE 或额外的 pip 下载。已有改动请保留旧目录，先在新目录验证，再迁移自己的修改。
+**只需下载这个 ZIP。构建无需安装 BF2、Python 或另找项目资源。** 运行游戏和实机测试仍需自己的游戏安装。
 
-1. 准备 Windows x64、Python 3.14.3 x64、Visual Studio 的“使用 C++ 的桌面开发”（x86/x64）、Windows SDK 的 x86 FXC 和 .NET Framework 编译器。需要一份未修改的 BF2 1.5 B420 安装。
-2. 将压缩包完整解压到游戏目录以外的可写短路径，如 `C:\dev`。双击 `SETUP_AND_BUILD.cmd`，输入原版 `BF2.exe` 所在文件夹。也可在工程根目录的命令提示符中执行下面的命令。
-3. 脚本在本工程的 `.venv` 离线安装依赖，读取原版游戏文件，运行预检后构建。成功后查看 `dist\BF2OE_R168\BF2OE_R168\BF2OE_R168.exe`。不会启动或修改游戏。
+1. 使用 Windows x64，安装 Visual Studio 的“使用 C++ 的桌面开发”（MSVC x86/x64）、含 x86 FXC 的 Windows SDK 和 .NET Framework 编译器。
+2. 完整解压到新的可写短路径，例如 `C:\dev`。如有旧工程修改，先保留旧目录。
+3. 双击 `SETUP_AND_BUILD.cmd`。首次运行会在工程的 `temp\build-python` 解压内置 Python 3.14.3 和三个离线依赖，随后验证输入并构建。直接运行 `BUILD.cmd` 也可调用内置环境。
+4. 成品位于 `dist\BF2OE_R168\BF2OE_R168\BF2OE_R168.exe`。失败时查看第一条错误以及 `build-logs`。
 
-```bat
-SETUP_AND_BUILD.cmd "C:\Games\Battlefield 2"
-```
-
-只安装 Python 依赖可运行 `SETUP_AND_BUILD.cmd --setup-only`。如果已有其他 Python 环境，先用 `set "BF2OE_PYTHON=C:\具体路径\python.exe"` 指向 3.14.3 x64。原版文件校验失败时，请检查是否选择了修改过的游戏安装。手动排错参见[构建与恢复](docs/github-development/build-and-recovery.md)。
+只检查、不编译时运行 `VERIFY.cmd`。无需运行 `prepare_inputs.py`。如设置过环境变量 `BF2OE_PYTHON`，请先清除它以使用内置解释器。若首次解压失败，可重命名不完整的 `temp\build-python` 后重试。
 
 ## English
 
-Extract this archive alone into a new writable folder outside the game. Keep any edits in your previous checkout. No other BF2OE download or PyPI connection is needed.
+Download this ZIP alone. Building requires Windows x64 with Visual Studio Desktop development with C++ (MSVC x86/x64), Windows SDK including x86 FXC and the .NET Framework compiler. No BF2 installation, system Python, pip download or supplemental archive is needed to build.
 
-Use Windows x64, Python 3.14.3 x64, Visual Studio Desktop development with C++ (x86/x64), Windows SDK with x86 FXC, .NET Framework compiler and an unmodified BF2 1.5 B420 installation. Double-click `SETUP_AND_BUILD.cmd` and enter the folder containing the original `BF2.exe`. The launcher installs the bundled wheels locally, imports game inputs, verifies the project and builds the executable under `dist\BF2OE_R168`. It does not launch or modify the game.
+Extract into a new writable short path and run `SETUP_AND_BUILD.cmd`. Use `VERIFY.cmd` for preflight only. Clear any custom `BF2OE_PYTHON` override to use the included interpreter. Find the output under `dist\BF2OE_R168`. Playing and testing the game still require BF2.

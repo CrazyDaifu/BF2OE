@@ -102,8 +102,8 @@ class ReleaseTests(unittest.TestCase):
 
     def test_missing_public_build_inputs(self):
         v = repo.verifier
-        files = {'PUBLIC_BUILD.md', 'build-tools/ai-python.sha256'} | v.EXTERNAL
-        for name in v.EXTERNAL:
+        files = {'PUBLIC_BUILD.md', 'build-tools/ai-python.sha256'} | v.EXTERNAL | v.OFFLINE
+        for name in v.EXTERNAL | v.OFFLINE:
             with self.subTest(name=name), self.assertRaisesRegex(ValueError, 'Missing build input'):
                 v.check_contents(files - {name}, lambda _: b'fixture')
         with self.assertRaisesRegex(ValueError, 'AI Python runtime tree'):

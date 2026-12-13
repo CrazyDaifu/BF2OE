@@ -12,7 +12,7 @@ import release_metadata
 import source_inputs
 
 REQUIRED = (
-    'SETUP_AND_BUILD.cmd', 'build-tools/setup_build.py', 'HOTFIX.md',
+    'SETUP_AND_BUILD.cmd', 'build-tools/prepare_python.ps1', 'HOTFIX.md',
     'build-tools/test_default_projection.py', 'build-tools/verify_source_zip.py',
     'build-tools/generate_settings_map.py', 'START_HERE.md', 'AGENTS.md', 'BUILD.cmd', 'VERIFY.cmd', 'requirements-build.txt',
     'build-tools/select_python.cmd', 'build-tools/prepare_inputs.py', 'build-tools/verify_buildkit.py',
@@ -47,7 +47,19 @@ def external_input(name):
                                 and name.rsplit('/', 1)[-1] not in ('LICENSE', 'LICENSE.txt', 'bf2ai_cancel_paths.py'))
 
 
+OFFLINE = {
+    'work/inputs/stock-bf2-150.gz',
+    'work/inputs/BF2OE.resources.zip',
+    'work/bf2-native/Assets/BF2AudioRedux-1.3.0.zip',
+    'work/ai-service/releases/published/V022/AIDLL.dll',
+    'work/bf2-native/Assets/BF2OE.AIDLL.V022.dll',
+    'build-tools/python314-win64.zip',
+}
+
+
 def check_name(name):
+    if name in OFFLINE:
+        return
     path = PurePosixPath(name)
     if path.name.lower() in STOCK or '__pycache__' in path.parts or name.startswith(OUTPUTS):
         raise ValueError('Local input or output: ' + name)
@@ -102,7 +114,7 @@ def check_contents(files, read):
     if 'PUBLIC_BUILD.md' in files:
         if source_only:
             raise ValueError('Conflicting public package markers')
-        for name in EXTERNAL | {'build-tools/ai-python.sha256'}:
+        for name in EXTERNAL | OFFLINE | {'build-tools/ai-python.sha256'}:
             if name not in files or not read(name):
                 raise ValueError('Missing build input: ' + name)
         runtime = 'work/ai-service/runtime/python/'
@@ -134,11 +146,16 @@ def check_contents(files, read):
             raise ValueError('Input mismatch: ' + name)
     generate_settings_map.check(read)
     for name in REQUIRED:
-        if source_only and name in ('SETUP_AND_BUILD.cmd', 'build-tools/setup_build.py', 'HOTFIX.md'):
+        if source_only and name in ('SETUP_AND_BUILD.cmd', 'build-tools/prepare_python.ps1', 'HOTFIX.md'):
             continue
         if not (source_only and external_input(name)) and not read(name):
             raise ValueError('Empty input: ' + name)
-    for row in json.loads(read('docs/github-development/recovery-inputs.json'))['packagedInputs']:
+    packaged = json.loads(read('docs/github-development/recovery-inputs.json'))['packagedInputs']
+    if 'PUBLIC_BUILD.md' in files:
+        required = OFFLINE | {n for n in files if n.startswith('build-tools/wheels/')}
+        if not required.issubset({r['path'] for r in packaged}):
+            raise ValueError('Unpinned offline build input')
+    for row in packaged:
         verify(row['path'], row)
     runtime = set()
     for row in json.loads(read('work/ai-service/development/PACKAGE_MANIFEST.json'))['files']:
@@ -162,7 +179,8 @@ def check_contents(files, read):
     for name in files:
         if name.endswith('.zip'):
             with ZipFile(BytesIO(read(name))) as nested:
-                if nested.testzip() or any(PurePosixPath(n).name.lower() in STOCK for n in nested.namelist()):
+                allowed = {'BF2AudioRedux/BF2Audio.dll'} if name == 'work/bf2-native/Assets/BF2AudioRedux-1.3.0.zip' else set()
+                if nested.testzip() or any(PurePosixPath(n).name.lower() in STOCK and n not in allowed for n in nested.namelist()):
                     raise ValueError('Unexpected embedded content: ' + name)
         if not name.endswith('.md'):
             continue
