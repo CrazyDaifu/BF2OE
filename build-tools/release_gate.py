@@ -185,10 +185,10 @@ def identity(tag):
 
 
 def prepare(args, revision, commit, notes):
-    source_only = 'SOURCE_ONLY.md' in repo.tree(commit)
+    public_checkout = 'PUBLIC_BUILD.md' in repo.tree(commit)
     exe = getattr(args, 'exe', None)
     rehearsal = getattr(args, 'source_check_only', False)
-    if source_only:
+    if public_checkout:
         if args.player or (rehearsal and (exe or args.report)):
             raise ValueError('Unexpected public release inputs')
         if not rehearsal:
@@ -215,7 +215,7 @@ def prepare(args, revision, commit, notes):
         if z.comment != commit.encode() or not all(n.startswith('BF2OE_' + revision + '/') for n in z.namelist()):
             raise ValueError('Source ZIP commit or root mismatch')
     repo.verify(args.source, commit)
-    if source_only:
+    if public_checkout:
         assets = (args.source,) if rehearsal else (exe, args.source)
         body = notes.split('## 此前版本', 1)[0].partition('## 本版改动')[2].strip() + '\n'
         if not body.strip():

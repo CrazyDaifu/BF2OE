@@ -66,16 +66,18 @@ python -X utf8 -B build-tools/source_package.py export
 - 只有 ZIP 时，使用可信检出目录里的 `python -X utf8 -B build-tools/verify_source_zip.py 路径.zip`。检查文件结构、直接依赖、资源、文档和 CRC。与提交逐文件比对另需 Git 历史。
 - 独立解压后按[构建与恢复](build-and-recovery.md)导入原版输入并运行 `VERIFY.cmd`。公开前核对素材授权。GitHub 自动检查仅使用仓库文件，无须上传游戏输入。
 
+AI Python 更新后，按仓库相对路径的 UTF-8 字典序逐文件累加路径、零字节与文件 SHA-256 原始摘要，对合并结果计算 SHA-256，更新 `build-tools/ai-python.sha256`。公开导出同时检查标准库和运行组件，避免只带主程序。
+
 ## 首次公开前
 
 1. 在本地开发仓库执行 `python -X utf8 -B build-tools/public_check.py`，检查已提交的 HEAD。追加 `--history` 可扫描 HEAD 可达的历史对象。工具只报告路径和对象短号，覆盖常见密钥格式、个人目录和私有文件名。它不会扫描所有压缩层，第三方 Python 中的构建路径和示例会单列。
-2. 若早期提交保留了本机记录，保留开发仓库的历史，在仓库外**首次**执行 `python -X utf8 -B build-tools/public_check.py --snapshot ../BF2OE-Public.git`。该命令从当前提交筛选源码和素材，排除另备运行文件及差分数据，建立全新的本地裸仓库，历史从一个初始提交开始。目标必须尚不存在。不会创建 GitHub 仓库或上传。
-3. 从裸仓库克隆到新的空目录，确认公开副本有 `SOURCE_ONLY.md` 且不含旧提交，再在公开副本运行 `public_check.py --history` 和 `check_development.py source`。初始提交号与内部仓库不同。后续沿用公开历史，按已审阅的文件差异同步，避免合并旧的私有历史或反复重建初始提交。
+2. 若早期提交保留了本机记录，保留开发仓库的历史，在仓库外**首次**执行 `python -X utf8 -B build-tools/public_check.py --snapshot ../BF2OE-Public.git`。该命令从当前提交筛选源码和素材，保留配套运行文件及差分数据，建立全新的本地裸仓库，历史从一个初始提交开始。目标必须尚不存在。不会创建 GitHub 仓库或上传。
+3. 从裸仓库克隆到新的空目录，确认公开副本有 `PUBLIC_BUILD.md` 且不含旧提交，再在公开副本运行 `public_check.py --history` 和 `check_development.py source`。初始提交号与内部仓库不同。后续沿用公开历史，按已审阅的文件差异同步，避免合并旧的私有历史或反复重建初始提交。
 4. 首次上传前确认要使用的 GitHub 目标，在非公开环境先验证 Actions。只从公开副本选择要推送的分支及标签。不要整库镜像内部仓库。
 
 ## GitHub Release 附件
 
-从 R168 起，公开 Git 历史只保留源码和素材。每次发布在 Assets 单独提供已构建的主程序、源码 ZIP 和 SHA256SUMS.txt。R167 保留为首次源码发布。
+从 R168 起，R168 的配套输入通过 BuildInputs.zip 补齐。此后的源码 ZIP 与公开主线均须包含全部项目依赖。每次发布在 Assets 单独提供已构建的主程序、源码 ZIP 和 SHA256SUMS.txt。R167 保留为首次源码发布。
 
 核对构建分支与公开分支的产品差异。使用同轮构建的原始 result.json 和 EXE，在公开标签对应的干净克隆中执行（路径按实际调整）。
 

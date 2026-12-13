@@ -39,6 +39,6 @@
 
 ## 验证与构建
 
-日常修改走对应功能的定向测试。完整构建需要 Windows 工具链、Python 3.14.3 x64 和受支持的原版 BF2 文件。按 [构建与恢复](docs/github-development/build-and-recovery.md) 安装依赖并导入原版输入，再运行 `VERIFY.cmd`。用户明确要求构建 EXE 时运行 `BUILD.cmd`。
+日常修改走对应功能的定向测试。当前 main 已含两套 Python 运行时、OpenAL、PresentMon 和处理数据。R168 标签或源码 ZIP 需先按[构建说明](docs/github-development/build-and-recovery.md)合并 BuildInputs.zip。完整构建需要 Windows 工具链、Python 3.14.3 x64 和受支持的原版 BF2 文件。按 [构建与恢复](docs/github-development/build-and-recovery.md) 安装依赖并导入原版输入，再运行 `VERIFY.cmd`。用户明确要求构建 EXE 时运行 `BUILD.cmd`。
 
 原标签 v5.2.0 的构建基线在全新解压目录通过了 52 项源码预检和 31 项核心检查，修改器启动、隔离安装的设置回读与原版恢复也已验证。9 项扩展检查未运行，实际游戏内效果待测。架构调整后的源码需单独复核完整构建。遇到游戏反馈时，先记下窗口显示的 R 编号、模组和复现步骤，再判断需要补哪一层验证。

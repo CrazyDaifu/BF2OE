@@ -2,15 +2,13 @@
 
 适用轮次见[开发基线](current-state.md)。从下载得到的源码目录重建，另准备一份受支持的 BF2 1.5 原版安装作为只读输入。
 
-## 公开源码
+## 下载与检查
 
-根目录有 `SOURCE_ONLY.md` 时，源码和项目素材可直接查看。运行 `check_development.py source` 和 `check_development.py ai` 无需游戏及配套二进制。以下完整构建步骤需要先在本地补齐这些输入：
+- 当前 `main` 已包含游戏侧 CPython 2.7、AI Python 3.12.14、OpenAL、PresentMon 及音频和 AI 处理数据。无需另找这些文件或安装这两套运行时。
+- 只有 R168 标签和 Release 源码需要额外下载 [BuildInputs.zip](https://github.com/CrazyDaifu/BF2OE/releases/download/R168/BF2OE_R168_BuildInputs.zip)。解压到 `BUILD.cmd` 所在目录，合并 `build-tools`、`diagnostics`、`work`。确认 `build-tools/audio_frontend_recipe.json` 已就位。R167 是历史源码快照。
+- [输入清单](recovery-inputs.json)列出原版身份与工具版本。仅做源码检查时运行 `python -X utf8 -B build-tools/check_development.py source`。
 
-- 私有 Python 3.12.14 x64 目录 `work/ai-service/runtime/python/`，以及游戏侧 `work/bf2-native/Assets/BF2OE.CPython27.Runtime.Bundle.zip`。
-- [配套 OpenAL DLL](../../work/audio-redux/openal-inputs/README.md)、[PresentMon 控制台](../../diagnostics/PresentMon-README.md)。
-- 原版输入的本地处理数据 `build-tools/audio_frontend_recipe.json`、`build-tools/v022-stock-edits.json`。玩家包和游戏原件不入库。
-
-按[恢复清单](recovery-inputs.json)核对配套输入。完整构建仍需下列原版文件，只有源码时请跳过完整构建。
+**English** · Clone main for all project dependencies. For the R168 tag or source ZIP, extract [BuildInputs.zip](https://github.com/CrazyDaifu/BF2OE/releases/download/R168/BF2OE_R168_BuildInputs.zip) next to `BUILD.cmd`. Install Python 3.14.3 x64, Visual Studio Desktop development with C++ (x86/x64), Windows SDK including x86 FXC and .NET Framework. Run the commands below in cmd.exe with the path to your unmodified BF2 installation. After verification, run `BUILD.cmd` to compile.
 
 ## 快速开始
 

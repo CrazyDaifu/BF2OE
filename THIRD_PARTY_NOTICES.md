@@ -7,4 +7,4 @@
 | OpenAL Soft 1.25.2、fmt、GSL、PFFFT | [上游](https://github.com/kcat/openal-soft/tree/1.25.2) · [源码与改动](work/audio-redux/source/) · [许可原文](licenses/AudioRedux/) |
 | BF2-HUD-fix 参考资料 | [来源说明](docs/hud-widescreen/UPSTREAM_ORIGIN.md) · [GPLv3](docs/hud-widescreen/UPSTREAM_GPL3_REFERENCE.txt) |
 
-另备运行组件的说明：[Python 3](work/ai-service/runtime/python/LICENSE.txt) · [pefile](work/ai-service/runtime/python/Lib/site-packages/pefile-2024.8.26.dist-info/LICENSE) · [BF2-CPython](licenses/BF2-CPython-LICENSE.txt) · [PresentMon](diagnostics/PresentMon-LICENSE.txt)。各声明仅适用于对应组件。
+随附运行组件的说明：[Python 3](work/ai-service/runtime/python/LICENSE.txt) · [pefile](work/ai-service/runtime/python/Lib/site-packages/pefile-2024.8.26.dist-info/LICENSE) · [BF2-CPython](licenses/BF2-CPython-LICENSE.txt) · [PresentMon](diagnostics/PresentMon-LICENSE.txt)。各声明仅适用于对应组件。

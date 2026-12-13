@@ -78,25 +78,22 @@ def snapshot(destination, commit):
     repo.check()
     # Use a separate index so neither the development tree nor its staged files change.
     files = repo.tree(commit)
-    omitted = {n for n in files if repo.verifier.external_input(n)}
     with tempfile.TemporaryDirectory(prefix='bf2oe-index-') as folder:
         env = dict(os.environ, GIT_INDEX_FILE=str(Path(folder) / 'index'))
         def index(*args, data=None):
             return subprocess.check_output(['git', *args], cwd=repo.ROOT, env=env, input=data).strip()
         index('read-tree', commit)
-        if omitted:
-            index('update-index', '--force-remove', '-z', '--stdin',
-                  data=b''.join(n.encode() + b'\0' for n in sorted(omitted)))
-        note = '源码和项目素材。另备文件见[构建说明](docs/github-development/build-and-recovery.md)。\n'
-        oid = index('hash-object', '-w', '--stdin', data=note.encode())
-        index('update-index', '--add', '--cacheinfo', '100644,' + oid.decode() + ',SOURCE_ONLY.md')
+        if 'PUBLIC_BUILD.md' not in files:
+            note = '公开开发包。见[构建说明](docs/github-development/build-and-recovery.md)。\n'
+            oid = index('hash-object', '-w', '--stdin', data=note.encode())
+            index('update-index', '--add', '--cacheinfo', '100644,' + oid.decode() + ',PUBLIC_BUILD.md')
         tree = index('write-tree')
     selected = repo.tree(tree.decode())
-    if set(selected) != (set(files) - omitted) | {'SOURCE_ONLY.md'}:
+    if set(selected) != set(files) | {'PUBLIC_BUILD.md'}:
         raise ValueError('Unexpected source selection')
     repo.verifier.check_contents(selected, lambda n: repo.git('show', tree.decode()+':'+n)
-                                 if n == 'SOURCE_ONLY.md' else repo.read(n))
-    print('Source only:', len(selected), 'files, omitted', len(omitted))
+                                 if n == 'PUBLIC_BUILD.md' else repo.read(n))
+    print('Public build tree:', len(selected), 'files')
     pack = subprocess.check_output(['git', 'pack-objects', '--stdout', '--revs'],
                                    cwd=repo.ROOT, input=tree + b'\n')
     destination.mkdir(parents=True, exist_ok=False)

@@ -6,7 +6,9 @@ BF2OE is a Windows configuration tool for **Battlefield 2 1.5 B420 x86 single-pl
 
 ## Downloads
 
-Under Release assets, download **BF2OE_R168.exe** for Windows and select your game installation. Developers can download the **BF2OE_R168_Source.zip** archive. The source archive alone cannot build the full product. See [external inputs](docs/github-development/build-and-recovery.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+Under Release assets, download **BF2OE_R168.exe** for Windows and select your game installation.
+
+**Developers** should clone main for all project dependencies. If using the R168 tag or source archive, extract [BuildInputs.zip](https://github.com/CrazyDaifu/BF2OE/releases/download/R168/BF2OE_R168_BuildInputs.zip) next to `BUILD.cmd`. See [toolchain and game input instructions](docs/github-development/build-and-recovery.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
 Run these offline checks in a Git clone without installing the game:
 

@@ -33,7 +33,7 @@ STOCK = {'bf2.exe', 'bf2audio.dll', 'aidll.dll', 'objects_client.zip', 'objects_
          'stock-bf2-150.gz', 'usrif_m4.collisionmesh'}
 
 
-# Public source and project assets omit the private runtimes and original-file deltas.
+# Only historical SOURCE_ONLY archives (R167/R168) lack the supplemental files.
 EXTERNAL = set(FIXED) - {'work/bf2-native/Assets/SmokeSupport.zip'} | {
     'work/audio-redux/openal-inputs/BF2OpenAL.dll',
     'work/audio-redux/openal-inputs/BF2OpenAL_EAXBase.dll',
@@ -98,10 +98,24 @@ def audit(archive, expected=None):
 
 def check_contents(files, read):
     source_only = 'SOURCE_ONLY.md' in files
+    if 'PUBLIC_BUILD.md' in files:
+        if source_only:
+            raise ValueError('Conflicting public package markers')
+        for name in EXTERNAL | {'build-tools/ai-python.sha256'}:
+            if name not in files or not read(name):
+                raise ValueError('Missing build input: ' + name)
+        runtime = 'work/ai-service/runtime/python/'
+        paths = sorted(n for n in files if n.startswith(runtime))
+        fingerprint = hashlib.sha256()
+        for name in paths:
+            fingerprint.update(name.encode() + b'\0' + hashlib.sha256(read(name)).digest())
+        if fingerprint.hexdigest() != read('build-tools/ai-python.sha256').decode().strip():
+            raise ValueError('AI Python runtime tree differs from build-tools/ai-python.sha256')
     if source_only:
         for name in files:
             if external_input(name) or name.lower().endswith(('.exe', '.dll', '.pyd')):
                 raise ValueError('Unexpected external input in public source: ' + name)
+    if source_only or 'PUBLIC_BUILD.md' in files:
         for name in ('THIRD_PARTY_NOTICES.md', 'licenses/BF2-CPython-LICENSE.txt',
                      'work/bf2-native/Host/Resources/SmokeSupport/vendor/LICENSE',
                      'work/native/third_party/tinf/tinf.h', 'diagnostics/PresentMon-LICENSE.txt'):

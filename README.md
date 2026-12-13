@@ -6,7 +6,9 @@ BF2OE 为 **《战地 2》1.5 B420 x86 单人游戏**提供第一人称动作、
 
 ## 先看这里
 
-在 Releases 的 Assets 中下载 **BF2OE_R168.exe**，运行后选择游戏安装目录。首次启动默认英文，点击窗口顶部的“中文”即可切换。开发者下载**BF2OE_R168_Source.zip** 源码包。完整构建还需[另备输入](docs/github-development/build-and-recovery.md)，源码 ZIP 不能直接启动游戏。
+在 Releases 的 Assets 中下载 **BF2OE_R168.exe**，运行后选择游戏安装目录。首次启动默认英文，点击窗口顶部的“中文”即可切换。
+
+**开发者**建议直接克隆 main，项目依赖已随附。使用 R168 标签或源码 ZIP 时，将 [BuildInputs.zip](https://github.com/CrazyDaifu/BF2OE/releases/download/R168/BF2OE_R168_BuildInputs.zip) 解压到 `BUILD.cmd` 同级。按[构建说明](docs/github-development/build-and-recovery.md)准备 Windows 工具链并导入原版 BF2。
 
 在 Git 克隆目录运行以下命令，无需游戏文件：
 

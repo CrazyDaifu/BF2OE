@@ -29,7 +29,7 @@ jobs:
       - name: Verify source export without publishing
         run: python3 -X utf8 -B build-tools/source_package.py export --output-dir "$RUNNER_TEMP/release-check"
       - name: Verify source release notes and checksum
-        if: github.ref_type == 'tag' && hashFiles('SOURCE_ONLY.md') != ''
+        if: github.ref_type == 'tag' && hashFiles('PUBLIC_BUILD.md') != ''
         run: |
           python3 -X utf8 -B build-tools/release_gate.py --tag "$GITHUB_REF_NAME" --source-check-only --source "$RUNNER_TEMP/release-check/BF2OE_${GITHUB_REF_NAME}_Source.zip" --out "$RUNNER_TEMP/staged"
           cd "$RUNNER_TEMP/staged"

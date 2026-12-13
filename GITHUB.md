@@ -89,7 +89,7 @@ $Branch = 'fix/short-description'
 git switch -c $Branch --no-track "$Up/$Base"
 ```
 
-如果已在本地主线改过代码，先从当前 HEAD 用 `git switch -c $Branch` 保留改动，核对基线后再同步原仓库。维护完整开发仓库时，公开贡献请在含 `SOURCE_ONLY.md` 的公开克隆上制作，不要将内部历史直接推入公开仓库。
+如果已在本地主线改过代码，先从当前 HEAD 用 `git switch -c $Branch` 保留改动，核对基线后再同步原仓库。维护完整开发仓库时，公开贡献请在含 `PUBLIC_BUILD.md` 的公开克隆上制作，不要将内部历史直接推入公开仓库。
 
 ## 4. 验证、提交、上传
 
