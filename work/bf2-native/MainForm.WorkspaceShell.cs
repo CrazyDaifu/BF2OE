@@ -12,7 +12,8 @@ namespace BF2Patcher {
         static readonly Color WorkspaceAccentColor=Color.FromArgb(48,91,66);
         static readonly Color WorkspaceWarningColor=Color.FromArgb(142,87,15);
         readonly Button workspaceSelectInstall=new Button{Name="workspaceSelectInstall",Text="切换安装",AutoSize=true};
-        readonly Button languageSwitch=new Button{Name="languageSwitch",AutoSize=true,Padding=new Padding(9,1,9,1)};
+        readonly Button languageChinese=CreateLanguageButton("languageChinese","中文");
+        readonly Button languageEnglish=CreateLanguageButton("languageEnglish","English");
         readonly Button workspaceBack=new Button{Name="workspaceReturn",Text="返回编辑",AutoSize=true,Visible=false};
         readonly Label workspacePath=new Label{Name="workspacePath",Dock=DockStyle.Fill,AutoEllipsis=true};
         readonly Label workspaceFooterStatus=new Label{Name="workspaceFooterStatus",Dock=DockStyle.Fill,AutoEllipsis=true};
@@ -25,7 +26,29 @@ namespace BF2Patcher {
         Control workspaceEditor,workspaceReviewPage,workspaceActivityPage;
         bool workspaceReviewOpen,workspaceRepairAudio,workspaceSmokeReview,workspaceReadbackRequired;
         string workspaceCurrentStep,workspaceOutcome,workspaceActivityTarget;
+        string workspaceActivityTitle;
+        int workspaceActivityParticipant,workspaceActivityTotal;
+        Func<string> workspaceActivityResult;
         PendingTargetDraft workspaceRecoveryDraft;
+
+        static Button CreateLanguageButton(string name,string text) {
+            return new Button{Name=name,Text=text,AccessibleName=text,AutoSize=true,MinimumSize=new Size(80,32),
+                Padding=new Padding(8,0,8,0),Margin=new Padding(0,0,6,0),FlatStyle=FlatStyle.Flat,UseVisualStyleBackColor=false};
+        }
+
+        void RefreshLanguageButtons() {
+            StyleLanguageButton(languageChinese,!UiLanguage.IsEnglish);
+            StyleLanguageButton(languageEnglish,UiLanguage.IsEnglish);
+        }
+
+        static void StyleLanguageButton(Button button,bool selected) {
+            button.BackColor=selected?Color.FromArgb(29,71,128):Color.FromArgb(234,240,249);
+            button.ForeColor=selected?Color.White:Color.FromArgb(26,47,75);
+            button.FlatAppearance.BorderColor=selected?Color.FromArgb(29,71,128):Color.FromArgb(155,175,199);
+            button.FlatAppearance.MouseOverBackColor=selected?button.BackColor:Color.FromArgb(219,230,245);
+            button.FlatAppearance.MouseDownBackColor=button.FlatAppearance.MouseOverBackColor;
+            button.AccessibleDescription=selected?UiLanguage.Translate("当前界面语言"):UiLanguage.Translate("切换界面语言");
+        }
 
         FlowLayoutPanel WorkspaceTools(string title,string description,params Control[] controls) {
             var panel=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoScroll=true,WrapContents=true,Padding=new Padding(16),BackColor=WorkspacePaperColor};
@@ -71,9 +94,13 @@ namespace BF2Patcher {
             header.Controls.Add(state,0,2);
             workspaceSelectInstall.Anchor=AnchorStyles.None;workspaceSelectInstall.Padding=new Padding(9,1,9,1);
             header.Controls.Add(workspaceSelectInstall,1,0);header.SetRowSpan(workspaceSelectInstall,3);
-            languageSwitch.Anchor=AnchorStyles.None;
-            header.Controls.Add(languageSwitch,2,0);header.SetRowSpan(languageSwitch,3);
-            languageSwitch.Click+=(s,e)=>SwitchLanguage();
+            var languages=new FlowLayoutPanel{Name="workspaceLanguages",Anchor=AnchorStyles.Right,AutoSize=true,
+                AutoSizeMode=AutoSizeMode.GrowAndShrink,WrapContents=false,Margin=new Padding(6,0,0,0)};
+            languageEnglish.Margin=Padding.Empty;
+            languages.Controls.Add(languageChinese);languages.Controls.Add(languageEnglish);
+            header.Controls.Add(languages,2,0);header.SetRowSpan(languages,3);
+            languageChinese.Click+=(s,e)=>SwitchLanguage(false);
+            languageEnglish.Click+=(s,e)=>SwitchLanguage(true);
             frame.Controls.Add(header,1,0);
             workspaceSelectInstall.Click+=(s,e)=>OpenWorkspaceInstallSelector();
 
@@ -196,6 +223,7 @@ namespace BF2Patcher {
             if(applyInProgress||workspaceEditor==null)return;
             workspaceReviewOpen=workspaceRepairAudio=workspaceSmokeReview=false;
             workspaceReviewPage.Visible=false;workspaceActivityPage.Visible=false;
+            workspaceActivityResult=null;
             workspaceEditor.Visible=true;workspaceEditor.BringToFront();
             RefreshWorkspaceReview();
             RefreshWorkspaceFooter();
@@ -363,9 +391,10 @@ namespace BF2Patcher {
         void BeginWorkspaceActivity(string title,string selectedTarget) {
             workspaceReviewOpen=workspaceRepairAudio=workspaceSmokeReview=false;
             workspaceCompletedSteps.Clear();workspaceCurrentStep=null;workspaceOutcome=null;
+            workspaceActivityTitle=title;workspaceActivityResult=null;
             workspaceEditor.Visible=false;workspaceReviewPage.Visible=false;
             workspaceActivityPage.Visible=true;workspaceActivityPage.BringToFront();
-            workspaceActivityHeading.Text=UiLanguage.Translate(title);SetWorkspaceActivityTarget(selectedTarget);
+            SetWorkspaceActivityTarget(selectedTarget);
             workspaceProgress.Visible=true;workspaceProgress.Style=ProgressBarStyle.Marquee;
             workspaceBack.Visible=true;workspaceBack.Enabled=false;
             workspaceFooterStatus.Text=UiLanguage.Translate(title);workspaceFooterDetail.Text=workspaceActivityTarget;
@@ -373,7 +402,7 @@ namespace BF2Patcher {
 
         void SetWorkspaceActivityTarget(string selectedTarget) {
             workspaceActivityTarget=selectedTarget??target.Text;
-            workspaceActivityDetail.Text=UiLanguage.Translate("目标：")+workspaceActivityTarget;
+            RefreshWorkspaceActivityLanguage();
             workspaceFooterDetail.Text=workspaceActivityTarget;
         }
 
@@ -383,21 +412,36 @@ namespace BF2Patcher {
                     workspaceCompletedSteps.Add(workspaceCurrentStep);
                 workspaceCurrentStep=step;
             }
-            string shownStep=UiLanguage.Translate(step);
-            string progress=total>0?shownStep+" ("+participant+" / "+total+")":shownStep;
-            workspaceActivityHeading.Text=progress;workspaceFooterStatus.Text=progress;
-            workspaceActivityDetail.Text=UiLanguage.Translate("目标：")+workspaceActivityTarget+Environment.NewLine+Environment.NewLine+
-                String.Join(Environment.NewLine,workspaceCompletedSteps.Select(x=>"✓ "+UiLanguage.Translate(x)))+
-                Environment.NewLine+UiLanguage.Translate("进行中：")+progress;
+            workspaceActivityParticipant=participant;workspaceActivityTotal=total;
+            RefreshWorkspaceActivityLanguage();
             workspaceProgress.Style=total>0?ProgressBarStyle.Continuous:ProgressBarStyle.Marquee;
             if(total>0){workspaceProgress.Maximum=total;workspaceProgress.Value=Math.Min(total,Math.Max(0,participant));}
         }
 
-        void ShowWorkspaceResult(string title,string message) {
+        void ShowWorkspaceResult(string title,Func<string> message) {
             workspaceOutcome=title;
-            workspaceActivityHeading.Text=UiLanguage.Translate(title);workspaceActivityDetail.Text=UiLanguage.TranslateError(message);
+            workspaceActivityResult=message;
+            RefreshWorkspaceActivityLanguage();
             workspaceProgress.Visible=false;
             RefreshWorkspaceFooter();
+        }
+
+        void RefreshWorkspaceActivityLanguage() {
+            if(workspaceActivityPage==null||!workspaceActivityPage.Visible)return;
+            string targetLine=UiLanguage.Translate("目标：")+workspaceActivityTarget;
+            if(workspaceActivityResult!=null) {
+                workspaceActivityHeading.Text=UiLanguage.Translate(workspaceOutcome);
+                workspaceActivityDetail.Text=targetLine+Environment.NewLine+Environment.NewLine+workspaceActivityResult();
+                return;
+            }
+            string heading=UiLanguage.Translate(workspaceCurrentStep??workspaceActivityTitle);
+            if(workspaceCurrentStep!=null&&workspaceActivityTotal>0)
+                heading+=" ("+workspaceActivityParticipant+" / "+workspaceActivityTotal+")";
+            workspaceActivityHeading.Text=heading;workspaceFooterStatus.Text=heading;
+            workspaceActivityDetail.Text=workspaceCurrentStep==null?targetLine:
+                targetLine+Environment.NewLine+Environment.NewLine+
+                String.Join(Environment.NewLine,workspaceCompletedSteps.Select(x=>"✓ "+UiLanguage.Translate(x)))+
+                Environment.NewLine+UiLanguage.Translate("进行中：")+heading;
         }
 
         string WorkspaceObservationText(string text) {

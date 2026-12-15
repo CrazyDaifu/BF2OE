@@ -201,6 +201,7 @@ def main(host):
     published_help = os.environ.get('BF2OE_PUBLISHED_WEAPON_HELP_DIR')
     tutorials = Path(published_help) / 'Tutorials' if published_help else S / 'Tutorials'
     expected['weapon-actions-html']=tutorials/'weapon-actions.html'
+    expected['weapon-actions-html-en']=tutorials/'weapon-actions.en.html'
     expected['weapon-actions-codes']=tutorials/'weapon-actions-codes.json'
     actual = embedded(host)
     if set(actual)!=set(expected):

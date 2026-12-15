@@ -1,6 +1,6 @@
 // Approximate the inward transition about a point on the current aperture.
 // Use the current footprint on every frame so crossing screen center has no threshold. No shape fit or CPU field. All texture reads use explicit LOD (PS3).
-float4 RadialControl : register(c6); // fraction 0..1
+float4 RadialControl : register(c6); // x: transition fraction, yz: small and large edge reserves
 float4 RadialBounds : register(c7);  // conservative final pixel-index bbox
 #ifndef RADIAL_CONTEXT_PARAMETER
 #define RADIAL_CONTEXT_PARAMETER
@@ -35,8 +35,17 @@ float2 radialSource(float2 uv,float2 p,float2 dimensions,float opacity RADIAL_CO
             }
             // One actual pixel inward along this ray, without four edge probes.
             // Radial distance is approximate; no exact digital-edge claim.
-            float edgeRadius=lo-min(lo*.25,rsqrt(dot(direction,direction)));
-            float t=saturate((edgeRadius-radius)/max(.0001,RadialControl.x*lo));
+            float pixelStep=rsqrt(dot(direction,direction));
+            float edgeRadius=lo-min(lo*.25,pixelStep);
+            // A raw glass projection can extend behind the opaque rim. End
+            // UV displacement before that rim, without changing any mask.
+            // Use the measured ray length so small windows retain their field.
+            // lo is in dominant-axis steps. Convert to pixel radius for
+            // consistent diagonal handling and normalize for resolution.
+            float large=saturate((lo/pixelStep)/min(dimensions.x,dimensions.y)*8-1.2);
+            float margin=lerp(RadialControl.y,RadialControl.z,large)*saturate((lo-16)*.015625);
+            float t=saturate((edgeRadius-radius-margin*lo)/
+                             max(.0001,(RadialControl.x-.5*margin)*lo));
             weight=t*t*(3-2*t);
         }
     }

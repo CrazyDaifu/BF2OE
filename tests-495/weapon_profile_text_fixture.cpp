@@ -12,6 +12,10 @@
 #include "../work/native/action_core/AuthoredInspectProfile.h"
 #include "../work/native/action_core/WeaponProfilePolicy.h"
 #include "../work/native/action_core/WeaponProfileReferences.h"
+#include "../work/native/action_core/LensProfilePolicy.h"
+#if defined(_MSC_VER) && defined(_M_IX86)
+#include "../work/native/action_core/LensFovPolicy.h"
+#endif
 
 using namespace WeaponProfile;
 static unsigned checks;
@@ -25,7 +29,7 @@ static Parser fail(const std::string& text,Word reason){Parser parser;Profile pr
  check(!okay&&parser.error==reason);check(parser.errorAt<=text.size());check(parser.errorLine&&parser.errorColumn);return parser;}
 static void RunProfileTextChecks(){
  const auto omitted=pass(header);
- check(!omitted.weapon[0]&&omitted.lensMagnification==1&&!omitted.lensPostProcess&&!omitted.actionDeclarations);
+ check(!omitted.weapon[0]&&omitted.lensMagnification==LensMagnificationInherit&&!omitted.lensPostProcess&&!omitted.actionDeclarations);
  for(Word slot=0;slot<SlotCount;slot++)check(omitted.actions[slot].mode==Base);
  const std::string empty=
   "Lens.Magnification\nLens.PostProcess\nAmmo.chamber\n"
@@ -37,6 +41,35 @@ static void RunProfileTextChecks(){
   "Candidate.reload.fast.1\nSound.reload.fast.1\nCandidate.reload.fast.2\nSound.reload.fast.2\n";
  const auto placeholders=pass(empty+header+empty);
  check(!std::memcmp(&omitted,&placeholders,sizeof(omitted)));
+ {
+  using namespace bf2oe_lens_effect;
+  auto forced=pass("Lens.Magnification 1\nLens.PostProcess 1\n");
+  check(forced.lensMagnification==LensMagnificationBypass);
+  AmmoProfile::Copy(forced.weapon,"magnification_fixture");
+  check(AmmoProfile::StoreProfile("magnification_fixture.ini",forced));
+  unsigned flags=LensProfile::Lookup(forced.weapon,21);
+  check(flags==(Magnification|Thermal|BypassMagnificationThreshold));
+  check(weapon_flags(configured_flags(true,true,false),flags)==flags);
+  check(weapon_flags(configured_flags(true,false,true),flags)==Thermal);
+  check(weapon_flags(configured_flags(false,true,true),flags)==0);
+  AmmoProfile::Reject("magnification_fixture.ini");
+  check(LensProfile::Lookup(forced.weapon,21)==Magnification);
+  auto off=pass("Lens.Magnification 0\nLens.PostProcess 2\n");
+  check(off.lensMagnification==LensMagnificationOff);
+  AmmoProfile::Copy(off.weapon,"magnification_fixture");
+  check(AmmoProfile::StoreProfile("magnification_fixture.ini",off));
+  flags=LensProfile::Lookup(off.weapon,21);
+  check(weapon_flags(configured_flags(true,true,true),flags)==EnemyHighlight);
+  AmmoProfile::Remove("magnification_fixture.ini");
+#if defined(_MSC_VER) && defined(_M_IX86)
+  check(!LensFovPolicy::thresholdQualified(1.6f,1.6f));
+  check(LensFovPolicy::thresholdQualified(1.61f,1.6f));
+  check(LensFovPolicy::thresholdQualified(1.f,0.f)&&LensFovPolicy::thresholdQualified(1.25f,0.f));
+  check(!LensFovPolicy::thresholdQualified(0.f,0.f));
+  check(!LensFovPolicy::supportsCoupling(1.f,1.5f)&&!LensFovPolicy::supportsCoupling(1.25f,1.5f));
+  check(LensFovPolicy::supportsCoupling(1.6f,1.5f));
+#endif
+ }
  const std::string actions=
   "Candidate.deploy.1 deploy1 deploy1Alt\nCandidate.deploy.2 deploy2\n"
   "Action.deploy.first firstTrigger\nAction.idle.sidezoom side sideAlt\n"

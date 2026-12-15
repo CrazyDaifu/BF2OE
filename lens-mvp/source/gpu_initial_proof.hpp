@@ -110,10 +110,16 @@ inline Result evaluate(IDirect3DDevice9* d,Context& ctx,IDirect3DTexture9* sourc
     if(!check(api.p->CheckDeviceFormat(creation.AdapterOrdinal,creation.DeviceType,display.Format,D3DUSAGE_RENDERTARGET,D3DRTYPE_TEXTURE,D3DFMT_A32B32G32R32F),"initial_float_support"))return out;
     if(depth.p&&!check(api.p->CheckDepthStencilMatch(creation.AdapterOrdinal,creation.DeviceType,display.Format,D3DFMT_A32B32G32R32F,dd.Format),"initial_depth_match"))return out;
     if(depth.p&&!check(api.p->CheckDepthStencilMatch(creation.AdapterOrdinal,creation.DeviceType,display.Format,D3DFMT_A8R8G8B8,dd.Format),"initial_display_depth_match"))return out;
-    if(ctx.width!=fullWidth||ctx.height!=fullHeight||ctx.divisor!=divisor||ctx.levels[0].empty()){
+    // Full-resolution row proofs already include a live center and area.
+    // The separate reduced display texture is consumed only by unscaled
+    // callers that cannot draw rows. Scaled masks have their own verification.
+    const bool directRows=allowLiveRows&&regionPercent==0;
+    const bool needDisplay=!gpuOnly&&!directRows&&regionPercent==0;
+    if(ctx.width!=fullWidth||ctx.height!=fullHeight||ctx.divisor!=divisor||
+       ctx.levels[1].empty()||(needDisplay&&ctx.levels[0].empty())){
         ctx.reset_default();ctx.device=d;
         try{
-            for(unsigned group=0;group<4;++group){
+            for(unsigned group=needDisplay?0u:1u;group<4;++group){
                 UINT w=group==0?(fullWidth+divisor-1)/divisor:group==1?fullWidth:group==2?2:3;
                 UINT hgt=group==0?(fullHeight+divisor-1)/divisor:group==3?1:fullHeight;
                 do {
@@ -133,7 +139,7 @@ inline Result evaluate(IDirect3DDevice9* d,Context& ctx,IDirect3DTexture9* sourc
     if(!ctx.system.p&&!check(d->CreateOffscreenPlainSurface(3,1,D3DFMT_A32B32G32R32F,D3DPOOL_SYSTEMMEM,ctx.system.out(),nullptr),"initial_create_system"))return out;
     const BYTE* firstCode[4]{InitialProofDisplayPS,InitialProofValidateFirstPS,InitialProofStatsFirstPS,InitialProofPackPS};
     const BYTE* mergeCode[4]{nullptr,InitialProofValidateMergePS,InitialProofStatsMergePS,nullptr};
-    for(unsigned g=0;g<4;++g){
+    for(unsigned g=needDisplay?0u:1u;g<4;++g){
         if((!ctx.first[g].p&&!check(d->CreatePixelShader(reinterpret_cast<const DWORD*>(firstCode[g]),ctx.first[g].out()),"initial_first_ps"))||
            (mergeCode[g]&&!ctx.merge[g].p&&!check(d->CreatePixelShader(reinterpret_cast<const DWORD*>(mergeCode[g]),ctx.merge[g].out()),"initial_merge_ps")))return out;
     }
@@ -160,21 +166,19 @@ inline Result evaluate(IDirect3DDevice9* d,Context& ctx,IDirect3DTexture9* sourc
     }
     struct Quad{float x,y,z,w,u,v;};
     const UINT displayWidth=(fullWidth+divisor-1)/divisor,displayHeight=(fullHeight+divisor-1)/divisor;
-    // Conditional rows go directly into the live compositor. No separate
-    // display mask is consumed or tested by this GPU-only decision.
-    for(unsigned group=gpuOnly?1u:0u;group<4&&ready;++group){
+    for(unsigned group=needDisplay?0u:1u;group<4&&ready;++group){
         UINT sw=fullWidth,sh=fullHeight;bool first=true;IDirect3DTexture9* previous=nullptr;
         for(auto* l:ctx.levels[group]){
             if(!ready)break;
             IDirect3DTexture9* textures[5]{};
             if(!first)textures[0]=previous;
             else if(group==0){textures[0]=seed.rows;textures[1]=seed.bounds;}
-            else if(group==1){textures[0]=source;textures[1]=raw;textures[2]=seed.rows;textures[3]=seed.bounds;textures[4]=gpuOnly?source:ctx.levels[0].back()->texture.p;}
+            else if(group==1){textures[0]=source;textures[1]=raw;textures[2]=seed.rows;textures[3]=seed.bounds;textures[4]=needDisplay?ctx.levels[0].back()->texture.p:source;}
             else if(group==2){textures[0]=seed.rows;textures[1]=seed.bounds;}
             else {textures[0]=seed.bounds;textures[1]=ctx.levels[2].back()->texture.p;textures[2]=ctx.levels[1].back()->texture.p;}
             for(UINT i=0;i<5&&ready;++i)ready=check(d->SetTexture(i,nullptr),"initial_unbind_input");
             const D3DVIEWPORT9 vp{0,0,l->width,l->height,0,1};
-            const float c[12]{float(sw),float(sh),gpuOnly?-1.f:float(displayWidth),float(displayHeight),
+            const float c[12]{float(sw),float(sh),needDisplay?float(displayWidth):-1.f,float(displayHeight),
                 float(viewport.X),float(viewport.Y),float(viewport.X+viewport.Width),float(viewport.Y+viewport.Height),float(seedX),float(seedY),
                 policy==bf2oe_region::BoundaryPolicy::MarkedVisibleComponent?1.f:0.f,group==3&&gpuOnly?2.f:usedHistorySeed&&reproofFootprint?1.f:0.f};
             ready=ready&&check(d->SetRenderTarget(0,l->surface.p),"initial_target")&&check(d->SetViewport(&vp),"initial_viewport");
@@ -219,12 +223,12 @@ inline Result evaluate(IDirect3DDevice9* d,Context& ctx,IDirect3DTexture9* sourc
     if(clock&&QueryPerformanceCounter(&ended)&&ended.QuadPart>=began.QuadPart)out.readbackTicks=static_cast<unsigned long long>(ended.QuadPart-began.QuadPart);
     out.hr=read;if(FAILED(read))return out;
     auto certificate=decode(values,fullWidth,fullHeight,{viewport.X,viewport.Y,viewport.X+viewport.Width,viewport.Y+viewport.Height},
-        regionPercent==0,maximumExtentPercent,policy,currentMovementVertical,reproofFootprint);
+        needDisplay,maximumExtentPercent,policy,currentMovementVertical,reproofFootprint);
     out.outcome=certificate.outcome;out.region=std::move(certificate.region);out.seedEmpty=certificate.seedEmpty;out.transientSeedEmpty=certificate.transientSeedEmpty;out.stage=certificate.stage;
     out.usedReproofFootprint=certificate.usedReproofFootprint;
     if(out.outcome==Outcome::Accepted){
         out.displayFootprint=out.region.bounds;
-        if(allowLiveRows&&displayClip&&live_rows_nonempty(out.region,*displayClip,regionPercent)){
+        if(directRows||(allowLiveRows&&displayClip&&live_rows_nonempty(out.region,*displayClip,regionPercent))){
             // Same exact current rows and shader used by the next follow draw.
             // No scaled axis upload or second proof transfer.
             out.liveRows=true;out.actualDivisor=1;out.stage="initial_current_gpu_rows";

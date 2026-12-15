@@ -73,7 +73,20 @@ class Capture {
         D3DCMPFUNC depthCompare = D3DCMP_EQUAL;
         float heat = 0.f;
     };
+    // Only immutable resource facts are reused. Bindings, offsets, stride
+    // and frequency are checked on each draw. Release all pins with the view.
+    struct Geometry {
+        Ref<IDirect3DVertexDeclaration9> declaration;
+        Ref<IDirect3DIndexBuffer9> index;
+        Ref<IDirect3DVertexBuffer9> vertex0;
+        unsigned streams=0;
+        UINT size0=0;
+        void clear() noexcept {
+            declaration.reset();index.reset();vertex0.reset();streams=0;size0=0;
+        }
+    };
     struct Domain {
+        Geometry geometry;
         Ref<IDirect3DSurface9> color, depth;
         D3DVIEWPORT9 viewport{};
         // Keep one native submission order per view. Storage is reused, but
@@ -82,7 +95,7 @@ class Capture {
         unsigned lastDraw = 0;
         bool failed = false, allocationLimited = false;
         void clear() noexcept {
-            draws.clear();
+            draws.clear();geometry.clear();
             color.reset(); depth.reset(); lastDraw = 0;
             failed = allocationLimited = false;
         }
@@ -200,8 +213,7 @@ class Capture {
         return NoDomain;
     }
     unsigned register_domain(Ref<IDirect3DSurface9>& color, Ref<IDirect3DSurface9>& depth,
-                             const D3DVIEWPORT9& viewport) noexcept {
-        unsigned index = find_domain(color.p, depth.p, viewport);
+                             const D3DVIEWPORT9& viewport,unsigned index) noexcept {
         if (index == NoDomain) {
             for (unsigned i = 0; i < domains_.size(); ++i) if (!domains_[i].color.p) { index = i; break; }
             if (index == NoDomain) index = retire_oldest_domain();
@@ -222,14 +234,13 @@ class Capture {
     };
     static bool heat_pass(IDirect3DDevice9* device, Source source, HeatPass& pass) noexcept {
         DWORD z = 0, write = 0, function = 0, blend = 0, alpha = 0, color = 0;
-        if (FAILED(device->GetRenderState(D3DRS_ZENABLE, &z)) ||
+        if (FAILED(device->GetRenderState(D3DRS_ZENABLE, &z)) || z!=D3DZB_TRUE ||
+            FAILED(device->GetRenderState(D3DRS_ALPHABLENDENABLE, &blend)) || blend ||
             FAILED(device->GetRenderState(D3DRS_ZWRITEENABLE, &write)) ||
             FAILED(device->GetRenderState(D3DRS_ZFUNC, &function)) ||
-            FAILED(device->GetRenderState(D3DRS_ALPHABLENDENABLE, &blend)) ||
             FAILED(device->GetRenderState(D3DRS_ALPHATESTENABLE, &alpha)) ||
             FAILED(device->GetRenderState(D3DRS_COLORWRITEENABLE, &color))) return false;
         constexpr DWORD rgb = D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE;
-        if (z != D3DZB_TRUE || blend) return false;
         pass.alphaTest = alpha != FALSE;
         const bool ordinaryDepth = function == D3DCMP_LESS || function == D3DCMP_LESSEQUAL;
         const bool writesRgb = (color & rgb) == rgb;
@@ -252,33 +263,47 @@ class Capture {
 
     // A deferred draw cannot trust DISCARD/NOOVERWRITE buffers or stream-frequency
     // instances. Require the authored shader/declaration and all its streams.
-    static bool stable_geometry(IDirect3DDevice9* device) noexcept {
+    static bool stable_geometry(IDirect3DDevice9* device,Geometry& facts) noexcept {
         Ref<IDirect3DVertexShader9> vertexShader;
         Ref<IDirect3DVertexDeclaration9> declaration;
         Ref<IDirect3DIndexBuffer9> index;
-        D3DINDEXBUFFER_DESC indexDesc{};
         if (FAILED(device->GetVertexShader(vertexShader.out())) || !vertexShader.p ||
             FAILED(device->GetVertexDeclaration(declaration.out())) || !declaration.p ||
-            FAILED(device->GetIndices(index.out())) || !index.p ||
-            FAILED(index.p->GetDesc(&indexDesc)) || (indexDesc.Usage & D3DUSAGE_DYNAMIC)) return false;
-        D3DVERTEXELEMENT9 elements[MAXD3DDECLLENGTH + 1]{};
-        UINT length = MAXD3DDECLLENGTH + 1;
-        if (FAILED(declaration.p->GetDeclaration(elements, &length)) || length < 2 ||
-            length > MAXD3DDECLLENGTH + 1 || elements[length - 1].Stream != 0xff) return false;
-        unsigned known = 0;
-        for (UINT i = 0; i + 1 < length; ++i) {
-            const unsigned stream = elements[i].Stream;
-            if (stream >= 16) return false;
-            if (known & (1u << stream)) continue;
-            known |= 1u << stream;
-            Ref<IDirect3DVertexBuffer9> vertex;
-            UINT offset = 0, stride = 0, frequency = 0;
-            D3DVERTEXBUFFER_DESC desc{};
-            if (FAILED(device->GetStreamSourceFreq(stream, &frequency)) || frequency != 1 ||
-                FAILED(device->GetStreamSource(stream, vertex.out(), &offset, &stride)) || !vertex.p || !stride ||
-                FAILED(vertex.p->GetDesc(&desc)) || offset >= desc.Size || (desc.Usage & D3DUSAGE_DYNAMIC)) return false;
+            FAILED(device->GetIndices(index.out())) || !index.p) return false;
+        if(index.p!=facts.index.p){
+            D3DINDEXBUFFER_DESC desc{};
+            if(FAILED(index.p->GetDesc(&desc))||(desc.Usage&D3DUSAGE_DYNAMIC))return false;
+            std::swap(facts.index.p,index.p);
         }
-        return known != 0;
+        if(declaration.p!=facts.declaration.p){
+            D3DVERTEXELEMENT9 elements[MAXD3DDECLLENGTH+1];
+            UINT length=MAXD3DDECLLENGTH+1;
+            if(FAILED(declaration.p->GetDeclaration(elements,&length))||length<2||
+               length>MAXD3DDECLLENGTH+1||elements[length-1].Stream!=0xff)return false;
+            unsigned streams=0;
+            for(UINT i=0;i+1<length;++i){
+                if(elements[i].Stream>=16)return false;
+                streams|=1u<<elements[i].Stream;
+            }
+            facts.streams=streams;
+            std::swap(facts.declaration.p,declaration.p);
+        }
+        unsigned streams=facts.streams;
+        for(unsigned stream=0;streams;++stream,streams>>=1){
+            if(!(streams&1u))continue;
+            Ref<IDirect3DVertexBuffer9> vertex;
+            UINT offset=0,stride=0,frequency=0;
+            if(FAILED(device->GetStreamSourceFreq(stream,&frequency))||frequency!=1||
+               FAILED(device->GetStreamSource(stream,vertex.out(),&offset,&stride))||!vertex.p||!stride)return false;
+            if(!stream&&vertex.p==facts.vertex0.p){
+                if(offset>=facts.size0)return false;
+                continue;
+            }
+            D3DVERTEXBUFFER_DESC desc{};
+            if(FAILED(vertex.p->GetDesc(&desc))||offset>=desc.Size||(desc.Usage&D3DUSAGE_DYNAMIC))return false;
+            if(!stream){facts.size0=desc.Size;std::swap(facts.vertex0.p,vertex.p);}
+        }
+        return facts.streams!=0;
     }
 
     Program* program(IDirect3DDevice9* device,bool preserveAlpha) noexcept {
@@ -356,17 +381,28 @@ public:
         D3DVIEWPORT9 viewport{}; D3DSURFACE_DESC desc{};
         if (FAILED(device->GetRenderTarget(0, color.out())) || !color.p ||
             FAILED(device->GetDepthStencilSurface(depth.out())) || !depth.p ||
-            FAILED(device->GetViewport(&viewport)) || FAILED(color.p->GetDesc(&desc)) ||
-            (desc.Format != D3DFMT_A8R8G8B8 && desc.Format != D3DFMT_X8R8G8B8))
+            FAILED(device->GetViewport(&viewport)))
             return {true, S_FALSE, "world_heat_color_domain_unavailable"};
-        if (!stable_geometry(device)) return {true, S_FALSE, "world_heat_geometry_unstable"};
+        const auto existing=find_domain(color.p,depth.p,viewport);
+        if(existing==NoDomain&&(FAILED(color.p->GetDesc(&desc))||
+           (desc.Format!=D3DFMT_A8R8G8B8&&desc.Format!=D3DFMT_X8R8G8B8)))
+            return {true,S_FALSE,"world_heat_color_domain_unavailable"};
+        Geometry first;
+        if(!stable_geometry(device,existing==NoDomain?first:domains_[existing].geometry))
+            return {true,S_FALSE,"world_heat_geometry_unstable"};
         Program* prepared = program(device,pass.alphaTest);
         if (!prepared || !prepared->shader.p || (prepared->legacy && source != Source::Soldier))
             return {true, S_FALSE, "world_heat_depth_shader_unproven"};
-        const unsigned domain = register_domain(color, depth, viewport);
+        const unsigned domain = register_domain(color, depth, viewport, existing);
         if (domain == NoDomain)
             return {true, S_FALSE, "world_heat_domain_capacity"};
         auto& view = domains_[domain];
+        if(existing==NoDomain){
+            std::swap(view.geometry.declaration.p,first.declaration.p);
+            std::swap(view.geometry.index.p,first.index.p);
+            std::swap(view.geometry.vertex0.p,first.vertex0.p);
+            view.geometry.streams=first.streams;view.geometry.size0=first.size0;
+        }
         if (view.failed)
             return {true, S_FALSE, "world_heat_domain_state_failed"};
         if (view.allocationLimited)
@@ -378,8 +414,8 @@ public:
             return {true, E_OUTOFMEMORY, "world_heat_draw_allocation_limited"};
         }
         auto& draw = view.draws.back();
-        HRESULT h = device->GetScissorRect(&draw.scissor);
-        if (SUCCEEDED(h)) h = device->GetRenderState(D3DRS_SCISSORTESTENABLE, &draw.scissorEnabled);
+        HRESULT h = device->GetRenderState(D3DRS_SCISSORTESTENABLE, &draw.scissorEnabled);
+        if (SUCCEEDED(h)&&draw.scissorEnabled) h = device->GetScissorRect(&draw.scissor);
         // CreateStateBlock captures current state when the block is created.
         if (SUCCEEDED(h)) h = device->CreateStateBlock(D3DSBT_ALL, draw.state.out());
         if (FAILED(h)) {
@@ -469,7 +505,6 @@ inline Result Capture::paint_fire(IDirect3DDevice9* device,D3DPRIMITIVETYPE type
     DWORD scissorEnabled=FALSE;
     float constant[4]{};
     if (!check(device->CreateStateBlock(D3DSBT_ALL,original.out()),"world_heat_fire_create_state") ||
-        !check(original.p->Capture(),"world_heat_fire_capture_state") ||
         !check(device->GetScissorRect(&scissor),"world_heat_fire_get_scissor") ||
         !check(device->GetRenderState(D3DRS_SCISSORTESTENABLE,&scissorEnabled),"world_heat_fire_get_scissor_enabled") ||
         !check(device->GetPixelShaderConstantF(shader->constant,constant,1),"world_heat_fire_get_constant"))
@@ -566,7 +601,6 @@ inline Result Capture::before_world_clear(IDirect3DDevice9* device) noexcept {
     RECT originalScissor{};
     DWORD originalScissorEnabled = FALSE;
     if (!check(device->CreateStateBlock(D3DSBT_ALL, original.out()), "world_heat_create_original_state") ||
-        !check(original.p->Capture(), "world_heat_capture_original_state") ||
         !check(device->GetScissorRect(&originalScissor), "world_heat_get_scissor") ||
         !check(device->GetRenderState(D3DRS_SCISSORTESTENABLE, &originalScissorEnabled),
             "world_heat_get_scissor_state")) return result;
@@ -591,7 +625,7 @@ inline Result Capture::before_world_clear(IDirect3DDevice9* device) noexcept {
         const float hot[4]{draw.heat, 0.f, 0.f, 1.f};
         ready = check(draw.state.p->Apply(), "world_heat_apply_draw_state") &&
             check(device->SetViewport(&viewport), "world_heat_set_viewport") &&
-            check(device->SetScissorRect(&draw.scissor), "world_heat_set_scissor") &&
+            (!draw.scissorEnabled||check(device->SetScissorRect(&draw.scissor), "world_heat_set_scissor")) &&
             check(device->SetRenderState(D3DRS_SCISSORTESTENABLE, draw.scissorEnabled), "world_heat_set_scissor_state") &&
             check(device->SetPixelShader(draw.shader.p), "world_heat_set_shader") &&
             check(device->SetPixelShaderConstantF(draw.constant, hot, 1), "world_heat_set_color") &&

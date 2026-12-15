@@ -38,7 +38,6 @@ namespace BF2Patcher {
    result.AddRange(AiServiceResources.Plan(binding,after.AiServiceRequired,snapshot));
    PlanManagedFile(result,binding,LensMvpDll,after.LensComponentRequired?EmbeddedExternalPack.Read(EmbeddedLensMvp,LensMvpComponentInfo.SHA256,LensMvpComponentInfo.Length):null);
    bool pack=ResourceRequirements.PackRequired(after),kit=after.CustomKitEnabled;
-   if((pack||kit)&&binding.Root.Any(c=>c>127))throw new IOException("当前native资源路径适配仍要求ASCII安装路径；未提交文件。");
    GestureResourcePack.Plan(binding,result,pack,overwrite);
    PlanManagedFile(result,binding,CustomKitPack,kit?DesiredCustomKitPack(after):null);
    result.AddRange(HudBackendResources.Plan(binding,after.HudWidescreenMode));

@@ -21,18 +21,31 @@ FIXTURE = r'''
 using u8 = unsigned char;
 using u32 = unsigned int;
 #include "UniversalRigidPose.h"
+#include "BoltFallbackBlend.h"
+#include "GenericHolsterPose.h"
+#include "VaultPresentationClock.h"
 
 template<class T> T field(void* p, u32 offset){ T out; std::memcpy(&out, static_cast<u8*>(p)+offset, sizeof(T)); return out; }
+#include "FirstPersonRig.h"
+template<class T> T engine(u32 address){return reinterpret_cast<T>(address);}
 static u8 actorBytes[0x300], skeletonBytes[32], nativePose[70*72];
-static int definition;
+static u8 definition[70*36];
 constexpr u32 HierarchyCaller=0x1ab2;
 static void* RootHierarchyReturnAddress=reinterpret_cast<void*>(HierarchyCaller);
 static struct { void* skeleton; u32 serial; } display_scope={skeletonBytes, 1};
-static struct { bool modelHandoff, mappedBase; } default_side_pass;
+static struct { bool modelHandoff, mappedBase; float phase; } default_side_pass;
 static struct { unsigned blocked, retargeted; } DefaultSideDebug;
-static struct { struct { void* context; bool endpointReference; } contract; void* actor; bool presentationOnly; } default_side={{&definition,false},actorBytes,false};
-static struct { bool hipBone[70], aimBone[70]; PoseMatrix aimPose[70]; } default_side_basis;
-static struct { bool full; u32 fullSerial; PoseMatrix shown[69]; float blend; } default_side_tail;
+struct DefaultSideContract {void* context;bool endpointReference,detachedIdle,genericGrip;float duration,exitDuration;};
+static struct {DefaultSideContract contract;void *actor;bool presentationOnly;void* weapon;struct {bool side;float target,phase;} motion;float entryRate;} default_side={{&definition,false},actorBytes,false};
+static bool SlideSideDefaultOwns(){return false;}
+static bool GenericHolsterDisplayOwns(void*,void*){return false;}
+static int detachedSource=0;
+static bool DefaultSideUnmappedBase(const DefaultSideContract&,bool& empty){
+ empty=detachedSource==2;return detachedSource!=0;
+}
+static bool SideZoomLodHasDisplayedFullModel(void*){return true;}
+static struct { bool hipBone[70], aimBone[70]; PoseMatrix aimPose[70],hipPose[70];u32 gripPolicy; } default_side_basis;
+static struct { bool full,coreOnly; u32 fullSerial; PoseMatrix shown[69]; float blend; PoseArc wrists[2]; } default_side_tail;
 static PoseMatrix hips[70], mains[70], default_side_pose_output[69], published[69];
 static float phase, mapped, lowering;
 static u32 publications;
@@ -53,12 +66,15 @@ static bool DefaultSideTailOwns(void*,u8*){ return default_side_tail.full; }
 static float DefaultSideMappedWeight(){ return mapped; }
 static float DefaultSidePresentationPhase(){ return phase; }
 static float DefaultSidePresentationLowering(){ return lowering; }
-static bool DefaultSideAssetBone(u32 i,float p,PoseMatrix& out){ if(p!=1) return false; out=mains[i]; return true; }
+static bool DefaultSideAssetBone(u32 i,float p,PoseMatrix& out){ if(p!=1&&p!=.5f) return false; out=mains[i]; return true; }
 static PoseMatrix DefaultSideHipBone(u32 i){ return hips[i]; }
 static u32 RootBytesHash(const u8* bytes,u32 count){ u32 hash=2166136261u; while(count--) hash=(hash^*bytes++)*16777619u; return hash; }
-static bool DisplaySidePublish(void* skeleton,u8* pose,void* defs,u32 hash,const PoseMatrix* out){
+static u32 written=0;
+static bool DisplayLocalsPublish(void* skeleton,u8* pose,void* defs,u32 hash,u32 first,u32 count,const PoseMatrix* out){
+ if(first!=1||(count!=54&&count!=69))return false;
+ for(u32 i=0;i<count;i++)if(!PoseRigid(out[i]))return false;
  if(!publishAllowed||skeleton!=skeletonBytes||pose!=nativePose||defs!=&definition||hash!=RootBytesHash(nativePose,sizeof(nativePose)))return false;
- std::memcpy(published,out,sizeof(published)); ++publications; return true;
+ written=count;std::memcpy(published,out,count*sizeof(PoseMatrix)); ++publications; return true;
 }
 
 @@PRODUCTION@@
@@ -99,6 +115,144 @@ extern "C" __declspec(dllexport) int __cdecl verify_side_endpoint_grip(){
   {.50f,1.f,1.f,.98f,false}, {.66f,.71f,.7f,.55f,false},
  };
  u32 checks=0;
+ {
+  // Synthetic two-link arm. Cross the old 180 mm cut-off and align the
+  // requested wrist with the upper arm without losing the palm orientation.
+  using namespace vault_test;
+  ArmArcs arc={};PoseMatrix prior=PoseIdentity();
+  for(int step=-1;step<=80;step++){
+   PoseMatrix arm[26]={};
+   for(u32 j=0;j<6;j++)arm[j]=PoseIdentity();
+   arm[2].a[12]=.24f;arm[4].a[13]=.17f;
+   for(u32 j=0;j<6;j++)std::memcpy(nativePose+72*(j+2),&arm[j],64);
+   PoseMatrix target=PoseIdentity();target.a[12]=.24f;target.a[13]=.17f-2*(.14f+.001f*step);
+   ArmSample sample={0,0,0,.5f,.5f,0};
+   PoseMatrix elbow=PoseIdentity();elbow.a[12]=.24f;elbow.a[13]=-.18f;
+   if(step<0){
+    // An opposing pole exceeds the physical joint guard. No partial solution
+    // may leak into the local fallback or the next arc.
+    elbow.a[13]=.18f;target.a[13]=.17f-2*.14f;
+    if(guideWrist(nativePose,target,PoseIdentity(),elbow,false,sample,.18f,arm,arc))return 83;
+    for(u32 j=0;j<6;j++)if(std::memcmp(&arm[j],nativePose+72*(j+2),64))return 84;
+    arc={};++checks;continue;
+   }
+   if(!guideWrist(nativePose,target,PoseIdentity(),elbow,false,sample,.18f,arm,arc))return 81;
+   PoseMatrix hand=PoseIdentity();
+   for(u32 j=0;j<6;j++)hand=PoseMul(arm[j],hand);
+   if(!PoseRigid(hand)||(step&&maxDelta(hand,prior)>.003f)||std::fabs(hand.a[13]-.17f)>.18001f)return 82;
+   prior=hand;++checks;
+  }
+ }
+ {
+  // Preserve the selected arc when a moving wrist crosses 180 degrees.
+  PoseArc arcs[2]={};BoltFallbackLift lift={};
+  const PoseMatrix start=PoseIdentity();
+  PoseMatrix old=start,shown=start;
+  for(int step=0;step<2;step++){
+   const float angle=(179.f+2.f*step)*.00872664626f;
+   const PoseMatrix end=PoseFromQuat({0,0,std::sin(angle),std::cos(angle)});
+   shown=DefaultSideTailBlend(start,end,.5f,7,arcs);
+   PoseMatrix bolt;
+   if(!BoltFallbackBridge(start,end,.5f,6,lift,bolt)||maxDelta(shown,bolt)>.0001f)return 71;
+   if(step&&maxDelta(old,shown)>.02f)return 72;
+   if(arcs[1].valid||!arcs[0].valid)return 73;
+   if(step&&maxDelta(DefaultSideTailBlend(start,end,.5f,33,arcs),shown)<1.f)return 74;
+   old=shown;
+  }
+  if(maxDelta(DefaultSideTailBlend(start,shown,1,7,arcs),shown)>0)return 75;
+  checks+=8;
+ }
+ {
+  using namespace AdsReloadGrip;
+  PoseMatrix origin=PoseIdentity(),live=origin;
+  float confidence=0,previous=1;
+  for(int mm=0;mm<=31;mm++){
+   live.a[12]=float(mm)/1000;
+   u32 rank=classify(live,origin,&confidence);
+   if(rank!=(mm>30?2u:mm>16?1u:0u)||confidence>previous||confidence<0)return 76;
+   if((mm<=23&&confidence!=1)||(mm>=30&&confidence>1.e-5f))return 77;
+   previous=confidence;checks++;
+  }
+  live=PoseFromQuat({0,0,std::sin(.17453293f),std::cos(.17453293f)});
+  if(classify(live,origin,&confidence)!=1||!(confidence>0&&confidence<1))return 78;
+  ++checks;
+ }
+ {
+  u8 normal[48]={},still[48]={},idle[48]={},other[48]={},context[16]={};
+  void* refs[]={idle,idle,idle};void* children[]={still};
+  auto bind=[](u8* node,u32 offset,void** first,u32 count){
+   void** end=first+count;
+   std::memcpy(node+offset,&first,4);std::memcpy(node+offset+4,&end,4);
+  };
+  u32 type=0x941c60;std::memcpy(still,&type,4);
+  bind(normal,0x18,children,1);idle[0x2b]=1;
+  for(u32 count=1;count<=3;count++){
+   bind(still,8,refs,count);
+   if(DefaultSideIdleTrigger(normal,context)!=still||DefaultSideSingle(still,context)!=idle)return 40;
+   ++checks;
+  }
+  refs[2]=other;
+  if(DefaultSideIdleTrigger(normal,context)||DefaultSideSingle(still,context))return 41;
+  refs[2]=idle;idle[0x2b]=0;
+  if(DefaultSideSingle(still,context))return 42;
+  idle[0x2b]=1;idle[0x29]=1;
+  if(DefaultSideSingle(still,context))return 43;
+  idle[0x29]=0;type=0x9415c0;std::memcpy(still,&type,4);
+  if(DefaultSideSingle(still,context))return 44;
+  type=0x941408;std::memcpy(still,&type,4);
+  if(DefaultSideSingle(still,context))return 45;
+  checks+=5;
+ }
+ {
+  u8 bundle[48]={},clip[4]={},head[8]={},records[3][16]={};
+  auto ptr=[](u8* at,void* p){std::memcpy(at,&p,4);};
+  ptr(bundle+4,head);bundle[8]=3;
+  ptr(head,records[0]);ptr(head+4,records[2]);
+  for(int i=0;i<3;i++){
+   ptr(records[i],i==2?head:records[i+1]);
+   ptr(records[i]+4,i==0?head:records[i-1]);
+   ptr(records[i]+12,clip);
+  }
+  if(DefaultSideRepeatedClip(bundle)!=clip)return 61;
+  ptr(records[1]+12,bundle);if(DefaultSideRepeatedClip(bundle))return 62;
+  ptr(records[1]+12,clip);records[1][11]=0x3f;
+  if(DefaultSideRepeatedClip(bundle))return 63;
+  records[1][11]=0;ptr(head+4,records[1]);
+  if(DefaultSideRepeatedClip(bundle))return 64;
+  checks+=4;
+ }
+ {
+  u8 hip[48]={},aim[48]={};hip[0x2b]=aim[0x2b]=1;
+  auto fades=[](u8* b,float in,float out){
+   std::memcpy(b+0x20,&in,4);std::memcpy(b+0x24,&out,4);
+  };
+  float enter=0,exit=0;
+  fades(hip,.2f,.1f);fades(aim,.01f,.1f);
+  if(!DefaultSideEndpointDurations(hip,aim,enter,exit)||enter!=.1f||exit!=.2f)return 1;
+  default_side.contract.endpointReference=true;
+  default_side.contract.duration=enter;default_side.contract.exitDuration=exit;
+  default_side.motion.phase=.25f;
+  if(DefaultSideDuration(.5f)!=enter||DefaultSideDuration(0.f)!=exit)return 6;
+  default_side.motion.phase=.75f;
+  if(DefaultSideDuration(.5f)!=exit||DefaultSideDuration(1.f)!=enter)return 7;
+  default_side.contract.endpointReference=false;
+  if(DefaultSideDuration(0.f)!=enter)return 8;
+  checks+=3;
+  fades(hip,.2f,.2f);fades(aim,.2f,.2f);
+  if(!DefaultSideEndpointDurations(hip,aim,enter,exit)||enter!=.2f||exit!=.2f)return 2;
+  fades(aim,.3f,.4f);
+  if(!DefaultSideEndpointDurations(hip,aim,enter,exit)||enter!=.3f||exit!=.4f)return 3;
+  if(!DefaultSideEndpointDurations(hip,aim,enter,exit,0,.2f)||enter!=.3f||exit!=.2f)return 51;
+  if(!DefaultSideEndpointDurations(hip,aim,enter,exit,.1f,0)||enter!=.1f||exit!=.4f)return 52;
+  if(!DefaultSideEndpointDurations(hip,aim,enter,exit,.1f,.2f)||enter!=.1f||exit!=.2f)return 53;
+  if(DefaultSideEndpointDurations(hip,aim,enter,exit,-1,.2f))return 54;
+  checks+=4;
+  fades(aim,.3f,0.f);
+  if(DefaultSideEndpointDurations(hip,aim,enter,exit))return 4;
+  fades(aim,.2f,.2f);hip[0x2b]=0;
+  if(DefaultSideEndpointDurations(hip,aim,enter,exit))return 5;
+  checks+=5;
+ }
  for(const Case& c:cases){
   ++display_scope.serial;
   phase=c.phase; mapped=c.mapped; lowering=c.lowering;
@@ -108,7 +262,7 @@ extern "C" __declspec(dllexport) int __cdecl verify_side_endpoint_grip(){
   for(u32 i=0;i<70;++i){
    const PoseMatrix raw=sample(i,1.3f+.02f*display_scope.serial);
    std::memcpy(nativePose+i*72,&raw,sizeof(raw));
-   hips[i]=sample(i,-.4f);
+   default_side_basis.hipPose[i]=hips[i]=sample(i,-.4f);
    mains[i]=sample(i,2.4f);
    default_side_basis.hipBone[i]=default_side_basis.aimBone[i]=true;
    default_side_basis.aimPose[i]=RootArmInterpolate(hips[i],mains[i],phase);
@@ -141,6 +295,40 @@ extern "C" __declspec(dllexport) int __cdecl verify_side_endpoint_grip(){
   ++checks;
  }
 
+ // An untracked helper is not required by a direct wrist. Switching
+ // back to the serial chain must invalidate the previous cached decision.
+ default_side.contract.endpointReference=false;
+ default_side.contract.genericGrip=true;
+ default_side_tail.full=false;
+ for(u32 k=0;k<70;k++)default_side_basis.hipPose[k]=mains[k]=PoseIdentity();
+ default_side_basis.hipPose[2].a[14]=default_side_basis.hipPose[28].a[14]=-.2f;
+ default_side_basis.hipBone[31]=false;
+ unsigned short left=6,right=30;
+ std::memcpy(definition+7*36+6,&left,2);std::memcpy(definition+33*36+6,&right,2);
+ if(!DefaultSideGripAvailable(definition))return 24;
+ right=32;std::memcpy(definition+33*36+6,&right,2);
+ if(DefaultSideGripAvailable(definition))return 25;
+ default_side.contract.genericGrip=false;
+ default_side_tail.full=true;
+ checks+=2;
+ // Direct wrists bypass both helpers. A helper with an unrelated transform
+ // must not move the target or leak into the six-slot solver output.
+ {
+  using namespace AdsReloadGrip;
+  Entry e={};Sample raw={};raw.mask=e.mask=FirstPersonRig::DirectArm;
+  raw.gun=PoseIdentity();
+  for(u32 i=0;i<Count;++i){
+   raw.arm[i]=PoseIdentity();
+   raw.arm[i].a[13]=i==2?.304f:i==5?.29f:i==3||i==4?2.f:.12f;
+   e.anchor[i]=raw.arm[i];
+  }
+  if(!wrist(raw,nullptr,e.wrist)||std::fabs(e.wrist.a[13]-.834f)>.00001f)return 26;
+  PoseMatrix out[Count];
+  if(!solve(raw,e,1.f,out)||maxDelta(out[3],PoseIdentity())||maxDelta(out[4],PoseIdentity()))return 27;
+  raw.arm[5].a[13]=.114f;
+  if(wrist(raw,nullptr,e.wrist))return 28;
+  checks+=3;
+ }
  // An unavailable paired model sample and a rejected transaction cannot publish.
  const u32 previous=publications;
  default_side_tail.fullSerial=0;
@@ -148,17 +336,43 @@ extern "C" __declspec(dllexport) int __cdecl verify_side_endpoint_grip(){
  if(DefaultSideRetarget(skeletonBytes,actorBytes,HierarchyCaller)||publications!=previous)return 30;
  default_side_pass.mappedBase=true;
  publishAllowed=false;
- if(DefaultSideRetarget(skeletonBytes,actorBytes,HierarchyCaller)||publications!=previous||default_side_tail.fullSerial)return 31;
+ default_side_tail.wrists[0].valid=default_side_tail.wrists[1].valid=0;
+ if(DefaultSideRetarget(skeletonBytes,actorBytes,HierarchyCaller)||publications!=previous||default_side_tail.fullSerial||
+    default_side_tail.wrists[0].valid||default_side_tail.wrists[1].valid)return 31;
  publishAllowed=true;
  if(!DefaultSideRetarget(skeletonBytes,actorBytes,HierarchyCaller)||publications!=previous+1||default_side_tail.fullSerial!=display_scope.serial)return 32;
- std::printf("SIDE_ENDPOINT_GRIP_CHECKS=%u\n",checks+3);
+ default_side_tail.coreOnly=true;
+ if(!DefaultSideRetarget(skeletonBytes,actorBytes,HierarchyCaller)||written!=54)return 55;
+ default_side_tail.coreOnly=false;
+ if(!DefaultSideRetarget(skeletonBytes,actorBytes,HierarchyCaller)||written!=69)return 56;
+ checks+=2;
+ // Missing idle, then fire with an invalid auxiliary track and a sticky
+ // last frame. Only the rigid path may leave those attachments native.
+ default_side_tail.full=false;
+ default_side.contract.detachedIdle=true;
+ default_side.motion={true,.5f};
+ default_side_pass.mappedBase=false;
+ default_side_basis.hipBone[31]=true;
+ mapped=1;phase=.5f;
+ const u32 invalid=0x7fc00000u;
+ std::memcpy(nativePose+58*72,&invalid,4);
+ if(DefaultSideRetarget(skeletonBytes,actorBytes,HierarchyCaller))return 33;
+ detachedSource=1;
+ if(!DefaultSideRetarget(skeletonBytes,actorBytes,HierarchyCaller)||written!=54)return 34;
+ if(std::memcmp(&published[32],nativePose+33*72,sizeof(PoseMatrix)))return 35;
+ detachedSource=2;
+ if(!DefaultSideRetarget(skeletonBytes,actorBytes,HierarchyCaller)||written!=54)return 36;
+ if(std::memcmp(&published[32],&hips[33],sizeof(PoseMatrix)))return 37;
+ std::memcpy(nativePose+54*72,&invalid,4);
+ if(DefaultSideRetarget(skeletonBytes,actorBytes,HierarchyCaller))return 38;
+ std::printf("SIDE_ENDPOINT_GRIP_CHECKS=%u\n",checks+9);
  return 0;
 }
 '''
 
 
 def function(source, name):
-    match = re.search(rf'^static \w+ {name}\([^\n]+\)\{{(?:[^\n]*\}}$|.*?^\}})', source, re.M | re.S)
+    match = re.search(rf'^static \w+\*? {name}\([^\n]+\)\{{(?:[^\n]*\}}$|.*?^\}})', source, re.M | re.S)
     if not match:
         raise ValueError(f'Could not locate production function {name}')
     return match[0]
@@ -168,7 +382,25 @@ def run(presentation):
     reload_policy = (CORE / 'NativeRootReloadPolicy.h').read_text(encoding='utf-8')
     production = '\n'.join((function(reload_policy, 'RootArmInterpolate'),
                            function(presentation, 'DefaultSideChangeBasis'),
+                           function(presentation, 'DefaultSideCheckGrip'),
+                           function(presentation, 'DefaultSideGripAvailable'),
+                           function(presentation, 'DefaultSideTailBlend'),
+                           function(reload_policy, 'RootSmooth'),
                            function(presentation, 'DefaultSideRetarget')))
+    side = (CORE / 'DefaultSideInput.h').read_text(encoding='utf-8')
+    vault = (CORE / 'VaultPresentation.h').read_text(encoding='utf-8')
+    production += '\nnamespace vault_test {\n' + function(vault, 'transition') + '\n'
+    production += vault[vault.index('struct ArmSample'):vault.index('static ArmSample armSample(')]
+    production += vault[vault.index('struct WristPoint'):vault.index('static bool armPose(')] + '\n}\n'
+    production += '\n' + function(side, 'DefaultSideRepeatedClip')
+    production += '\n' + function(side, 'DefaultSideEndpointDurations')
+    production += '\n' + function(side, 'DefaultSideDuration')
+    production += '\n' + function((CORE / 'DefaultSideGraph.h').read_text(encoding='utf-8'), 'DefaultSideVector')
+    production += '\n' + function((CORE / 'AuthoredAimGraph.h').read_text(encoding='utf-8'), 'AuthoredAimSingleBundle')
+    production += '\n' + function(side, 'DefaultSideSingle') + '\n' + function(side, 'DefaultSideIdleTrigger')
+    grip = (CORE / 'AdsReloadGrip.h').read_text(encoding='utf-8')
+    production += '\n' + grip[grip.index('namespace AdsReloadGrip'):grip.index('struct Session')]
+    production += '\n'.join(function(grip, name) for name in ('distance2','classify','wrist','solve')) + '\n}\n'
     sys.path.insert(0, str(ROOT / 'build-tools'))
     compiler = runpy.run_path(str(ROOT / 'build-tools/build.py'))['find_tools']()['cl.exe']
     ps32 = Path(os.environ['WINDIR']) / 'SysWOW64/WindowsPowerShell/v1.0/powershell.exe'
@@ -179,7 +411,7 @@ def run(presentation):
         source = folder / 'fixture.cpp'
         dll = folder / 'fixture.dll'
         source.write_text(FIXTURE.replace('@@PRODUCTION@@', production), encoding='utf-8')
-        subprocess.run([compiler, '/nologo', '/LD', '/MT', '/O2', '/std:c++14',
+        subprocess.run([compiler, '/nologo', '/LD', '/MT', '/O2', '/utf-8', '/std:c++14',
                         '/I' + str(CORE), str(source), '/link', '/OUT:' + str(dll)],
                        cwd=folder, check=True)
         script = folder / 'run.ps1'

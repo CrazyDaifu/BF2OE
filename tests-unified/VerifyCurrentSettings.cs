@@ -82,6 +82,13 @@ class VerifyCurrentSettings {
             byte[] stock=(byte[])Invoke("EmbeddedStock",null,"Read");
             var engine=Invoke("FeatureEngine",null,"Embedded");
             var defaults=New("Settings");var settings=New("Settings");
+            var lensRatio=(int)Property(defaults,"LensMagnificationPermille");
+            var lensCoefficient=(int)Property(defaults,"LensFinalMagnificationCoefficientPermille");
+            Check((int)Property(defaults,"LensMinimumMagnificationPermille")==1600&&
+                (int)Invoke("LensEffectsDialog",null,"LinkedLensTrigger",lensRatio,lensCoefficient)==1600&&
+                (int)Invoke("LensEffectsDialog",null,"LinkedLensTrigger",2000,lensCoefficient)==2200,
+                "lens trigger defaults and restores to 1.6x while custom lens ratios retain their linked calculation");
+            Set(settings,"LensMinimumMagnificationPermille",1700);
             Set(settings,"AdsPercent",175);
             Set(settings,"FirstDeployTriggerMode",0);
             Set(settings,"GenericHolsterDurationMs",701);
@@ -91,16 +98,18 @@ class VerifyCurrentSettings {
             Set(settings,"LensThermalEnemyOnly",false);
             Set(settings,"LensEnemyHighlightColor",0x2174e8);
             Set(settings,"HudWidescreenMode",0);
-            Set(settings,"RadialGesturesEnabled",false);
+            Set(settings,"RadialGesturesEnabled",false);Set(settings,"RadialGestureEnterPercent",7);
             DefaultRebuild(Inspection(engine,stock),defaults,"original BF2 previews default settings");
             byte[] output=(byte[])Invoke("FeatureEngine",engine,"Configure",stock,settings);
             var verified=Inspection(engine,output);
             var saved=Property(verified,"Config");
+            Check((int)Property(saved,"LensMinimumMagnificationPermille")==1700,"same-round reload retains a manually chosen lens trigger");
             var canonical=Invoke("ValidatedSettings",New("ValidatedSettings",settings),"Copy");
             Check((bool)Property(verified,"RuntimeDiagnosticsCapability")&&Equal(saved,canonical),
                 "current executable and settings record validate together");
-            Check((bool)Property(saved,"RadialGesturesEnabled")&&!(bool)Property(saved,"AdsReloadEnabled")&&
-                (int)Property(saved,"GenericHolsterPitchMilliDegrees")==-12300,"fixed and explicit values coexist");
+            Check((bool)Property(defaults,"RadialGesturesEnabled")&&!(bool)Property(saved,"RadialGesturesEnabled")&&
+                (int)Property(saved,"RadialGestureEnterPercent")==7&&!(bool)Property(saved,"AdsReloadEnabled")&&
+                (int)Property(saved,"GenericHolsterPitchMilliDegrees")==-12300,"gesture defaults on and roundtrip preserves explicit off and parameters");
             var read=Invoke("SettingsRecord",null,"Read",output);
             var producer=(Dictionary<string,object>)read.GetType().GetField("Producer",All).GetValue(read);
             Check((string)producer["productVersion"]==productVersion,"settings producer version");

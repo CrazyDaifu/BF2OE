@@ -30,6 +30,13 @@ static bool magnification(float hip,float current,float a,float& result) {
 static bool admitted(float m,float threshold) {
     return finite(m)&&finite(threshold)&&threshold>=1.0f&&threshold<=8.0f&&m>threshold;
 }
+// Zero is reserved here for an explicit weapon override, never a global setting.
+static bool thresholdQualified(float m,float threshold) {
+    return threshold==0.0f?(finite(m)&&m>0.0f):admitted(m,threshold);
+}
+static bool supportsCoupling(float targetGain,float ratio) {
+    return targetGain>1.0f&&targetGain>=ratio;
+}
 static bool map(float raw,float a,float ratio,float& output) {
     const float u=raw*a;
     if(!angle(u)||!finite(a)||a<=0.0f||!finite(ratio)||ratio<0.5f||ratio>4.0f)return false;
@@ -104,7 +111,7 @@ static NativeProgress nativeProgress(float nativeDefault,float nativeCurrent,
     float a,currentGain,targetGain;
     if(!factor(scale,a)||!magnification(nativeDefault,nativeCurrent,a,currentGain)||
        !magnification(nativeDefault,latchedAdsTarget,a,targetGain)||
-       targetGain<=1.0f||targetGain<configuredRatio)return result;
+       !supportsCoupling(targetGain,configuredRatio))return result;
     const float progress=clamp01((currentGain-1.0f)/(targetGain-1.0f));
     // Exact endpoints also avoid a rounded I slightly exceeding configured S.
     const float inner=progress<=0.0f?1.0f:progress>=1.0f?configuredRatio:

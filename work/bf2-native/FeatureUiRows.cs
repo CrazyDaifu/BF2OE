@@ -37,7 +37,7 @@ new FeatureUiRow("real-equipment-drop","真实装备掉落",new string[]{"关闭
 new FeatureUiRow("ads-reload","ADS 换弹",new string[]{"关闭","开启"},new string[]{"ads-reload","ads-reload"},v=>v.AdsReloadEnabled?1:0),
 new FeatureUiRow("fire-ads","开火时自由切换瞄准",new string[]{"关闭","开启"},new string[]{"fire-ads","fire-ads"},v=>v.FireAdsEnabled?1:0),
 new FeatureUiRow("crawl","匍匐动作改善",new string[]{"关闭","开启"},new string[]{"crawl","crawl"},v=>v.CrawlEnabled?1:0),
-new FeatureUiRow("radial-gestures","命令轮盘手势",new string[]{"关闭（旧设置）","固定开启"},new string[]{"radial-gestures","radial-gestures"},v=>v.RadialGesturesEnabled?1:0),
+new FeatureUiRow("radial-gestures","命令轮盘手势",new string[]{"关闭","开启"},new string[]{"radial-gestures","radial-gestures"},v=>v.RadialGesturesEnabled?1:0),
 new FeatureUiRow("custom-kit","自定义兵种配装",new[]{"关闭","开启"},new[]{"custom-kit","custom-kit"},v=>v.CustomKitEnabled?1:0),
 new FeatureUiRow("equipment-lifecycle","手持装备首次部署动作",new[]{"关闭","开启"},new[]{"equipment-lifecycle","equipment-lifecycle"},v=>v.EquipmentLifecycleEnabled?1:0),
 new FeatureUiRow("fullscreen-native-error","全屏报错弹窗",new[]{"关闭","开启"},new[]{"fullscreen-native-error","fullscreen-native-error"},v=>v.FullscreenErrorHandlingEnabled?1:0),

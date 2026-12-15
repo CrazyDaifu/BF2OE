@@ -418,7 +418,7 @@ namespace BF2Patcher {
             }
         }
 
-        static void ExtractResource(string resourceName,string destinationRoot,string prefix) {
+        internal static void ExtractResource(string resourceName,string destinationRoot,string prefix) {
             using(Stream stream=typeof(SmokeResourceService).Assembly.GetManifestResourceStream(resourceName)) {
                 if(stream==null)throw new InvalidDataException("内置烟幕工具或 Python 运行组件缺失："+resourceName);
                 using(var archive=new ZipArchive(stream,ZipArchiveMode.Read,false)) {

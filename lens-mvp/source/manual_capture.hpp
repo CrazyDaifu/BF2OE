@@ -173,13 +173,8 @@ inline void words_json(std::ostream& s,const void* data,size_t bytes){s<<'[';con
 // the current shader uses that matrix. Typed Alpha and shader evidence have
 // reserved shares only with the current 1P projection witness, so early world
 // passes cannot consume all late detail/images.
-inline bool projection_priority(const float p[8]){
-    constexpr double expected=1.000667095;double dot=0,norm=0;
-    for(unsigned i=0;i<3;++i){if(!std::isfinite(p[i])||!std::isfinite(p[i+4]))return false;dot+=double(p[i])*p[i+4];norm+=double(p[i+4])*p[i+4];}
-    if(norm<1e-12||!std::isfinite(p[3])||!std::isfinite(p[7]))return false;
-    const double scale=dot/norm;if(std::abs(scale-expected)>5e-6)return false;
-    for(unsigned i=0;i<3;++i)if(std::abs(double(p[i])-scale*p[i+4])>1e-5)return false;
-    return std::abs(double(p[3])-scale*p[7]+.01)<.002;
+inline bool projection_priority(const float p[8],bf2oe_capture_projection::NearViewCheck live=nullptr){
+    return bf2oe_capture_projection::first_person_rows(p,p+4,live);
 }
 template<class S> inline HRESULT program(S* shader,std::vector<BYTE>& bytes,size_t available){
     if(!shader)return S_FALSE;UINT count=0;HRESULT h=shader->GetFunction(nullptr,&count);if(FAILED(h))return h;
@@ -308,7 +303,7 @@ public:
             for(auto& detail:job_->details)if(detail.ordinal==light.ordinal)detail.light.reason=light.reason;
         }catch(...){}
     }
-    void observe(IDirect3DDevice9* d,bool unwrapped,const coverage::DrawArgs& draw,const r6bridge::MaterialSnapshot& material,const bf2oe_fov_probe::Sample* probe=nullptr,const char* productionReason="not_evaluated",bf2oe_texture_marker::Result (*markerReader)(void*)=nullptr,void* markerContext=nullptr) noexcept {
+    void observe(IDirect3DDevice9* d,bool unwrapped,const coverage::DrawArgs& draw,const r6bridge::MaterialSnapshot& material,const bf2oe_fov_probe::Sample* probe=nullptr,const char* productionReason="not_evaluated",bf2oe_texture_marker::Result (*markerReader)(void*)=nullptr,void* markerContext=nullptr,bf2oe_capture_projection::NearViewCheck live=nullptr) noexcept {
         if(!job_)return;if(DWORD(BF2OE_CAPTURE_CLOCK()-job_->requested)>=500u){end_frame("timeout_500ms");return;}
         try{
             auto& j=*job_;Light light;light.ordinal=++j.drawsSeen;light.thread=GetCurrentThreadId();light.draw=draw;light.material=material;
@@ -317,7 +312,7 @@ public:
             const bool alpha=(SUCCEEDED(light.blendHr)&&light.blend)||(SUCCEEDED(light.testHr)&&light.alphaTest)||material.eligible();
             if(d&&alpha){
                 light.projectionHr=d->GetVertexShaderConstantF(80,light.projection,2);
-                light.projectionConstantsMatch=SUCCEEDED(light.projectionHr)&&projection_priority(light.projection);
+                light.projectionConstantsMatch=SUCCEEDED(light.projectionHr)&&projection_priority(light.projection,live);
                 const bool typed=material.format>=5&&material.alpha==1;
                 if(typed||light.projectionConstantsMatch){
                     light.packed24=bf2oe_capture_projection::packed24(d);

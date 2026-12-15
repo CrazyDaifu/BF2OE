@@ -43,7 +43,12 @@ int main(){
     j.frames[1].diagnostic.gpuGlassDecisions=1;
     j.frames[1].diagnostic.k1GpuRetries=1;
     j.frames[1].diagnostic.summaryDirect=1;
+    j.frames[2].diagnostic.independentCandidates=3;j.frames[2].diagnostic.independentAttempts=1;
+    j.frames[2].diagnostic.pairedLodCandidates=2;j.frames[2].diagnostic.pairedLodAttempts=1;
     j.frames[2].diagnostic.hudPublished=1;j.frames[2].diagnostic.hudScoped=2;j.frames[2].diagnostic.hudSubmitted=1;j.frames[2].diagnostic.hudIndexMismatch=1;
+    auto& heat=j.frames[3].diagnostic.thermal;
+    heat.highlightRequested=heat.highlightSubmitted=heat.maskReady=true;
+    heat.wornQueued=3;heat.vehicleQueued=4;
     j.frames[2].diagnostic.summaryReadTicks=765;
     j.frames[2].diagnostic.overlayRaster=432;
     bf2oe_fov_probe::Sample p{};p.player=100;p.actor=200;p.weapon=300;p.zoom=400;
@@ -54,6 +59,8 @@ int main(){
     auto begin=[&](unsigned n){auto& f=j.frames[n];f.serial=n+1;f.mode=1;
         f.diagnostic.submittedLensRatio=1.5f;f.diagnostic.lastComposite.begin(n,1,k,p);};
     auto& range=j.frames[0].diagnostic;
+    range.rejectedDraw={10,0,18,42,16};
+    range.rejectedRows={0,0,1065353216,0,0,0,1065353216,0};
     range.priorRangeChecks=6;range.priorRangePasses=2;range.priorRangeAlternateFirst=1;
     range.priorRangeRejects[bf2oe_perf::EarlyAlphaState]=3;
     // 0: no attempt, not S_OK/visible by default.
@@ -69,6 +76,7 @@ int main(){
     j.frames[3].mode=0; // Ending Off must not relabel the attempt's Normal mode.
     // 4: two attempts; only the last tuple/result survives in the bounded slot.
     begin(4);auto& multi=j.frames[4].diagnostic.lastComposite;
+    multi.maskPath="live";multi.edgeReserve=.125f;multi.regionPercent=-5;
     multi.complete(false,true,0x80004005u,"first_failed");multi.native_returned(1,4,0x88760868u);
     k[11]=56;k[13]=52;p.receiverSerial=10;p.cameraCallSerial=18;
     multi.begin(4,2,k,p); // Force attempt, different candidate and receiver observation.
@@ -76,6 +84,7 @@ int main(){
     multi.complete(true,true,0,"drawn");multi.native_returned(2,4,0);
     // 5: actual camera changes after the draw; finish_frame telemetry is separate.
     begin(5);auto& later=j.frames[5].diagnostic;
+    later.lastComposite.maskPath="rows";later.lastComposite.edgeReserve=.125f;later.lastComposite.largeReserve=.2f;
     later.lastComposite.complete(true,true,0,"drawn");later.lastComposite.native_returned(1,5,0);
     later.actualCameraAttempt=99;later.actualCameraCurrentBits=0x42200000;
     later.actualCameraOutputBits=0x42300000;
@@ -110,11 +119,20 @@ with tempfile.TemporaryDirectory(prefix='lens-frame-diagnostic-') as directory:
     document = json.loads(subprocess.check_output([str(exe)], text=True))
 
 frames = document['frames']
+reject=frames[0]['diagnostic']['firstProjectionReject']
+assert reject['draw']==[10,0,18,42,16] and reject['projectionWords']==[0,0,1065353216,0,0,0,1065353216,0]
+assert 'firstProjectionReject' not in frames[1]['diagnostic']
+heat=frames[3]['diagnostic']['thermal']
+assert heat['highlightRequested'] and heat['highlightSubmitted'] and heat['maskReady']
+assert heat['worldWornQueued']==3 and heat['worldVehicleQueued']==4
+assert not frames[0]['diagnostic']['thermal']['highlightRequested']
 assert frames[0]['diagnostic']['summaryRowReadbacks'] == 2
 assert frames[1]['diagnostic']['gpuGlassDecisions'] == 1
 assert frames[1]['diagnostic']['summaryRowReadbacks'] == 0
 assert frames[1]['diagnostic']['k1GpuRetries'] == 1
 assert frames[2]['diagnostic']['wholeGlassDiscs'] == 0
+assert frames[2]['diagnostic']['independentCandidates']==3 and frames[2]['diagnostic']['independentAttempts']==1
+assert frames[2]['diagnostic']['pairedLodCandidates']==2 and frames[2]['diagnostic']['pairedLodAttempts']==1
 assert frames[2]['diagnostic']['hudClip'] == dict(published=1, scoped=2, noMask=0, ownerMismatch=0, indexMismatch=1, submitted=1, bypass=0, failed=0)
 assert frames[1]['diagnostic']['summaryPath']['direct'] == 1
 assert frames[2]['diagnostic']['summaryTicks']['read'] == 765
@@ -128,6 +146,9 @@ assert frames[3]['mode'] == 0 and records[3]['mode'] == 1
 assert records[4]['attempts'] == 2 and records[4]['mode'] == 2
 assert records[4]['maskKey'][11:14:2] == [56, 52]
 assert records[4]['nativeDrawHRESULT'] == 0 and records[4]['resultHRESULT'] == 0
+assert 'maskPath' not in records[4]
+assert abs(records[5]['largeEdgeReserveFraction']-.2)<1e-6
+assert records[5]['maskPath']=='rows' and records[5]['edgeReserveFraction']==.125 and records[5]['regionScalePercent']==0
 assert records[5]['candidateProbeWords'][7] == 18
 assert records[5]['candidateProbeWords'][23] == 10
 assert frames[5]['diagnostic']['actualCameraAttempt'] == 99

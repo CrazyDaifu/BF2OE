@@ -11,6 +11,7 @@ namespace BF2Patcher {
             checks++;
         }
         public static void Run() {
+            UiLanguage.SetEnglish(true);
             Equal(UiLanguage.TranslateError("JSON成员名重复：中文/æ/键"),"Duplicate JSON member: 中文/æ/键","JSON key retained");
             Equal(UiLanguage.TranslateError("设置超出有效范围：lens.缩放"),"Setting is outside its valid range: lens.缩放","setting key retained");
             Equal(UiLanguage.TranslateError("解锁规则最多 32 条。"),"Unlock rules are limited to 32 entries.","count retained");

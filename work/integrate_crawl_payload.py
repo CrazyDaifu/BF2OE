@@ -39,11 +39,13 @@ struct.pack_into('<I',data,last.get_field_absolute_offset('SizeOfRawData'),len(d
 struct.pack_into('<I',data,image.OPTIONAL_HEADER.get_field_absolute_offset('SizeOfImage'),align(start+len(body),4096))
 struct.pack_into('<II',data,image.OPTIONAL_HEADER.DATA_DIRECTORY[5].get_file_offset(),start+relocoff,len(rb))
 hooks=[(0x63f6f0,'558bec8a450888416d5dc20400','StartupMountHook'),(0x7fd1f0,'558bec81ec10010000','@CrawlLoader@12'),(0x7ff490,'558bec518b4108','@MovementDispatch@12'),(0x61f837,'8b8eb8020000','PlanePreHook'),(0x61f9b9,'8b4d088b03','PlanePartHook'),(0x61f9cd,'5f5e5b8be55d','PlanePostHook')]
+# The B420 minizip opener takes the filename in EDX and the open mode on the stack.
+hooks.append((0x747a50,'558bec538b5d08','@OpenOwnedZip@12'))
 conditional=list(meta['conditional'])
 for va,expected,name in hooks:
  off=image.get_offset_from_rva(va-image.OPTIONAL_HEADER.ImageBase);before=bytes.fromhex(expected);assert data[off:off+len(before)]==before,(hex(va),'hook overlap')
  target=exports[name];after=b'\xe9'+struct.pack('<i',target-va-5)+b'\x90'*(len(before)-5);data[off:off+len(after)]=after
- conditional.append(dict(Group='resource-startup' if name=='StartupMountHook' else 'crawl',Offset=off,Before=before.hex(),After=after.hex()))
+ conditional.append(dict(Group='resource-startup' if name in ('StartupMountHook','@OpenOwnedZip@12') else 'crawl',Offset=off,Before=before.hex(),After=after.hex()))
 # Smoke-only call sites, matched to the B420 baseline. Keep the original callee in each wrapper.
 for va,original,name in [(0x6fe4e8,0x6fb5f0,'@FogLoading@8'),(0x6fe4f9,0x6fe230,'@FogLoaded@8'),
                          (0x643052,0x641be0,'@FogStarted@8'),(0x642f33,0x642bc0,'@FogStopped@8'),

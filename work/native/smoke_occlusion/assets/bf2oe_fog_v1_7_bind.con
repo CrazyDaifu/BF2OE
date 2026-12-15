@@ -1,0 +1,4 @@
+CollisionManager.createTemplate bf2oe_fog_v1_7
+ObjectTemplate.collisionMesh bf2oe_fog_v1_7
+ObjectTemplate.hasMobilePhysics 0
+ObjectTemplate.hasCollisionPhysics 1

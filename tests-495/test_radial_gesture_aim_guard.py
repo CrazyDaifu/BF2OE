@@ -25,6 +25,7 @@ def fixture_source():
     root = (NATIVE / 'NativeRootReloadPolicy.h').read_text(encoding='utf-8-sig')
     fixture = (ROOT / 'tests-unified/radial_gesture_aim_guard.cpp').read_text(encoding='utf-8-sig')
     exports = {
+        'ENABLED': 'static bool GestureEnabled(',
         'STATS': 'struct GestureStats',
         'SESSION': 'struct GestureSession',
         'BORROW': 'struct GestureBorrow',
@@ -55,6 +56,7 @@ def fixture_source():
             definition = extract(root, 'static u32 RootBytesHash(') + '\n' + definition
         fixture = fixture.replace(f'@@{key}@@', definition)
     fixture = fixture.replace('@@SKELETON@@',
+                              (NATIVE / 'FirstPersonRig.h').read_text(encoding='utf-8') + '\n' +
                               extract(root, 'static bool RootSkeletonProfile(void* skeleton,') + '\n' +
                               extract(source, 'static bool GestureSkeletonProfile('))
     side_graph = (NATIVE / 'DefaultSideGraph.h').read_text(encoding='utf-8-sig')
@@ -70,7 +72,8 @@ def fixture_source():
     runtime = (NATIVE.parent / 'runtime.cpp').read_text(encoding='utf-8-sig')
     fixture = fixture.replace('@@ANIMATION_INPUT@@',
                               extract(runtime, 'extern "C" void __fastcall AdsVisualMovement('))
-    assert 'GestureHasStarted()' in extract(runtime, 'static bool GestureOwnsPresentation(){')
+    fixture = fixture.replace('@@OWNS_PRESENTATION@@',
+                              extract(runtime, 'static bool GestureOwnsPresentation(){'))
     apply = extract(root, 'static void __cdecl RootLocalApply(')
     assert apply.index('AuthoredOpticApply') < apply.index('GesturePostBlend(')
     assert '@@' not in fixture

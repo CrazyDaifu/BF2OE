@@ -1,4 +1,4 @@
-#include "../b420.hpp"
+#include "../world.hpp"
 using namespace SmokeOcclusion;
 #define CHECK(test) do {if(!(test)) return __LINE__;} while(0)
 // Separate entry for a simulated B420 image. Never called by smoke_test.
@@ -21,11 +21,12 @@ struct Fake {
     struct Record {Id id; Vec pos; bool pending;};
     Record objects[10]={};
     Layer sample={.2f,0,10,2,1,8,{.2f,.2f,.2f},{0,0,0},false,true};
-    bool describe(Id token,Id& count,bool& stock) {
-        ++reads; count=1; stock=false; return token==11;
+    bool extract(Id token,const Settings& cfg,Profile& p) {
+        ++reads;Layer l;
+        return token==11 && type0(*this,renderer,0x200000,sample.position,true,l) &&
+               estimate(&l,1,cfg,{0,0,0,0,AutoOffset},p)==Ok;
     }
-    bool child(Id,Id,Child& out){out={0x200000,sample.position,true};return true;}
-    Id mesh(Vec v){return !missing && v.x==13 && v.y==13.5f && v.z==13 ? testMesh:0;}
+    Id resolve(Vec v){return !missing && v.x==13 && v.y==13.5f && v.z==13 ? testMesh:0;}
     bool owner(Id e){return e==testWorld && active;}
     bool privateMesh(Id id){return id==testMesh && !missing;}
     bool validSelection(Id a,Id b){return a==4 && b==5;}
@@ -91,9 +92,39 @@ struct Fake {
         return true;
     }
 };
+static int profile_tests() {
+    const Options automatic={0,0,0,0,AutoOffset};
+    Settings cfg;
+    Profile p;
+    Layer l={.4f,1,60,0,1,8,{.2f,.2f,.2f},{0,0,0},false,true,72};
+    CHECK(estimate(&l,1,cfg,automatic,p)==Ok && p.ms==61400 && p.primary==72);
+    CHECK(cfg.maxMs==90000 && p.activeMs==59400);
+    CHECK(estimate(nullptr,0,cfg,{3000,3000,3000,120000,0},p)==Ok && p.activeMs==90000);
+    CHECK(estimate(nullptr,0,cfg,{2999,3000,3000,120000,0},p)==TooSmall);
+    CHECK(chooseGrid({67.1f,41.35f,67.1f},3000)==9);
+    CHECK(chooseGrid({13,13.5f,13},3000)==4);
+    CHECK(chooseGrid({18,8,18},3000)==3);
+    CHECK(chooseGrid({4,4,4},4001)==gridCount);
+    CHECK(chooseGrid({3,3,3},3000)==10);
+    CHECK(chooseGrid({3,3,3},3001)==gridCount);
+    l.looping=true;
+    CHECK(estimate(&l,1,cfg,automatic,p)==Looping);
+    CHECK(estimate(&l,1,cfg,{0,0,0,9000,0},p)==Ok && p.ms==9000 && p.vertical==0);
+    CHECK(estimate(nullptr,0,cfg,{8000,5000,8000,5000,-250},p)==Ok &&
+          p.primary==ExplicitEffect && p.vertical==-250);
+    CHECK(estimate(nullptr,0,cfg,{8000,5000,8000,4000,0},p)==ShortLife);
+    const Matrix rot={{0,1,0,0,-1,0,0,0,0,0,1,0,10,0,0,1}};
+    const Matrix local={{1,0,0,0,0,1,0,0,0,0,1,0,0,2,3,1}};
+    const Matrix world=compose(rot,local);
+    Vec q=project(world,{1,2,3});
+    CHECK(q.x==2 && q.y==1 && q.z==3 && pos(world).x==8 && pos(world).z==3);
+    return 0;
+}
 extern "C" int smoke_test() {
+    int result=profile_tests();
+    if(result)return result;
     Fake f;
-    Templates<Fake> src={f,renderer};
+    Fake& src=f;
     Objects<Fake> engine={f,testWorld};
     const char* names[]={"e_hgr_SmokeGrenade"};
     Controller<2,3> c;
@@ -112,6 +143,7 @@ extern "C" int smoke_test() {
     CHECK(!c.start(testWorld,a,500,edge));
     CHECK(!c.start(testWorld-1,b,500,edge));
     CHECK(c.start(testWorld,b,500,player));
+    CHECK(!c.needsPosition(999) && c.needsPosition(1000));
     CHECK(c.update(testWorld,999,&player,engine) && !f.creates);
     f.active=false;
     CHECK(!c.update(testWorld,1000,&player,engine) && !f.creates);
@@ -132,7 +164,8 @@ extern "C" int smoke_test() {
     f.failLookup=false;
     CHECK(c.update(testWorld,1800,&player,engine) && f.retires==2);
     CHECK(c.update(testWorld,11199,&player,engine) && f.retires==2);
-    CHECK(c.update(testWorld,11200,&player,engine) && f.retires==3);
+    CHECK(!c.needsPosition(11200));
+    CHECK(c.update(testWorld,11200,nullptr,engine) && f.retires==3);
     CHECK(!c.update(testWorld,11201,&player,engine,true) && f.retires==3);
     f.objects[2].id=f.objects[3].id=0;
     CHECK(c.update(testWorld,11202,&player,engine,true) && c.tracked()==0);
@@ -175,8 +208,12 @@ extern "C" int smoke_test() {
     f.objects[6].id=77; // same address, changed identity
     CHECK(!c.update(testWorld,time+10200,&player,engine) && f.retires==5 && c.uncertain());
     CHECK(c.invalidate(testWorld));
+    cfg.maxMs=2500;
     CHECK(c.begin(testWorld+1,cfg));
     CHECK(!c.start(testWorld,a,0,player) && !c.start(testWorld+1,a,0,player));
+    CHECK(c.bind(testWorld+1,11,names[0],names,1,src));
+    CHECK(c.start(testWorld+1,a,0,player));
+    CHECK(c.needsPosition(2999) && !c.needsPosition(3000));
     return 0;
 }
 

@@ -81,9 +81,8 @@ namespace BF2Patcher {
         Func<string,string,string,bool,SmokeObservationResult> smokeObservationFixture;
 #endif
         readonly TextBox details=new TextBox();
-        const string LensHardwareWarningText="自动镜片识别算法基于 ShaderRedux 环境开发和测试，普通游戏环境下识别率偏低，建议使用手动标记。";
-        readonly Label lensHardwareWarning=new Label{Name="lensHardwareWarning",AutoSize=true,ForeColor=Color.Red,
-            Visible=false,MaximumSize=new Size(340,0),Margin=new Padding(3,3,3,6)};
+        readonly Label audioHardwareWarning=new Label{Name="audioHardwareWarning",Text=AudioEnhancementReadiness.Windows7Warning,
+            AutoSize=true,ForeColor=Color.Red,Visible=false,MaximumSize=new Size(340,0),Margin=new Padding(3,3,3,6)};
         readonly Button weaponActionsParameters=new Button{Text="配置武器动作…",Width=175,Height=32};
         readonly Button weaponActionsHelp=new Button{Name="weaponActionsHelp",Text="武器动作说明",Width=108,Height=32};
         readonly Button weaponActionsTemplate=new Button{Name="weaponActionsTemplate",Text="空白 INI 模板",Width=118,Height=32};
@@ -154,7 +153,7 @@ namespace BF2Patcher {
             detailsArea.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
             detailsArea.RowStyles.Add(new RowStyle(SizeType.AutoSize));detailsArea.RowStyles.Add(new RowStyle(SizeType.Percent,100));detailsArea.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             detailsArea.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            detailsArea.Controls.Add(lensHardwareWarning,0,0);
+            detailsArea.Controls.Add(audioHardwareWarning,0,0);
             details.Multiline=true;details.ReadOnly=true;details.Dock=DockStyle.Fill;details.BackColor=Color.White;details.ScrollBars=ScrollBars.Vertical;detailsArea.Controls.Add(details,0,1);
             detailsArea.Controls.Add(workspacePythonRefresh,0,2);
             detailsArea.Controls.Add(lensEffectsSettings,0,3);
@@ -163,7 +162,7 @@ namespace BF2Patcher {
             lensEffectsSettings.Click+=(s,e)=>ShowLensEffectsParameters(WorkspaceLensFeatureAt(WorkspaceSelectedCatalogRow));
             quickEquipmentSettings.Click+=(s,e)=>ShowQuickEquipmentParameters(null);
             workspacePythonRefresh.Click+=(s,e)=>RequestWorkspacePythonStatus(true);
-            detailsArea.SizeChanged+=(s,e)=>{lensHardwareWarning.MaximumSize=new Size(Math.Max(120,detailsArea.ClientSize.Width-lensHardwareWarning.Margin.Horizontal),0);};
+            detailsArea.SizeChanged+=(s,e)=>{audioHardwareWarning.MaximumSize=new Size(Math.Max(120,detailsArea.ClientSize.Width-audioHardwareWarning.Margin.Horizontal),0);};
             var parameters=parameterPanel;
             parameters.Dock=DockStyle.Fill;parameters.AutoScroll=true;parameters.FlowDirection=FlowDirection.LeftToRight;parameters.RightToLeft=RightToLeft.No;parameters.WrapContents=true;
             parameters.Controls.Add(weaponActionsParameters);parameters.SetFlowBreak(weaponActionsParameters,true);
@@ -172,7 +171,6 @@ namespace BF2Patcher {
             weaponActionsHelp.Click+=(sender,args)=>{using(var view=new TutorialForm())UiLanguage.ShowDialog(view,this);};
             weaponActionsTemplate.Click+=(sender,args)=>{using(var view=TutorialForm.CreateBlankTemplate())UiLanguage.ShowDialog(view,this);};
             parameters.Controls.Add(audioRepair);parameters.SetFlowBreak(audioRepair,true);
-            uiToolTip.SetToolTip(audioRepair,"应用当前选择，并以官方 AudioRedux 1.3.0 完整三件替换私有组件。普通应用不会替换兼容的自定义组件。");
             audioRepair.Click+=(sender,args)=>OpenWorkspaceReview(true);
             aiParameterRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));aiParameterRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             AddMovementParameter(aiParameterRow,aiBudgetName,aiBudget);aiParameterRow.RowCount++;aiParameterRow.RowStyles.Add(new RowStyle(SizeType.AutoSize));aiParameterRow.Controls.Add(aiFollow,0,1);aiParameterRow.SetColumnSpan(aiFollow,2);
@@ -190,7 +188,6 @@ namespace BF2Patcher {
             aiPerformance.Click+=(s,e)=>{using(var dialog=new AiPerformanceDialog(target.Text))UiLanguage.ShowDialog(dialog,this);};
             smokeNames.Click+=(s,e)=>{if(!Ready)return;try{string appliedMod=inspection.Config.SmokeEnabled?inspection.Config.SmokeTargetMod:null;using(var dialog=new SmokeNamesDialog(target.Text,settingsDraft.SmokeTargetMod,settingsDraft.SmokeUserNames,settingsDraft.SmokeEnabled,appliedMod,settingsDraft.SmokeMeshRadiusMeters,settingsDraft.SmokeStartDelayMs,settingsDraft.SmokeEndLeadMs,settingsDraft.SmokeMinLifetimeMs,settingsDraft.SmokeMinAxisMm)){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){settingsDraft.SmokeEnabled=dialog.ResultEnabled;settingsDraft.SmokeMeshRadiusMeters=dialog.ResultRadius;settingsDraft.SmokeStartDelayMs=dialog.ResultStartDelay;settingsDraft.SmokeEndLeadMs=dialog.ResultEndLead;settingsDraft.SmokeMinLifetimeMs=dialog.ResultMinLifetime;settingsDraft.SmokeMinAxisMm=dialog.ResultMinAxis;settingsDraft.SmokeTargetMod=SmokeResourceService.NormalizeEnabledTarget(settingsDraft.SmokeEnabled,dialog.ResultMod);settingsDraft.SmokeUserNames=dialog.ResultNames;UpdateActions();}}}catch(Exception ex){UiLanguage.MessageBox(this,ex.Message,"无法打开烟雾设置",MessageBoxButtons.OK,MessageBoxIcon.Error);}};
             smokeRetry.Click+=(s,e)=>OpenWorkspaceReview(savedSmoke:true);
-            uiToolTip.SetToolTip(aiMonitoringStatus,"异步服务自动记录任务计数、运行状态和错误。性能采样单独读取 CPU，可选调用栈；AI 关闭时也能采样。");
             Action refreshAiService=()=>{
                 if(IsDisposed||Disposing)return;
                 SynchronizeMonitorOwners();
@@ -232,7 +229,6 @@ namespace BF2Patcher {
             parameters.Controls.Add(parameterHint);
             parameters.Resize+=(s,e)=>{int width=Math.Max(120,parameters.ClientSize.Width-28);parameterHint.MaximumSize=healthKillSkipDelay.MaximumSize=new Size(width,0);slideParameterRow.MinimumSize=commonMovementRow.MinimumSize=swimParameterRow.MinimumSize=aiParameterRow.MinimumSize=new Size(width,0);};
             fullscreenError.Click+=(s,e)=>{try{OpenFullscreenError();}catch(Exception ex){UiLanguage.MessageBox(this,ex.Message,"无法打开全屏报错",MessageBoxButtons.OK,MessageBoxIcon.Error);}};
-            uiToolTip.SetToolTip(runtimeDiagnostics,"退出监测 / Alt+Tab 输入诊断；开始后请保持修改器运行。");
             runtimeDiagnostics.Click+=(s,e)=>{try{OpenRuntimeDiagnostics();}catch(Exception ex){UiLanguage.MessageBox(this,ex.Message,"无法打开 BF2状态监测",MessageBoxButtons.OK,MessageBoxIcon.Error);}};
             var help=new Button{Text="运行环境 / 故障帮助",Width=170,Height=32};
             help.Click+=(s,e)=>ShowHelp();
@@ -282,7 +278,8 @@ namespace BF2Patcher {
             apply.Click+=(s,e)=>WorkspacePrimaryAction();
             BuildWorkspaceShell(BuildWorkspaceCatalog(detailsArea,parameterPanel),help);
             UiLanguage.Bind(this);
-            languageSwitch.Text=UiLanguage.IsEnglish?"中文":"English";
+            RefreshLanguageButtons();
+            RefreshToolTipLanguage();
             terminate.Click+=(s,e)=>TerminateGame();processTimer.Tick+=(s,e)=>UpdateRuntimeObservations();
             if(backgroundTargets){
                 if(!String.IsNullOrEmpty(initialPath))target.Text=initialPath;
@@ -302,13 +299,15 @@ namespace BF2Patcher {
                 Location=new Point(area.Left+(area.Width-Width)/2,area.Top+(area.Height-Height)/2);
             };
         }
-        void SwitchLanguage() {
-            bool saved=UiLanguage.SetEnglish(!UiLanguage.IsEnglish);
+        void SwitchLanguage(bool english) {
+            if(UiLanguage.IsEnglish==english)return;
+            bool saved=UiLanguage.SetEnglish(english);
             UiLanguage.Refresh(this);
             foreach(Form openForm in Application.OpenForms.Cast<Form>().ToArray())
                 if(openForm!=this)UiLanguage.Refresh(openForm);
             Text=WorkspaceWindowTitle();
-            languageSwitch.Text=UiLanguage.IsEnglish?"中文":"English";
+            RefreshLanguageButtons();
+            RefreshToolTipLanguage();
             if(languageTargetState!=null)state.Text=languageTargetState();
             if(languageTargetHelp!=null)state.Tag=languageTargetHelp();
             if(languageProcessState!=null)running.Text=languageProcessState();
@@ -317,7 +316,13 @@ namespace BF2Patcher {
             UpdateActions();
             RefreshWorkspaceHeader();
             RefreshWorkspaceFooter();
-            if(!saved)UiLanguage.MessageBox(this,"无法保存语言选择，下次启动将使用之前保存的语言或默认英语。","语言设置",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            RefreshWorkspaceActivityLanguage();
+            if(!saved)UiLanguage.MessageBox(this,"无法保存语言选择，下次启动将使用之前保存的语言或默认中文。","语言设置",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        }
+        void RefreshToolTipLanguage() {
+            uiToolTip.SetToolTip(audioRepair,UiLanguage.Translate("应用当前选择，并以官方 AudioRedux 1.3.0 完整三件替换私有组件。普通应用不会替换兼容的自定义组件。"));
+            uiToolTip.SetToolTip(aiMonitoringStatus,UiLanguage.Translate("异步服务自动记录任务计数、运行状态和错误。性能采样单独读取 CPU，可选调用栈；AI 关闭时也能采样。"));
+            uiToolTip.SetToolTip(runtimeDiagnostics,UiLanguage.Translate("退出监测 / Alt+Tab 输入诊断；开始后请保持修改器运行。"));
         }
         static string WorkspaceWindowTitle() {
             return UiLanguage.IsEnglish?"BF2OE Native Modifier "+ReleaseInfo.CandidateRevision+" — BF2 Original Engine Enhancer by 思圣生灵灭 & ChatGPT":
@@ -1083,18 +1088,13 @@ namespace BF2Patcher {
             if(monitorHud){if(!hudRuntimeMonitorTimer.Enabled)hudRuntimeMonitorTimer.Start();}
             else if(hudRuntimeMonitorTimer.Enabled)hudRuntimeMonitorTimer.Stop();
             if(WorkspaceInformationSelected){
-                bool lensEffectsSelected=WorkspaceLensFeatureAt(WorkspaceSelectedCatalogRow)!=null;
-                if(lensEffectsSelected)lensHardwareWarning.Text=LensHardwareWarningText;
-                lensHardwareWarning.Visible=lensEffectsSelected;
+                audioHardwareWarning.Visible=false;
                 parameterPanel.Visible=false;
                 UpdateApply();
                 return;
             }
-            // Reset on every selection change, including while other controls sync.
-            bool lensSelected=Row==FeatureUiRows.Index("lens-magnification-prototype");
             bool audioSelected=Row==FeatureUiRows.Index("audio-enhancement");
-            lensHardwareWarning.Text=audioSelected?AudioEnhancementReadiness.Windows7Warning:lensSelected?LensHardwareWarningText:String.Empty;
-            lensHardwareWarning.Visible=lensSelected||audioSelected;
+            audioHardwareWarning.Visible=audioSelected;
             weaponActionsParameters.Visible=weaponActionsHelp.Visible=weaponActionsTemplate.Visible=Row>=0&&(Row==WeaponActionsRow||IsWeaponActionMember(Row));weaponActionsParameters.Enabled=Ready;weaponActionsHelp.Enabled=weaponActionsTemplate.Enabled=true;
             customKitParameters.Visible=Row==32;customKitParameters.Enabled=Ready&&Row==32;customKitPythonRules.Visible=Row==32;customKitPythonRules.Enabled=Ready&&Row==32;customKitLayout.Visible=Row==32;customKitLayout.Enabled=Ready&&Row==32;customKitEquipmentRules.Visible=Row==32;customKitEquipmentRules.Enabled=Ready&&Row==32;customKitRuleHint.Visible=Row==32;customKitRuleHint.Text=Choice(32)>0?"规则与界面修改先保存草稿，再点击主界面应用；列表状态只表示本配置的优先级。":"配装功能当前关闭：仍可编辑草稿。需要开启此功能并点击应用，已启用的规则才会加载。";
  gestureParameters.Visible=Row==31;gestureParameters.Enabled=Ready&&Row==31;
@@ -1589,46 +1589,43 @@ namespace BF2Patcher {
         }
         void ShowApplyOutcome(ApplyRequest request,ApplyCompletion completed,bool current){
             if(closeAfterApply||!current)return;
-            string targetLine="目标："+request.PhysicalPath+Environment.NewLine+Environment.NewLine;
             if(request.Kind==FileOperationKind.TerminateGame){
                 ShowWorkspaceResult(completed.ApplyError==null?"游戏进程已退出":"未能终止游戏",
-                    targetLine+(completed.ApplyError==null?running.Text:FailureHelp.Describe(completed.ApplyError,"终止游戏",request.PhysicalPath)));
+                    ()=>completed.ApplyError==null?running.Text:FailureHelp.Describe(completed.ApplyError,"终止游戏",request.PhysicalPath));
                 return;
             }
             if(request.Kind==FileOperationKind.RetrySmoke){
                 ShowWorkspaceResult(completed.ApplyError==null?"已处理已保存的烟雾资源":"烟雾资源未完成",
-                    targetLine+(completed.ApplyError==null?completed.ResourceResult:FailureHelp.Describe(completed.ApplyError,"重试烟雾资源",request.SelectedPath))+
-                    (completed.SmokeReadback==null?"":Environment.NewLine+completed.SmokeReadback.Status));
+                    ()=>(completed.ApplyError==null?UiLanguage.TranslateError(completed.ResourceResult):FailureHelp.Describe(completed.ApplyError,"重试烟雾资源",request.SelectedPath))+
+                    (completed.SmokeReadback==null?"":Environment.NewLine+UiLanguage.TranslateError(completed.SmokeReadback.Status)));
                 return;
             }
             bool restoring=request.Kind==FileOperationKind.Restore;
             if(completed.ApplyError!=null){
                 string operation=restoring?"恢复原版":"应用修改";
-                string error=FailureHelp.Describe(completed.ApplyError,operation,restoring?request.PhysicalPath:request.SelectedPath);
-                if(completed.ReadError!=null)error+=Environment.NewLine+FailureHelp.Describe(completed.ReadError,"回读游戏状态",request.SelectedPath);
-                ShowWorkspaceResult(restoring?"原版恢复未完成":"应用未完成",targetLine+error);
+                ShowWorkspaceResult(restoring?"原版恢复未完成":"应用未完成",
+                    ()=>FailureHelp.Describe(completed.ApplyError,operation,restoring?request.PhysicalPath:request.SelectedPath)+
+                    (completed.ReadError==null?"":Environment.NewLine+FailureHelp.Describe(completed.ReadError,"回读游戏状态",request.SelectedPath)));
                 return;
             }
-            if(completed.Cancelled){ShowWorkspaceResult(restoring?"已取消恢复":"已取消应用",targetLine+"草稿保留在当前安装。");return;}
+            if(completed.Cancelled){ShowWorkspaceResult(restoring?"已取消恢复":"已取消应用",()=>UiLanguage.Translate("草稿保留在当前安装。"));return;}
             var result=completed.Operation;
             if(completed.ReadError!=null){
                 string title=result==null?"磁盘状态待重新核对":"已提交，回读未完成";
-                string detail=FailureHelp.Describe(completed.ReadError,"回读游戏状态",restoring?request.PhysicalPath:request.SelectedPath);
-                if(completed.ResourceError!=null)detail+=Environment.NewLine+FailureHelp.Describe(completed.ResourceError,"应用烟雾资源",request.SelectedPath);
-                ShowWorkspaceResult(title,targetLine+detail);
+                ShowWorkspaceResult(title,()=>FailureHelp.Describe(completed.ReadError,"回读游戏状态",restoring?request.PhysicalPath:request.SelectedPath)+
+                    (completed.ResourceError==null?"":Environment.NewLine+FailureHelp.Describe(completed.ResourceError,"应用烟雾资源",request.SelectedPath)));
                 return;
             }
-            if(result==null){ShowWorkspaceResult("操作未完成",targetLine+"没有收到事务提交结果。");return;}
+            if(result==null){ShowWorkspaceResult("操作未完成",()=>UiLanguage.Translate("没有收到事务提交结果。"));return;}
             if(completed.ResourceError!=null){
-                ShowWorkspaceResult("设置已保存，烟雾资源未完成",targetLine+(result.Note??"")+Environment.NewLine+
+                ShowWorkspaceResult("设置已保存，烟雾资源未完成",()=>(UiLanguage.TranslateError(result.Note)??"")+Environment.NewLine+
                     FailureHelp.Describe(completed.ResourceError,"应用烟雾资源",request.SelectedPath)+Environment.NewLine+
-                    "正常退出游戏后，可在 AI增强页的「烟雾遮蔽」中重试已保存模组的资源。");
+                    UiLanguage.Translate("正常退出游戏后，可在 AI增强页的「烟雾遮蔽」中重试已保存模组的资源。"));
                 return;
             }
-            ShowWorkspaceResult(restoring?"已恢复内置原版":"已应用并回读验证",targetLine+
-                (result.Note??"")+
-                (String.IsNullOrWhiteSpace(completed.ResourceResult)?"":Environment.NewLine+completed.ResourceResult)+
-                (restoring?"":Environment.NewLine+"标注为下次启动生效的功能会在重新启动游戏时加载。"));
+            ShowWorkspaceResult(restoring?"已恢复内置原版":"已应用并回读验证",()=>(UiLanguage.TranslateError(result.Note)??"")+
+                (String.IsNullOrWhiteSpace(completed.ResourceResult)?"":Environment.NewLine+UiLanguage.TranslateError(completed.ResourceResult))+
+                (restoring?"":Environment.NewLine+UiLanguage.Translate("标注为下次启动生效的功能会在重新启动游戏时加载。")));
         }
         HostOperationTiming FileOperationTiming(string operation){
             return new HostOperationTiming(operation,(phase,index,count)=>{

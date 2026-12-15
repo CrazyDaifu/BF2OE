@@ -72,6 +72,9 @@ static void ReloadZoomUserExit(void*){}
 static void EquipmentDeploySoundTick(){}
 static void fixtureAcceptFovExit();
 static void reconcile(void* z,bool notify){assert(notify);++exitCalls;if(zoomAccept){field<u32>(z,0xc)=0;field<float>(player,0xc0)=1;if(useTimingPhase)fixtureAcceptFovExit();}if(invalidateOnExit)sourceAlive=false;}
+#include "DefaultSidePolicy.h"
+static struct {bool presentationOnly,owns;DefaultSidePolicy::State motion;} default_side={};
+static bool GenericHolsterDisplayOwns(void* a,void* w){return holsterLive&&a==actor&&w==source;}
 #include "equipment_switch_functions.generated.hpp"
 #define ADS_FOV_TIMING_FIXTURE
 #include "AdsFovTiming.h"
@@ -101,6 +104,26 @@ static void playback(bool active=true,bool looping=false,float time=.5f){
  std::memset(listHead,0,sizeof(listHead));std::memset(listNode,0,sizeof(listNode));std::memset(instanceBytes,0,sizeof(instanceBytes));std::memset(triggerBytes,0,sizeof(triggerBytes));std::memset(bundleBytes,0,sizeof(bundleBytes));
  field<void*>(context,0x60)=listHead;field<u32>(context,0x64)=1;field<void*>(listHead,0)=listNode;field<void*>(listNode,0)=listHead;field<void*>(listNode,8)=instanceBytes;field<void*>(instanceBytes,8)=bundleBytes;field<void*>(instanceBytes,0xc)=triggerBytes;field<float>(instanceBytes,0x10)=time;field<float>(instanceBytes,0x28)=1;field<u8>(instanceBytes,0x34)=active;field<void*>(triggerBytes,0)=engine<void*>(0x941610);field<u32>(triggerBytes,0x30)=4;field<float>(bundleBytes,0x1c)=1;field<u8>(bundleBytes,0x2b)=looping;}
 int main(){u32 packet[70]{};u8 ammoSnapshot[sizeof(ammoBytes)];
+ // SIDE has to survive the gap between the zoom-out request and the
+ // first cosmetic holster sample. A canceled target cannot keep it alive.
+ setup();default_side.owns=true;auto& m=default_side.motion;
+ m.initialized=m.side=true;m.phase=m.target=.5f;m.lowering=m.offset=1;
+ assert(!DefaultSideSwitchDisplay(actor,source));
+ assert(request()&&exitCalls==1&&!holsterCalls&&DefaultSideSwitchDisplay(actor,source));
+ default_side.presentationOnly=true;assert(!DefaultSideSwitchDisplay(actor,source));default_side.presentationOnly=false;
+ m.side=false;assert(!DefaultSideSwitchDisplay(actor,source));m.side=true;
+ for(int i=0;i<5;i++){
+  const float last=m.phase;
+  assert(DefaultSidePolicy::Advance(m,fixtureNow, false,.2f,16.f)&&m.phase<last&&m.phase>0);
+  assert(DefaultSideSwitchDisplay(actor,source));
+ }
+ targetAlive=false;assert(!DefaultSideSwitchDisplay(actor,source));targetAlive=true;
+ field<float>(player,0xc4)=.8f;packetInput(packet,true);
+ assert(holsterCalls==1&&DefaultSideSwitchDisplay(actor,source)&&!nativeCalls);
+ for(int i=0;i<10;i++)assert(DefaultSidePolicy::Advance(m,fixtureNow,false,.2f,16.f));
+ assert(m.phase==0&&m.lowering==0&&m.offset==0);
+ EquipmentClearPending();assert(!DefaultSideSwitchDisplay(actor,source));
+ default_side={};
  setup();std::memcpy(ammoSnapshot,ammoBytes,sizeof(ammoBytes));assert(request()&&exitCalls==1&&!holsterCalls&&EquipmentAdsSwitchBlocks(zoom));assert(field<u32>(zoom,0xc)==0&&!aim_held&&!aim_state.latched);
  fixtureNow+=5900;packetInput(packet,true);assert(equipment_lifecycle.holster.adsExit==1&&!nativeCalls&&!holsterCalls); // no guessed ADS completion time
  field<float>(player,0xc4)=1;playback();packetInput(packet,true);assert(holsterCalls==1&&!nativeCalls);field<float>(instanceBytes,0x10)=0;field<u32>(context,8)=4;packetInput(packet,true);assert(holsterCalls==1&&equipment_lifecycle.holster.adsExit==2&&!nativeCalls); // overlap starts before mechanical completion, stale bit and reverse endpoint do not hang

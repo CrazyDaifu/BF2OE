@@ -95,7 +95,7 @@ extern "C" unsigned long __cdecl BF2OELensFinalMagnificationCoefficientPermille(
     return RuntimeConfig.magic==0x32434642u && RuntimeConfig.version==RuntimeConfigVersion ? RuntimeConfig.LensFinalMagnificationCoefficientPermille : 1100ul;
 }
 extern "C" unsigned long __cdecl BF2OELensMinimumMagnificationPermille() {
-    return RuntimeConfig.magic==0x32434642u && RuntimeConfig.version==RuntimeConfigVersion ? RuntimeConfig.LensMinimumMagnificationPermille : 1700ul;
+    return RuntimeConfig.magic==0x32434642u && RuntimeConfig.version==RuntimeConfigVersion ? RuntimeConfig.LensMinimumMagnificationPermille : 1600ul;
 }
 extern "C" unsigned long __cdecl BF2OELensPreserveDetailsEnabled() {
     return RuntimeConfig.magic==0x32434642u && RuntimeConfig.version==RuntimeConfigVersion ? RuntimeConfig.LensPreserveDetailsEnabled : 1ul;
@@ -2151,7 +2151,7 @@ static u32 LensWeaponEffectFlags(void* weapon) {
     const u32 available=BF2OELensComponentFlags()&bf2oe_lens_effect::All;
     if(!available||!LensProfile::count)return available&bf2oe_lens_effect::Magnification;
     u32 length=0;const char* name=WeaponProfileTemplateName(weapon,length);
-    return available&(name?LensProfile::Lookup(name,length):bf2oe_lens_effect::Magnification);
+    return bf2oe_lens_effect::weapon_flags(available,name?LensProfile::Lookup(name,length):bf2oe_lens_effect::Magnification);
 }
 static unsigned LensWeaponSettings(u32 expectedPlayer,u32 expectedActor,u32 expectedWeapon) {
     const bool currentOwner=!(expectedPlayer||expectedActor||expectedWeapon);
@@ -2161,7 +2161,7 @@ static unsigned LensWeaponSettings(u32 expectedPlayer,u32 expectedActor,u32 expe
     void* weapon=0;void* zoom=0;
     if(!LensSelectedContext(actor,player,weapon,zoom,currentOwner)||
        (!currentOwner&&(u32)weapon!=expectedWeapon))return 0;
-    u32 effects=LensWeaponEffectFlags(weapon);
+    u32 effects=LensWeaponEffectFlags(weapon)&bf2oe_lens_effect::All;
     // MK47 post effects belong to its currently confirmed main optic.
     if((effects&bf2oe_lens_effect::PostProcessing)&&WeaponProfileIndex(weapon)==WeaponProfileIdMk47&&
        Mk47LensSight((u32)player,(u32)actor,(u32)weapon)!=1)

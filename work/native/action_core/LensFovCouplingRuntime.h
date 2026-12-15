@@ -68,9 +68,16 @@ static u32 fallback(u32 raw) {
 struct Parameters {
     float ratio,threshold,coefficient;
     u32 enabled,strength;
-    bool coupled() const {return enabled&&strength&&threshold>=ratio;}
+    bool coupled;
     u32 key() const {return enabled|(strength<<1);}
 };
+static void weaponThreshold(Parameters& p,u32 effects){
+    if(effects&bf2oe_lens_effect::BypassMagnificationThreshold)p.threshold=0.0f;
+}
+static bool sessionCoupled(const Parameters& p){
+    return p.coupled&&episode.mode==1&&episode.active&&episode.coupled&&!episode.blocked&&
+        episode.policy.ratio==bits(p.ratio)&&episode.policy.threshold==bits(p.threshold)&&episode.policy.strength==p.strength&&episode.policy.coefficient==bits(p.coefficient);
+}
 // Called under the existing coupling lock, after the actual-camera read and
 // current generic ownership proof. Only a fresh completed output may anchor it.
 static void prepareGenericHandover(const bf2oe_fov_probe::Sample& s,
@@ -135,7 +142,9 @@ static bool parameters(Parameters& p) {
     const u32 k=BF2OELensFinalMagnificationCoefficientPermille();
     if(r<1100u||r>4000u||r%100u||t<1000u||t>8000u||t%100u||
        p.enabled>1u||p.strength>100u||k<1000u||k>2000u||k%100u)return false;
-    p.ratio=float(r)/1000.0f;p.threshold=float(t)/1000.0f;p.coefficient=float(k)/1000.0f;return true;
+    p.ratio=float(r)/1000.0f;p.threshold=float(t)/1000.0f;p.coefficient=float(k)/1000.0f;
+    // A weapon may bypass zoom admission, independently of the global coupling settings.
+    p.coupled=p.enabled&&p.strength&&t>=r;return true;
 }
 static LensMovementQualification::Snapshot movementOverlay() {
     // Match the setter dispatch exactly: an Active Slide owns the path even
@@ -190,7 +199,7 @@ static void commitCameraDiagnostic(u32 attempt,u32 output,u32 expectedReady=1){
 }
 // One bounded CPU observation per actual camera, even before a region can arm.
 // This never changes consumedGetter, compensation state or invalidAttempt.
-static void observeAdmission(void* receiver,u32 vptr,u32 slot,u32 raw,u32 attempt,u32 present) {
+static void observeAdmission(void* receiver,u32 vptr,u32 slot,u32 raw,u32 attempt,u32 present,Parameters& configured) {
     const u32 base=state.renderer;float scale;
     if(!receiverScale(receiver,vptr,slot,base,scale))return;
     bf2oe_fov_probe::Sample sample;
@@ -202,13 +211,16 @@ static void observeAdmission(void* receiver,u32 vptr,u32 slot,u32 raw,u32 attemp
     if(!getter||getter==0xffffffffu||player!=sample.player||getter!=sample.cameraCallSerial||
        bits(sample.nativeCurrent)!=raw||bits(sample.cameraCurrent)!=raw||
        bits(getterRaw)!=raw||getterThread!=thread())return;
-    if(!(LensWeaponEffectFlags((void*)sample.weapon)&bf2oe_lens_effect::Magnification))return;
+    const u32 effects=LensWeaponEffectFlags((void*)sample.weapon);
+    if(!(effects&bf2oe_lens_effect::Magnification))return;
     LensWeaponPreparation::observe(sample,scale);
-    LensFovEpisode::Identity identity{};Parameters configured;
-    if(!LensEpisodeIdentity(sample.player,sample.actor,sample.weapon,sample.zoom,identity)||identity.level!=sample.level||!parameters(configured))return;
+    LensFovEpisode::Identity identity{};
+    if(!LensEpisodeIdentity(sample.player,sample.actor,sample.weapon,sample.zoom,identity)||identity.level!=sample.level)return;
+    weaponThreshold(configured,effects);
     const LensFovEpisode::Policy policy{bits(configured.ratio),bits(configured.threshold),configured.strength,bits(configured.coefficient),bits(sample.nativeDefault),bits(scale)};
     float factor=0,targetGain=0,currentGain=0;const bool targetOkay=LensFovPolicy::factor(scale,factor)&&
-        LensFovPolicy::magnification(sample.nativeDefault,sample.nativeTarget,factor,targetGain)&&LensFovPolicy::admitted(targetGain,configured.threshold);
+        LensFovPolicy::magnification(sample.nativeDefault,sample.nativeTarget,factor,targetGain)&&
+        LensFovPolicy::thresholdQualified(targetGain,configured.threshold)&&LensFovPolicy::supportsCoupling(targetGain,configured.ratio);
     const bool currentOkay=LensFovPolicy::magnification(sample.nativeDefault,sample.nativeCurrent,factor,currentGain);
     bool atStart=currentOkay&&currentGain<=1.0001f;
     // Prefer monotone actual-output continuity over an exact HIP sampling gate.
@@ -227,15 +239,15 @@ static void observeAdmission(void* receiver,u32 vptr,u32 slot,u32 raw,u32 attemp
                 LensFovEpisode::samePolicy(previous.policy,policy))||candidateGain+0.0001f>=previousGain;
         else atStart=false;
     }
-    const bool waitTarget=configured.coupled()&&currentOkay&&targetGain<=1.0001f;
+    const bool waitTarget=configured.coupled&&currentOkay&&targetGain<=1.0001f;
     const bool generic=genericBinding(sample);
     if(!enter())return;
     if(state.renderer==base&&attempt==latestActualCameraAttempt&&present==(u32)presentEpoch) {
-        prepareGenericHandover(sample,identity,policy,previous,generic,configured.coupled(),attempt,present,configured.key());
+        prepareGenericHandover(sample,identity,policy,previous,generic,configured.coupled,attempt,present,configured.key());
         recordCameraDiagnostic(sample,scale,raw,attempt,present);
         episodeCameraAttempt=attempt;episodeCameraAds=sample.ads&&sample.level?1u:0u;
         const bool learned=episode.observe(identity,sample.ads&&sample.level,bits(sample.nativeTarget),policy,
-            configured.coupled()&&(!(sample.ads&&sample.level)||targetOkay),atStart,waitTarget);
+            configured.coupled&&(!(sample.ads&&sample.level)||targetOkay),atStart,waitTarget);
         // Retiring compensation is not a fresh authorization for a lens effect.
         if(genericHandover.active)episode.invalidate();
         if(learned&&!genericHandover.active){
@@ -385,8 +397,10 @@ extern "C" int __cdecl BF2OELensEffectControl(int request,u32 player,u32 actor,u
         if(request==30){if(!enter())return 0;const bool needed=episode.mode==1&&episode.active&&!episode.released&&!episode.successful;leave();if(!needed)return 0;}
         bf2oe_fov_probe::Sample observed;LensFovEpisode::Identity identity{};
         if(!read(observed)||!observed.ads||!observed.level||!LensEpisodeIdentity(observed.player,observed.actor,observed.weapon,observed.zoom,identity)||identity.level!=observed.level)return 0;
-        if(!(LensWeaponEffectFlags((void*)observed.weapon)&bf2oe_lens_effect::Magnification))return 0;
+        const u32 effects=LensWeaponEffectFlags((void*)observed.weapon);
+        if(!(effects&bf2oe_lens_effect::Magnification))return 0;
         Parameters config;if(!parameters(config))return 0;
+        weaponThreshold(config,effects);
         if(!enter())return 0;
         const bool current=episode.mode==1&&episode.active&&!episode.released&&LensFovEpisode::same(episode.id,identity)&&
             cameraDiagnostic.valid&&cameraDiagnostic.attempt==latestActualCameraAttempt&&cameraDiagnostic.attempt==(u32)cameraAttempt&&
@@ -443,26 +457,32 @@ extern "C" int __cdecl BF2OELensEffectControl(int request,u32 player,u32 actor,u
        !BF2OELensMagnificationPrototypeEnabled())return 0;
     const bool recognition=waitingGlass||request==9||request==33||request==34; // 33 is read-only current movement qualification.
     Parameters p;if(!parameters(p)){if(!recognition)rejectContext(nextAttempt());return 0;}
-    const bool sessionCoupled=p.coupled()&&episode.mode==1&&episode.active&&episode.coupled&&!episode.blocked&&
-        episode.policy.ratio==bits(p.ratio)&&episode.policy.threshold==bits(p.threshold)&&episode.policy.strength==p.strength&&episode.policy.coefficient==bits(p.coefficient);
-    if(!recognition&&!sessionCoupled&&state.armed)rejectContext(nextAttempt());
     // request5 is capability/mode, not ADS admission: 1=paired compensation,
     // 2=original FOV with fixed configured lens ratio. Unsupported/invalid=0.
     if(request==5) {
-        return sessionCoupled?1:2;
+        // This query has no weapon arguments. Use the mode already latched by
+        // the camera. Draw requests below still check the live weapon policy.
+        if(episode.policy.threshold==bits(0.0f))p.threshold=0.0f;
+        const bool coupled=sessionCoupled(p);
+        if(!coupled&&state.armed)rejectContext(nextAttempt());
+        return coupled?1:2;
     }
-    if(!recognition&&(request==6?sessionCoupled:!sessionCoupled))return 0;
     bf2oe_fov_probe::Sample sample;
     if(!read(sample)||!sample.player||!sample.actor||!sample.weapon||!sample.zoom||
        sample.player!=player||sample.actor!=actor||sample.weapon!=weapon)return 0;
-    if(!(LensWeaponEffectFlags((void*)sample.weapon)&bf2oe_lens_effect::Magnification))return 0;
+    const u32 effects=LensWeaponEffectFlags((void*)sample.weapon);
+    if(!(effects&bf2oe_lens_effect::Magnification))return 0;
+    weaponThreshold(p,effects);
+    const bool coupled=sessionCoupled(p);
+    if(!recognition&&!coupled&&state.armed)rejectContext(nextAttempt());
+    if(!recognition&&(request==6?coupled:!coupled))return 0;
     // Reuse the existing fresh selection/serial bridge outside the coupling
     // lock, exactly as learning does. Failed qualification leaves the old path.
     LensFovEpisode::Identity confirmedIdentity{};
     const auto identityOverlay=(request==9||request==33||request==6)?movementOverlay():LensMovementQualification::Snapshot{};
     const bool identityValid=(recognition||request==6)&&(waitingGlass||request==34||(identityOverlay.active&&identityOverlay.engaged))&&
         LensEpisodeIdentity(sample.player,sample.actor,sample.weapon,sample.zoom,confirmedIdentity);
-    if(waitingGlass&&(!identityValid||confirmedIdentity.level!=sample.level||!p.coupled()||
+    if(waitingGlass&&(!identityValid||confirmedIdentity.level!=sample.level||!p.coupled||
        LensReticleSight((void*)sample.weapon,(void*)sample.zoom)!=bf2oe_hud_gui::NativeAim))return 0;
     u32 authoredGlass=0;
     if(firstGlass){
@@ -505,11 +525,11 @@ extern "C" int __cdecl BF2OELensEffectControl(int request,u32 player,u32 actor,u
                 episodeCameraAttempt==ticket.attempt&&cameraDiagnostic.valid&&cameraDiagnostic.attempt==ticket.attempt&&
                 cameraDiagnostic.output==ticket.raw&&!genericHandover.active&&
                 LensFovPolicy::magnification(sample.nativeDefault,value(glassTarget),a,expected)&&
-                LensFovPolicy::admitted(expected,p.threshold);
+                LensFovPolicy::thresholdQualified(expected,p.threshold);
             leave();return okay;
         }
         const bool effectiveRequest=request==6||request==9;
-        const bool okay=(effectiveRequest&&LensFovPolicy::admitted(gain,p.threshold))||
+        const bool okay=(effectiveRequest&&LensFovPolicy::thresholdQualified(gain,p.threshold))||
             confirmedQualification(sample,p,ticket.scale,identityValid,confirmedIdentity,request==34);
         const bool tryAuthored=!okay&&effectiveRequest&&identityValid&&episode.mode==1;
         const u32 attempt=ticket.attempt;
@@ -563,18 +583,17 @@ extern "C" u32 __cdecl BF2OELensCameraMap(void* receiver,u32 vptr,u32 slot,u32 r
     latestActualCameraAttempt=attempt;
     if(enter()){admission.valid=0;episodeCameraAttempt=0;cameraDiagnostic.valid=cameraDiagnostic.ready=0;leave();}else return rawBits;
     Parameters p;if(!parameters(p)){rejectContext(attempt);return rawBits;}
-    observeAdmission(receiver,vptr,slot,rawBits,attempt,present);
+    observeAdmission(receiver,vptr,slot,rawBits,attempt,present,p);
     if(episodeCameraAttempt!=attempt){rejectContext(attempt);return rawBits;}
-    const bool sessionCoupled=p.coupled()&&episode.mode==1&&episode.active&&episode.coupled&&!episode.blocked&&
-        episode.policy.ratio==bits(p.ratio)&&episode.policy.threshold==bits(p.threshold)&&episode.policy.strength==p.strength&&episode.policy.coefficient==bits(p.coefficient);
-    if(!sessionCoupled&&!episodeCameraAds){
+    const bool coupled=sessionCoupled(p);
+    if(!coupled&&!episodeCameraAds){
         // Admission has already verified this HIP camera. Publish its raw
         // output history without inventing an ADS observation/ticket.
         u32 output=rawBits;
         invalid(attempt);if(enter()){state.armed=state.applied=0;observation.valid=0;diagnostic.phase=bf2oe_fov_diagnostic::Idle;
             output=genericHandoverOutput(rawBits,attempt);diagnostic.mappedPermille=1000;commitCameraDiagnostic(attempt,output);leave();}return output;
     }
-    if(!sessionCoupled){observeUncoupled(receiver,vptr,slot,rawBits,attempt,present);u32 output=rawBits;
+    if(!coupled){observeUncoupled(receiver,vptr,slot,rawBits,attempt,present);u32 output=rawBits;
         if(enter()){output=genericHandoverOutput(rawBits,attempt);commitCameraDiagnostic(attempt,output,2);leave();}return output;}
     if(!state.armed){if(enter()){commitCameraDiagnostic(attempt,rawBits);leave();}return rawBits;} // No additional engine query.
     const u32 base=state.renderer;

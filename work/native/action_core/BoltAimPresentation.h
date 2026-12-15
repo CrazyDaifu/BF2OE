@@ -159,13 +159,18 @@ static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel){
  if(!PoseRigid(camera)||!BoltAimSampleBone(s.asset,0,time,sourceCamera)||!BoltAimSampleBone(s.asset,0,restTime,restCamera))return false;
  baseCamera=camera;if(reference&&!DefaultSideAssetBone(0,phase,baseCamera))return false;
  const PoseMatrix actionCamera=RootArmInterpolate(restCamera,sourceCamera,weight);
- for(u32 bone=1;bone<70;bone++){
+ u32 last=69;
+ for(u32 bone=1;bone<=last;bone++){
   PoseMatrix raw;for(u32 j=0;j<16;j++)raw.a[j]=field<float>(pose,bone*72+j*4);
+  if(bone>54&&!DisplayNativeLocalMatrix(raw)){last=54;break;}
   PoseMatrix source,rest,base=raw;auto& shown=bolt_aim_output[bone-1];shown=raw;
   if(!BoltAimSampleBone(s.asset,bone,time,source)||!BoltAimSampleBone(s.asset,bone,restTime,rest)||
      (reference&&!DefaultSideAssetBone(bone,phase,base))){if(bone==1||bone==54)return false;continue;}
   const PoseMatrix action=RootArmInterpolate(rest,source,weight);
-  if(!BoltAimTransferBone(bone,action,rest,base,actionCamera,restCamera,baseCamera,camera,shown))return false;
+  if(!BoltAimTransferBone(bone,action,rest,base,actionCamera,restCamera,baseCamera,camera,shown)){
+   if(bone<=54)return false;
+   last=54;break;
+  }
  }
- return BoltAimOwner(s)&&DisplayLocalsPublish(skeleton,pose,s.definition,rawHash,1,69,bolt_aim_output,true);
+ return BoltAimOwner(s)&&DisplayLocalsPublish(skeleton,pose,s.definition,rawHash,1,last,bolt_aim_output,true);
 }

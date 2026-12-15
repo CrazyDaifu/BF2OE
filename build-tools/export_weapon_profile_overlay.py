@@ -1,4 +1,4 @@
-"""Export the current MCX resource overlay.
+"""Export the current registered weapon resource overlays.
 
 This creates a complete, separately selectable object-tree overlay. It never
 installs files into BF2 and never removes unrelated files from an output tree.
@@ -16,13 +16,13 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 REGISTRY = ROOT / "build-tools" / "weapon-profiles.json"
 
-README = """# MCX 武器配置资源
+README = """# MCX 与 MK47 武器配置资源
 
-`Objects/Weapons/Handheld/RIF_MCX_MULTI/` 下是本版 MCX 的配套 INI、动画图和本次修订的一人称动画。
-与游戏资源合并时，INI 放入武器的 `BF2OE` 子目录，BAF 放入同一武器的 `Animations/1p` 子目录。
+在 `Objects/Weapons/Handheld/` 下，`RIF_MCX_MULTI` 和 `usrif_mk47` 各含完整 INI 与配套一人称动画图。
+与已装武器资源合并时，INI 放入该武器的 `BF2OE` 子目录。
 
-本版的 INI 只使用当前语法。可用选项与迁移说明见内置武器动作教程。
-资源包只更新 MCX，其他武器的旧 INI 在迁移前暂不生效。
+MCX 随附一人称动画和音效增量。MK47 的动画图沿用模组中已有的 BAF、音效和模型。
+未指定的 INI 栏位沿用全局设置或原动画。可用选项与迁移说明见武器动作教程。
 """
 
 
@@ -53,8 +53,6 @@ def expected_files(root: Path):
     result = {}
     readme = README
     for row in read_registry():
-        if row["symbol"] != "Mcx":
-            continue
         graph_source = safe_project_path(ROOT / "build-tools" / row["source"])
         if not graph_source.is_file():
             raise ValueError("Missing registered graph source: " + row["source"])

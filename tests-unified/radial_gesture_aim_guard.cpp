@@ -40,6 +40,7 @@ struct Config {
 } RuntimeConfig;
 static const u32 RuntimeConfigVersion=131;
 @@MODE@@
+@@ENABLED@@
 @@DEADLINES@@
 
 struct Key {
@@ -224,6 +225,7 @@ static u32 GestureSelectAsset(u32){return 1;}
 
 @@CANCEL@@
 @@STARTED@@
+@@OWNS_PRESENTATION@@
 @@HASH@@
 @@PROTECTED@@
 @@SKELETON@@
@@ -466,15 +468,26 @@ static void testVisualSprint(){
     dispatch();ready("ordinary walking is already a valid held-weapon pose");
     check(seenSpeed==3.f&&!GestureVisualWalkForContext(context),
           "ordinary walking is not frozen by the gesture");
+
+    reset();RuntimeConfig.radialGestureEnabled=0;
+    field<u32>(actor,0x2d8)=4;addMovement(1,5.5f,100);dispatch();
+    check(!gesture_session.active&&!refreshes&&!loads&&!RadialGestureDebug.events,
+          "disabled gestures never queue playback or load an asset");
+    check(!frame()&&!GestureHasStarted()&&!GestureOwnsPresentation(),
+          "disabled gestures leave the native pose available");
+    AdsVisualMovement(context,nullptr,.025f,direction,6.3f,angular);
+    check(animationMovementCalls==1&&seenSpeed==6.3f&&seenDirection[2]==.9f&&
+          seenDt==.025f&&seenAngular==angular&&field<u32>(actor,0x2d8)==4,
+          "disabled gestures pass the native sprint pose inputs through unchanged");
+    vaulting=true;
+    check(GestureOwnsPresentation(),"vault retains its shared presentation when gestures are off");
 }
 
 static void testIdentityAndScope(){
-    for(u32 slot:{0u,1u}){
-        reset();RuntimeConfig.radialGestureEnabled=slot;
-        dispatch();ready("fixed gesture ignores the retired saved checkbox");
-    }
     reset();RuntimeConfig.magic=0;dispatch();
     check(!gesture_session.active&&!refreshes,"invalid config cannot start a gesture");
+    reset();++RuntimeConfig.version;dispatch();
+    check(!gesture_session.active&&!refreshes,"unsupported config version cannot start a gesture");
     reset();dispatch(other);
     check(!gesture_session.active&&!refreshes,"remote player cannot acquire the left arm");
     reset();dispatch();dispatch();
@@ -578,6 +591,13 @@ static void testSkeletonProfile(){
     field<unsigned short>(definition,7*36+6)=4;
     field<unsigned short>(definition,33*36+6)=30;
     check(RootSkeletonProfile(skeleton,true)&&!GestureSkeletonProfile(skeleton),"direct hands stay available only to callers allowing that profile");
+    for(unsigned short left=3;left<=7;++left)for(unsigned short right=29;right<=33;++right){
+        field<unsigned short>(definition,7*36+6)=left;
+        field<unsigned short>(definition,33*36+6)=right;
+        const bool valid=left>=4&&left<=6&&right>=30&&right<=32;
+        check(RootSkeletonProfile(skeleton,true)==valid,"each wrist must attach to its own forearm chain");
+        check(GestureSkeletonProfile(skeleton)==(left==6&&right==32),"authored gestures require both full arms");
+    }
     field<unsigned short>(definition,7*36+6)=parents[7];
     field<unsigned short>(definition,33*36+6)=parents[33];
     field<unsigned short>(definition,64*36+4)=field<unsigned short>(definition,2*36+4);
@@ -604,8 +624,9 @@ static void testBorrowRestore(){
     field<u32>(zoom,0xc)=1;
     check(!frame()&&!gesture_session.active&&gesture_borrow.active,
           "new conflicting aim cancels action but retains outstanding restoration");
+    RuntimeConfig.radialGestureEnabled=0;
     GestureEnd(skeleton);
-    check(!gesture_borrow.active&&!gesture_scope_lock,"hierarchy end releases borrow and lock");
+    check(!gesture_borrow.active&&!gesture_scope_lock,"hierarchy end releases borrow and lock even when gestures are off");
     check(originalLeft==GestureHash(pose+144,26*72)&&protectedBefore==GestureProtectedHash(pose),
           "all left-arm locals restore and protected locals are untouched");
     check(RadialGestureDebug.restored==1&&!RadialGestureDebug.restoreFailed,"restore counters report success");

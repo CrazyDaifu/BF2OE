@@ -46,32 +46,7 @@ bool hasPrimary(Reader& mem,Id instance,Id primary) {
     }
     return false;
 }
-struct Child { Id sprite; Vec position; bool named; };
-// Only standard, axis-aligned child emitters in this prototype. The provider
-// excludes sound and rejects unsupported, rotated or incomplete child lists.
-template<class Provider>
-struct Templates {
-    Provider& data;
-    Id renderer;
-    // Keep the 64-layer scratch array out of the caller's stack frame.
-#ifdef _MSC_VER
-    __declspec(noinline)
-#endif
-    bool extract(Id token,const Settings& cfg,Profile& out) {
-        Id count=0; bool stock=false;
-        if(!data.describe(token,count,stock) || !count || count>64) return false;
-        Layer layers[64];
-        for(Id i=0;i<count;++i) {
-            Child ch;
-            if(!data.child(token,i,ch) ||
-               !type0(data,renderer,ch.sprite,ch.position,ch.named,layers[i])) return false;
-        }
-        return estimate(layers,count,cfg,stock,out);
-    }
-    Id resolve(Vec size) { return data.mesh(size); }
-};
-
-// Never constructed by startup. Bindings must prove B420 image and thread,
+// Bindings must prove B420 image and thread,
 // current world, manager identity, private mesh registration and col0-only LOD.
 // Memory reads and registry lookup distinguish missing from unreadable.
 template<class Bindings>

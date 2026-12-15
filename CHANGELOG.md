@@ -1,5 +1,67 @@
 # 更新记录
 
+## R172
+
+- 世界深度清除失败时，镜片会丢弃当帧的热源遮罩和场景底图，避免随后的绘制继续使用未确认的数据。F6 也会清除该帧的热源遮罩就绪标记。
+  If the world depth clear fails, lens effects discard the frame's heat mask and saved world scene. F6 also clears the heat mask readiness flag for that frame.
+
+- 镜片识别适配了部分模组地图使用的超远第一人称投影。对于其它裁面设置，本帧深度分界成功且近景视图可用时，会核对当前投影，切图后依据当前视图重新判断。F6 增加当帧第一条因投影被拒的绘制记录，便于排查识别失败。
+  Lens recognition supports the very distant first-person projection used by some mod maps. For other clipping-plane settings, it can validate the current near-view projection after a successful world depth clear, provided that the near view is available. It uses the new view after a map change. F6 records the first draw rejected by the projection check in each frame to help diagnose misses.
+
+- 翻越时在共同根空间求解肩、肘和手腕，抬手和回握接近伸展上限时逐步收小位置修正，掌向单独过渡。侧瞄收尾和拉栓共用连续旋转处理。ADS 换弹握姿接近原有松手上限时会逐渐放松。
+  Vaulting solves shoulder, elbow and wrist motion in the same root space. The position correction tapers near full arm extension during the reach and regrip, while palm orientation blends independently. Side-aim exits and bolt actions share continuous rotation blending. ADS reload grip correction tapers near the existing release limit.
+
+- 单片段逐发换弹期间，如果原动画实例仍在播放且保镜意图有效，经过准备状态时可继续保持瞄准。覆盖 bf2 模组 SCAR-H 的复现路径。
+  A single-clip staged reload can keep ADS through its preparation state while the original animation is still playing and the ADS hold remains valid. This covers the reproduced SCAR-H path in the bf2 mod.
+
+## R171
+
+- 全屏 2D 瞄具在逐发换弹时也可沿用轻微晃动，换弹中重新开镜会复核当前镜模。改善通用侧瞄对重复动画引用和不同进退镜时长的兼容性，减少异常附加骨骼导致的换弹收尾和拉栓姿态跳变。
+  Full-screen 2D sights can now retain subtle motion during staged reloads. Re-entering ADS checks the current sight model again. Generic side aim supports repeated animation references and independent entry and exit times. Invalid auxiliary bones are less likely to interrupt reload and bolt-action transitions.
+
+- 清理镜片识别和手动标记页面的过时提示。
+  Removed outdated guidance on lens recognition and manual marking.
+
+- 支持 CND 所用的 0.04 第一人称近裁面。镜片候选、跟随、近景判断和 F7 采集共用投影校验，同时保留默认 0.01 近裁面的支持。
+  Lens candidate selection, tracking, first-person detection and F7 capture now share a projection check that accepts both CND's 0.04 near plane and the stock 0.01 near plane.
+
+- 镜内放大按镜片在屏幕上的大小调整边缘过渡，减轻大镜片的残留亮环。默认 25% 过渡下，常规边缘预留为半径的 12.5%，大镜片最高为 20%。保留原遮罩和中央倍率。F6 新增大镜片预留参数，随附源码工具仍可读取旧记录。
+  In-lens magnification adjusts the edge transition to the lens's on-screen size to reduce remaining bright rings on large lenses. With the default 25% transition, the regular reserve is 12.5% of the radius and the large-lens reserve reaches 20%. The mask and center magnification are preserved. F6 adds the large-lens reserve field, and the source tool still reads older captures.
+
+## R170
+
+- 独立烟雾遮蔽的默认时长上限从 30 秒延长到 90 秒，已保存的上限继续生效。实际遮蔽仍受烟雾寿命、延迟及提前关闭限制。新增 3 × 3 × 3 米网格。「运行状态」中可查看已匹配模板的烟雾尺寸、寿命、匹配网格和预计有效时长。
+  Independent smoke occlusion now defaults to a 90-second cap instead of 30 seconds. Saved caps are retained. Actual occlusion still depends on smoke lifetime, start delay and early shutdown. A 3 × 3 × 3 m grid is now available. The status view lists dimensions, lifetime, selected grid and expected active time for each matched template.
+
+- 将镜内放大的边缘过渡统一到各条合成路径，减轻镜口亮环。已经内缩的遮罩只扣减一次内缩量，重绘沿用首绘的过渡参数。F6 增加遮罩路径、缩放比例和边缘预留系数。源码附离线汇总工具。
+  In-lens magnification now applies the same edge transition across composite paths to reduce bright rings. An existing inset is counted once, and redraws use the same transition settings as the first draw. F6 records the mask path, region scale and edge reserve fraction. The source tree includes an offline summary tool.
+
+- 改善 PW M2A1 停步或换弹后的通用侧瞄衔接。动画队列确认为空时可用已核对的待机姿态补足。通用侧瞄在满足条件时以共同父骨骼调整装备，保留实时握姿。通用侧瞄与 ADS 换弹可按实际腕骨父链适配已验证的 70 槽骨架。
+  Generic side aim now handles the PW M2A1 coming to a stop or completing a reload more reliably. A verified idle pose can fill in when the animation queue is confirmed empty. When eligible, generic side aim moves the weapon through a common parent bone, preserving the live grip. Generic side aim and ADS reload account for the actual wrist parent chains on validated 70-slot rigs.
+
+- 改善翻越、滑铲退出、游泳和下潜的显示计时，并调整翻越时的掌心运动曲线。动作的物理时序沿用原有规则。
+  Vaulting, slide exits, swimming and diving use more precise visual timing. The vault palm motion curve has also been adjusted. Gameplay timing follows the existing rules.
+
+## R169
+
+- 修改器提供中文和英文。首次启动默认中文，窗口右上角可切换语言，后续启动沿用上次选择。内置武器动作教程随界面语言切换。
+  The modifier supports Chinese and English. Its first launch defaults to Chinese. Use the buttons at the top right to switch languages. The app remembers the last choice and uses it for the built-in weapon action guide.
+
+- 普通模式的镜内放大默认触发门槛降至 1.6×。按全局门槛时，武器的实际倍率须高于该值。
+  The default trigger for normal in-lens magnification is now 1.6×. When the global threshold applies, the weapon's actual magnification must exceed it.
+- 普通镜内放大和 ADS 准星裁剪可在缺少材质回调时，从当帧 D3D9 绘制识别镜片。GPU 复核可见区域与闭合边界。零作用范围缩放时，受支持的路径在首次确认后直接使用全分辨率行遮罩。热成像和敌人高亮仍依赖兼容的场景绑定。
+  Ordinary in-lens magnification and ADS reticle clipping can identify the lens from the current D3D9 draw when material callbacks are unavailable. The GPU checks the visible aperture and closed boundary. At zero region scaling, supported paths use the full-resolution row mask as soon as the aperture is confirmed. Thermal imaging and enemy highlighting still require compatible scene bindings.
+- K1 的内侧过渡沿镜片各方向的边缘平滑收住放大，减轻镜缘亮缝。保留原遮罩和中央前景。F6 可分别查看直接识别和过渡网格配对的候选及尝试次数。
+  K1 now tapers magnification more smoothly near the lens edge to reduce bright seams, retaining the original mask and central foreground. F6 reports candidate and attempt counts separately for direct recognition and transition-mesh matching.
+- 全局开启镜内放大时，武器 INI 的 `Lens.Magnification 1` 可跳过武器倍率门槛，`0` 关闭该武器的镜内放大。留空或省略时沿用全局门槛。
+  With global in-lens magnification on, `Lens.Magnification 1` bypasses the weapon magnification threshold, while `0` disables magnification for that weapon. Leaving the setting blank or omitting it uses the global threshold.
+- 改善热成像和敌人高亮的热源识别，并减少同帧遮罩生成中的重复检查。敌人高亮只标记可确认的敌方步兵和穿戴装备，热成像可按设置纳入载具等热源。F6 的 `diagnostic.thermal` 分别记录热源入队、遮罩就绪和合成提交。
+  Thermal imaging and enemy highlighting use improved heat-source recognition and perform fewer repeated checks while building the mask for the current frame. Enemy highlighting marks verified enemy infantry and worn gear. Thermal imaging can include vehicles and other heat sources according to its settings. The F6 `diagnostic.thermal` section reports queued heat sources, mask readiness, and composite submissions.
+- 独立烟雾遮蔽支持中文安装路径，可按模组解析武器或投射物模板别名。新增手动尺寸、垂直偏移、寿命与最大遮蔽时长设置，扩充大尺寸网格，并改善嵌套烟雾和晚到资源挂载的处理。更新后请重新应用烟雾资源。
+  Independent AI smoke occlusion supports installation paths containing Chinese characters and resolves weapon and projectile template aliases per mod. It adds manual size, vertical offset, lifetime, and maximum occlusion duration settings, adds larger grids, and improves handling of nested smoke effects and late resource mounts. Reapply the smoke resources after updating.
+- 命令轮盘手势默认开启，可单独关闭。关闭时轮盘照常发送原生命令，手势过渡和位置设置继续保留。
+  Command rose gestures are on by default and can be turned off separately. The rose still sends native commands, and gesture transition and position settings are retained.
+
 ## R168
 
 中英双语测试版。首次运行默认英文，点击窗口顶部的“中文”即可切换，保留安装路径和待应用设置。常见错误和 AI 性能报告也有英文说明。

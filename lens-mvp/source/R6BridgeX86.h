@@ -33,8 +33,8 @@ extern "C" void __fastcall A8ThermalTinnitusOutput(void* self,void*,uint32_t mod
 void ConfigureWorldFlame(uintptr_t renderer);
 bool WorldFlameSupported();
 uintptr_t WorldFlameTexture(uint32_t type, UINT first, UINT count);
-bool WorldSoldier(const Token&, bool* wornKit=nullptr, const char** wornRejection=nullptr,unsigned localTeam=0);
-bool WorldVehicle(const Token&, unsigned localTeam=0);
+enum class HeatSource { None, Soldier, WornGear, Vehicle };
+HeatSource ClassifyWorldDraw(const Token&,unsigned localTeam,bool includeVehicles,const char*& wornRejection);
 void BindWorldDepthClear(uintptr_t helperAddress);
 bool WorldDepthClearSupported();
 bool InWorldDepthClear();

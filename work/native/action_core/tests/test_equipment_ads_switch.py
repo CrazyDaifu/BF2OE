@@ -37,6 +37,8 @@ functions = [function('other_selection', (root / 'work/native/runtime.cpp').read
 functions += [function('GenericHolsterEnabled', (root / 'work/native/action_core/GenericHolsterPresentation.h').read_text(encoding='utf-8-sig'))]
 functions += [function(name) for name in ['EquipmentReleasePhase', 'EquipmentClearPending', 'EquipmentPhaseLive', 'EquipmentTargetMember']]
 functions.append('#include "EquipmentAdsExit.h"\n')
+side = (root / 'work/native/action_core/DefaultSideInput.h').read_text(encoding='utf-8-sig')
+functions += [function(name, side) for name in ['DefaultSideZoomComponent', 'DefaultSideSwitchDisplay']]
 functions += [function(name) for name in ['EquipmentSwitchDefer', 'EquipmentMaintain']]
 (output / 'equipment_switch_functions.generated.hpp').write_text('\n'.join(functions), encoding='utf-8')
 sys.path.insert(0, str(root / 'build-tools'))

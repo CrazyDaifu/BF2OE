@@ -42,7 +42,7 @@ class FixedNativeStructure(unittest.TestCase):
         for path in [NATIVE / 'runtime.cpp', *CORE.glob('*.h'), NATIVE / 'custom_kit_p349/UnifiedMcxResource.hpp']:
             source = path.read_text(encoding='utf-8-sig')
             hits = [line.strip() for line in source.splitlines()
-                    if re.search(r'RuntimeConfig\.(?:mouseFix|proneReload|fireAdsEnabled|fineRpm|aimModeSwitch|radialGestureEnabled)\b', line)]
+                    if re.search(r'RuntimeConfig\.(?:mouseFix|proneReload|fireAdsEnabled|fineRpm|aimModeSwitch)\b', line)]
             with self.subTest(file=path.name):
                 expected = ['FireAimGateSnapshot.flags=(RuntimeConfig.fireAdsEnabled?1:0)|(raw_aim?2:0)|(have_input?4:0);'] if path.name == 'FireAimGate.h' else []
                 self.assertEqual(hits, expected)

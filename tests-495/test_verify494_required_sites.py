@@ -20,12 +20,12 @@ class RequiredSites(unittest.TestCase):
         self.source = (ROOT / 'tests-unified/Verify494.cs').read_text('utf-8-sig')
         registry = json.loads((ROOT / 'work/bf2-native/settings-registry.json').read_text('utf-8-sig'))
         self.required = {r['group'] for r in registry['sharedDispatchExpressions'] if r.get('mandatoryInfrastructure') or 'fixedFeatureSourceExpression' in r}
-        self.exception = {'reload-visual', 'presentation-shared'}
+        self.exception = {'reload-visual'}
         self.active = self.required - self.exception
 
     def test_real_source_retains_fail_closed_coverage_and_byte_checks(self):
         compact = re.sub(r'\s+', '', self.source)
-        for token in ('vardeclarationOnly=new[]{"reload-visual","presentation-shared"};', 'varrequiredSiteGroups=mandatory.Except(declarationOnly).ToArray();', 'requiredSiteGroups.All(g=>observed.Contains(g))', 'Prop(catalog,"Conditional")', 'Prop(catalog,"OwnedSites")', 'SequenceEqual(after)', 'Check(enabled,'):
+        for token in ('vardeclarationOnly=new[]{"reload-visual"};', 'varrequiredSiteGroups=mandatory.Except(declarationOnly).ToArray();', 'requiredSiteGroups.All(g=>observed.Contains(g))', 'Prop(catalog,"Conditional")', 'Prop(catalog,"OwnedSites")', 'SequenceEqual(after)', 'Check(enabled,'):
             self.assertIn(token, compact)
         self.assertIn('!((IEnumerable)Prop(catalog,"Conditional")).Cast<object>().Any(p=>(string)Prop(p,"Group")==group)', compact)
         self.assertIn('!((IEnumerable)Prop(catalog,"OwnedSites")).Cast<object>().Any(p=>(string)Prop(p,"Group")==group)', compact)
@@ -38,7 +38,7 @@ class RequiredSites(unittest.TestCase):
         self.assertTrue(self.exception.isdisjoint({r['Group'] for r in definition['OwnedSites']}))
         coverage(self.required, self.active, self.active, self.exception)
 
-    def test_presentation_exception_still_checks_two_real_calls_and_exact_edits(self):
+    def test_presentation_checks_two_real_calls_and_exact_edits(self):
         compact = re.sub(r'\s+', '', self.source)
         for token in ('0x7f5370', '0x61deb8', 'image[offset]==0xe8', 'targetOffset>=(int)Prop(catalog,"BaselineLength")', 'edits.Length==1', 'Prop(edits[0],"NewBytes")', 'Prop(edits[0],"OldBytes")'):
             self.assertIn(token, compact)

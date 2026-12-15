@@ -4,6 +4,7 @@ extern "C" void* __cdecl memset(void*,int,unsigned int);
 #pragma function(memset)
 extern "C" void* __cdecl memset(void* p,int c,unsigned int n){volatile u8* b=(volatile u8*)p;for(u32 i=0;i<n;i++)b[i]=(u8)c;return p;}
 #include "GestureInflater.h"
+#include "../owned_resource_path.hpp"
 struct GesturePool {u32 count,assets[9];};
 static GesturePool GesturePools[11];
 struct GestureDynamicEntry {u32 offset,packed,unpacked,crc,method,flags,present;};
@@ -22,12 +23,10 @@ static bool GestureReadAt(void* file,u32 offset,u8* out,u32 bytes){
  u32 got=0;return (*engine<Read*>(0x87f0dc))(file,out,bytes,&got,0)&&got==bytes;
 }
 static void* GestureOpen(){
- char path[512];typedef u32 (__stdcall* Path)(void*,char*,u32);u32 n=(*engine<Path*>(0x87f134))(0,path,512);
- if(!n||n>=512)return 0;while(n&&path[n-1]!=92&&path[n-1]!='/')--n;if(!n)return 0;
- const char directory[]="BF2OE\\resources\\";for(u32 k=0;directory[k];++k){if(n+1>=512)return 0;path[n++]=directory[k];}u32 j=0;while(GestureArchiveName[j]){if(n+j+1>=512)return 0;path[n+j]=GestureArchiveName[j];++j;}path[n+j]=0;
- unsigned short wide[512];for(j=0;path[j];j++){if((u8)path[j]>=128)return 0;wide[j]=(u8)path[j];}wide[j]=0;
- typedef void* (__stdcall* Open)(const unsigned short*,u32,u32,void*,u32,u32,void*);typedef u32 (__stdcall* Size)(void*,u32*);
- void* file=(*engine<Open*>(0x87f110))(wide,0x80000000,1,0,3,0x80,0);if(file==(void*)0xffffffffu)return 0;
+ OwnedResourcePath::Wide path[OwnedResourcePath::WideCapacity];
+ if(!OwnedResourcePath::gameFile(path,"BF2OE\\resources\\",GestureArchiveName))return nullptr;
+ typedef u32 (__stdcall* Size)(void*,u32*);
+ void* file=OwnedResourcePath::openRead(path);if(!file)return nullptr;
  gesture_archive_bytes=(*engine<Size*>(0x87f198))(file,0);return file;
 }
 static void GestureClose(void* file){typedef int (__stdcall* Close)(void*);(*engine<Close*>(0x87f15c))(file);}

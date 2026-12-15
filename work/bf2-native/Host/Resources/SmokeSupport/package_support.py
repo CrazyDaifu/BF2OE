@@ -5,16 +5,21 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 OUTPUT = HERE.parents[2] / 'Assets' / 'SmokeSupport.zip'
-MODULES = ('smoke_service.py', 'build_adaptive.py', 'build_proxy.py',
+MODULES = ('smoke_service.py', 'smoke_aliases.py', 'build_adaptive.py', 'build_proxy.py',
            'effect_discovery.py', 'effect_ranges.py', 'scalable_mesh.py',
            'size_policy.py', 'smoke_filter.py', 'vendor/LICENSE')
 
 
-def smoke_archive():
+def fnv(payload):
+    h=2166136261
+    for b in payload:
+        h=((h^b)*16777619)&0xffffffff
+    return h
+
+def grid_pack(folder,count):
     import hashlib,io
-    folder=HERE.parents[3]/'native/smoke_occlusion'
     entries={}
-    for i in range(7):
+    for i in range(count):
         stem=f'bf2oe_fog_v1_{i}'
         for key in (stem+'.con',stem+'_bind.con','Meshes/'+stem+'.collisionMesh'):
             entries[key]=(folder/'assets'/key.replace('.collisionMesh','.collisionmesh')).read_bytes()
@@ -29,8 +34,19 @@ def smoke_archive():
             info.create_system=0
             archive.writestr(info,data,compress_type=zipfile.ZIP_STORED)
     data=result.getvalue()
-    if hashlib.sha256(data).hexdigest()!='b16c7d58efff2ecd2fc05989f93b9661d365012cd1226af20b5d330baf5425ff':
-        raise ValueError('Shared smoke ZIP changed. Refresh native mount identity and grid catalog together.')
+    if len(data)>131072:
+        raise ValueError('Smoke.zip exceeds host limit')
+    pins=(f'// Smoke.zip SHA-256 {hashlib.sha256(data).hexdigest()}\n'
+          f'constexpr Id packBytes={len(data)}u, packHash={fnv(data)}u, '
+          f'markerHash={fnv(entries["meta/native.identity"])}u;')
+    return data,pins
+
+def smoke_archive():
+    folder=HERE.parents[3]/'native/smoke_occlusion'
+    count=len(list((folder/'assets/Meshes').glob('bf2oe_fog_v1_*.collisionmesh')))
+    data,pins=grid_pack(folder,count)
+    if not count or pins not in (folder/'catalog.hpp').read_text(encoding='ascii'):
+        raise ValueError('Shared smoke ZIP changed. Regenerate assets and catalog.hpp with make_grids.py.')
     return data
 
 def build():

@@ -253,7 +253,7 @@
       "Id": "radial-gestures",
       "Name": "命令轮盘手势",
       "Version": "4.6.0",
-      "Description": "固定开启。原生轮盘命令立即发送；站、蹲、趴持枪可做手势，主瞄及侧瞄只发送命令。奔跑时右手沿用普通行走摆动频率，实际移动速度保留。起播后的短暂步态淡换可以接续，开火、换弹、换枪等冲突动作优先。支持调整过渡与位置。自定义素材在所选游戏安装的 BF2OE/resources/BF2OE.resources.zip 内的 gestures/。"
+      "Description": "默认开启，可单独关闭。关闭后轮盘照常发送原生命令，已设置的手势过渡和位置继续保留。开启时，站、蹲、趴持枪可做手势，主瞄及侧瞄只发送命令。奔跑时右手沿用普通行走摆动频率，实际移动速度保留。起播后的短暂步态淡换可以接续，开火、换弹、换枪等冲突动作优先。自定义素材在所选游戏安装的 BF2OE/resources/BF2OE.resources.zip 内的 gestures/。"
     },
     {
       "Id": "custom-kit",
@@ -299,7 +299,7 @@
       "Id": "lens-magnification-prototype",
       "Name": "镜内效果",
       "Version": "4.8.5 N28 D6.3",
-      "Description": "镜内放大默认开启，需先开启镜片区域识别。默认镜内倍率 1.5×、武器放大触发倍率 1.7×、最终放大系数 1.1。武器实际倍率须高于触发值。可在「镜内效果-放大设置」调整倍率、FOV 联动，或单独屏蔽模组原有后处理内镜放大。应用后下次启动游戏生效。\r\n\r\n武器配置放在武器文件夹的 BF2OE 子目录，文件名与 .tweak 同名，如 xxx.tweak 对应 BF2OE/xxx.ini。Lens.Magnification 留空或填 1 使用放大，填 0 关闭该武器的放大。Lens.PostProcess 留空或填 0 关闭，填 1 使用热成像，填 2 使用敌人高亮。外观在「镜内效果-后处理设置」调整。\r\n\r\n「镜片区域识别设置」可调整遮罩与准星裁剪。自动识别失败时，在同一设置中查看手动标记方法。F9 切换正常与关闭，F8 切换强制诊断。F6 记录性能，F8 模式下 F7 采集识别图片。",
+      "Description": "镜内放大默认开启，需先开启镜片区域识别。默认镜内倍率 1.5×、武器放大触发倍率 1.6×、最终放大系数 1.1。按全局门槛时，武器实际倍率须高于触发值。可在「镜内效果-放大设置」调整倍率、FOV 联动，或单独屏蔽模组原有后处理内镜放大。应用后下次启动游戏生效。\r\n\r\n武器配置放在武器文件夹的 BF2OE 子目录，文件名与 .tweak 同名，如 xxx.tweak 对应 BF2OE/xxx.ini。全局镜内放大开关优先。全局开启时，Lens.Magnification 填 1 跳过武器倍率门槛，填 0 禁用本枪放大。留空或省略按全局触发倍率。镜片识别与后处理独立于放大开关。Lens.PostProcess 留空或填 0 关闭，填 1 使用热成像，填 2 使用敌人高亮。外观在「镜内效果-后处理设置」调整。\r\n\r\n「镜片区域识别设置」可调整遮罩与准星裁剪。自动识别失败时，在同一设置中查看手动标记方法。F9 切换正常与关闭，F8 切换强制诊断。F6 记录性能，F8 模式下 F7 采集识别图片。",
       "Validation": "N28 SOURCE-only protocol/geometry/display-mask tests; FXC, Windows build and game visual/performance acceptance pending."
     },
     {
@@ -42919,11 +42919,11 @@
       "Group": "fullscreen-native-error",
       "Offset": 300272,
       "Before": "ff1578f88700",
-      "After": "e89bb1730090"
+      "After": "e89bec730090"
     },
     {
       "Group": "fullscreen-native-error",
-      "Offset": 17427314,
+      "Offset": 17737074,
       "Before": "f230",
       "After": "f200"
     }

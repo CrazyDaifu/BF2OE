@@ -50,29 +50,20 @@ class VerifySettingsU16 {
    Check((string)Call("MainForm",null,"WorkspaceVisibleFeatureKey",key)=="weapon-actions","review can reach nested action "+key);
   Check((string)Call("MainForm",null,"WorkspaceVisibleFeatureKey","dynamic-crosshair")=="dynamic-crosshair","HUD keeps its independent crosshair row");
  }
- static void TestRequiredRadialGestures(){
-  const string key="radial-gestures.enabled";
+ static void TestOptionalRadialGestures(){
   var fresh=Activator.CreateInstance(T("Settings"));
-  Check(FixedKey("radial-gestures"),"radial gestures is required sixth feature");
-  Check((int)T("SettingsRegistry").GetField("SemanticRevision",F).GetValue(null)==25,"current settings use semantics25; required radial gesture policy retained");
-  Put(fresh,"RadialGesturesEnabled",false);Put(fresh,"RadialGestureEnterPercent",7);Put(fresh,"RadialGestureExitPercent",31);Put(fresh,"RadialGestureOffsetXMm",123);
-  Put(fresh,"AdsReloadEnabled",false);
-  Check((bool)Call("CurrentDispatch",null,"Enabled","radial-gestures",fresh)&&(bool)Call("CurrentDispatch",null,"Enabled","presentation-shared",fresh),"fixed gesture and presentation hooks install regardless retired bit");
-  Call("Settings",fresh,"Set","radial-gestures",false);Check((bool)Get(fresh,"RadialGesturesEnabled"),"Set false cannot disable required gesture");
-  Put(fresh,"RadialGesturesEnabled",false);var words=(uint[])Call("SettingsRegistry",null,"ConfigWords",fresh);
-  Check(words[86]==1&&words.Length==177&&words[1]==137,"required gesture normalizes existing slot344 in the appended layout");
-  Check(!(bool)Get(fresh,"RadialGesturesEnabled")&&!(bool)Get(fresh,"AdsReloadEnabled"),"projection leaves raw state and optional ADS reload unchanged");
-  var saved=Saved(fresh);saved[key]=false;
-  var producer=new Dictionary<string,object>{{"productVersion","4.9.5"},{"runtimeAbi",131},{"runtimeBuildId",new string('0',64)},{"stockSha256",new string('0',64)},{"registrySha256",new string('0',64)},{"nativeProjectionSha256",new string('0',64)}};
-  foreach(uint sem in new uint[]{1,18,19,20,21,65535}){
-   var payload=new Dictionary<string,object>{{"family","BF2-1.5-x86"},{"producer",producer},{"settings",saved}};
-   var result=Call("SettingsRecord",null,"ReadPayload",Encoding.UTF8.GetBytes(J.Serialize(payload)),sem);var restored=result.GetType().GetMethod("Copy",F).Invoke(result,null);
-   var report=result.GetType().GetField("Report",F).GetValue(result);var decisions=(IEnumerable<string>)report.GetType().GetProperty("FieldDecisions",F).GetValue(report,null);
-   Check((bool)Get(restored,"RadialGesturesEnabled")&&decisions.Contains(key+":FORCED_REQUIRED_FEATURE"),"saved gesture OFF gets required-feature provenance at semantics "+sem);
-   Check((int)Get(restored,"RadialGestureEnterPercent")==7&&(int)Get(restored,"RadialGestureExitPercent")==31&&(int)Get(restored,"RadialGestureOffsetXMm")==123,"required gesture retains explicit parameters at semantics "+sem);
-   Check(!(bool)Get(restored,"AdsReloadEnabled"),"required shared presentation does not enable optional ADS reload");
-  }
-  Check((int)Call("FeatureUiRows",null,"Index","radial-gestures")==31,"required gesture keeps canonical row31");
+  Check(!FixedKey("radial-gestures")&&(bool)Get(fresh,"RadialGesturesEnabled"),"radial gestures are configurable and default on");
+  Put(fresh,"RadialGestureEnterPercent",7);Put(fresh,"RadialGestureExitPercent",31);Put(fresh,"RadialGestureOffsetXMm",123);
+  Put(fresh,"AdsReloadEnabled",false);Call("Settings",fresh,"Set","radial-gestures",false);
+  Check(!(bool)Get(fresh,"RadialGesturesEnabled")&&!(bool)Call("CurrentDispatch",null,"Enabled","radial-gestures",fresh)&&
+        !(bool)Call("CurrentDispatch",null,"Enabled","presentation-shared",fresh),"gesture and ADS off disable optional dispatch");
+  var words=(uint[])Call("SettingsRegistry",null,"ConfigWords",fresh);
+  Check(words[86]==0,"explicit gesture OFF uses the existing native word");
+  Check((int)Get(fresh,"RadialGestureEnterPercent")==7&&(int)Get(fresh,"RadialGestureExitPercent")==31&&
+        (int)Get(fresh,"RadialGestureOffsetXMm")==123,"gesture OFF retains explicit parameters");
+  Put(fresh,"AdsReloadEnabled",true);
+  Check((bool)Call("CurrentDispatch",null,"Enabled","presentation-shared",fresh),"ADS reload still enables its shared declaration independently");
+  Check((int)Call("FeatureUiRows",null,"Index","radial-gestures")==31,"gesture keeps canonical row31");
  }
  static void TestHudWidescreenMode(){
   const string key="hud-widescreen.mode",prop="HudWidescreenMode";
@@ -613,7 +604,7 @@ class VerifySettingsU16 {
   }
  }
  [STAThread]static int Main(string[] args){try{
- A=Assembly.LoadFile(Path.GetFullPath(args[0]));TestFixedWeaponActions();TestRequiredRadialGestures();TestHudWidescreenMode();TestNativeWeaponControls();TestSimplifiedActions();TestRetiredTransitionSettings();TestSideDirectionLimit();TestFirstDeployTriggerMode();TestThermalAppearance();TestLensRegionRecognition();TestFastReloadReuseSpeed();TestU17WeaponActionGrouping();TestCanonicalActionRows();var fresh=Activator.CreateInstance(T("Settings"));
+ A=Assembly.LoadFile(Path.GetFullPath(args[0]));TestFixedWeaponActions();TestOptionalRadialGestures();TestHudWidescreenMode();TestNativeWeaponControls();TestSimplifiedActions();TestRetiredTransitionSettings();TestSideDirectionLimit();TestFirstDeployTriggerMode();TestThermalAppearance();TestLensRegionRecognition();TestFastReloadReuseSpeed();TestU17WeaponActionGrouping();TestCanonicalActionRows();var fresh=Activator.CreateInstance(T("Settings"));
  Check((int)Get(fresh,"ChamberCapacityThreshold")==3,"chamber default");Check((bool)Get(fresh,"FirstPersonTransitionEnabled"),"N1 transition default enabled");
  Check((int)Get(fresh,"HandheldAmmoCountingMode")==1,"default total-round mode");
  Check((bool)Get(fresh,"GenericHolsterEnabled"),"generic holster default enabled");

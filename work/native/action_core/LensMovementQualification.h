@@ -20,7 +20,7 @@ inline bool confirmedTargetGain(const LensFovEpisode::State& h,const LensFovEpis
   const float optical=value(e.target);
   return LensFovPolicy::angle(optical)&&LensFovPolicy::factor(value(p.scale),a)&&
     LensFovPolicy::magnification(value(p.nativeDefault),optical,a,gain)&&
-    LensFovPolicy::admitted(gain,value(p.threshold));
+    LensFovPolicy::thresholdQualified(gain,value(p.threshold));
  }
  return false;
 }
@@ -37,7 +37,7 @@ inline bool permitsAuthored(const LensFovEpisode::Identity& id,const LensFovEpis
  if(!authored||authored!=s.rawTarget||!exactOverlay(id,s,actual))return false;
  float a,gain;
  return LensFovPolicy::factor(value(p.scale),a)&&LensFovPolicy::magnification(value(p.nativeDefault),value(authored),a,gain)&&
-     LensFovPolicy::admitted(gain,value(p.threshold));
+     LensFovPolicy::thresholdQualified(gain,value(p.threshold));
 }
 // Event-free handoff: the current native target itself must be the exact
 // Confirmed optical target and the current camera must still be converging

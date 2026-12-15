@@ -251,7 +251,7 @@ def fixed_guard_value(expression, fixed):
 def fixed_contracts(registry, contracts):
     policy = registry['fixedFeaturePolicy']; rows = policy['fields']
     fields = {f['stableKey']: f for f in registry['fields']}
-    approved = {'mouse-fix.mode','prone-reload.enabled','fire-ads.enabled','fine-rpm.enabled','aim-mode-switch.enabled','radial-gestures.enabled','large-address.enabled','mcx-chamber.enabled','modern-reload.enabled','hold-reload-idle.enabled','equipment-lifecycle.enabled'}
+    approved = {'mouse-fix.mode','prone-reload.enabled','fire-ads.enabled','fine-rpm.enabled','aim-mode-switch.enabled','large-address.enabled','mcx-chamber.enabled','modern-reload.enabled','hold-reload-idle.enabled','equipment-lifecycle.enabled'}
     require(len(rows) == len(approved) and {r['key'] for r in rows} == approved, 'approved fixed feature keys required')
     fixed = {}
     for row in rows:

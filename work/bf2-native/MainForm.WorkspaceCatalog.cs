@@ -434,6 +434,7 @@ namespace BF2Patcher {
                 foreach(DataGridViewRow row in workspaceFeatureGrid.Rows){
                     int index=(int)row.Tag;
                     if(index>=0)row.Cells[2]=CreateWorkspaceDraftCell(index);
+                    else if(index==WorkspacePythonRow)row.Cells[2]=CreateWorkspacePythonChoiceCell();
                     SyncWorkspaceFeatureRow(row,index);
                 }
             }finally{syncingWorkspaceCatalog=false;}

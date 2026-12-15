@@ -1,15 +1,15 @@
-# BF2OE R168 开发基线
+# BF2OE R172 开发基线
 
 本页由 [release_metadata.py](../../build-tools/release_metadata.py) 生成。修改配置后运行 `python -X utf8 -B build-tools/source_package.py sync`。
 
 | 项目 | 当前值 |
 | --- | --- |
-| 窗口版本、测试回执及 Git 标签 | R168 |
-| Release 标题 | R168 · 中英双语版 / English & Chinese |
-| Release 附件 | BF2OE_R168.exe、BF2OE_R168_Standalone_Hotfix.zip |
-| 玩家包（仅本地构建） | dist/BF2OE_R168/BF2OE_R168_Full.zip |
-| 包内程序 | BF2OE_R168/BF2OE_R168.exe |
-| 本地导出文件 | BF2OE_R168_Source.zip |
+| 窗口版本、测试回执及 Git 标签 | R172 |
+| Release 标题 | R172 |
+| Release 附件 | BF2OE_R172.exe、BF2OE_R172_Source.zip |
+| 玩家包（仅本地构建） | dist/BF2OE_R172/BF2OE_R172_Full.zip |
+| 包内程序 | BF2OE_R172/BF2OE_R172.exe |
+| 本地导出文件 | BF2OE_R172_Source.zip |
 | 内部 ProgramVersion | 5.2.0 |
 | 设置语义版本 | 30 |
 | 持久键 | 204 |

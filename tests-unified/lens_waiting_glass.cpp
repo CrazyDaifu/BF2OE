@@ -1,5 +1,6 @@
 #include "../lens-mvp/source/candidate_schedule.hpp"
 #include "../lens-mvp/source/seed_run_model.hpp"
+#include "../lens-mvp/source/shader_sampler_binding.hpp"
 #include "../work/native/action_core/LensFovEpisode.h"
 
 #define CHECK(expr) do {if(!(expr))return __LINE__;} while(false)
@@ -36,6 +37,29 @@ int main(){
     s.setMode(2);
     CHECK(!s.waitingGlassTarget(id,p));
     using namespace bf2oe_candidate_schedule;
+    // No K1 history, shader checksum or renderer name is part of this shortlist.
+    {
+        Key current{};for(unsigned i:{4u,5u,6u,7u,20u,21u,27u,35u})current[i]=1;
+        current[8]=4;current[11]=18;current[13]=16;
+        CHECK(standalone_draw(current));
+        current[11]=217;current[13]=396;CHECK(standalone_draw(current));
+        current[13]=395;CHECK(!standalone_draw(current));
+        current[11]=4;current[13]=2;CHECK(!standalone_draw(current));
+        current[11]=49;current[13]=48;CHECK(standalone_draw(current));
+        for(unsigned i:{4u,5u,6u,7u,20u,21u,27u,35u}){
+            auto missing=current;missing[i]=0;CHECK(!standalone_draw(missing));
+        }
+        // A stripped, single-sampler PS can support a GPU proof. It never
+        // supplies a texture name or qualifies a manual marker.
+        using namespace bf2oe_shader_sampler;
+        unsigned code[]{0xffff0300,0x0200001f,0x90000000,0xa00f0800,
+                        0x03000042,0x800f0000,0x80e40000,0xa0e40800,0xffff};
+        auto single=resolve(code,9);
+        CHECK(single.reason==Reason::Missing&&single.supports_aperture());
+        code[7]++;CHECK(!resolve(code,9).supports_aperture());
+        code[3]++;CHECK(!resolve(code,9).supports_aperture());
+        CHECK(!resolve(code,8).supports_aperture());
+    }
     Key glass{},zoom{};
     glass[0]=1;glass[4]=2;glass[5]=3;glass[20]=4;glass[21]=5;
     glass[9]=100;glass[11]=52;glass[13]=48;
@@ -43,6 +67,17 @@ int main(){
     CHECK(same_zoom_domain(glass,zoom)&&glass_topology(glass,zoom));
     zoom[11]=26;zoom[13]=24;
     CHECK(glass_topology(glass,zoom));
+    {
+        Key a=glass,b=zoom;a[8]=b[8]=4;b[27]=1;
+        CHECK(paired_lod(a,b));
+        b[35]=0;CHECK(!paired_lod(a,b));b[35]=8;
+        b[4]++;CHECK(!paired_lod(a,b));b[4]--;
+        b[20]++;CHECK(!paired_lod(a,b));b[20]--;
+        a[11]=50;a[13]=48;b[11]=217;b[13]=396;
+        CHECK(paired_lod(a,b));
+        b[13]++;CHECK(!paired_lod(a,b));
+        b[13]=396;b[9]=a[9];CHECK(!paired_lod(a,b));
+    }
     for(unsigned i:{0u,1u,2u,3u,4u,5u,8u,16u,20u,21u,30u,36u}){
         auto other=zoom;++other[i];
         CHECK(!same_zoom_domain(glass,other));

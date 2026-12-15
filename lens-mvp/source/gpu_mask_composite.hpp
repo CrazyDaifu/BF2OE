@@ -49,12 +49,27 @@ struct Domain {
     D3DVIEWPORT9 viewport{};
     bool preserveDepthBinding = false;
 };
+// All spatial transitions use the same c6 contract, independent of how
+// the mask was acquired. An inset already covers part of the rim. Convert
+// the remaining distance from original radius to displayed radius.
+inline void transition_control(float* c6,unsigned percent,float scalePercent){
+    const float width=percent*.01f;
+    const float inset=(std::min)(.5f,(std::max)(0.f,-scalePercent*.01f));
+    const float reserve=(std::min)(.125f,width*.5f);
+    c6[0]=width;
+    const float inv=inset>0.f?1.f/(1.f-inset):1.f;
+    c6[1]=(std::max)(0.f,reserve-inset)*inv;
+    // Large optics can project past both the glass bevel and the inner rim.
+    // Deduct explicit inset from both endpoints before GPU interpolation.
+    c6[2]=(std::max)(0.f,(std::min)(.20f,width*.8f)-inset)*inv;
+    c6[3]=0.f;
+}
 struct Settings {
     float centerX = 0, centerY = 0; // Pixel-index coordinates; pixel 0 is centered at UV .5/size.
     float bounds[4]{}; float scalePercent=0; float clip[4]{};
     float ratio = 1.5f; // Continuous paired camera ticket 1.0..4.0; UI permission remains 1.1..4.0.
     float opacity=1.f,featherPixels=0.f; // Outer kernel resolves auto radius; inward-only FINAL-mask feather.
-    bf2oe_radial::Shape radial; unsigned spatialPercent=0;
+    bf2oe_radial::Shape radial; unsigned spatialPercent=0;bool preScaled=false;
     float transitionBounds[4]{}; // Conservative final output pixel-index bbox; no weight texture.
     IDirect3DTexture9* liveBounds=nullptr;float liveFeatherRequest=-1.f;bool seedRows=false;
     IDirect3DTexture9* recoveryMask=nullptr;
@@ -70,6 +85,8 @@ struct Result {
     bool drawn = false, restored = true;
     HRESULT hr = S_OK;
     const char* stage = "not_started";
+    const char* maskPath=nullptr;
+    float edgeReserve=0.f,largeReserve=0.f; // c6.yz before per-ray interpolation.
 };
 enum class FailPoint { none, after_snapshot, before_draw, after_draw };
 struct Context {
@@ -155,7 +172,7 @@ inline Result render_impl(IDirect3DDevice9* d, Context& ctx, const MaskView& mas
                      const Domain& domain, const Settings& settings,
                      FailPoint fail,const Replay* replay,Replay* prepared,bool copyColor=false) {
     Result result;
-    const bool resize=settings.scalePercent!=0.f;
+    const bool resize=!settings.preScaled&&settings.scalePercent!=0.f;
     auto& programs=resize?ctx.scaled:ctx.raw;
     const bool postProcessed=settings.thermal||settings.enemyHighlight;
     bool transitionActive=settings.spatialPercent>0&&settings.spatialPercent<=100;
@@ -239,14 +256,6 @@ inline Result render_impl(IDirect3DDevice9* d, Context& ctx, const MaskView& mas
         ctx.maskWidth=maskDesc.Width;ctx.maskHeight=maskDesc.Height;ctx.maskDivisor=mask.displayDivisor;
     }
     if (ctx.sceneSurface.p == originalTargets[0].p) { reject("scene_alias"); return result; }
-    if (!programs.pixel.p && !check(d->CreatePixelShader(reinterpret_cast<const DWORD*>(resize?GPUMaskZoomPS:GPUMaskZoomPSRaw), programs.pixel.out()), "create_ps")) return result;
-    if(settings.seedRows&&!settings.liveBounds){reject("seed_rows_need_current_bounds");return result;}
-    if(settings.seedRows&&!programs.seedPixel.p&&!check(d->CreatePixelShader(reinterpret_cast<const DWORD*>(resize?GPUMaskZoomSeedPS:GPUMaskZoomSeedPSRaw),programs.seedPixel.out()),"create_seed_rows_ps"))return result;
-    if(recover&&!ctx.recoveryPixel.p&&FAILED(d->CreatePixelShader(
-            reinterpret_cast<const DWORD*>(GPUMaskZoomRecoveryPS),ctx.recoveryPixel.out())))recover=false;
-    if(settings.liveBounds&&!programs.livePixel.p&&!check(d->CreatePixelShader(reinterpret_cast<const DWORD*>(resize?GPUMaskZoomLivePS:GPUMaskZoomLivePSRaw),programs.livePixel.out()),"create_live_bounds_ps"))return result;
-    if(!settings.liveBounds&&transitionActive&&programs.transitionShaderFailed){transitionActive=false;transitionShaderFallback=true;}
-    if(!settings.liveBounds&&transitionActive&&!programs.transitionPixel.p&&FAILED(d->CreatePixelShader(reinterpret_cast<const DWORD*>(resize?GPUMaskZoomTransitionPS:GPUMaskZoomTransitionPSRaw),programs.transitionPixel.out()))){programs.transitionShaderFailed=true;transitionActive=false;transitionShaderFallback=true;}
     Ref<IDirect3DSurface9> currentMask;
     if(!check(mask.texture->GetSurfaceLevel(0,currentMask.out()),"current_gpu_mask_surface"))return result;
     if(currentMask.p==ctx.maskSurface.p){reject("gpu_mask_alias");return result;}
@@ -261,7 +270,28 @@ inline Result render_impl(IDirect3DDevice9* d, Context& ctx, const MaskView& mas
     }else if(ctx.width!=desc.Width||ctx.height!=desc.Height||ctx.format!=desc.Format||ctx.maskDivisor!=mask.displayDivisor||ctx.maskWidth!=maskDesc.Width||ctx.maskHeight!=maskDesc.Height){
         reject("snapshot_domain_changed");return result;
     }
-    recover=recover&&ctx.recoveryPixel.p;
+    // Create only the compositor consumed by this draw. Replay can switch
+    // from scaled zoom to raw color restoration, so resolve it here too.
+    if(settings.seedRows&&!settings.liveBounds){reject("seed_rows_need_current_bounds");return result;}
+    if(settings.liveBounds){
+        auto& program=settings.seedRows?programs.seedPixel:programs.livePixel;
+        if(!program.p){
+            const BYTE* code=settings.seedRows?(resize?GPUMaskZoomSeedPS:GPUMaskZoomSeedPSRaw):
+                (resize?GPUMaskZoomLivePS:GPUMaskZoomLivePSRaw);
+            if(!check(d->CreatePixelShader(reinterpret_cast<const DWORD*>(code),program.out()),
+                      settings.seedRows?"create_seed_rows_ps":"create_live_bounds_ps"))return result;
+        }
+    }else{
+        if(transitionActive&&(programs.transitionShaderFailed||(!programs.transitionPixel.p&&
+           FAILED(d->CreatePixelShader(reinterpret_cast<const DWORD*>(resize?GPUMaskZoomTransitionPS:GPUMaskZoomTransitionPSRaw),
+                                       programs.transitionPixel.out()))))){
+            programs.transitionShaderFailed=true;transitionActive=false;transitionShaderFallback=true;
+        }
+        if(!transitionActive&&!programs.pixel.p&&!check(d->CreatePixelShader(
+            reinterpret_cast<const DWORD*>(resize?GPUMaskZoomPS:GPUMaskZoomPSRaw),programs.pixel.out()),"create_ps"))return result;
+    }
+    if(recover&&!ctx.recoveryPixel.p&&FAILED(d->CreatePixelShader(
+            reinterpret_cast<const DWORD*>(GPUMaskZoomRecoveryPS),ctx.recoveryPixel.out())))recover=false;
     if (!check(d->CreateStateBlock(D3DSBT_ALL, state.out()), "create_stateblock")) return result;
     // Legacy callers keep their previous binding path. The new observation
     // route uses a proven native device and must keep discardable DS bound
@@ -281,6 +311,8 @@ inline Result render_impl(IDirect3DDevice9* d, Context& ctx, const MaskView& mas
         settings.featherPixels,settings.opacity,0,0,
         radialActive?1.f/settings.radial.radiusX:0.f,radialActive?1.f/settings.radial.radiusY:0.f,
         radialActive?settings.spatialPercent*.01f:0.f,radialActive?1.f:0.f};
+    if(transitionActive||settings.liveBounds)
+        transition_control(value+24,transitionActive?settings.spatialPercent:0u,settings.scalePercent);
     if(settings.liveBounds){
         // c2 is unused by both live kernels' mask mapping. Supply the exact
         // native viewport to the unscaled bbox limit, not optical-center or
@@ -301,17 +333,12 @@ inline Result render_impl(IDirect3DDevice9* d, Context& ctx, const MaskView& mas
         check(d->SetTexture(1, ctx.mask.p), "set_mask");
     if(ready&&postProcessed)ready=bind_heat_texture(d,settings.heat,settings.thermalStyle,
         settings.enemyHighlight,settings.enemyColor,check);
-    if(ready&&transitionActive){
-        const float radialControl[4]{settings.spatialPercent*.01f,0.f,0.f,0.f};
-        ready=check(d->SetPixelShaderConstantF(6,radialControl,1),"set_gpu_radial_fraction")&&
-            check(d->SetPixelShaderConstantF(7,settings.transitionBounds,1),"set_gpu_radial_bounds");
-    }
+    if(ready&&transitionActive&&!settings.liveBounds)
+        ready=check(d->SetPixelShaderConstantF(7,settings.transitionBounds,1),"set_gpu_radial_bounds");
     if(ready&&settings.liveBounds){
         const unsigned maximumExtent=settings.maximumExtentPercent>=1&&settings.maximumExtentPercent<=85?settings.maximumExtentPercent:80;
         const float liveControl[4]{settings.liveFeatherRequest,float(maximumExtent),0.f,0.f};
-        const float radialControl[4]{transitionActive?settings.spatialPercent*.01f:0.f,0.f,0.f,0.f};
         ready=check(d->SetTexture(2,settings.liveBounds),"set_current_gpu_bounds")&&
-            check(d->SetPixelShaderConstantF(6,radialControl,1),"set_live_radial_fraction")&&
             check(d->SetPixelShaderConstantF(8,liveControl,1),"set_live_feather_request");
     }
     // Scene, lens mask and optional live bounds do not use the heat sampler.
@@ -344,6 +371,10 @@ inline Result render_impl(IDirect3DDevice9* d, Context& ctx, const MaskView& mas
         {-.5f, h, 0, 1, 0, 1}, {w, h, 0, 1, 1, 1}};
     if (ready) {
         result.drawn = check(d->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(Vertex)), "composite_draw");
+        if(result.drawn){
+            result.maskPath=settings.seedRows?"rows":settings.liveBounds?"live":settings.preScaled?"pre_scaled":"texture";
+            if(transitionActive){result.edgeReserve=value[25];result.largeReserve=value[26];}
+        }
         if (result.drawn) result.stage = transitionShaderFallback?"drawn_transition_shader_fallback":"drawn";
         // A successful primary seed proof leaves these recovery bounds empty.
         // No readback, and replay uses the same current pixels and proof.

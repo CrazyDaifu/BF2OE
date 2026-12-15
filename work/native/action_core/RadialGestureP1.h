@@ -3,8 +3,9 @@
 #include "GestureResourceBindings.h"
 #include "GestureSourceBasis.h"
 // Isolated left-arm visual probe. No command/AI/ammo/weapon dispatch writes.
-// Nonzero OFF sentinel is intentionally initialized raw data (P0 BSS failure).
+// The shared borrow scope also serves Vault. Only the gesture feature uses the saved switch.
 #define RadialGestureMode ((RuntimeConfig.magic==0x32434642u && RuntimeConfig.version==RuntimeConfigVersion)?1u:0u)
+static bool GestureEnabled(){return RadialGestureMode==1&&RuntimeConfig.radialGestureEnabled==1;}
 extern "C" volatile u32 RadialGestureVariant=1;
 struct GestureStats {
  u32 magic,abi;volatile u32 events,starts,applied,restored,ignored,cancelled,reason,
@@ -36,7 +37,7 @@ static void GestureCancel(u32 why){
  ActionBareClear(gesture_session.owner);RadialGestureDebug.reason=why;
 }
 static bool GestureHasStarted(){
- return gesture_session.active&&gesture_session.playing&&clock_ms()-gesture_session.started<GestureDurationMs;
+ return gesture_session.active&&gesture_session.playing&&GestureEnabled()&&clock_ms()-gesture_session.started<GestureDurationMs;
 }
 #include "GestureBafSource.h"
 static bool GestureDenseSample(u32 bone,u32 frame,PoseMatrix* out){
@@ -228,7 +229,7 @@ static bool GestureCanHold(void* actor,void* weapon,void* context){
 }
 static bool GestureVisualWalkForContext(void* context){
  const auto& s=gesture_session;
- if(RadialGestureMode!=1||!s.active||context!=s.context||GestureExpired(clock_ms()))return false;
+ if(!GestureEnabled()||!s.active||context!=s.context||GestureExpired(clock_ms()))return false;
  void* actor=local_actor();
  if(!actor||actor!=s.actor||field<u32>(actor,0x2d8)!=4)return false;
  void* weapon=inspect_weapon(actor);
@@ -242,7 +243,7 @@ static void GesturePresentationSample(float elapsed,bool pointing,u32 lastFrame,
  alpha=elapsed<enterMs?GestureEase((float)elapsed/enterMs):elapsed>=exitAt?1-GestureEase((float)(elapsed-exitAt)/exitMs):1;
 }
 static void GestureOnDispatch(const RadialFollowRow* row){
- if(RadialGestureMode!=1)return;u32 command=GestureMessageAsset(row);if(!command||VaultPresentation::owns(clock_ms()))return;
+ if(!GestureEnabled())return;u32 command=GestureMessageAsset(row);if(!command||VaultPresentation::owns(clock_ms()))return;
  ++RadialGestureDebug.events;
  void* manager=*engine<void**>(0xa08f60);void* player=manager?method<PtrMethod>(manager,0x30)(manager):0;
  if(!player||(u32)player!=row->player){++RadialGestureDebug.ignored;RadialGestureDebug.reason=1;return;}
@@ -330,7 +331,7 @@ static bool GestureWriteBorrow(void* skeleton,u8* pose,const PoseMatrix* output,
 }
 static bool GesturePrepareFrame(void* skeleton,void* actor,u32 caller,u32 now){
  auto& s=gesture_session;
- if(RadialGestureMode!=1||!s.active)return false;
+ if(!GestureEnabled()||!s.active)return false;
  if(!gesture_scope_lock||gesture_scope_thread!=GestureThread()||gesture_scope_depth!=1||
     gesture_scope_skeleton!=skeleton||caller!=(u32)RootHierarchyReturnAddress||
     !DisplayPoseCanEvaluate()||display_scope.skeleton!=skeleton)return false;
@@ -405,7 +406,7 @@ static void* GestureRequestPlayer(const u8* frame){
  const u8* parent=*(const u8**)frame;return parent?*(void**)(parent+8):0;
 }
 static void GestureDispatchRaw(u32 kind,const u8* frame){
- if(RadialGestureMode!=1||(kind!=5&&kind!=2&&kind!=3&&kind!=4)||!frame)return;
+ if(!GestureEnabled()||(kind!=5&&kind!=2&&kind!=3&&kind!=4)||!frame)return;
  // The wheel's spot command selects an asset-specific radio name for a real target.
  // The return from HudManager::sendSpottedMessage identifies the command before that name is decoded.
  const bool hudSpot=(kind==5||kind==2)&&*(void**)(frame+4)==engine<void*>(0x7b10f3);

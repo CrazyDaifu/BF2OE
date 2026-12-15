@@ -24,6 +24,19 @@ static void* DefaultSideSingle(void* trigger,void* context=0,void** leaf=0){
    if(leaf)*leaf=trigger;
    return bundle;
   }
+  // Repeated declarations can append the same idle bundle more than once.
+  // Accept only an unconditional leaf with one distinct looping reference.
+  // Keep random choices and message-driven playback on their original paths.
+  if(field<void*>(trigger,0)==engine<void*>(0x941c60)){
+   u32 begin,count;
+   if(!DefaultSideVector(trigger,8,begin,count)||count<2)return 0;
+   void** bundles=(void**)begin;
+   void* idle=bundles[0];if(!idle)return 0;
+   for(u32 i=1;i<count;++i)if(bundles[i]!=idle)return 0;
+   if(!field<u8>(idle,0x2b)||field<u8>(idle,0x29))return 0;
+   if(leaf)*leaf=trigger;
+   return idle;
+  }
   if(!context||field<void*>(trigger,0)!=engine<void*>(0x941570))return 0;
   u32 cb,n;if(!DefaultSideVector(trigger,0x18,cb,n)||!n)return 0;
   u32 pose=field<u32>(context,4);if(pose>=n)pose=n-1;trigger=((void**)cb)[pose];
@@ -48,16 +61,46 @@ static void* DefaultSideIdleTrigger(void* branch,void* context){
  }
  return found;
 }
+// A missing addChild can leave the idle trigger in the same factory while
+// the mounted ADS branch contains only movement and fire. Borrow its pose
+// without attaching a trigger or changing the native animation graph.
+static void* DefaultSideAdsIdleTrigger(void* branch,void* context,bool* detached=nullptr){
+ if(void* mounted=DefaultSideIdleTrigger(branch,context))return mounted;
+ if(!branch||!context||field<void*>(branch,0)!=engine<void*>(0x941c60))return 0;
+ u32 begin,count;
+ if(!DefaultSideVector(branch,8,begin,count)||count||
+    !DefaultSideVector(branch,0x18,begin,count)||count!=2)return 0;
+ bool move=false,fire=false;
+ for(u32 i=0;i<count;++i){
+  void* child=((void**)begin)[i];if(!child)return 0;
+  void* type=field<void*>(child,0);
+  if(type==engine<void*>(0x941468))move=true;
+  if(type==engine<void*>(0x941408)&&field<u32>(child,0x30)==1)fire=true;
+ }
+ if(!move||!fire)return 0;
+ void* factory=field<void*>(context,0x48);if(!factory)return 0;
+ void* triggers=field<void*>(factory,4);
+ if(aim_mode_named_object(triggers,"zoom_still"))return 0;
+ void* idle=aim_mode_named_object(triggers,"zoom_still_t");
+ if(!idle||field<void*>(idle,0)!=engine<void*>(0x941c60)||
+    !DefaultSideVector(idle,0x18,begin,count)||count)return 0;
+ void* bundle=DefaultSideSingle(idle,context);
+ if(!bundle||!field<u8>(bundle,0x2b)||field<u8>(bundle,0x29)||
+    bundle!=aim_mode_named_object(field<void*>(factory,8),"zoom_still"))return 0;
+ if(detached)*detached=true;
+ return idle;
+}
 // SwitchMessageTrigger appends duplicate bundles (B420 7FFD80 -> 7FFD20),
 // but its accept path uses only the first, forward/reverse (7FF2F1..7FF318).
-// Recognize exactly one repeated reference without mutating native vectors;
+// Recognize one distinct reference without mutating native vectors;
 // unrelated/malformed multi-bundle graphs remain outside this contract.
 static void* DefaultSideRootTransition(void* root){
  u32 begin=0,count=0;
  if(!root||field<void*>(root,0)!=engine<void*>(0x941610)||field<u32>(root,0x30)!=4||
-  !DefaultSideVector(root,8,begin,count)||!begin||!count||count>2)return 0;
+  !DefaultSideVector(root,8,begin,count)||!begin||!count)return 0;
  void* first=((void**)begin)[0];
- return first&&(count==1||((void**)begin)[1]==first)?first:0;
+ for(u32 i=1;i<count;i++)if(((void**)begin)[i]!=first)return 0;
+ return first;
 }
 static void* DefaultSideNativeAnimation(void* bundle){
  void* h=bundle?field<void*>(bundle,4):0;if(!h||field<u32>(bundle,8)!=1)return 0;
@@ -67,16 +110,48 @@ static void* McxSideReferenceAnimation(void*,void*);
 static void* DefaultSideAnimation(void* bundle){
  return McxSideReferenceAnimation(bundle,DefaultSideNativeAnimation(bundle));
 }
+// Reference sampling only. Never collapse timed or distinct playback records.
+static void* DefaultSideRepeatedClip(void* bundle){
+ if(!bundle||field<u8>(bundle,0x29))return 0;
+ u32 count=field<u32>(bundle,8);
+ if(count<2||count>32)return 0;
+ void* head=field<void*>(bundle,4);if(!head)return 0;
+ void* prev=head;void* clip=0;
+ for(u32 i=0;i<count;i++){
+  void* record=field<void*>(prev,0);
+  if(!record||record==head||field<void*>(record,4)!=prev||field<float>(record,8)!=0)return 0;
+  void* current=field<void*>(record,12);
+  if(!current||(i&&current!=clip))return 0;
+  clip=current;prev=record;
+ }
+ return field<void*>(prev,0)==head&&field<void*>(head,4)==prev?clip:0;
+}
+static void* DefaultSideTransitionAnimation(void* bundle){
+ if(void* clip=DefaultSideAnimation(bundle))return clip;
+ return DefaultSideRepeatedClip(bundle);
+}
+static void* DefaultSideRepeatedAdsIdle(void* bundle,void* context){
+ if(!bundle||!context||!field<u8>(bundle,0x2b))return 0;
+ void* factory=field<void*>(context,0x48);
+ if(!factory||bundle!=aim_mode_named_object(field<void*>(factory,8),"zoom_still"))return 0;
+ return DefaultSideRepeatedClip(bundle);
+}
 // Endpoint-only resources may use the bundles' own cross-fade instead of
 // a Trigger fade. B420 7FFA1F defaults trigger+28 to zero; 7FE634/7FE68E
-// consume bundle+20/+24. Accept only a symmetric, bounded idle-bundle pair,
-// never a guessed duration or an arbitrary loaded but unused tozoom clip.
-static bool DefaultSideEndpointBundleBlend(void* bundle,float duration){
- if(!bundle||!field<u8>(bundle,0x2b)||field<u8>(bundle,0x29)||!(duration>.001f&&duration<=30))return false;
- for(u32 offset=0x20;offset<=0x24;offset+=4){
-  float value=field<float>(bundle,offset),delta=value-duration;if(delta<0)delta=-delta;
-  if(!(value>.001f&&value<=30)||delta>.001f)return false;
- }
+// consume bundle+20/+24. Each direction ends after both native layers
+// finish their respective fades. No changes to bundle playback or weights.
+static bool DefaultSideEndpointDurations(void* hip,void* aim,float& entry,float& exit,float zoomFade=0,float hipFade=0){
+ if((zoomFade!=0&&!(zoomFade>.001f&&zoomFade<=30))||
+    (hipFade!=0&&!(hipFade>.001f&&hipFade<=30)))return false;
+ if(zoomFade&&hipFade){entry=zoomFade;exit=hipFade;return true;}
+ if(!hip||!aim||!field<u8>(hip,0x2b)||field<u8>(hip,0x29)||
+    !field<u8>(aim,0x2b)||field<u8>(aim,0x29))return false;
+ const float hipIn=field<float>(hip,0x20),hipOut=field<float>(hip,0x24);
+ const float aimIn=field<float>(aim,0x20),aimOut=field<float>(aim,0x24);
+ if(!(hipIn>.001f&&hipIn<=30&&hipOut>.001f&&hipOut<=30&&
+      aimIn>.001f&&aimIn<=30&&aimOut>.001f&&aimOut<=30))return false;
+ entry=zoomFade?zoomFade:(hipOut>aimIn?hipOut:aimIn);
+ exit=hipFade?hipFade:(aimOut>hipIn?aimOut:hipIn);
  return true;
 }
 // Fixed-size passive diagnosis; no I/O, process polling or unbounded log.
@@ -97,21 +172,32 @@ static bool DefaultSideCapability(void* weapon,DefaultSideContract& out,bool ded
  void* root=NativeAimRoot(c);void** branches=AuthoredAimPair(root,4);
  if(!branches||!branches[0]||!branches[1]||branches[0]==branches[1]||
     branches[0]==root||branches[1]==root||NativeAimSwitch(branches[0],16))return false;
- void* zoom=branches[0];
- void* still=DefaultSideIdleTrigger(zoom,c);
+ void* zoom=branches[0];void* normal=branches[1];
+ bool detached=false;
+ void* still=DefaultSideAdsIdleTrigger(zoom,c,&detached);
  DefaultSideEligibilityDebug.root=(u32)root;DefaultSideEligibilityDebug.still=(u32)still;DefaultSideEligibilityDebug.rootType=root?field<u32>(root,0):0;DefaultSideEligibilityDebug.stillType=still?field<u32>(still,0):0;
  if(!still)return false;
  DefaultSideEligibilityDebug.stage=4;
  void* transition=DefaultSideRootTransition(root);
  void* idle=DefaultSideSingle(still,c);
+ // An unresolved addAnimation may leave a real, empty transition list.
+ // Use the existing guarded endpoint cross-fade only for a proven empty list.
+ bool emptyTransition=false;
+ if(transition&&!field<u32>(transition,8)&&!field<u8>(transition,0x29)&&!field<u8>(transition,0x2b)){
+  void* head=field<void*>(transition,4);
+  if(head&&field<void*>(head,0)==head&&field<void*>(head,4)==head){emptyTransition=true;transition=nullptr;}
+ }
  // Some valid native ADS graphs (M9) cross-fade static endpoints and author
  // no root transition at all. Do not treat a malformed/multi-bundle root as
  // missing, and do not reinterpret an idle loop as a tozoom animation.
  u32 rootBegin=0,rootCount=0;
- bool endpoint=!transition&&DefaultSideVector(root,8,rootBegin,rootCount)&&rootCount==0;
- void* animation=DefaultSideAnimation(endpoint?idle:transition);
+ bool endpoint=!transition&&DefaultSideVector(root,8,rootBegin,rootCount)&&
+  (!rootCount||emptyTransition);
+ void* animation=endpoint?DefaultSideAnimation(idle):DefaultSideTransitionAnimation(transition);
+ if(endpoint&&!animation)animation=DefaultSideRepeatedAdsIdle(idle,c);
  DefaultSideEligibilityDebug.transition=(u32)transition;DefaultSideEligibilityDebug.animation=(u32)animation;
- if((!transition&&!endpoint)||!idle||!animation||!DefaultSideAnimation(idle))return false;
+ if((!transition&&!endpoint)||!idle||!animation||
+    (!DefaultSideAnimation(idle)&&!DefaultSideRepeatedAdsIdle(idle,c)))return false;
  // Animation looping defaults true (B420 7FCC36); the non-looping bundle
  // still ends at its authored duration (7FE491 -> 7FE4F8). SIDE reads bounded
  // frames directly, so an asset-level default is not a looping transition.
@@ -130,13 +216,13 @@ static bool DefaultSideCapability(void* weapon,DefaultSideContract& out,bool ded
  // B420 animationTrigger.fadeInTime writes trigger+0x28 (7F1D73).
  // Its native accept path consumes that blend (7FEECB -> 7F61C0).
  float duration=endpoint?field<float>(zoom,0x28):field<float>(transition,0x1c),length=field<float>(animation,8);
- bool bundleBlend=endpoint&&duration==0;
- if(bundleBlend)duration=field<float>(idle,0x20);
+ const float hipFade=endpoint?field<float>(normal,0x28):0;
+ const bool bundleBlend=endpoint&&(!duration||!hipFade);
+ float exitDuration=duration;
  void* z=DefaultSideZoomComponent(weapon);if(!z||DefaultSideConsumerZoom(z)>1)return false;
  float difference=duration-length;if(difference<0)difference=-difference;if(!endpoint&&difference>.001f)return false;
- if(!(duration>.001f&&duration<=30&&length>.001f&&length<=30)||!field<u8>(animation,0))return false;
+ if((!bundleBlend&&!(duration>.001f&&duration<=30))||!(length>.001f&&length<=30)||!field<u8>(animation,0))return false;
  DefaultSideEligibilityDebug.stage=6;
- void* normal=branches[1];
  void* hipStill=DefaultSideIdleTrigger(normal,c);
  void* hipIdle=DefaultSideSingle(hipStill,c);DefaultSideEligibilityDebug.hipSource=1;
  if(!hipStill){
@@ -151,18 +237,12 @@ static bool DefaultSideCapability(void* weapon,DefaultSideContract& out,bool ded
   if(!hipStill)return false;
   hipIdle=aim_mode_named_object(field<void*>(factory,8),"still");DefaultSideEligibilityDebug.hipSource=2;
  }
- if(endpoint){
-  float hipFade=field<float>(normal,0x28),delta=hipFade-duration;if(delta<0)delta=-delta;
-  // Explicit trigger timing retains its existing symmetric contract. A zero
-  // trigger is supported only by the separately proven idle-bundle envelope.
-  if(bundleBlend){if(hipFade!=0||field<float>(root,0x28)!=0)return false;}
-  else if(!(hipFade>.001f&&hipFade<=30)||delta>.001f)return false;
- }
+ if(bundleBlend&&field<float>(root,0x28)!=0)return false;
  void* hipAnimation=DefaultSideAnimation(hipIdle);
  DefaultSideEligibilityDebug.hipStill=(u32)hipStill;DefaultSideEligibilityDebug.hipType=hipStill?field<u32>(hipStill,0):0;DefaultSideEligibilityDebug.hipIdle=(u32)hipIdle;DefaultSideEligibilityDebug.hipAnimation=(u32)hipAnimation;
  if(!hipAnimation||!field<u8>(hipAnimation,0))return false;
  if(endpoint){float hipLength=field<float>(hipAnimation,8);void* hipRecord=field<void*>(field<void*>(hipIdle,4),0);if(!(hipLength>.001f&&hipLength<=30)||field<float>(hipRecord,8)!=0)return false;}
- if(bundleBlend&&(!DefaultSideEndpointBundleBlend(idle,duration)||!DefaultSideEndpointBundleBlend(hipIdle,duration)))return false;
+ if(endpoint&&!DefaultSideEndpointDurations(hipIdle,idle,duration,exitDuration,duration,hipFade))return false;
  // Standard 70-bone skeleton does not imply every clip has 70 tracks.
  // Match ADS reload's necessary camera/Root/gun reads; sparse auxiliaries
  // retain native output, and never read a mapping beyond maxBone.
@@ -173,22 +253,32 @@ static bool DefaultSideCapability(void* weapon,DefaultSideContract& out,bool ded
   if(!mapping||!tracks||tracks>256)return false;
   for(u32 k=0;k<3;k++){u32 bone=necessary[k];if(field<u32>(clip,0x34)<bone||mapping[bone]==65535||mapping[bone]>=tracks)return false;}
  }
- out.endpointReference=endpoint?1:0;out.context=c;out.root=root;out.still=still;out.transition=transition;out.idle=idle;out.animation=animation;out.duration=duration;
+ out.genericGrip=WeaponProfileIndex(weapon)<0;out.detachedIdle=detached;out.endpointReference=endpoint?1:0;out.context=c;out.root=root;out.still=still;out.transition=transition;out.idle=idle;out.animation=animation;out.duration=duration;out.exitDuration=exitDuration;
  out.pose=field<u32>(c,4);out.factory=factory;out.hipIdle=hipIdle;out.hipAnimation=hipAnimation;
  DefaultSideEligibilityDebug.stage=8;bool graph=DefaultSideBuildGraph(out,normal,zoom,hipStill);
- // A descendant trigger can override context blend timing. Do not infer a
- // bundle-only envelope when any visited branch has an override or bad value.
- if(graph&&bundleBlend)for(u32 i=0;i<out.nodeCount;i++)if(field<float>(out.nodes[i],0x28)!=0)return false;
+ // Only the two direct branch overrides were accounted for above.
+ if(graph&&bundleBlend)for(u32 i=0;i<out.nodeCount;i++){
+  void* node=out.nodes[i];
+  if(node!=normal&&node!=zoom&&field<float>(node,0x28)!=0)return false;
+ }
  if(graph)DefaultSideEligibilityDebug.stage=0;return graph;
 }
 #include "SlidePoseReference.h"
 static void DefaultSideReset(){++default_side.generation;default_side.valid=default_side.owns=default_side.presentationOnly=default_side.referenceProfile=default_side.referenceGeneration=0;DefaultSidePolicy::Reset(default_side.motion);default_side.visualClock=DefaultSideTime::State();default_side.nativeOnly=default_side.graphReady=default_side.needsSync=default_side.hudRefresh=false;ActionOwnerClear(default_side.owner);default_side.actor=default_side.weapon=0;}
+// Switching blocks input before the holster starts. Keep the existing
+// SIDE pose alive through the outgoing weapon's verified zoom-out only.
+static bool DefaultSideSwitchDisplay(void* actor,void* weapon){
+ if(GenericHolsterDisplayOwns(actor,weapon))return true;
+ if(default_side.presentationOnly||!default_side.owns||!default_side.motion.side)return false;
+ void* zoom=DefaultSideZoomComponent(weapon);
+ return zoom&&EquipmentAdsSwitchBlocks(zoom);
+}
 static bool DefaultSideCanonical(){
  if(!default_side.valid)return false;
  if(default_side.presentationOnly&&!RuntimeConfig.slideEnabled)return false;
  void* a=local_actor();void* w=a?inspect_weapon(a):0;
  if(a!=default_side.actor||w!=default_side.weapon||!a||!w||!LocalInfantryAccess::aliveAndControlled(a)||
-  !field<u8>(w,0x1cc)||(EquipmentReloadBlockedFor(a,w)&&!GenericHolsterDisplayOwns(a,w))||!NativeIdentityLive(default_side.owner.actor,a)||!NativeIdentityLive(default_side.owner.weapon,w))return false;
+  !field<u8>(w,0x1cc)||(EquipmentReloadBlockedFor(a,w)&&!DefaultSideSwitchDisplay(a,w))||!NativeIdentityLive(default_side.owner.actor,a)||!NativeIdentityLive(default_side.owner.weapon,w))return false;
  if(default_side.presentationOnly&&default_side.referenceProfile){
   u32 index=default_side.referenceProfile-1;
   if(index>=WeaponProfileCount||WeaponProfiles[index].generation!=default_side.referenceGeneration||WeaponProfileBinding(w,default_side.contract.context)!=(int)index)return false;
@@ -214,9 +304,11 @@ static void DefaultSideRefreshPose(){
  // mappings are inactive until they describe the current native pose.
 }
 static bool DefaultSideFovBinding(void*& p,void*& a,void*& w,void*& c,void*& z){if(default_side.presentationOnly||!DefaultSideLive())return false;p=LocalInfantryAccess::currentLocalPlayer();a=default_side.actor;w=default_side.weapon;c=default_side.contract.context;z=DefaultSideZoomComponent(w);return z!=0;}
-static float DefaultSideDuration(){
+static float DefaultSideDuration(float target=.5f){
  float rate=default_side.entryRate;if(!(rate>0&&rate<=20))rate=1;
- float seconds=default_side.contract.duration/rate;return seconds>.001f&&seconds<=30?seconds:default_side.contract.duration;
+ const auto& c=default_side.contract;
+ const float duration=c.endpointReference&&target<default_side.motion.phase?c.exitDuration:c.duration;
+ float seconds=duration/rate;return seconds>.001f&&seconds<=30?seconds:duration;
 }
 static void DefaultSideRestoreNativeZoom(bool aimed){
  auto& d=default_side;
@@ -253,7 +345,8 @@ static bool DefaultSideAdvance(){
   default_side.needsSync=ads&&default_side.motion.side;
  }
  u32 now=clock_ms();float elapsed=DefaultSideTime::Elapsed(default_side.visualClock,now,default_side.motion.stamp);
- bool ok=DefaultSidePolicy::Advance(default_side.motion,now,ads,DefaultSideDuration(),elapsed,graphReady);
+ const float target=ads?(default_side.motion.side&&graphReady?.5f:1.f):0.f;
+ bool ok=DefaultSidePolicy::Advance(default_side.motion,now,ads,DefaultSideDuration(target),elapsed,graphReady);
  if(!default_side.motion.side&&default_side.motion.lowering==0&&
     (default_side.motion.phase==0||(default_side.motion.phase==1&&!SideZoomLodHasFullModelPair(default_side.actor))))
   default_side.owns=0;
@@ -284,12 +377,16 @@ static bool DefaultSideInput(void* ring,void* packet,void* actor,void* weapon,bo
  // The slide-only provider owns no key, FOV, HUD or permanent mode. Keep its
  // live lease intact while the manual dispatcher independently returns native.
  if(default_side.presentationOnly){if(DefaultSideCanonical())return false;DefaultSideReset();}
- // A generic holster protects gameplay input but retains the existing SIDE
- // display contract; this grants no reload/gesture admission while switching.
- if(actor&&weapon&&EquipmentReloadBlockedFor(actor,weapon)&&GenericHolsterDisplayOwns(actor,weapon)&&DefaultSideCanonical()&&DefaultSideVisualZoomReady()){
-  DefaultSideStamp();if(down&&packet)*((float*)packet+14)=0;return true;
+ // Suppress the toggle, but do not re-anchor the visual clock on every
+ // packet: the display pass must advance from SIDE to HIP during selection.
+ if(actor&&weapon&&EquipmentReloadBlockedFor(actor,weapon)){
+  if(actor!=default_side.actor||weapon!=default_side.weapon||!DefaultSideCanonical()||!DefaultSideVisualZoomReady()){
+   DefaultSideReset();return false;
+  }
+  if(down&&packet)*((float*)packet+14)=0;
+  return true;
  }
- if(!actor||!weapon||!LocalInfantryAccess::aliveAndControlled(actor)||!field<u8>(weapon,0x1cc)||EquipmentReloadBlockedFor(actor,weapon)){
+ if(!actor||!weapon||!LocalInfantryAccess::aliveAndControlled(actor)||!field<u8>(weapon,0x1cc)){
   DefaultSideReset();return false;
  }
  AimModeContract dedicated;if(aim_mode_capability(weapon,dedicated)){DefaultSideReset();return false;}
@@ -444,7 +541,7 @@ static bool DefaultSideMapFov(void* player,float& target,float& duration){
  void* p=LocalInfantryAccess::currentLocalPlayer();if(player!=p||!PlayerFovAccess::validPlayerFovPath(p))return false;
  void* z=DefaultSideZoomComponent(default_side.weapon);if(!z)return false;
  const u32 level=DefaultSideConsumerZoom(z);if(level>1)return false;
- if(!level){if(default_side.nativeOnly)return false;if(default_side.owns)duration=DefaultSideDuration()*default_side.motion.phase*2;return true;}
+ if(!level){if(default_side.nativeOnly)return false;if(default_side.owns)duration=DefaultSideDuration(0)*default_side.motion.phase*2;return true;}
  // Retain the main FOV alongside the displayed native scope. As with the
  // weapon HUD, an input edge alone does not exchange the visible models.
  if(!default_side.motion.side||DefaultSidePendingScopeHandoff())return true;
@@ -467,8 +564,9 @@ static bool DefaultSideFovHandover(){
  if(z&&p&&PlayerFovAccess::validPlayerFovPath(p)&&DefaultSideConsumerZoom(z)==1&&AimFovFactor(z,1,native))
  {
    if(DefaultSidePendingScopeHandoff())return true;
-  float remaining=(default_side.motion.side&&DefaultSideGraphCurrent()?.5f:1.0f)-default_side.motion.phase;if(remaining<0)remaining=-remaining;
-  SlideP1PlayerFov(p,0,native,DefaultSideDuration()*remaining*2);
+  const float target=default_side.motion.side&&DefaultSideGraphCurrent()?.5f:1.f;
+  float remaining=target-default_side.motion.phase;if(remaining<0)remaining=-remaining;
+  SlideP1PlayerFov(p,0,native,DefaultSideDuration(target)*remaining*2);
  }
  return true;
 }

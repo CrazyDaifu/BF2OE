@@ -32,9 +32,11 @@ namespace BF2Patcher {
         bool workspacePythonChoiceQueued;
 
         DataGridViewComboBoxCell CreateWorkspacePythonChoiceCell(){
-            var cell=new DataGridViewComboBoxCell{DisplayStyle=DataGridViewComboBoxDisplayStyle.DropDownButton};
-            cell.Items.AddRange(WorkspacePythonStock,WorkspacePythonPrivate);
-            cell.Style.NullValue=WorkspacePythonUnknown;
+            var cell=new DataGridViewComboBoxCell{
+                DisplayStyle=DataGridViewComboBoxDisplayStyle.DropDownButton,DisplayMember="Text",ValueMember="Value",
+                DataSource=new[]{new WorkspaceChoiceOption(WorkspacePythonStock),new WorkspaceChoiceOption(WorkspacePythonPrivate)}
+            };
+            cell.Style.NullValue=UiLanguage.Translate(WorkspacePythonUnknown);
             return cell;
         }
 
@@ -59,15 +61,15 @@ namespace BF2Patcher {
 
         void SyncWorkspacePythonRow(DataGridViewRow row){
             var choice=WorkspacePythonChoice();
-            row.Cells[0].Value=WorkspacePythonTitle;
+            row.Cells[0].Value=UiLanguage.Translate(WorkspacePythonTitle);
             var disk=row.Cells[1];
-            disk.Value=WorkspacePythonDisk();
+            disk.Value=UiLanguage.Translate(WorkspacePythonDisk());
             disk.Style.ForeColor=disk.Style.SelectionForeColor=choice==WorkspacePythonPrivate?WorkspaceStatusEnabled:WorkspaceStatusDisabled;
             disk.ToolTipText=Convert.ToString(disk.Value);
             var cell=row.Cells[2];
             if(!Object.Equals(cell.Value,choice))cell.Value=choice;
             cell.ReadOnly=!CanManagePythonRuntime()||workspacePythonChoiceQueued;
-            cell.ToolTipText="选择版本后会单独检查并确认。";
+            cell.ToolTipText=UiLanguage.Translate("选择版本后会单独检查并确认。");
         }
 
         void RefreshWorkspacePythonDetails(){
@@ -84,17 +86,19 @@ namespace BF2Patcher {
                 else if(choice==change.ExpectedVersion){resultText="切换完成，已核对版本";resultColor=WorkspaceStatusEnabled;}
                 else{resultText="已提交，版本待核对";resultColor=WorkspaceCatalogAmber;}
             }else change=null;
-            SetWorkspaceDetailHeader(WorkspacePythonTitle,"磁盘方案 · "+WorkspacePythonDisk(),resultText,
+            SetWorkspaceDetailHeader(UiLanguage.Translate(WorkspacePythonTitle),
+                UiLanguage.Translate("磁盘方案 · ")+UiLanguage.Translate(WorkspacePythonDisk()),UiLanguage.Translate(resultText),
                 choice==WorkspacePythonPrivate?WorkspaceStatusEnabled:WorkspaceStatusDisabled,resultColor);
-            string explanation="默认使用游戏自带的 Python 2.3.4。选择版本后，修改器会核对当前安装并单独确认。普通设置草稿可继续保留。"+
-                "\r\n\r\n私有 Python 2.7 启用后，同一 BF2.exe 进程内的模组会共用它。只有 Python 2.3 编译文件而没有源码的模组需要对应的 2.7 文件。"+
-                "\r\n\r\n切回游戏自带版本时，保留私有 2.7 缓存。";
+            const string paragraph="\r\n\r\n";
+            string explanation=UiLanguage.Translate("默认使用游戏自带的 Python 2.3.4。选择版本后，修改器会核对当前安装并单独确认。普通设置草稿可继续保留。")+paragraph+
+                UiLanguage.Translate("私有 Python 2.7 启用后，同一 BF2.exe 进程内的模组会共用它。只有 Python 2.3 编译文件而没有源码的模组需要对应的 2.7 文件。")+paragraph+
+                UiLanguage.Translate("切回游戏自带版本时，保留私有 2.7 缓存。");
             if(IsCurrentWorkspacePythonRead(read)&&!read.Busy){
-                if(read.Error!=null)explanation+="\r\n\r\n磁盘状态待核对："+read.Error;
+                if(read.Error!=null)explanation+=paragraph+UiLanguage.Translate("磁盘状态待核对：")+UiLanguage.TranslateError(read.Error);
                 else if(read.Route==PythonRuntimeRouteState.Conflict)
-                    explanation+="\r\n\r\n磁盘运行时文件或加载路径待核对。选择目标版本可查看检查结果。";
+                    explanation+=paragraph+UiLanguage.Translate("磁盘运行时文件或加载路径待核对。选择目标版本可查看检查结果。");
             }
-            details.Text=change==null||String.IsNullOrEmpty(change.Message)?explanation:change.Message+"\r\n\r\n"+explanation;
+            details.Text=change==null||String.IsNullOrEmpty(change.Message)?explanation:UiLanguage.TranslateError(change.Message)+paragraph+explanation;
         }
 
         bool CanManagePythonRuntime(){

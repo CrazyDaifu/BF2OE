@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -31,6 +32,29 @@ namespace BF2Patcher {
             Console.WriteLine("MEASURE "+label+" text="+text.Width+"x"+text.Height+" available="+(button.ClientSize.Width-button.Padding.Horizontal)+"x"+(button.ClientSize.Height-button.Padding.Vertical));
             Check(text.Width <= button.ClientSize.Width - button.Padding.Horizontal &&
                 text.Height <= button.ClientSize.Height - button.Padding.Vertical, label);
+        }
+        static void CheckLanguageButtons(MainForm form, bool english, string label) {
+            var chineseButton = Control<Button>(form,"languageChinese");
+            var englishButton = Control<Button>(form,"languageEnglish");
+            var selected = english ? englishButton : chineseButton;
+            var other = english ? chineseButton : englishButton;
+            Check(chineseButton.Text == "中文" && englishButton.Text == "English" &&
+                chineseButton.AccessibleName == "中文" && englishButton.AccessibleName == "English",
+                label+" language names remain visible and accessible");
+            Check(chineseButton.Visible && englishButton.Visible &&
+                chineseButton.Parent == englishButton.Parent &&
+                chineseButton.Right <= englishButton.Left && chineseButton.Top == englishButton.Top &&
+                chineseButton.Parent.ClientRectangle.Contains(chineseButton.Bounds) &&
+                englishButton.Parent.ClientRectangle.Contains(englishButton.Bounds),
+                label+" language buttons fit side by side in the header");
+            Check(selected.BackColor.ToArgb() == Color.FromArgb(29,71,128).ToArgb() &&
+                selected.ForeColor.ToArgb() == Color.White.ToArgb() && other.BackColor != selected.BackColor,
+                label+" selected language has a dark blue background with white text");
+            Check(selected.AccessibleDescription == UiLanguage.Translate("当前界面语言") &&
+                other.AccessibleDescription == UiLanguage.Translate("切换界面语言"),
+                label+" accessible descriptions distinguish the selected language");
+            ButtonFits(chineseButton,label+" Chinese language button fits");
+            ButtonFits(englishButton,label+" English language button fits");
         }
         static IEnumerable<Control> Descendants(Control parent) {
             yield return parent;
@@ -65,7 +89,7 @@ namespace BF2Patcher {
                             bitmap.Save(System.IO.Path.Combine(capture,"simulated-"+(int)(100*scale)+".png"));
                         }
                     }
-                    ButtonFits(Control<Button>(form,"languageSwitch"),level+" language button");
+                    CheckLanguageButtons(form,UiLanguage.IsEnglish,level);
                     foreach(var button in Field<Button[]>(form,"workspaceTaskButtons"))
                         ButtonFits(button,level+" navigation "+button.Text);
                     var primary=Control<Button>(form,"workspacePrimary");
@@ -136,6 +160,7 @@ namespace BF2Patcher {
             doc.PythonRules[0].Name = name;
             doc.PythonRules[0].Description = description;
             doc.PythonRules[0].Script = script;
+            doc.PythonRules[1].Description = "开启";
             using (var dialog = new CustomKitPythonRulesDialog(doc)) {
                 UiLanguage.Bind(dialog);
                 dialog.Show();
@@ -143,6 +168,10 @@ namespace BF2Patcher {
                 var list = DialogField<DataGridView>(dialog, "list");
                 Check((string)list.Rows[0].Cells[1].Value == name && !(bool)list.Rows[0].Cells[0].Value,
                     locale + " rules list retains Unicode name and initial checkbox");
+                list.CurrentCell=list.Rows[1].Cells[1];
+                Check(DialogField<TextBox>(dialog,"intro").Text=="开启",
+                    locale + " rule description remains literal even when it matches a UI string");
+                list.CurrentCell=list.Rows[0].Cells[1];
                 list.Rows[0].Cells[0].Value = true;
                 dialog.SaveRules();
                 var saved = CustomKitUnlockDocument.Read(dialog.Result.Write());
@@ -171,22 +200,23 @@ namespace BF2Patcher {
                 dialog.Close();
             }
         }
-        public static void Run(string game) {
+        public static void Run(string game, string savedEnglish) {
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Check(UiLanguage.IsEnglish, "first run defaults to English");
-            Check(UiLanguage.Translate("武器动作") != "武器动作", "common navigation translates");
+            var preference = Environment.GetEnvironmentVariable("BF2OE_LANGUAGE_PREFERENCE_FILE");
+            Check(!String.IsNullOrEmpty(preference) && !File.Exists(preference) && !UiLanguage.IsEnglish,
+                "first run without an isolated preference defaults to Chinese");
             var engine = FeatureEngine.Embedded();
             using (var form = new MainForm(engine, game)) {
                 form.ShowInTaskbar = false;
                 form.Show();
                 Field<Timer>(form, "processTimer").Stop();
                 Application.DoEvents();
-                var toggle = Control<Button>(form, "languageSwitch");
-                Check(toggle.Text == "中文", "English toggle offers Chinese");
-                Check(Math.Abs(form.Font.Size-9f)<0.01f,"English uses smaller body font");
-                ButtonFits(toggle, "language toggle fits at default window size");
+                var chinese = Control<Button>(form,"languageChinese");
+                var english = Control<Button>(form,"languageEnglish");
+                CheckLanguageButtons(form,false,"first run");
+                Check(Math.Abs(form.Font.Size-10f)<0.01f,"Chinese uses original body font");
                 var target = Field<Control>(form, "target");
                 string path = target.Text;
                 Check((bool)typeof(MainForm).GetProperty("Ready", Private).GetValue(form, null), "read-only game is supported");
@@ -202,6 +232,25 @@ namespace BF2Patcher {
                 var draft = Field<Settings>(form, "settingsDraft");
                 Check(draft.AdsMousePercent == 83, "visible parameter edits the pending draft");
                 var details = Field<TextBox>(form, "details");
+                string chineseDetails = details.Text;
+                Check(HasChinese(chineseDetails), "catalog feature details default to Chinese");
+                var selection = Field<int[]>(form, "workspaceTaskSelection");
+                var before = (int[])selection.Clone();
+                var draftCell = row.Cells[2];
+                chinese.PerformClick();
+                Application.DoEvents();
+                Check(Object.ReferenceEquals(row.Cells[2],draftCell) && !File.Exists(preference),
+                    "selecting the current language leaves the catalog and preference alone");
+                english.PerformClick();
+                Application.DoEvents();
+                Check(UiLanguage.IsEnglish && File.ReadAllText(preference) == "en", "English button selects and saves English");
+                File.Copy(preference,savedEnglish);
+                Check(UiLanguage.Translate("武器动作") != "武器动作", "common navigation translates");
+                CheckLanguageButtons(form,true,"after switching to English");
+                Check(Math.Abs(form.Font.Size-9f)<0.01f,"English uses smaller body font");
+                Check(target.Text == path && Field<Settings>(form, "settingsDraft").AdsMousePercent == 83,
+                    "language switch preserves path and pending draft");
+                Check(selection.SequenceEqual(before), "language switch preserves feature selection");
                 string englishDetails = details.Text;
                 Check(englishDetails.Length > 20 && !HasChinese(englishDetails), "catalog feature details are English: " + englishDetails);
                 Check(grid.BeginEdit(true), "feature choice opens an actual dropdown editor");
@@ -209,24 +258,20 @@ namespace BF2Patcher {
                 int widest = editing.Items.Cast<object>().Max(item => TextRenderer.MeasureText(Convert.ToString(item), editing.Font).Width);
                 Check(editing.DropDownWidth >= widest, "dropdown width fits all translated choices");
                 grid.EndEdit();
-                var selection = Field<int[]>(form, "workspaceTaskSelection");
-                var before = (int[])selection.Clone();
-                toggle.PerformClick();
+                chinese.PerformClick();
                 Application.DoEvents();
-                Check(!UiLanguage.IsEnglish && toggle.Text == "English", "English to Chinese updates toggle");
+                Check(!UiLanguage.IsEnglish && File.ReadAllText(preference) == "zh", "Chinese button selects and saves Chinese");
+                CheckLanguageButtons(form,false,"after switching back to Chinese");
                 Check(Math.Abs(form.Font.Size-10f)<0.01f,"Chinese restores original body font");
-                Check(HasChinese(details.Text) && details.Text != englishDetails, "catalog feature details switch to Chinese");
-                Check(target.Text == path && Field<Settings>(form, "settingsDraft").AdsMousePercent == 83,
-                    "language switch preserves path and pending draft");
-                Check(selection.SequenceEqual(before), "language switch preserves feature selection");
-                ButtonFits(toggle, "Chinese language toggle fits");
-                toggle.PerformClick();
-                Application.DoEvents();
-                Check(UiLanguage.IsEnglish && toggle.Text == "中文", "Chinese to English updates toggle");
-                Check(Math.Abs(form.Font.Size-9f)<0.01f,"switching back restores smaller English font");
-                Check(details.Text == englishDetails, "catalog feature details return to English");
+                Check(details.Text == chineseDetails, "catalog feature details return to Chinese");
                 Check(target.Text == path && Field<Settings>(form, "settingsDraft").AdsMousePercent == 83,
                     "round trip preserves path and pending draft");
+                Check(selection.SequenceEqual(before), "round trip preserves feature selection");
+                english.PerformClick();
+                Application.DoEvents();
+                Check(UiLanguage.IsEnglish, "English button can be selected again");
+                Check(Math.Abs(form.Font.Size-9f)<0.01f,"switching back restores smaller English font");
+                Check(details.Text == englishDetails, "catalog feature details return to English");
                 string failure = FailureHelp.Describe(new UnauthorizedAccessException("Access denied"), "应用修改", @"C:\fixture\BF2.exe");
                 Check(failure.Contains("Apply changes") && failure.Contains("permissions") && !HasChinese(failure),
                     "common permission error has English action and guidance");
@@ -244,7 +289,7 @@ namespace BF2Patcher {
                 Application.DoEvents();
                 form.Size = form.MinimumSize;
                 Application.DoEvents();
-                ButtonFits(toggle, "language toggle fits at minimum window size");
+                CheckLanguageButtons(form,true,"minimum window size");
                 var footer = Field<Label>(form, "workspaceFooterDetail");
                 var tip = Field<ToolTip>(form, "uiToolTip");
                 Check(footer.AutoEllipsis && tip.GetToolTip(footer) == footer.Text,
@@ -261,6 +306,32 @@ namespace BF2Patcher {
                 Check(tip.GetToolTip(footer) == footer.Text, "readback detail tooltip is current");
                 readback.SetValue(form, false);
                 outcome.SetValue(form, null);
+                Control<Button>(form,"workspaceTaskResource").PerformClick();
+                var pythonRow=grid.Rows.Cast<DataGridViewRow>().Single(r=>(int)r.Tag==-2);
+                grid.CurrentCell=pythonRow.Cells[0];
+                var pythonCell=(DataGridViewComboBoxCell)pythonRow.Cells[2];
+                Check(pythonCell.Items.Cast<object>().Select(item=>item.ToString()).First()=="Game Python 2.3.4" &&
+                    details.Text.Contains("The game uses its bundled Python 2.3.4 by default."),
+                    "Python version choices and details are English");
+                Check((string)pythonCell.Items[0].GetType().GetProperty("Value").GetValue(pythonCell.Items[0],null)=="游戏自带 Python 2.3.4",
+                    "Python version choice retains its original value");
+                chinese.PerformClick();
+                Check(((DataGridViewComboBoxCell)pythonRow.Cells[2]).Items[0].ToString()=="游戏自带 Python 2.3.4",
+                    "Python choice cell reloads the Chinese display immediately");
+                var owner=typeof(MainForm);
+                owner.GetMethod("BeginWorkspaceActivity",Private).Invoke(form,new object[]{"应用修改",path});
+                owner.GetMethod("RecordWorkspaceProgress",Private).Invoke(form,new object[]{"写入与校验",1,3});
+                var activity=Field<TextBox>(form,"workspaceActivityDetail");
+                Check(activity.Text.Contains("写入与校验") && activity.Text.Contains(path),"transaction progress starts in Chinese");
+                english.PerformClick();
+                Check(activity.Text.Contains("Write and verify") && activity.Text.Contains(path),
+                    "visible transaction progress switches to English and retains the path");
+                owner.GetMethod("ShowWorkspaceResult",Private).Invoke(form,new object[]{"应用未完成",new Func<string>(()=>UiLanguage.Translate("草稿保留在当前安装。"))});
+                Check(activity.Text.Contains("The draft remains with this installation."),"transaction result renders in English");
+                chinese.PerformClick();
+                Check(activity.Text.Contains("草稿保留在当前安装。") && activity.Text.Contains(path),"visible transaction result switches back to Chinese");
+                Control<Button>(form,"workspaceReturn").PerformClick();
+                english.PerformClick();
                 using (var dialog = new DiveParameterDialog(draft)) {
                     UiLanguage.Bind(dialog);
                     dialog.Show(form);
@@ -281,12 +352,13 @@ namespace BF2Patcher {
                 CheckRuleEditors(false);
                 UiLanguage.SetEnglish(true);
                 CheckSimulatedDpi(engine,game);
-                toggle.PerformClick();
+                chinese.PerformClick();
+                Check(File.ReadAllText(preference) == "zh", "UI ends with a saved Chinese preference");
             }
             Console.WriteLine("BILINGUAL_UI_PASS checks=" + checks);
         }
-        public static void CheckPersisted() {
-            Check(!UiLanguage.IsEnglish, "Chinese preference survives a fresh process");
+        public static void CheckPersisted(bool english, string label) {
+            Check(UiLanguage.IsEnglish == english,label);
         }
     }
 }

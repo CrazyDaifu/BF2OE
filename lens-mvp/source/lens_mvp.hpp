@@ -33,7 +33,7 @@ struct Settings {
     AdsActive adsActive; // Required, executable address owned by the passed main image.
     bf2oe_fov_probe::Read readFov;
     EffectControl effectControl;
-    float minimumMagnification; // Finite 1.0..8.0, default 1.7; Normal requires M > this.
+    float minimumMagnification; // Finite 1.0..8.0, default 1.6; Normal requires M > this.
     DWORD preserveLensDetails; // 0/1, default 1. Native draw/depth always retained.
     std::int32_t regionScalePercent; // -50..50; 0 original mask, negative inset, positive outset.
     DWORD effectFlags; // ComponentFlags; request35 selects per-weapon lens effects.

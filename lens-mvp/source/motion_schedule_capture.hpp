@@ -40,7 +40,7 @@ inline std::string json_lines(const Job& job) {
     std::ostringstream s;
     s.imbue(std::locale::classic());
     s.precision(9);
-    s<<"{\"type\":\"header\",\"version\":3,\"reason\":\""<<job.reason
+    s<<"{\"type\":\"header\",\"version\":4,\"reason\":\""<<job.reason
         <<"\",\"qpcFrequency\":"<<job.frequency<<",\"startQpc\":"<<job.started
         <<",\"calibrationMs\":2000,\"targetMs\":14000,\"paletteConsumed\":\"unknown\"}\n";
     std::ostringstream bookmarks;

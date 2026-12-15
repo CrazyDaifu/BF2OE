@@ -6,6 +6,7 @@
 #include "sight_probe_core.hpp"
 
 namespace bf2oe_sight {
+constexpr int Pending=-2, NoPacket=-3;
 namespace detail {
 static_assert(sizeof(uintptr_t) == sizeof(U), "RendDX9 mesh identity is x86");
 static_assert(std::atomic<uint64_t>::is_always_lock_free, "Mesh identity publication must be nonblocking");
@@ -164,6 +165,11 @@ struct Service {
     Matrix parts[MaxParts];
     U requestedAt = 0, finishedAt = 0;
     int verdict = Unknown;
+    Key missed{};
+    U missedAt=0, missedVersion=0, workerVersion=0;
+    // Stores are serialized by storeLock. A newly available packet cancels
+    // negative caching even when it arrived after the worker released the lock.
+    std::atomic<U> storeVersion{0};
 
     void Reset() noexcept {
         const U boundary = ReserveSerial();
@@ -235,7 +241,9 @@ struct Service {
         const U generation = epoch.load();
         if (item.epoch != generation || Revision(item.mesh) != item.revision) return false;
         store.Begin(generation);
-        return store.Offer(item.mesh, item.lod, item.revision, item.packet);
+        if (!store.Offer(item.mesh, item.lod, item.revision, item.packet)) return false;
+        storeVersion.store(storeVersion.load(std::memory_order_relaxed)+1,std::memory_order_release);
+        return true;
     }
 
     bool Offer(const Borrowed& source, uintptr_t mesh, U lod, U revision) noexcept {
@@ -283,7 +291,10 @@ struct Service {
         const bool done = requestState.load() == Done;
         const U now = GetTickCount();
         if (done && (matrices || (valid && request == key))) {
-            if (valid && request == key && verdict != Unknown && now - finishedAt < ProofMs) {
+            if (valid && request == key && verdict == NoPacket) {
+                missed=key;missedAt=finishedAt;missedVersion=workerVersion;
+            }
+            if (valid && request == key && (verdict == Normal || verdict == Overlay) && now - finishedAt < ProofMs) {
                 Cached* out = nullptr;
                 for (auto& item : cache) if (item.key == key) { out = &item; break; }
                 if (!out) out = &cache[nextCache++ % CacheSlots];
@@ -292,7 +303,12 @@ struct Service {
             requestState.store(Free);
         }
         bool refresh = false;
-        const int available = valid ? CachedResult(key, now, refresh) : Unknown;
+        int available = valid ? CachedResult(key, now, refresh) : Unknown;
+        if (valid && available == Unknown) {
+            if (!matrices && requestState.load()!=Free && request==key) available=Pending;
+            else if (missed==key && now-missedAt<ProofMs &&
+                     missedVersion==storeVersion.load(std::memory_order_acquire)) available=NoPacket;
+        }
         if (matrices && (available == Unknown || refresh) && valid && requestState.load() == Free &&
             (!(previous == key) || now - requestedAt >= RetryMs)) {
             request = previous = key;
@@ -315,9 +331,10 @@ struct Service {
         const bool hasRequest = requestState.load() == Ready;
         const bool ready = hasRequest && Current(request) && store.epoch == request.epoch &&
             store.Take(request.sight.mesh, request.sight.lod, request.revision, work);
+        if (hasRequest && !ready) workerVersion=storeVersion.load(std::memory_order_relaxed);
         ReleaseSRWLockExclusive(&storeLock);
         if (!hasRequest) return;
-        const int result = ready ? Decide(work, request.sight, parts, request.partCount, projected) : Unknown;
+        const int result = ready ? Decide(work, request.sight, parts, request.partCount, projected) : NoPacket;
         verdict = Current(request) ? result : Unknown;
         finishedAt = GetTickCount();
         requestState.store(Done);

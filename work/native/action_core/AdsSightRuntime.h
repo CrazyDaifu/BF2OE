@@ -3,7 +3,7 @@
 
 static void* ads_sight_renderer=nullptr;
 static bf2oe_ads_sight::Lookup ads_sight_lookup=nullptr;
-static u32 ads_sight_aim_epoch=1;
+
 extern "C" volatile u32 FarBotCollisionOwnerThread;
 
 static bool RootAdsSightMainThread(){return __readfsdword(0x24)==FarBotCollisionOwnerThread;}
@@ -12,10 +12,17 @@ extern "C" void __cdecl BF2OEAdsSightBind(void* renderer,bf2oe_ads_sight::Lookup
  ads_sight_renderer=lookup?renderer:nullptr;ads_sight_lookup=renderer?lookup:nullptr;
 }
 static void RootAdsSightObserveZoom(void* complete,u32 previous){
- if(!ads_sight_lookup||!RootAdsSightMainThread()||field<u32>(complete,0x1c)==previous)return;
+ if(!RootAdsSightMainThread()||field<u32>(complete,0x1c)==previous)return;
  void* actor=local_actor();void* weapon=actor?inspect_weapon(actor):nullptr;
  if(weapon&&field<void*>(complete,0xc)==weapon&&field<void*>(weapon,0x18c)==(u8*)complete+0x10){
-  if(++ads_sight_aim_epoch==0)++ads_sight_aim_epoch;
+  if(ads_sight_lookup&&root_reload.actor==actor&&root_reload.weapon==weapon&&
+     root_reload.instance&&!root_reload.exiting){
+   root_reload.checkSightDraw=false;
+   root_reload.sightProof=field<u32>(complete,0x1c)==1?bf2oe_ads_sight::ResumeRequest:0;
+   root_reload.sightStatus=bf2oe_ads_sight::NotChecked;
+  }
+  AdsPoseReference::stable.count=0;
+  if(++AdsPoseReference::aimEpoch==0)++AdsPoseReference::aimEpoch;
  }
 }
 
@@ -41,7 +48,7 @@ static bool RootAdsSightOwner(void* actor,void* weapon,bf2oe_ads_sight::Owner& v
  if(lod>=8)return false;
  view={sizeof(view),(u32)actor,ActionCoreFrame.facts.actorEpoch,(u32)weapon,field<u32>(weapon,0x10),
        (u32)context,(u32)renderer,(u32)definition,lod,field<u32>(context,8)&16u,
-       (u32)zoom,level,field<u32>(renderer,0x268),ads_sight_aim_epoch};
+       (u32)zoom,level,field<u32>(renderer,0x268),AdsPoseReference::aimEpoch,0};
  return true;
 }
 
@@ -51,16 +58,33 @@ extern "C" int __cdecl BF2OEAdsSightRead(bf2oe_ads_sight::Owner* view,unsigned d
  void* weapon=actor?inspect_weapon(actor):nullptr;
  if(!weapon||field<u32>(weapon,0x38)!=drawnRenderer)return 0;
  void* ammo=reload_ammo(weapon);
- if(!ammo||field<u32>(ammo,0x3c)!=0||!RootAdsSightOwner(actor,weapon,*view))return 0;
+ if(!ammo)return 0;
+ const u32 state=field<u32>(ammo,0x3c);
+ const bool live=root_reload.segmented?((state>=4&&state<=6)||state==2):state==3;
+ if(root_reload.checkSightDraw&&root_reload.actor==actor&&root_reload.weapon==weapon&&
+    root_reload.ammo==ammo&&live&&RootAdsSightOwner(actor,weapon,*view)){
+  root_reload.checkSightDraw=false;
+  return bf2oe_ads_sight::CheckProjection;
+ }
+ // A staged request can wait longer than the render proof lifetime.
+ // Never sample the repeating body's intermediate state as idle.
+ if(state!=0){
+  if(state!=2||(root_reload.actor==actor&&root_reload.ammo==ammo))return 0;
+  void* config=field<void*>(ammo,0x4c);
+  if(!config||field<u32>(config,0x3c)!=1)return 0;
+ }
+ if(!RootAdsSightOwner(actor,weapon,*view))return 0;
  return !playing_reload((void*)view->context);
 }
 
-static bool RootAdsSightProof(void* actor,void* weapon,u32& proof,int& status){
+static bool RootAdsSightProof(void* actor,void* weapon,u32& proof,int& status,u32* parts=nullptr){
  using namespace bf2oe_ads_sight;
  Owner view={};
  if(!ads_sight_lookup)status=Unbound;
  else if(!RootAdsSightMainThread())status=WrongThread;
  else if(!RootAdsSightOwner(actor,weapon,view))status=InvalidOwner;
  else status=ads_sight_lookup(&view,&proof);
- return status==Fullscreen&&proof;
+ if(status!=Fullscreen||!proof||!view.verifiedParts||view.verifiedParts>16)return false;
+ if(parts)*parts=view.verifiedParts;
+ return true;
 }

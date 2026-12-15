@@ -3,21 +3,25 @@
 // CPython calls remain on the original synchronous initialization stack.
 struct ProgressionBootstrapTrace {U magic,calls,packRejected,apiRejected,failed,installed;};
 extern "C" __declspec(dllexport) ProgressionBootstrapTrace CustomKitP349PythonTrace={0x34595043};
-static char ProgressionBootstrapSource[8192];
-static_assert(sizeof(ProgressionPythonLoaderSource)+1024+128<=sizeof(ProgressionBootstrapSource),"Fixed Python loader plus worst-case quoted path must fit bootstrap buffer");
+static char ProgressionBootstrapSource[sizeof(ProgressionPythonLoaderSource)+6*OwnedResourcePath::WideCapacity+32];
 static void CustomKitP349PythonBootstrap(){
  if(!CustomKitP349Enabled)return;
  ++CustomKitP349PythonTrace.calls;
- char path[512];if(!ownPack(path)){++CustomKitP349PythonTrace.packRejected;FailProgression(Progression.epoch);NotifyProgressionUi();return;}
+ OwnedResourcePath::Wide path[OwnedResourcePath::WideCapacity];
+ if(!ownPack(path)){++CustomKitP349PythonTrace.packRejected;FailProgression(Progression.epoch);NotifyProgressionUi();return;}
  typedef void* (__stdcall* Module)(const char*);typedef int (__cdecl* Run)(const char*);typedef void* (__cdecl* Error)();typedef void (__cdecl* Print)();
  void* module=(*(Module*)0x87f148)("dice_py.dll");
  if(!module||(*(Error*)0x87f9b4)()){++CustomKitP349PythonTrace.apiRejected;FailProgression(Progression.epoch);NotifyProgressionUi();return;}
  if(!CustomKitP349InitPythonBridge(module,*(void**)0x87f14c)){++CustomKitP349PythonTrace.apiRejected;if((*(Error*)0x87f9b4)())(*(Print*)0x87fa18)();FailProgression(Progression.epoch);NotifyProgressionUi();return;}
- // Paths admitted by ownPack are bounded ASCII. Quote each backslash/apostrophe
- // rather than inserting an unchecked file name into Python source.
- char* source=ProgressionBootstrapSource;U n=0;const char* prefix="_bf2oe_path='";
+ // Use a Unicode filename for the Windows Python file object. The generated
+ // source stays ASCII even for quotes, separators and non-ASCII path names.
+ char* source=ProgressionBootstrapSource;U n=0;const char* prefix="_bf2oe_path=u'";
+ const char hex[]="0123456789abcdef";
  for(U i=0;prefix[i];i++)source[n++]=prefix[i];
- for(U i=0;path[i];i++){if(path[i]=='\\'||path[i]=='\'')source[n++]='\\';source[n++]=path[i];}
+ for(U i=0;path[i];i++){
+  source[n++]='\\';source[n++]='u';
+  for(int shift=12;shift>=0;shift-=4)source[n++]=hex[(path[i]>>shift)&15];
+ }
  source[n++]='\'';source[n++]='\n';
  for(U i=0;ProgressionPythonLoaderSource[i];i++){if(n>=sizeof(ProgressionBootstrapSource)-1){++CustomKitP349PythonTrace.failed;FailProgression(Progression.epoch);NotifyProgressionUi();return;}source[n++]=ProgressionPythonLoaderSource[i];}source[n]=0;
  if((*(Run*)0x87f9dc)(source)!=0){++CustomKitP349PythonTrace.failed;if((*(Error*)0x87f9b4)())(*(Print*)0x87fa18)();FailProgression(Progression.epoch);NotifyProgressionUi();return;}

@@ -1,11 +1,13 @@
 # 武器 INI
 
 - [空白模板](weapon-template.ini)包含全部可选栏。修改器里点「空白 INI 模板」可复制全文。
-- [MCX 示例](WeaponOverlay/Objects/Weapons/Handheld/RIF_MCX_MULTI/BF2OE/RIF_MCX_MULTI.ini)包含已填好的配置。配套动画在同一个 WeaponOverlay 目录。
+- [MCX INI](WeaponOverlay/Objects/Weapons/Handheld/RIF_MCX_MULTI/BF2OE/RIF_MCX_MULTI.ini)与 [MK47 INI](WeaponOverlay/Objects/Weapons/Handheld/usrif_mk47/BF2OE/usrif_mk47.ini)包含全部当前栏目。两把武器的配套动画图见 [WeaponOverlay 说明](WeaponOverlay/README.md)。
 
 把 INI 保存为 UTF-8，放进武器的 BF2OE 子目录，文件名与 .tweak 同名。字段都可以留空，按各栏注释使用默认值；侧瞄准星留空会隐藏，省略该行才沿用默认。修改后重启游戏加载。
 
-开启镜片区域识别后，在武器 INI 填写 `Lens.PostProcess 2`，识别到镜片时会用带横纹的剪影高亮镜内可见的敌方步兵。默认橙色，可在修改器的「高亮颜色」设置中调整。
+全局镜内放大开关优先。全局开启且识别到镜片时，`Lens.Magnification 1` 跳过武器倍率门槛，`Lens.Magnification 0` 禁用这把武器的放大。留空或省略时，武器实际倍率须高于全局「武器放大触发倍率」。
+
+镜片识别与后处理独立于放大开关。开启镜片区域识别后，在武器 INI 填写 `Lens.PostProcess 2`，识别到镜片时会用带横纹的剪影高亮镜内可见的敌方步兵。默认橙色，可在修改器的「高亮颜色」设置中调整。
 
 动作名看动画图中的 createBundle，首次拔枪填 createTrigger 的名字。音效填已登记的 Sound 模板名。旧版 INI 改好后可用修改器的「配置离线预检」检查写法。
 

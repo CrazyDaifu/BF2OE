@@ -1,6 +1,7 @@
 #pragma once
 
 #include "VaultArmPoseData.h"
+#include "PoseRotationBridge.h"
 #include "VaultPresentationClock.h"
 
 // Included by the existing scoped first-person pose writer.
@@ -15,7 +16,8 @@ static LeftPose chooseLeftPose(void* weapon);
 struct Session {
     void *actor,*weapon,*player,*view,*kit,*component,*context,*skeleton,*pose,*definition;
     u32 actorId,weaponId;
-    VaultPresentationClock::Clock clock;
+    VaultPresentationClock::Clock clock,visual;
+    long long visualStart;
     long generation;
     LeftPose leftPose;
 };
@@ -160,23 +162,39 @@ static bool start(void* actor,void* weapon,u32 now,u32 movementBudget){
     const long nextGeneration=static_cast<long>(static_cast<u32>(current)+1u);
     if(_InterlockedCompareExchange(&vaultPresentationGeneration,nextGeneration,current)!=current){release();return false;}
     next.clock={now,now,0,0,0,false,movementBudget};next.generation=nextGeneration;
+    next.visual=next.clock;
+    if(!DefaultSideTime::Counter(next.visualStart))next.visualStart=0;
     session=next;
     _InterlockedExchange(&vaultPresentationPublished,nextGeneration);
     release();
     return vaultPresentationGeneration==nextGeneration;
 }
 
+// GetTickCount may jump by two frame intervals and then repeat. Only the
+// visual timeline uses QPC. The gameplay lease still uses the original clock.
+static u32 visualNow(const Session& s,u32 now){
+    long long q=0;
+    if(!s.visualStart||!DefaultSideTime::Counter(q)||q<s.visualStart)return now;
+    const double ms=DefaultSideTime::PositiveCounter(q-s.visualStart)*1000.0/
+                    DefaultSideTime::PositiveCounter(DefaultSideTime::frequency);
+    if(!(ms>=0&&ms<10000))return now;
+    const u32 tick=s.clock.started+static_cast<u32>(static_cast<int>(ms+.5));
+    return tick-now<=32u||now-tick<=32u?tick:now;
+}
+
 static void advance(float committedProgress,u32 now,u32 stepMs){
     if(!hasPublication()||!acquire())return;
-    if(session.generation==vaultPresentationGeneration&&session.clock.live(now))
+    if(session.generation==vaultPresentationGeneration&&session.clock.live(now)){
         session.clock.commit(committedProgress,now,stepMs);
+        session.visual.commit(committedProgress,visualNow(session,now),stepMs);
+    }
     release();
 }
 
 static bool landed(u32 now){
     if(!hasPublication()||!acquire())return false;
     const bool active=session.generation==vaultPresentationGeneration&&session.clock.live(now);
-    if(active)session.clock.land(now);
+    if(active){session.clock.land(now);session.visual.land(visualNow(session,now));}
     release();
     return active;
 }
@@ -191,7 +209,7 @@ static bool stillCurrent(const Session& s){
     return firstPersonView(s.player,s.actor)==s.view&&hip(s.actor,s.weapon)&&s.generation==vaultPresentationGeneration;
 }
 
-static float progress(const Session& s,u32 now){return s.clock.progress(now);}
+static float progress(const Session& s,u32 now){return s.visual.progress(visualNow(s,now));}
 
 static constexpr float RadiansPerDegree=.01745329252f;
 static constexpr float leftSupportRelease=.28f;
@@ -239,9 +257,13 @@ static ArmSample armSample(float t){
         return {3,3,0,1-reach,1-turn,1-transition(elapsed,.35f,1)};
     }
     const float weight=transition(t,.018f,.22f);
+    // Turn the palm over the full entry, without concentrating most of
+    // the rotation into the middle of the shorter wrist translation.
+    const float turn=t<=.018f?0.f:t<.22f?(t-.018f)/.202f:1.f;
+    const float palm=turn*turn*(3-2*turn);
     const float fingerWeight=transition(t,0,.18f);
-    if(t<.095f)return {0,0,0,weight,weight,fingerWeight};
-    if(t<.25f)return {0,1,transition(t,.095f,.25f),weight,weight,fingerWeight};
+    if(t<.095f)return {0,0,0,weight,palm,fingerWeight};
+    if(t<.25f)return {0,1,transition(t,.095f,.25f),weight,palm,fingerWeight};
     if(t<leftSupportRelease)return {1,1,0,weight,weight,fingerWeight};
     if(t<.58f)return {1,2,transition(t,leftSupportRelease,.58f),weight,weight,fingerWeight};
     if(t<.63f)return {2,2,0,weight,weight,fingerWeight};
@@ -272,39 +294,99 @@ static bool aimArmSegment(PoseMatrix& joint,WristPoint from,WristPoint to){
     return true;
 }
 
-static bool guideWrist(u8* pose,const PoseMatrix& authored,const ArmSample& sample,float correctionLimit,PoseMatrix (&output)[26]){
+struct ArmArcs {PoseArc upper,lower,palm;};
+
+static float segmentWeight(float meters){
+    return transition(meters,.12f,.16f)*(1-transition(meters,.30f,.35f));
+}
+
+static bool guideWrist(u8* pose,const PoseMatrix& authored,const PoseMatrix& authoredUpper,const PoseMatrix& authoredLower,bool entering,const ArmSample& sample,float correctionLimit,PoseMatrix (&output)[26],ArmArcs& arc){
     // The supported left arm has six chained joints through the wrist.
-    // Keep the blended clavicle and elbow bend, then solve the two real
-    // segments so the wrist follows the straight path in weapon-root space.
+    // Keep the blended clavicle, then solve the two real
+    // segments toward the wrist target in weapon-root space.
     PoseMatrix shown[6],native=PoseIdentity();
+    PoseMatrix nativeUpper={},nativeLower={};
     for(u32 i=0;i<6;++i){
         shown[i]=i?PoseMul(output[i],shown[i-1]):output[i];
         native=PoseMul(field<PoseMatrix>(pose,(i+2)*72),native);
+        if(i==1)nativeUpper=native;
+        if(i==3)nativeLower=native;
     }
+    PoseMatrix wristPose;
+    if(!PoseRotationBridge(native,authored,sample.palmWeight,arc.palm.rotation,arc.palm.valid,wristPose))return false;
     const WristPoint shoulder=origin(shown[1]),elbow=origin(shown[3]),oldWrist=origin(shown[5]);
-    const WristPoint target=origin(native)+(origin(authored)-origin(native))*sample.weight;
-    const WristPoint upper=elbow-shoulder,lower=oldWrist-elbow,reach=target-shoulder;
-    const float a=length(upper),b=length(lower),d=length(reach);
+    WristPoint target=origin(native)+(origin(authored)-origin(native))*sample.weight;
+    const WristPoint correction=target-oldWrist;
+    const float error=length(correction);
+    // Keep both approaches continuous near the positional correction limit.
+    if(error>correctionLimit*.9f){
+        const float reserve=.1f*correctionLimit;
+        const float excess=error-(correctionLimit-reserve);
+        target=oldWrist+correction*((correctionLimit-reserve*reserve/(reserve+excess))/error);
+    }
+    const WristPoint upper=elbow-shoulder,lower=oldWrist-elbow;
+    const float a=length(upper),b=length(lower);
+    const WristPoint nativeElbow=origin(nativeLower);
+    float gain=segmentWeight(a)*segmentWeight(b);
+    if(!entering){
+        // A parked or incompatible grip is not a reachable brace target.
+        // Fade out position guidance over one to two full arm spans.
+        const float travel=length(origin(native)-origin(authored));
+        gain*=segmentWeight(length(origin(native)-nativeElbow))*(1-transition(travel,.7f,1.4f));
+    }
+    // A helper track can alter the apparent segment length mid-blend.
+    // Fade the positional solve without losing the wrist's facing.
+    if(!(gain>=0&&gain<=1))return false;
+    if(gain<1)target=oldWrist+(target-oldWrist)*gain;
+    if(gain<=0){
+        arc.upper.valid=arc.lower.valid=0;
+        PoseMatrix local=PoseMul(wristPose,PoseInv(shown[4]));
+        for(u32 i=12;i<15;++i)local.a[i]=output[5].a[i];
+        if(!PoseRigid(local))return false;
+        output[5]=local;
+        return true;
+    }
+    const WristPoint reach=target-shoulder;
+    const float d=length(reach);
     if(!(a>.12f&&a<.35f&&b>.12f&&b<.35f&&d>.025f&&d<a+b&&
          dot(target-oldWrist,target-oldWrist)<correctionLimit*correctionLimit))return false;
     const WristPoint direction=reach*(1/d);
     const float along=(a*a-b*b+d*d)/(2*d);
     const float perpendicularSquared=a*a-along*along;
-    WristPoint bend=upper-direction*dot(upper,direction);
+    // Blending local joint rotations can swing the elbow across the view
+    // even when the wrist path is smooth. Interpolate the elbow guide in
+    // the same root space as the wrist before projecting onto the bend plane.
+    const WristPoint pole=nativeElbow+(origin(authoredLower)-nativeElbow)*sample.weight-shoulder;
+    const WristPoint mixed=gain<1?upper+(pole-upper)*gain:pole;
+    WristPoint bend=mixed-direction*dot(mixed,direction);
     const float bendLength=length(bend);
     if(!(perpendicularSquared>.000001f&&bendLength>.002f))return false;
     const WristPoint newElbow=shoulder+direction*along+bend*(PoseSqrt(perpendicularSquared)/bendLength);
 
+    // During recovery, interpolating the chain locally can spin the elbow
+    // around the wrist. Aim from the two root-space endpoint orientations.
     PoseMatrix shoulderPose=shown[1];
-    if(!aimArmSegment(shoulderPose,upper,newElbow-shoulder))return false;
+    if(!entering){
+        PoseMatrix preferred;
+        if(!PoseRotationBridge(nativeUpper,authoredUpper,sample.weight,arc.upper.rotation,arc.upper.valid,preferred))return false;
+        for(u32 i=12;i<15;i++)preferred.a[i]=shown[1].a[i];
+        shoulderPose=preferred;
+    }
+    const WristPoint initial=entering?upper:origin(PoseMul(output[3],PoseMul(output[2],shoulderPose)))-shoulder;
+    if(!aimArmSegment(shoulderPose,initial,newElbow-shoulder))return false;
     const PoseMatrix upperTwist=PoseMul(output[2],shoulderPose);
     PoseMatrix elbowPose=PoseMul(output[3],upperTwist);
+    if(!entering){
+        PoseMatrix preferred;
+        if(!PoseRotationBridge(nativeLower,authoredLower,sample.weight,arc.lower.rotation,arc.lower.valid,preferred))return false;
+        for(u32 i=12;i<15;i++)preferred.a[i]=elbowPose.a[i];
+        elbowPose=preferred;
+    }
     const PoseMatrix before=PoseMul(output[5],PoseMul(output[4],elbowPose));
     if(!aimArmSegment(elbowPose,origin(before)-origin(elbowPose),target-origin(elbowPose)))return false;
     const PoseMatrix lowerTwist=PoseMul(output[4],elbowPose);
     const WristPoint wristError=origin(PoseMul(output[5],lowerTwist))-target;
     if(!(dot(wristError,wristError)<.0005f*.0005f))return false;
-    PoseMatrix wristPose=PoseFromQuat(PoseSlerp(PoseFromMatrix(native),PoseFromMatrix(authored),sample.palmWeight));
     wristPose.a[12]=target.x;wristPose.a[13]=target.y;wristPose.a[14]=target.z;
     PoseMatrix upperLocal=PoseMul(shoulderPose,PoseInv(shown[0]));
     PoseMatrix lowerLocal=PoseMul(elbowPose,PoseInv(upperTwist));
@@ -319,7 +401,7 @@ static bool guideWrist(u8* pose,const PoseMatrix& authored,const ArmSample& samp
     return true;
 }
 
-static bool armPose(u8* pose,float t,PoseMatrix (&output)[26],const PoseMatrix* displayedRoot=nullptr){
+static bool armPose(u8* pose,float t,PoseMatrix (&output)[26],const PoseMatrix* displayedRoot,ArmArcs& arc){
     const ArmSample sample=armSample(t);
     if(sample.weight<=0&&sample.fingerWeight<=0)return false;
     const PoseMatrix camera=field<PoseMatrix>(pose,0);
@@ -328,6 +410,7 @@ static bool armPose(u8* pose,float t,PoseMatrix (&output)[26],const PoseMatrix* 
     const PoseMatrix parentCompensation=PoseMul(camera,PoseInv(root));
     const bool guide=sample.weight>0&&sample.weight<1;
     PoseMatrix authoredWrist=PoseIdentity();
+    PoseMatrix authoredUpper={},authoredLower={};
     for(u32 bone=0;bone<26;++bone){
         const PoseMatrix raw=field<PoseMatrix>(pose,(bone+2)*72);
         if(!PoseRigid(raw))return false;
@@ -340,6 +423,8 @@ static bool armPose(u8* pose,float t,PoseMatrix (&output)[26],const PoseMatrix* 
         if(bone==0)target=PoseMul(target,parentCompensation);
         if(!PoseRigid(target))return false;
         if(guide&&bone<6)authoredWrist=PoseMul(target,authoredWrist);
+        if(guide&&bone==1)authoredUpper=authoredWrist;
+        if(guide&&bone==3)authoredLower=authoredWrist;
         const float rotationWeight=bone==5?sample.palmWeight:weight;
         output[bone]=PoseFromQuat(PoseSlerp(PoseFromMatrix(raw),PoseFromMatrix(target),rotationWeight));
         for(u32 axis=12;axis<15;++axis)output[bone].a[axis]=raw.a[axis]+weight*(target.a[axis]-raw.a[axis]);
@@ -347,7 +432,10 @@ static bool armPose(u8* pose,float t,PoseMatrix (&output)[26],const PoseMatrix* 
     }
     // Guide both transitions away from and back to the live grip. Keep the
     // local blend if this equipment's wrist cannot be reached safely.
-    if(guide)guideWrist(pose,authoredWrist,sample,t<VaultPresentationClock::landingProgress?.28f:.18f,output);
+    if(guide){
+        const bool entering=t<VaultPresentationClock::landingProgress;
+        if(!guideWrist(pose,authoredWrist,authoredUpper,authoredLower,entering,sample,entering?.28f:.18f,output,arc))arc={};
+    }
     return true;
 }
 
@@ -405,7 +493,7 @@ static bool resolveLeftPose(Session& s,u8* pose){
     return current&&s.leftPose==LeftPose::Brace;
 }
 
-static bool framePose(u8* pose,float t,PoseMatrix& rootOutput,PoseMatrix (&armOutput)[26],LeftPose mode=LeftPose::Brace){
+static bool framePose(u8* pose,float t,PoseMatrix& rootOutput,PoseMatrix (&armOutput)[26],LeftPose mode,ArmArcs& arc){
     if(mode==LeftPose::CheckHands)mode=evaluatedLeftPose(pose);
     if(mode==LeftPose::Native)return false;
     const PoseMatrix camera=field<PoseMatrix>(pose,0),root=field<PoseMatrix>(pose,72);
@@ -413,7 +501,7 @@ static bool framePose(u8* pose,float t,PoseMatrix& rootOutput,PoseMatrix (&armOu
     if(!equipmentPose(camera,root,t,rootOutput,mode==LeftPose::PackBrace?.67f:1.f))return false;
     // Convert the authored left shoulder into the displayed weapon root
     // before blending it with the native grip in that root's local space.
-    return armPose(pose,t,armOutput,&rootOutput);
+    return armPose(pose,t,armOutput,&rootOutput,arc);
 }
 
 // Run last so a reload or optic layer can finish consuming the original pose.
@@ -431,9 +519,20 @@ static void postBlend(void* skeleton,void* actor,u32 caller){
     if(!resolveLeftPose(s,pose))return;
     const u32 rawHash=GestureHash(pose,70*72);
     PoseMatrix root,arm[26];
-    if(framePose(pose,progress(s,now),root,arm,s.leftPose)&&field<void*>(skeleton,4)==pose&&field<void*>(skeleton,8)==s.definition&&
+    // Only this locked outer display pass owns the history. A new vault,
+    // a reversed clock or a change of phase starts a fresh set of arcs.
+    static ArmArcs shownArc={};
+    static long shownGeneration=0;
+    static float shownProgress=0;
+    const float t=progress(s,now);
+    const bool entering=t<VaultPresentationClock::landingProgress;
+    const bool samePhase=entering==(shownProgress<VaultPresentationClock::landingProgress);
+    ArmArcs next=(s.generation==shownGeneration&&samePhase&&t>=shownProgress)?shownArc:ArmArcs{};
+    if(framePose(pose,t,root,arm,s.leftPose,next)&&field<void*>(skeleton,4)==pose&&field<void*>(skeleton,8)==s.definition&&
        field<u32>(skeleton,0x14)==70&&GestureHash(pose,70*72)==rawHash&&gesture_scope_depth==1&&s.generation==vaultPresentationGeneration){
-        GestureWriteBorrow(skeleton,pose,arm,&root);
+        if(GestureWriteBorrow(skeleton,pose,arm,&root)){
+            shownGeneration=s.generation;shownProgress=t;shownArc=next;
+        }
     }
 }
 }
@@ -443,7 +542,7 @@ extern "C" void __cdecl VaultRendererCameraApply(void* player,PoseMatrix* render
     VaultPresentation::Session s;
     if(!rendererCopy||!VaultPresentation::snapshot(now,s)||s.player!=player||!VaultPresentation::stillCurrent(s))return;
     PoseMatrix adjusted=*rendererCopy;
-    if(VaultPresentation::applyCameraMotion(adjusted,s.clock.cameraProgress(now))&&
+    if(VaultPresentation::applyCameraMotion(adjusted,s.visual.cameraProgress(VaultPresentation::visualNow(s,now)))&&
        s.generation==vaultPresentationGeneration)*rendererCopy=adjusted;
 }
 

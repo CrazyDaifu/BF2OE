@@ -20,6 +20,7 @@ struct LineStats {U magic,calls,acks,skipped,errors,lastLength;char lastLine[260
 __declspec(dllexport) volatile LineStats CustomKitP349UiLineTrace={0x32494c43};
 }
 #include "pack_identity.h"
+#include "../owned_resource_path.hpp"
 static bool Busy=false;
 extern "C" __declspec(dllexport) U __cdecl CustomKitP349ApplyLauncherLayout();
 static void BuildDirectory();
@@ -83,17 +84,11 @@ static bool validPackDigest(const PackDigest& d){
  return true;
 }
 // Editor-pack integrity helpers end.
-static bool ownPack(char* path){
- typedef U (__stdcall* ModulePath)(void*,char*,U);
- U n=(*(ModulePath*)0x87f134)(0,path,512);if(!n||n>=512)return false;
- while(n&&path[n-1]!='\\'&&path[n-1]!='/')n--;
- const char leaf[]="BF2OE\\resources\\BF2OE.CustomKit.Experimental.zip";if(!n||n+sizeof(leaf)>512)return false;
- for(U i=0;i<sizeof(leaf);i++)path[n+i]=leaf[i];
- unsigned short wide[512];U i=0;for(;path[i];i++){if((B)path[i]>=128)return false;wide[i]=(B)path[i];}wide[i]=0;
- typedef void* (__stdcall* Open)(const unsigned short*,U,U,void*,U,U,void*);
+static bool ownPack(OwnedResourcePath::Wide (&path)[OwnedResourcePath::WideCapacity]){
+ if(!OwnedResourcePath::gameFile(path,"BF2OE\\resources\\BF2OE.CustomKit.Experimental.zip"))return false;
  typedef U (__stdcall* Size)(void*,U*);typedef int (__stdcall* Read)(void*,void*,U,U*,void*);typedef int (__stdcall* Close)(void*);
- void* f=(*(Open*)0x87f110)(wide,0x80000000,1,0,3,0x80,0);
- if(f==(void*)0xffffffffu){CustomKitP349ExternalTrace.missing++;return false;}
+ void* f=OwnedResourcePath::openRead(path);
+ if(!f){CustomKitP349ExternalTrace.missing++;return false;}
  B bytes[1024];U got=0,high=0,total=(*(Size*)0x87f198)(f,&high),remaining=total;PackDigest digest;beginPackDigest(digest,total);
  bool ok=!high&&total<=33554432u;
  while(ok&&remaining){U want=remaining>1024?1024:remaining;ok=(*(Read*)0x87f0dc)(f,bytes,want,&got,0)&&got==want;if(ok){ok=appendPackDigest(digest,bytes,got);remaining-=got;}}
@@ -115,8 +110,12 @@ static bool mountPack(void* fs){
  CustomKitP349MountTrace.fs=(U)fs;CustomKitP349MountTrace.vptr=fs?*(U*)fs:0;
  if(!fs||*(U*)fs!=0x910950){CustomKitP349MountTrace.reason=1;return false;}
  if(!*((B*)fs+0x6d)){CustomKitP349MountTrace.reason=2;return false;}
- ++CustomKitP349MountTrace.attempts;char path[512];if(!ownPack(path)){CustomKitP349MountTrace.reason=3;return false;}
+ ++CustomKitP349MountTrace.attempts;
+ OwnedResourcePath::Wide wide[OwnedResourcePath::WideCapacity];
+ if(!ownPack(wide)){CustomKitP349MountTrace.reason=3;return false;}
  if(!reachable(fs)){
+  char path[OwnedResourcePath::Utf8Capacity];
+  if(!OwnedResourcePath::utf8(wide,path)){CustomKitP349MountTrace.reason=3;return false;}
   Str zip,prefix;(*(Ctor*)0x87f46c)(&zip,path);(*(Ctor*)0x87f46c)(&prefix,"Menu");
   CustomKitP349ExternalTrace.mountResult=((U (__thiscall*)(void*,Str*,Str*,U))0x69c300)(fs,&zip,&prefix,1);
   (*(Dtor*)0x87f228)(&prefix);(*(Dtor*)0x87f228)(&zip);

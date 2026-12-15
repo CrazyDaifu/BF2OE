@@ -66,6 +66,7 @@ static const char* const ReloadSoundNames[SoundCount]={"reload.normal","reload.e
 struct SoundReference {Word mode;char name[96];};
 enum ChamberMode {ChamberDefault,ChamberOff,ChamberOn};
 enum Toggle {ToggleDefault,ToggleOff,ToggleOn};
+enum LensMagnificationMode {LensMagnificationOff,LensMagnificationInherit,LensMagnificationBypass};
 enum LensPostProcessMode {LensPostProcessOff,LensPostProcessThermal,LensPostProcessEnemyHighlight};
 static constexpr Word HudNoOverride=0xffffffffu;
 static constexpr Word HudMaximumIndex=0x7fffffffu;
@@ -325,7 +326,7 @@ struct Parser {
   seconds=length;return true;
  }
  bool Read(const char* bytes,Word length,Profile& out){
-  Clear(&out,sizeof(out));out.lensMagnification=1;out.sideZoomFovMilli=SideZoomFovInherit;out.sideHudIndex=HudNoOverride;
+  Clear(&out,sizeof(out));out.lensMagnification=LensMagnificationInherit;out.sideZoomFovMilli=SideZoomFovInherit;out.sideHudIndex=HudNoOverride;
   data=bytes;size=length;at=error=errorAt=commandAt=valueAt=0;errorLine=errorColumn=1;command[0]=0;
   if(!bytes||!length||length>MaxBytes){error=TooLarge;return false;}if(!Encoding())return false;
   if(size>=3&&(unsigned char)data[0]==0xef&&(unsigned char)data[1]==0xbb&&(unsigned char)data[2]==0xbf)at=3;
@@ -410,7 +411,8 @@ struct Parser {
    if(magnification||postProcess){
     const char maximum=magnification?'1':'2';
     if(token.length!=1||data[token.start]<'0'||data[token.start]>maximum){Fail(UnsupportedValue);return false;}
-    (magnification?out.lensMagnification:out.lensPostProcess)=Word(data[token.start]-'0');
+    if(magnification)out.lensMagnification=data[token.start]=='1'?LensMagnificationBypass:LensMagnificationOff;
+    else out.lensPostProcess=Word(data[token.start]-'0');
     out.lensDeclarations=1;
     continue;
    }

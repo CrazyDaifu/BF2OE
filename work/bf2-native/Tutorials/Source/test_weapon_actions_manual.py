@@ -90,6 +90,25 @@ class Manual(unittest.TestCase):
         self.assertTrue(all(link[1:] in self.markup.ids for link in self.markup.links))
         self.assertFalse(self.markup.external)
 
+    def test_english_guide_uses_shared_ini_and_localized_hints(self):
+        body = (ROOT / 'weapon-actions.en.html').read_text(encoding='utf-8')
+        english = Markup()
+        english.feed(body)
+        self.assertIn('<html lang="en">', body)
+        self.assertIn('BF2OE Weapon Action Guide', body)
+        self.assertEqual(english.ids, self.markup.ids)
+        self.assertEqual(english.links, self.markup.links)
+        self.assertFalse(english.external)
+        self.assertEqual(english.code, self.markup.code)
+        self.assertEqual(len(english.requirements), len(self.markup.requirements))
+        self.assertTrue(any('same base name' in text and 'BF2OE subfolder' in text
+                            for text in english.requirements))
+        hints = self.codes[1]['ValueHints']
+        self.assertEqual(english.value_hints, [
+            {'Key': hint['Key'], 'Text': hint['EnglishText'], 'Required': hint['Required']}
+            for hint in hints
+        ])
+
     def test_only_mcx_and_blank_export(self):
         self.assertEqual([(row['Id'], row['FileName']) for row in self.codes],
                          [('mcx', 'RIF_MCX_MULTI.ini'), ('blank', 'weapon-template.ini')])
@@ -103,6 +122,12 @@ class Manual(unittest.TestCase):
         self.assertEqual(mcx, overlay.read_text(encoding='utf-8'))
         self.assertEqual(statements(self.markup.code[0]), statements(mcx))
         self.assertIn(['Action.deploy.first', 'ac_weapon_deploy_first'], statements(mcx))
+        clips = [row[1:] for row in statements(mcx) if row[0].startswith('Candidate.inspect.')]
+        self.assertEqual(clips, [['1p_MCX_inspect_1.baf'], ['1p_MCX_inspect_2.baf']])
+        for (clip,) in clips:
+            source = builder.MCX_PROFILE.parent.parent / 'Animations/1p' / clip
+            shipped = overlay.parent.parent / 'Animations/1p' / clip
+            self.assertEqual(source.read_bytes(), shipped.read_bytes())
 
     def test_guide_uses_direct_baf_example_without_graph_file_names(self):
         html = (ROOT / 'weapon-actions.html').read_text(encoding='utf-8')
@@ -112,9 +137,13 @@ class Manual(unittest.TestCase):
 
     def test_blank_has_every_setting_and_no_values(self):
         mcx, blank = map(statements, self.markup.code)
+        self.assertEqual(blank, [row[:1] for row in mcx])
+        mk47_path = Path('usrif_mk47/BF2OE/usrif_mk47.ini')
+        mk47_source = builder.MCX_PROFILE.parents[2] / mk47_path
+        mk47_overlay = builder.PROFILE_TEMPLATES / 'WeaponOverlay/Objects/Weapons/Handheld' / mk47_path
+        self.assertEqual(mk47_source.read_bytes(), mk47_overlay.read_bytes())
+        self.assertEqual(blank, [row[:1] for row in statements(mk47_overlay.read_text(encoding='utf-8'))])
         optional_fire = ['Fire.sprint', 'Fire.jump']
-        self.assertEqual([row for row in blank if row[0] not in [DURATION_KEY, *FADE_KEYS, *optional_fire]],
-                         [row[:1] for row in mcx])
         self.assertEqual([row for row in blank if row[0] in optional_fire], [[key] for key in optional_fire])
         self.assertTrue(all(len(row) == 1 for row in blank))
         self.assertEqual([blank[i - 1][0] for i, row in enumerate(blank) if row[0] == DURATION_KEY], DURATION_ACTIONS)
@@ -155,14 +184,17 @@ class Manual(unittest.TestCase):
     def test_blank_value_hints_have_all_keys_and_red_only_for_sound_dependencies(self):
         self.assertNotIn('ValueHints', self.codes[0])
         hints = self.codes[1]['ValueHints']
-        self.assertEqual(hints, self.markup.value_hints)
+        self.assertEqual([
+            {'Key': hint['Key'], 'Text': hint['Text'], 'Required': hint['Required']}
+            for hint in hints
+        ], self.markup.value_hints)
         self.assertEqual([item['Key'] for item in hints], [row[0] for row in statements(self.codes[1]['Code'])])
         self.assertEqual({item['Key'] for item in hints if item['Required']},
                          {'Candidate.deploy.2', 'Candidate.inspect.1', 'Candidate.inspect.2', 'Candidate.reload.normal.2'})
         self.assertTrue(all('使用同号音效时必填' in item['Text'] for item in hints if item['Required']))
 
     def test_templates_pair_sounds_and_document_native_fallbacks(self):
-        for code, blank in zip(self.markup.code, (False, True)):
+        for code in self.markup.code:
             keys = [row[0] for row in statements(code)]
             pairs = [('Action.deploy.first', 'Sound.deploy.first')]
             pairs.extend((f'Action.optic.hip.{direction}', f'Sound.optic.hip.{direction}')
@@ -170,9 +202,7 @@ class Manual(unittest.TestCase):
             pairs.extend((f'Candidate.{family}.{index}', f'Sound.{family}.{index}')
                          for family in ('deploy', 'inspect', 'reload.normal', 'reload.fast') for index in (1, 2))
             for action, sound in pairs:
-                between = FADE_KEYS if blank else []
-                if blank and action in DURATION_ACTIONS:
-                    between = [DURATION_KEY, *between]
+                between = [DURATION_KEY, *FADE_KEYS] if action in DURATION_ACTIONS else FADE_KEYS
                 start = keys.index(action) + 1
                 self.assertEqual(keys[start:start + len(between) + 1], [*between, sound])
             self.assertRegex(code, r'(?m)^rem 空仓.*原版.*动画.*时长.*声音')

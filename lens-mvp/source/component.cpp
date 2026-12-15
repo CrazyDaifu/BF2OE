@@ -59,7 +59,7 @@ static std::atomic<bf2oe_swim_scene::Read> swimSceneCallback{nullptr};
 static std::atomic<bf2oe_swim_entry::Read> swimEntryCallback{nullptr};
 static std::atomic<bool> swimEntryDrawReported{false},swimEntryRejectReported{false};
 static thread_local Device* primarySceneDevice=nullptr;
-static float configuredRatio=1.5f,configuredMinimum=1.7f;
+static float configuredRatio=1.5f,configuredMinimum=1.6f;
 static DWORD configuredPreserveLensDetails=1;
 static DWORD configuredEffects=bf2oe_lens_effect::Magnification;
 static bool configuredWeaponEffects=false;
@@ -137,7 +137,10 @@ extern "C" bf2oe_ads_sight::Lookup __cdecl BF2OELensMVPAdsSightInitialize(
     HMODULE renderer,HMODULE main,bf2oe_ads_sight::Read read) {
     if(!main||!valid_ads_callback(reinterpret_cast<bf2oe_lens_mvp::AdsActive>(read),main))return nullptr;
     std::lock_guard<std::mutex> guard(installMutex);
-    return bf2oe_sight_render::bind(renderer,read);
+    const char* stage=nullptr;
+    const auto lookup=bf2oe_sight_render::bind(renderer,read,stage);
+    report(lookup?"ads_sight_bound":stage,lookup?S_OK:E_FAIL);
+    return lookup;
 }
 static BOOL ads_query_seh(bf2oe_lens_mvp::AdsActive callback,bool* failed){
     __try {return callback();}
@@ -249,10 +252,15 @@ static bool effect_ratio(const bf2oe_fov_probe::Sample& sample,float& ratio) noe
     }catch(...){return false;}
 }
 
-static bool projection_family(const float z[4],const float w[4]){constexpr double expected=1.000667095;double dot=0,norm=0;for(UINT i=0;i<3;++i){if(!std::isfinite(z[i])||!std::isfinite(w[i]))return false;dot+=double(z[i])*w[i];norm+=double(w[i])*w[i];}if(norm<1e-12||!std::isfinite(z[3])||!std::isfinite(w[3]))return false;const double scale=dot/norm;if(std::abs(scale-expected)>5e-6)return false;for(UINT i=0;i<3;++i)if(std::abs(double(z[i])-scale*w[i])>1e-5)return false;return std::abs(double(z[3])-scale*w[3]+.01)<.002;}
+using bf2oe_capture_projection::first_person_rows;
+using bf2oe_capture_projection::NearViewCheck;
+static NearViewCheck near_view_check(bool active) noexcept {
+    return active?bf2oe_sight_pose::confirms_near_rows:nullptr;
+}
 
 static bool alpha_candidate(IDirect3DDevice9* device,MaskDrawRecord& record,const char*& reason,
-        const r6bridge::MaterialSnapshot& material,bf2oe_static_facts::Context& staticFacts){
+        const r6bridge::MaterialSnapshot& material,bf2oe_static_facts::Context& staticFacts,const bf2oe_proven_identity::Registry* hints=nullptr,
+        bf2oe_perf::Diagnostic* diagnostic=nullptr,NearViewCheck live=nullptr){
     reason="reject_alpha_state";DWORD point=0;
     if(FAILED(device->GetRenderState(D3DRS_ALPHABLENDENABLE,&record.blend))||
        FAILED(device->GetRenderState(D3DRS_ALPHATESTENABLE,&record.alphaTest))||
@@ -265,8 +273,15 @@ static bool alpha_candidate(IDirect3DDevice9* device,MaskDrawRecord& record,cons
     const auto shaderFacts=staticFacts.shader(vs.p);if(!shaderFacts.known)return false;
     record.legacyK1=shaderFacts.legacyK1;
     if(!record.legacyK1&&!bf2oe_material::eligible(material)&&!bf2oe_material::probe_unknown_technique(material)){
-        reason=bf2oe_material::rejects(material)?"reject_material_double_alpha":"reject_material_unproven";
-        return false;
+        // Only shortlist after the blend and projection-program checks.
+        if(!hints||!shaderFacts.position78||
+           (!bf2oe_candidate_schedule::aperture_counts(record.draw.vertices,record.draw.primitives)&&
+            !std::any_of(hints->slots.begin(),hints->slots.end(),
+                [&](const auto& slot){return slot.used&&bf2oe_candidate_schedule::paired_counts(
+                    record.draw.vertices,record.draw.primitives,slot.key);}))){
+            reason=bf2oe_material::rejects(material)?"reject_material_double_alpha":"reject_material_unproven";
+            return false;
+        }
     }
     if(!record.legacyK1){
         // c80/c81 may simply be left over from an earlier draw. Require an
@@ -274,15 +289,23 @@ static bool alpha_candidate(IDirect3DDevice9* device,MaskDrawRecord& record,cons
         reason="reject_current_1P_position_program_unknown";
         if(!shaderFacts.position78)return false;
     }
-    {lens::Ref<IDirect3DPixelShader9> ps;
-        if(SUCCEEDED(device->GetPixelShader(ps.out())))record.pixelShader=reinterpret_cast<uintptr_t>(ps.p);}
+    lens::Ref<IDirect3DPixelShader9> ps;
+    if(SUCCEEDED(device->GetPixelShader(ps.out())))record.pixelShader=reinterpret_cast<uintptr_t>(ps.p);
     reason="reject_packed_declaration";lens::Ref<IDirect3DVertexDeclaration9> declaration;
     if(FAILED(device->GetVertexDeclaration(declaration.out()))||!declaration.p)return false;
     const auto declarationFacts=staticFacts.declaration(declaration.p);
     if(!declarationFacts.known||!declarationFacts.packed24)return false;
-    reason="reject_supported_1P_projection";float projection[8];
-    if(FAILED(device->GetVertexShaderConstantF(80,projection,2))||!projection_family(projection,projection+4)||
-       FAILED(device->GetVertexShaderConstantF(78,record.projection,4)))return false;
+    reason="reject_supported_1P_projection";
+    if(FAILED(device->GetVertexShaderConstantF(78,record.projection,4)))return false;
+    const float* projection=record.projection+8;
+    if(!first_person_rows(projection,projection+4,live)){
+        if(diagnostic&&!diagnostic->rejectedDraw[2]){
+            const auto& a=record.draw;
+            diagnostic->rejectedDraw={uint32_t(a.base),a.minimum,a.vertices,a.first,a.primitives};
+            std::memcpy(diagnostic->rejectedRows.data(),projection,sizeof diagnostic->rejectedRows);
+        }
+        return false;
+    }
     reason="reject_stream";lens::Ref<IDirect3DVertexBuffer9> stream;lens::Ref<IDirect3DIndexBuffer9> index;UINT frequency=0;
     if(FAILED(device->GetStreamSource(0,stream.out(),&record.offset,&record.stride))||!stream.p||record.stride!=24||
        FAILED(device->GetStreamSourceFreq(0,&frequency))||frequency!=1||
@@ -291,6 +314,14 @@ static bool alpha_candidate(IDirect3DDevice9* device,MaskDrawRecord& record,cons
     reason="reject_viewport";
     if(FAILED(device->GetViewport(&record.viewport))||!record.viewport.Width||!record.viewport.Height||
        FAILED(device->GetRenderState(D3DRS_CULLMODE,&record.cull)))return false;
+    if(hints&&!record.legacyK1){
+        // Reuse this draw's shader reference and immutable parser cache.
+        // Never manufacture a material token or interpret a missing name as a marker.
+        const auto facts=staticFacts.pixel_shader(ps.p);
+        if(!facts.known){reason="reject_material_unproven";return false;}
+        record.independentDepth=facts.clipDepth;
+        record.sampledTexture0=facts.diffuseSampler.supports_aperture();
+    }
     reason=record.legacyK1?"candidate_legacy_K1_1P":"candidate_current_double_alpha_packed_1P";return true;
 }
 
@@ -298,7 +329,7 @@ static bool same_material(const r6bridge::MaterialSnapshot& a,const r6bridge::Ma
     return a.classification==b.classification&&a.reason==b.reason&&a.format==b.format&&a.alpha==b.alpha&&
         a.techniqueLength==b.techniqueLength&&a.techniqueLength<sizeof(a.technique)&&!memcmp(a.technique,b.technique,a.techniqueLength);
 }
-static bool locked_draw_record(IDirect3DDevice9* d,MaskDrawRecord& r,bf2oe_ads_lock::State& lock,IDirect3DVertexDeclaration9* expectedDeclaration,bool newRoute,const r6bridge::MaterialSnapshot& material,const r6bridge::MaterialSnapshot& acceptedMaterial){
+static bool locked_draw_record(IDirect3DDevice9* d,MaskDrawRecord& r,bf2oe_ads_lock::State& lock,IDirect3DVertexDeclaration9* expectedDeclaration,bool newRoute,const r6bridge::MaterialSnapshot& material,const r6bridge::MaterialSnapshot& acceptedMaterial,NearViewCheck live){
     if(!lock.active)return false;
     const auto& k=lock.key;
     if(uint32_t(r.draw.type)!=k[8]||uint32_t(r.draw.base)!=k[9]||r.draw.minimum!=k[10]||r.draw.vertices!=k[11]||r.draw.first!=k[12]||r.draw.primitives!=k[13])return false;
@@ -315,10 +346,11 @@ static bool locked_draw_record(IDirect3DDevice9* d,MaskDrawRecord& r,bf2oe_ads_l
     if(FAILED(d->GetVertexDeclaration(declaration.out()))||declaration.p!=expectedDeclaration||
        FAILED(d->GetStreamSourceFreq(0,&frequency))||frequency!=1||FAILED(d->GetRenderState(D3DRS_ZWRITEENABLE,&r.zwrite))||
        FAILED(d->GetRenderState(D3DRS_POINTSPRITEENABLE,&point))||r.zwrite||point){return false;}
-    if(newRoute){
-        if(!same_material(material,acceptedMaterial))return false;
-        float projection[8];if(FAILED(d->GetVertexShaderConstantF(80,projection,2))||!projection_family(projection,projection+4))return false;
-    }
+    if(newRoute&&!same_material(material,acceptedMaterial))return false;
+    // A matching mesh can be drawn under another view, including on K1.
+    float projection[8];
+    if(FAILED(d->GetVertexShaderConstantF(80,projection,2))||
+       !first_person_rows(projection,projection+4,live))return false;
     r.legacyK1=!newRoute;return true;
 }
 
@@ -371,7 +403,7 @@ void Device::clear_historical_hints(){
     for(auto& entry:historicalDraws){for(auto* object:entry.objects)object->Release();entry.objects.clear();entry.material={};entry.newRoute=false;entry.proofRequiresMarker=false;}
 }
 void Device::remember_historical_hint(const std::array<uint32_t,37>& key,bool newRoute,const r6bridge::MaterialSnapshot& material,bool proofRequiresMarker){
-    // Called only after a successful current composite, never pending recognition.
+    // Pin a confirmed current aperture. History cannot authorize rendering.
     const int existing=historicalHints.find(key);
     if(existing>=0&&historicalDraws[existing].level==probe.level&&historicalDraws[existing].newRoute==newRoute&&historicalDraws[existing].proofRequiresMarker==proofRequiresMarker&&same_material(historicalDraws[existing].material,material)){
         historicalHints.commit(unsigned(existing),key);return;
@@ -459,7 +491,7 @@ void Device::hold_ads_lock(const std::array<uint32_t,37>& key,bool newRoute,cons
     adsLock.acquire(key);adsLockNew=newRoute;adsOriginalClipDepth=originalClipDepth;adsProofRequiresMarker=newRoute&&proofRequiresMarker;if(material)adsMaterial=*material;
 }
 void Device::clear_probe(bool preserveHistory){zoomReturn.clear();waitingDrawFrame=0;idleDrawProbeCleared=false;scarPaneOwner={};scarPaneSight=0;mk47PaneOwner={};mcxQueryFrame=~uint64_t(0);for(auto& bounds:historicalK1Footprint)bounds={};reticleClip.invalidate();mcxOpticSelection.clear();if(!preserveHistory){textureMarkers.clear();selectedMarked=false;}seedProofReason="not_evaluated";replacementValidationUsed=false;liveFollowBlocked=false;initialGpuBlocked=false;if(preserveHistory){clear_active_lock();clear_proven_identities();}else clear_ads_lock();cachedMask.clear();cachedRadial={};cacheValid=false;legacyFailures.clear();probe=bf2oe_fov_probe::Sample{};probeRead=false;mask.begin_frame();zoom.replayReady=false;newProbeBudget.clear();legacyPreferred=false;legacyMisses=0;frameLegacySelected=false;}
-void Device::clear_gpu(){mcxWorld.reset();mcxNearPane.reset();reticleClip.reset();thermalPostReplay.clear();thermalPostColor.clear();thermalPostColorReady=false;worldHeat.reset();sceneColor.reset();worldBoundarySeen=worldHeatAdsKnown=worldHeatAds=false;worldMaskEffect=worldEnemyTeam=0;worldEnemyDrawn=false;mcxCurrentBounds.reset();markerRecovery.clear();textureMarkers.clear();selectedMarked=false;effect_scalar(28,0);staticFacts.reset_all();initialProof.reset_all();rawObservation.reset_all();seedRuns.reset_all();liveBounds.reset_all();liveCapture.reset_all();markerOverlay.reset_all();cachedMask.reset_all();summary.reset_all();mask.reset_all();observation.reset_all();retainedObservation.reset_all();zoom.reset_all();clear_probe();}
+void Device::clear_gpu(){mcxWorld.reset();mcxNearPane.reset();reticleClip.reset();thermalPostReplay.clear();thermalPostColor.clear();thermalPostColorReady=false;worldHeat.reset();sceneColor.reset();worldBoundarySeen=nearViewActive=worldHeatAdsKnown=worldHeatAds=false;worldMaskEffect=worldEnemyTeam=0;worldEnemyDrawn=false;mcxCurrentBounds.reset();markerRecovery.clear();textureMarkers.clear();selectedMarked=false;effect_scalar(28,0);staticFacts.reset_all();initialProof.reset_all();rawObservation.reset_all();seedRuns.reset_all();liveBounds.reset_all();liveCapture.reset_all();markerOverlay.reset_all();cachedMask.reset_all();summary.reset_all();mask.reset_all();observation.reset_all();retainedObservation.reset_all();zoom.reset_all();clear_probe();}
 bf2oe_mcx_optic::State Device::current_mcx_optic(const bf2oe_fov_probe::Sample& sample){
     const std::array<uint32_t,4> ownerKey{sample.player,sample.actor,sample.weapon,sample.zoom};
     if(mcxQueryFrame!=frameSerial||mcxQueryOwner!=ownerKey){
@@ -577,8 +609,20 @@ void Device::finish_frame(){
     r6bridge::InvalidateAll();
     std::lock_guard<std::recursive_mutex> lock(mutex);
     thermalPostReplay.clear();thermalPostColorReady=false;
+    // Keep string hashing and first-use messages out of the common draw loop.
+    const auto& heat=performance.frame().diagnostic.thermal;
+    if(heat.ordinaryQueued)gates["world_heat_draw_queued"]+=heat.ordinaryQueued;
+    const auto countHeat=[&](const char* name,unsigned count){
+        if(!count)return;
+        auto& total=gates[name];
+        if(!total)report_mode(name);
+        total+=count;
+    };
+    countHeat("world_worn_kit_seen",heat.wornSeen);
+    countHeat("world_worn_kit_heat_queued",heat.wornQueued);
+    countHeat("world_vehicle_heat_queued",heat.vehicleQueued);
     mcxWorld.begin_frame(worldBoundarySeen);worldHeat.begin_frame();sceneColor.reset();
-    worldBoundarySeen=worldHeatAdsKnown=worldHeatAds=false;
+    worldBoundarySeen=nearViewActive=worldHeatAdsKnown=worldHeatAds=false;
     worldMaskEffect=worldEnemyTeam=0;worldEnemyDrawn=false;
     manualCapture.end_frame();textureMarkers.finish(frameSerial);
     bf2oe_fov_diagnostic::Snapshot fovSnapshot;
@@ -948,6 +992,7 @@ bool Device::world_heat_requested(){
         worldHeatAds=enemyOnly?(worldEnemyTeam==1||worldEnemyTeam==2):worldMaskEffect==Thermal;
         worldHeatAdsKnown=true;
         if(worldMaskEffect==Thermal)performance.frame().diagnostic.thermal.requested=true;
+        if(worldMaskEffect==EnemyHighlight)performance.frame().diagnostic.thermal.highlightRequested=true;
     }
     return worldHeatAds;
 }
@@ -973,7 +1018,7 @@ void Device::observe_mcx_world(bool boundary){
         // the fallback; a later opaque draw cannot reconstruct the world.
         float projection[8];lens::Ref<IDirect3DVertexShader9> vs;
         if(FAILED(auxiliary->GetVertexShaderConstantF(80,projection,2))||
-           !projection_family(projection,projection+4)||FAILED(auxiliary->GetVertexShader(vs.out()))||
+           !first_person_rows(projection,projection+4,near_view_check(nearViewActive))||FAILED(auxiliary->GetVertexShader(vs.out()))||
            !vs.p||!staticFacts.shader(vs.p).position78)return;
         mcxWorld.done=true;
         DWORD blend=0,zwrite=0,z=0;
@@ -996,6 +1041,7 @@ HRESULT Device::Clear(DWORD count,const D3DRECT* rects,DWORD flags,D3DCOLOR colo
     if(!(flags&(D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER)))
         return real->Clear(count,rects,flags,color,depth,stencil);
     std::lock_guard<std::recursive_mutex> lock(mutex);
+    if(flags&D3DCLEAR_ZBUFFER)nearViewActive=false;
     if(!r6bridge::InWorldDepthClear()||count||rects||flags!=D3DCLEAR_ZBUFFER||depth!=1.f){
         if(!replacing&&(flags&D3DCLEAR_TARGET)){
             if(sceneColor.p){
@@ -1016,6 +1062,7 @@ HRESULT Device::Clear(DWORD count,const D3DRECT* rects,DWORD flags,D3DCOLOR colo
             (worldMaskEffect==bf2oe_lens_effect::Thermal||worldEnemyDrawn)){
         replacing=true;
         const auto result=worldHeat.before_world_clear(auxiliary);
+        performance.frame().diagnostic.thermal.maskReady=result.ready&&result.restored;
         replacing=false;
         ++gates[result.stage];
         if(!result.restored){captureDisabled=true;mode=LensMode::Off;clear_effect();clear_gpu();gate("world_heat_restore_failed",result.hr);}
@@ -1026,8 +1073,16 @@ HRESULT Device::Clear(DWORD count,const D3DRECT* rects,DWORD flags,D3DCOLOR colo
     const HRESULT hr=real->Clear(count,rects,flags,color,depth,stencil);
     if(motionSchedule.active()&&gameSceneBegun&&!replacing&&auxiliaryNative)
         motionSchedule.boundary(auxiliary,hr,effect_scalar);
-    if(FAILED(hr)){mcxWorld.invalidate_bound(auxiliary);worldHeat.begin_frame();}
-    else if(firstWorldBoundary){
+    if(FAILED(hr)){
+        // RendDX9 can keep drawing after this clear fails. Discard the staged
+        // world evidence and keep collection closed for the rest of this frame.
+        sceneColor.reset();
+        mcxWorld.done=true;
+        mcxWorld.valid=mcxWorld.capturedAtBoundary=false;
+        worldHeat.discard_frame();
+        performance.frame().diagnostic.thermal.maskReady=false;
+    }else if(firstWorldBoundary){
+        nearViewActive=gameSceneBegun&&!replacing&&auxiliaryNative;
         // Record the live main-view target even without thermal. This is only
         // a surface/viewport receipt, with no copied pixels or GPU work.
         if(mode!=LensMode::Off&&gameSceneBegun&&!replacing&&auxiliaryNative&&adsLock.active){
@@ -1050,7 +1105,7 @@ static std::array<uint32_t,37> mask_key(IDirect3DDevice9* d,const MaskDrawRecord
         desc.Width,desc.Height,uint32_t(desc.Format),uint32_t(desc.MultiSampleType),desc.MultiSampleQuality,
         r.cull,r.blend,r.alphaTest,scissorEnabled,uint32_t(clip.left),uint32_t(clip.top),uint32_t(clip.right),uint32_t(clip.bottom),uint32_t(texture.p),r.offset};
 }
-HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* prepared,const r6bridge::MaterialSnapshot& material,const r6bridge::Token* materialToken){
+HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* prepared,const r6bridge::MaterialSnapshot& material,const r6bridge::Token* materialToken,bool noMaterialScope){
     if(extentResetPending){gate("maximum_extent_native_reset_pending");return S_FALSE;}
     auto& diag=performance.frame().diagnostic;diag.sampled=(frameSerial%64u)==0;
     bf2oe_perf::DiagnosticTimer headTiming(diag,2);
@@ -1060,7 +1115,7 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
             currentTextureMarker=read_texture_marker(materialToken);
             if(currentTextureMarker.status==bf2oe_texture_marker::Status::Marked&&(!selectedMarked||selectedMarkedKey!=(frameComposited?performance.frame().selectedKey:reticleClip.key))){
                 bf2oe_fov_probe::Sample currentOwner{};MaskDrawRecord lateRecord;lateRecord.draw=draw;const char* lateReason=nullptr;
-                if(alpha_candidate(auxiliary,lateRecord,lateReason,material,staticFacts)){
+                if(alpha_candidate(auxiliary,lateRecord,lateReason,material,staticFacts,nullptr,nullptr,near_view_check(nearViewActive))){
                     if(fov_query(currentOwner)&&currentOwner.ads&&textureMarkers.current_owner({currentOwner.player,currentOwner.actor,currentOwner.weapon,currentOwner.zoom}))
                         textureMarkers.late(currentTextureMarker,frameSerial);
                     else textureMarkers.clear();
@@ -1131,8 +1186,12 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
     }
     headTiming.stop(); // Excludes alpha selection, readback and native draw.
     MaskDrawRecord record;record.draw=draw;const char* reason=nullptr;
-    const bool passed=locked_draw_record(auxiliary,record,adsLock,adsDeclaration.p,adsLockNew,material,adsMaterial)||
-        alpha_candidate(auxiliary,record,reason,material,staticFacts);
+    const bool unscoped=noMaterialScope&&auxiliaryNative&&!materialToken&&!exitingTail&&
+        !timeoutRecovery&&material.classification==r6bridge::MaterialClass::Unknown;
+    const auto liveProjection=near_view_check(nearViewActive);
+    const bool locked=locked_draw_record(auxiliary,record,adsLock,adsDeclaration.p,adsLockNew,material,adsMaterial,liveProjection);
+    const bool passed=locked||alpha_candidate(auxiliary,record,reason,material,staticFacts,
+        unscoped?&historicalHints:nullptr,&diag,liveProjection);
     // Compare only existing DIP arguments. A matching range can belong to another
     // object and cannot substitute for current buffers, material or camera proof.
     if(mode==LensMode::Normal&&!exitingTail&&!acceptedEver){
@@ -1162,9 +1221,10 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
     candidate.base=draw.base;candidate.minimum=draw.minimum;candidate.vertices=draw.vertices;
     candidate.first=draw.first;candidate.primitives=draw.primitives;
     auto gate=[&](const char* name,HRESULT hr=S_OK){candidate.outcome=name;this->gate(name,hr);};
-    // Both modes use the same current material, native visibility and region
-    // proof below. Normal additionally requires its original FOV/threshold ticket.
-    if(!record.legacyK1&&(!materialToken||!r6bridge::ConsumedCurrent(*materialToken))){
+    // Unknown material uses D3D9 evidence only. A rejected or expired
+    // material scope cannot downgrade to this path.
+    const bool geometryOnly=!record.legacyK1&&unscoped;
+    if(!record.legacyK1&&!geometryOnly&&(!materialToken||!r6bridge::ConsumedCurrent(*materialToken))){
         ++diag.earlyGateCounts[bf2oe_perf::EarlyMaterialToken];gate("material_scope_expired_before_candidate");return S_FALSE;
     }
     if(!record.legacyK1&&!auxiliaryNative){
@@ -1194,9 +1254,6 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
     const unsigned clipSight=!exitingTail&&reticleScopeInstalled?ads_reticle_sight(probe):0;
     const bool clipRequested=clipSight!=0;
     if(!wantsZoom&&!wantsPost&&!clipRequested){candidate.outcome="weapon_effect_disabled";return S_FALSE;}
-    // Shared post-processing needs the original mask. Only a zoom-only
-    // first proof may prepare a scaled display texture in advance.
-    const int proofScale=wantsZoom&&!wantsPost?configuredRegionScalePercent:0;
     const std::array<uint32_t,4> currentOwner{probe.player,probe.actor,probe.weapon,probe.zoom};
     const auto opticState=exitingTail?bf2oe_mcx_optic::Unknown:current_mcx_optic(probe);
     diag.mcxOpticState=unsigned(opticState);
@@ -1324,9 +1381,30 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
         applyZoom=false;
         if(!wantsPost&&!clipRequested){gate("mcx_near_wait_current_world_color");return S_FALSE;}
     }
+    // Clip-only and shared post effects need the unscaled aperture.
+    const int proofScale=applyZoom&&!wantsPost?configuredRegionScalePercent:0;
     const auto freshMaskKey=mask_key(auxiliary,record,target.p,depth.p,probe);
     if(!freshMaskKey[0]){cacheValid=false;cachedMask.clear();clear_ads_lock();clear_effect();gate("mask_cache_domain_query_failed");return S_FALSE;}
     candidate.colorTarget=freshMaskKey[20];candidate.depthTarget=freshMaskKey[21];
+    bool pairedGeometry=false;
+    if(geometryOnly){
+        if(!record.blend||physicalPane||opticState!=bf2oe_mcx_optic::Unknown||
+           clipSight==bf2oe_hud_gui::GenericSide){gate("independent_unsupported_domain");return S_FALSE;}
+        // An exact, pinned follow already checked the immutable programs.
+        // Never spend another certificate or scan historical keys on that path.
+        if(!(locked&&adsLock.active&&adsLock.key==freshMaskKey&&adsLockNew)){
+            for(unsigned i=0;i<historicalHints.slots.size();++i){
+                const auto& slot=historicalHints.slots[i];
+                if(slot.used&&!historicalDraws[i].newRoute&&historicalDraws[i].level==probe.level&&
+                   bf2oe_candidate_schedule::paired_lod(slot.key,freshMaskKey)){pairedGeometry=true;break;}
+            }
+            if(!pairedGeometry&&(!record.sampledTexture0||!bf2oe_candidate_schedule::standalone_draw(freshMaskKey))){
+                gate("independent_draw_unproven");return S_FALSE;
+            }
+        }
+        if(pairedGeometry)++diag.pairedLodCandidates;
+        else ++diag.independentCandidates;
+    }
     if(adsLock.active){for(unsigned i=0;i<4;++i)if(adsLock.key[i]!=freshMaskKey[i]){clear_ads_lock();break;}}
     // HUD tracking is provisional. Never reserve the zoom slot against a
     // different admitted draw, or carry it across levels and sight changes.
@@ -1369,9 +1447,10 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
     const bool ordinaryLens=mode==LensMode::Normal&&!record.legacyK1&&!physicalPane&&
         !markedCandidate&&!scopedMcx&&!scarSight&&!exitingTail&&!timeoutRecovery&&
         applyZoom&&!wantsPost&&opticState==bf2oe_mcx_optic::Unknown;
-    const bool returnToMain=ordinaryLens&&adsLock.active&&!adsLockNew&&!adsPending&&!adsLock.seen&&
+    const bool returnToMain=(ordinaryLens||geometryOnly)&&adsLock.active&&!adsLockNew&&!adsPending&&!adsLock.seen&&
         !adsProofRequiresMarker&&!liveFollowBlocked&&clipSight!=bf2oe_hud_gui::GenericSide&&
-        zoomReturn.allows(adsLock.key,freshMaskKey,probe.level,probe.nativeCurrent,probe.nativeTarget);
+        (geometryOnly?bf2oe_candidate_schedule::paired_lod(adsLock.key,freshMaskKey):
+            zoomReturn.allows(adsLock.key,freshMaskKey,probe.level,probe.nativeCurrent,probe.nativeTarget));
     if(!physicalPane&&!record.legacyK1&&legacyPreferred&&!markedCandidate&&!returnToMain){candidate.outcome="new_route_legacy_preferred";++gates[candidate.outcome];return S_FALSE;}
     const bool recoveryPendingExact=timeoutRecovery&&adsPending&&adsLock.active&&adsLock.key==freshMaskKey&&adsProofRequiresMarker&&markedCandidate;
     if(timeoutRecovery&&!recoveryPendingExact&&!markerRecovery.available(currentTextureMarker,recoveryNow)){++diag.timeoutReturns;diag.markerRecoveryReason=markerRecovery.reason(currentTextureMarker,recoveryNow);gate("marked_timeout_recovery_already_used");return S_FALSE;}
@@ -1564,7 +1643,7 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
         if(!seedFollow){
         const bool strictRangeVariant=rangeReplacement||(cacheValid&&sameDomain&&cacheOwner==freshOwner&&newIndexVariant);
         const bool currentRecognized=!exitingTail&&!timeoutRecovery&&((markedCandidate&&markerOwner)||historicalMatch);
-        if(returnToMain&&!zoomReturn.offered){
+        if(returnToMain&&!geometryOnly&&!zoomReturn.offered){
             // A previous main view can leave a stale cooldown in the same
             // ADS episode. Preserve the one-proof limit across the switch.
             newProbeBudget.restart_view(GetTickCount());
@@ -1592,8 +1671,8 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
         // The cooldown may overlap the first frame that actually covers
         // center. Render a conditional proof for one isolated known draw;
         // a different candidate, owner, target or sorted range stays on CPU.
-        const bool coldRetry=ordinaryLens&&materialToken&&!acceptedEver&&!historicalMatch&&
-            newProbeBudget.cold.ready()&&r6bridge::ConsumedCurrent(*materialToken);
+        const bool coldRetry=ordinaryLens&&!acceptedEver&&!historicalMatch&&
+            newProbeBudget.cold.ready()&&(geometryOnly||(materialToken&&r6bridge::ConsumedCurrent(*materialToken)));
         if(decision!=bf2oe_probe_budget::Decision::Probe&&(historicalMatch||coldRetry)&&
            (ordinaryLens||(mode==LensMode::Force&&applyZoom&&!wantsPost&&!exitingTail&&!markedCandidate&&
               !scopedMcx&&!scarSight&&opticState==bf2oe_mcx_optic::Unknown))&&
@@ -1631,7 +1710,7 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
             replacementValidationUsed=true;
             ++gates["zoom_return_current_validation"];
         }
-        originalClipDepth=staticFacts.current_uses_clip_depth(auxiliary);
+        originalClipDepth=geometryOnly&&!locked?record.independentDepth:staticFacts.current_uses_clip_depth(auxiliary);
         }
         if(!originalClipDepth){
             const auto preparedPS=bf2oe_ps_id::prepare(auxiliary,retainedObservation,retainedProgram);
@@ -1990,7 +2069,8 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
                     return gpu_initial_proof::evaluate(auxiliary,initialProof,observation.texture.p,rawObservation.texture.p,
                         seedResult,image.width,image.height,record.viewport,displayDivisor,proofScale,
                         &initialClip,maximumExtentPercent,boundaryPolicy,verticalPermission!=0,sortFootprint,false,
-                        (ordinaryLens||mode==LensMode::Force)&&(!replacementCandidate||returnToMain||colorTargetReplacement)&&
+                        (geometryOnly||((ordinaryLens||mode==LensMode::Force)&&
+                         (!replacementCandidate||returnToMain||colorTargetReplacement)))&&
                         !wantsPost&&!liveFollowBlocked,gapDraw);}();
                 xm4SortReproved=initialResult.usedReproofFootprint&&initialResult.outcome==gpu_initial_proof::Outcome::Accepted;
                 if(initialResult.seedEmpty&&sortFootprint){
@@ -2075,6 +2155,9 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
             }else {initialGpuBlocked=true;diag.initialGpuReason=seedResult.stage;}
         }
         if(gapDraw&&!initialResult.guardedBounds){gate("seed_cooldown_gpu_unavailable");return S_FALSE;}
+        if(geometryOnly&&!currentRowsCertified&&!gapDraw){
+            gate("independent_no_compact_proof");return S_FALSE;
+        }
         if(!currentRowsCertified&&!gapDraw){
             // A speculative return to the earlier layer must not force a full
             // readback. Keep the working layer if compact proof is inconclusive.
@@ -2223,7 +2306,7 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
     }
     bool clipReady=false;
     if(clipRequested&&bf2oe_hud_gui::sight_matches_optic(clipSight,opticState)&&!reuseMask&&
-       (record.legacyK1||(materialToken&&r6bridge::ConsumedCurrent(*materialToken)))){
+       (record.legacyK1||geometryOnly||(materialToken&&r6bridge::ConsumedCurrent(*materialToken)))){
         // Publish unscaled physical lens coverage before any zoom-only resizing.
         // The HUD can be drawn much later; copy only the current observation.
         const bool rows=currentRowsCertified||seedFollow;
@@ -2259,6 +2342,11 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
         const char* maskFailure=nullptr;
         heatSource=worldHeat.texture(target.p,record.viewport,maskFailure);
     }
+    // Normal mode may not magnify the interim glass. Keep only the
+    // verified draw identity so the zoom LOD can request its own proof.
+    if(unscoped&&record.legacyK1&&liveCaptured&&fast.eligible&&!fast.reacquired&&
+       !physicalPane&&!waitingGlass&&!gpuRetry&&!wantsPost&&!historicalMatch)
+        remember_historical_hint(freshMaskKey,false,material);
     auto trackHudOnly=[&](){
         if(clipReady&&!gpuRetry&&!fast.glassBounds){
             // Only explicit clip-only mode can reserve this frame. A HUD
@@ -2316,7 +2404,7 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
     // real paired camera ticket. No old screen mask or drawing ticket is retained.
     if(!gpuRetry&&!clipReady&&applyZoom&&!heatSource&&!physicalPane&&!record.legacyK1&&mode==LensMode::Normal&&!adsLock.active&&
        !replacementCandidate&&!exitingTail&&effect_mode()==1){
-        if(!materialToken||!r6bridge::ConsumedCurrent(*materialToken)){
+        if(!geometryOnly&&(!materialToken||!r6bridge::ConsumedCurrent(*materialToken))){
             gate("material_scope_expired_before_pending_identity");return S_FALSE;
         }
         hold_ads_lock(freshMaskKey,true,&material,originalClipDepth,proofRequiresMarker);
@@ -2326,7 +2414,7 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
     bool pairedDraw=false;
     float drawRatio=configuredRatio;
     if(gpuRetry){
-        if(!r6bridge::ConsumedCurrent(*materialToken)||
+        if((!geometryOnly&&(!materialToken||!r6bridge::ConsumedCurrent(*materialToken)))||
            (mode==LensMode::Normal&&(!effect_query(2,&probe)||!effect_ratio(probe,drawRatio)))){
             gate("retry_camera_expired");return S_FALSE;
         }
@@ -2346,7 +2434,7 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
         candidate.camera=diag.finalFov;
         if(!applyZoom)gate("native_FOV_target_threshold_rejected");
     }else if(applyZoom&&mode==LensMode::Normal){
-        // Main admits the weapon target gain > configuredMinimum, then supplies
+        // Native admission applies the weapon profile priority, then supplies
         // the current continuous effective ratio through an actual camera ticket.
         if(!exitingTail&&!effect_query(1,&probe)){
             if(!heatSource&&!(adsLock.active&&!adsPending))clear_ads_lock();
@@ -2429,11 +2517,12 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
         for(unsigned i=0;i<4;++i)performance.frame().diagnostic.radialBounds[i]=settings.transitionBounds[i];
         cachedRadial={};cachedRadial.reason="gpu_radial_guards_not_read_back";
     }
-    if((!record.legacyK1||gpuRetry)&&!r6bridge::ConsumedCurrent(*materialToken)){
+    if((!record.legacyK1||gpuRetry)&&!geometryOnly&&(!materialToken||!r6bridge::ConsumedCurrent(*materialToken))){
         clear_ads_lock();clear_effect();gate("material_scope_expired_before_composite");return S_FALSE;
     }
     // Snapshot occurs before this native lens draw. It may still contain earlier
     // weapon draws; this is color resampling, never clean-world/second rendering.
+    if(geometryOnly){if(pairedGeometry)++diag.pairedLodAttempts;else ++diag.independentAttempts;}
     diag.submittedLensRatio=drawRatio; // Compatibility: CPU attempt input, even if render never draws.
     // Bounded F6 provenance uses this draw's already-read owner sample. Its
     // getter/receiver traces and the finish_frame camera snapshot are NOT one
@@ -2446,7 +2535,8 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
         constexpr auto normal=masked_zoom::FailPoint::none;
         if(currentRowsCertified&&!initialRows)
             return masked_zoom::render_gpu_data(auxiliary,zoom,initialResult.displayTexture,image.width,image.height,
-                initialResult.scaleApplied?full:originalExtent,domain,settings,initialResult.scaleApplied?0:regionScalePercent,normal,prepared,initialResult.actualDivisor);
+                initialResult.scaleApplied?full:originalExtent,domain,settings,regionScalePercent,normal,prepared,
+                initialResult.actualDivisor,initialResult.scaleApplied);
         if(liveAperture||initialRows){
             auto* pixels=settings.seedRows?seedResult.rows:physicalPane?panePixels:
                 fast.glassBounds?observation.texture.p:liveCapture.texture.p;
@@ -2464,6 +2554,10 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
         return masked_zoom::render(auxiliary,zoom,view,domain,settings,normal,prepared);
     }();replacing=false;
     diag.lastComposite.complete(result.drawn,result.restored,uint32_t(result.hr),result.stage);
+    diag.lastComposite.maskPath=result.maskPath;
+    diag.lastComposite.regionPercent=regionScalePercent;
+    diag.lastComposite.edgeReserve=result.edgeReserve;
+    diag.lastComposite.largeReserve=result.largeReserve;
     if(!result.restored){captureDisabled=true;mode=LensMode::Off;clear_effect();clear_gpu();gate("composite_restore_failed",result.hr);return result.hr;}
     if(!result.drawn||FAILED(result.hr)){clear_effect();gate(result.stage,FAILED(result.hr)?result.hr:E_FAIL);if(follow){clear_ads_lock();liveFollowBlocked=true;cacheValid=false;cachedMask.clear();}return FAILED(result.hr)?result.hr:E_FAIL;}
     if(settings.thermal&&missingNearScene){
@@ -2534,7 +2628,9 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
     if(ordinaryLens&&!follow&&!reuseMask&&historicalMatch&&newProbeBudget.last.poseRetry)
         newProbeBudget.layers={};
     if(!record.legacyK1)newProbeBudget.accepted(probeKey);
-    if(!exitingTail&&!fast.reacquired){
+    // The active registry already retains successful sorted LODs. Do not
+    // evict the K1 mesh witness when four or more sorted ranges rotate.
+    if(!exitingTail&&!fast.reacquired&&!geometryOnly){
         remember_historical_hint(freshMaskKey,!record.legacyK1,material,proofRequiresMarker);
         if(record.legacyK1&&(!liveAperture||wholeLegacy||legacyRows)&&!reuseMask){
             const int slot=historicalHints.find(freshMaskKey);
@@ -2574,6 +2670,7 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
     if(colorTargetReplacement&&++gates["lens_color_target_current_reproved"]==1)report_mode("lens_color_target_current_reproved");
     performance.frame().selectedKey=freshMaskKey;
     if(useCache&&!follow&&!exitingTail){cacheValid=true;cacheProofRequiresMarker=proofRequiresMarker;cacheKey=freshMaskKey;cacheOwner=freshOwner;if(!reuseMask){cacheFrame=frameSerial;cachedOriginalExtent=originalExtent;}}++totals.replacementDraws;
+    if(settings.enemyHighlight)diag.thermal.highlightSubmitted=true;
     if(reports++<3)report_mode(thermalWithoutHeat?"thermal_palette_composited_without_world_heat":
         settings.thermal?(applyZoom?"world_heat_and_magnification_composited_inside_lens":"world_soldier_heat_composited_inside_lens"):
         settings.enemyHighlight?"world_enemy_highlight_composited_inside_lens":
@@ -2682,39 +2779,44 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type,INT base,UINT minimum
     bf2oe_texture_marker::forget(currentTextureMarker);
     r6bridge::MaterialSnapshot material{};r6bridge::Token token{};
     bool materialMatched=false;
-    if(r6bridge::Current(token))materialMatched=r6bridge::Consume(token,
+    const bool hasMaterialScope=r6bridge::Current(token);
+    if(hasMaterialScope)materialMatched=r6bridge::Consume(token,
         {reinterpret_cast<uint32_t>(this),static_cast<uint32_t>(type),base,minimum,vertices,first,primitives},
         replacing?r6bridge::DrawRole::Auxiliary:r6bridge::DrawRole::Original,material);
     if(!mcxWorld.done&&type==D3DPT_TRIANGLELIST&&primitives&&vertices)observe_mcx_world(false);
     bool recordedWorldHeat=false;
-    if(world_mask_available()&&mode!=LensMode::Off&&!replacing&&gameSceneBegun&&auxiliaryNative&&
-       !worldBoundarySeen&&materialMatched&&r6bridge::WorldThermalSupported()&&world_heat_requested()){
-        bool wornKit=false;const char* wornRejection=nullptr;
-        const bool soldierDraw=r6bridge::WorldSoldier(token,&wornKit,&wornRejection,worldEnemyTeam);
-        const bool vehicleDraw=worldMaskEffect==bf2oe_lens_effect::Thermal&&!soldierDraw&&
-            r6bridge::WorldVehicle(token,worldEnemyTeam);
-        const bool hotDraw=soldierDraw||vehicleDraw;
+    // Once the current view has no requested effect, skip all remaining
+    // world classification until the next frame. The lens still checks
+    // the current owner's settings independently at composition time.
+    if(materialMatched&&!worldBoundarySeen&&(!worldHeatAdsKnown||worldHeatAds)&&
+       world_mask_available()&&mode!=LensMode::Off&&!replacing&&gameSceneBegun&&auxiliaryNative&&
+       (worldHeatAdsKnown||(r6bridge::WorldThermalSupported()&&world_heat_requested()))){
+        const char* wornRejection=nullptr;
+        const auto heat=r6bridge::ClassifyWorldDraw(token,worldEnemyTeam,
+            worldMaskEffect==bf2oe_lens_effect::Thermal,wornRejection);
         if(wornRejection&&++gates[wornRejection]==1)report_mode(wornRejection);
-        if(hotDraw){
-            if(wornKit&&++gates["world_worn_kit_seen"]==1)report_mode("world_worn_kit_seen");
+        if(heat!=r6bridge::HeatSource::None){
+            const bool wornKit=heat==r6bridge::HeatSource::WornGear;
+            const bool vehicleDraw=heat==r6bridge::HeatSource::Vehicle;
+            if(wornKit)++wrapperDiag.thermal.wornSeen;
             using bf2oe_world_heat::Source;
             const Source source=wornKit?Source::WornGear:vehicleDraw?Source::Vehicle:Source::Soldier;
             const auto queued=worldHeat.record(auxiliary,{type,base,minimum,vertices,first,primitives},source);
             if(worldEnemyTeam&&queued.hr==S_OK)worldEnemyDrawn=true;
-            const auto occurrences=++gates[queued.stage];
+            if(queued.hr==S_OK&&!std::strcmp(queued.stage,"world_heat_draw_queued"))
+                ++wrapperDiag.thermal.ordinaryQueued;
+            else if(++gates[queued.stage]==1&&source==Source::Soldier&&
+                    !std::strncmp(queued.stage,"world_heat_soldier_",sizeof("world_heat_soldier_")-1))
+                report_mode(queued.stage);
             recordedWorldHeat=true;
             if(source==Source::Soldier){
                 if(queued.hr==S_OK)++wrapperDiag.thermal.worldSoldierQueued;
                 else ++wrapperDiag.thermal.worldSoldierRejected;
-                constexpr char soldierStage[]="world_heat_soldier_";
-                if(occurrences==1&&std::strncmp(queued.stage,soldierStage,sizeof(soldierStage)-1)==0)
-                    report_mode(queued.stage);
             }
-            if(vehicleDraw&&queued.hr==S_OK&&++gates["world_vehicle_heat_queued"]==1)
-                report_mode("world_vehicle_heat_queued");
+            if(vehicleDraw&&queued.hr==S_OK)++wrapperDiag.thermal.vehicleQueued;
             if(wornKit){
                 if(queued.hr==S_OK){
-                    if(++gates["world_worn_kit_heat_queued"]==1)report_mode("world_worn_kit_heat_queued");
+                    ++wrapperDiag.thermal.wornQueued;
                 }else if(++gates["world_worn_kit_heat_not_queued"]==1){
                     char stage[108];_snprintf_s(stage,sizeof(stage),_TRUNCATE,"world_worn_kit_heat_not_queued reason=%s",queued.stage);
                     report_mode(stage,queued.hr);
@@ -2732,7 +2834,7 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type,INT base,UINT minimum
             return context->device->read_texture_marker(context->token,true);
         };
         manualCapture.observe(auxiliary,auxiliaryNative,{type,base,minimum,vertices,first,primitives},material,
-            markedProbeRead?&markedProbe:nullptr,mode==LensMode::Off?"mode_off":frameComposited?"one_region_already_composited":searchTimedOut?"initial_search_timed_out":"not_evaluated",markerSnapshot,&markerContext);
+            markedProbeRead?&markedProbe:nullptr,mode==LensMode::Off?"mode_off":frameComposited?"one_region_already_composited":searchTimedOut?"initial_search_timed_out":"not_evaluated",markerSnapshot,&markerContext,near_view_check(nearViewActive));
         if(manualCapture.restore_failed()){captureDisabled=true;mode=LensMode::Off;clear_effect();clear_gpu();gate("F7_capture_restore_failed",E_FAIL);}
     }
     masked_zoom::Replay prepared;bool composedThisDraw=false;
@@ -2740,7 +2842,7 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type,INT base,UINT minimum
     if(mode!=LensMode::Off&&!replacing&&type==D3DPT_TRIANGLELIST&&primitives&&vertices&&
        ((configuredEffects&bf2oe_lens_effect::Magnification)||reticleScopeInstalled||
         (world_mask_available()&&gameSceneBegun&&auxiliaryNative))){
-        try{composedThisDraw=try_lens({type,base,minimum,vertices,first,primitives},configuredPreserveLensDetails?nullptr:&prepared,material,materialMatched?&token:nullptr)==S_OK;}
+        try{composedThisDraw=try_lens({type,base,minimum,vertices,first,primitives},configuredPreserveLensDetails?nullptr:&prepared,material,materialMatched?&token:nullptr,!hasMaterialScope)==S_OK;}
         catch(...){replacing=false;mode=LensMode::Off;captureDisabled=true;clear_effect();gate("effect_exception_original_draw_attempted",E_FAIL);clear_gpu();}
     }
     const auto compositeAttempt=!replacing&&wrapperDiag.lastComposite.attempts!=compositeAttemptsBefore?
@@ -2915,9 +3017,9 @@ extern "C" BOOL __cdecl BF2OELensMVPInitialize(HMODULE rendererModule,HMODULE ma
             DWORD materialError=ERROR_SUCCESS;const auto materialInstall=bf2oe_material_install::install(rendererModule,world_mask_available(),materialError);
             if(materialInstall==bf2oe_material_install::Result::PatchFailure){installationError=materialError;report("R6_material_bridge_install_failed_original_call_restore_attempted",HRESULT_FROM_WIN32(materialError));SetLastError(materialError);return FALSE;}
             report(materialInstall==bf2oe_material_install::Result::RecoveredFailure?
-                "material_bridge_failed_original_call_restored_legacy_K1_retained":
+                "material_bridge_failed_original_call_restored_d3d9_fallback":
                 materialInstall==bf2oe_material_install::Result::UnknownRenderer?
-                "material_scope_unknown_renderer_legacy_K1_retained":"renderer_draw_scope_installed_original_wrapper_retained");
+                "material_scope_unknown_renderer_d3d9_fallback":"renderer_draw_scope_installed_original_wrapper_retained");
             if(world_mask_available()){
                 const bool heatAvailable=r6bridge::WorldThermalSupported();
                 report(heatAvailable?"world_soldier_heat_binding_verified":"world_soldier_heat_binding_unavailable");

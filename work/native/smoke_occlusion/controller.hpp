@@ -36,17 +36,23 @@ class Controller {
     bool accepting(Id mapToken) const {
         return world && mapToken==world && !busy && !closing && !fault && cfg.enabled;
     }
+    bool expired(const Cloud& c,Id age) const {
+        return c.cancelled || closing || fault || age>=cfg.delayMs+cache[c.binding].profile.activeMs;
+    }
     template<class Engine>
     void step(Engine& engine,Cloud& c,Id now,const Vec* player) {
         const Binding& b=cache[c.binding];
         const Id age=now-c.start;
-        if(age>=b.profile.ms-cfg.leadMs || closing || fault) c.cancelled=true;
         if(c.phase==Finished) return;
+        if(expired(c,age)) c.cancelled=true;
         const bool want=!c.cancelled && age>=cfg.delayMs && player &&
                         valid(*player) && nearby(*player,c.center,cfg.radius);
+        if(!want && !c.cancelled && age>=cfg.delayMs && player && valid(*player))
+            attempts|=0x200;
         if(c.phase==Retiring) {
             // Do not repeat a submitted request, including an ambiguous return.
             if(engine.observe(c.proxy)!=Gone) return;
+            attempts|=0x100;
             c.phase=Waiting;
         }
         if(c.phase==Live) {
@@ -87,7 +93,7 @@ public:
     bool begin(Id mapToken,Settings s) {
         if(!mapToken || world || busy || !s.enabled || !s.radius || s.radius>10000 ||
            !s.minAxisMm || s.minAxisMm>200000 || !s.minMs || s.minMs>30000 ||
-           s.delayMs>120000 || s.leadMs>120000) return false;
+           s.delayMs>120000 || s.leadMs>120000 || !s.maxMs || s.maxMs>600000) return false;
         world=mapToken; cfg=s; types=count=attempts=0; closing=fault=false;
         return true;
     }
@@ -112,7 +118,12 @@ public:
     bool start(Id mapToken,Key key,Id now,Vec origin,const Vec* axes=nullptr) {
         if(!accepting(mapToken) || !key.instance || !key.play || !valid(origin)) return false;
         for(Id i=0;i<count;++i) if(same(clouds[i].key,key)) return false;
-        if(count==MaxClouds) return false;
+        Id slot=count;
+        if(count==MaxClouds) {
+            slot=0;
+            while(slot<count && clouds[slot].phase!=Finished)++slot;
+            if(slot==count)return false;
+        }
         Id i=0;
         while(i<types && cache[i].effect!=key.effect) ++i;
         if(i==types) return false;
@@ -121,9 +132,11 @@ public:
             const Vec &x=axes[0],&y=axes[1],&z=axes[2];
             d={x.x*d.x+y.x*d.y+z.x*d.z,x.y*d.x+y.y*d.y+z.y*d.z,x.z*d.x+y.z*d.y+z.z*d.z};
         }
+        if(cache[i].profile.vertical!=AutoOffset)d.y=float(cache[i].profile.vertical)/1000.f;
         const Vec center={origin.x+d.x,origin.y+d.y,origin.z+d.z};
         if(!valid(center)) return false;
-        clouds[count++]={key,i,now,center,Waiting,false,{}};
+        clouds[slot]={key,i,now,center,Waiting,false,{}};
+        if(slot==count)++count;
         return true;
     }
     // Only when the cloud is actually cleared. Root TTL alone is not a stop signal.
@@ -155,6 +168,16 @@ public:
         return true;
     }
     Id tracked() const {return count;}
+    bool needsPosition(Id now) const {
+        // Keep processing outstanding retirements and deduplication records even
+        // on steps where no cloud is eligible for a distance check.
+        for(Id i=0;i<count;++i) {
+            const Cloud& c=clouds[i];
+            Id age=now-c.start;
+            if(c.phase!=Finished && age>=cfg.delayMs && !expired(c,age))return true;
+        }
+        return false;
+    }
     Id results() const {return attempts;}
     Id primaryFor(Id token) const {
         for(Id i=0;i<types;++i) if(cache[i].effect==token) return cache[i].profile.primary;

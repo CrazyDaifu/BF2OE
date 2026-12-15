@@ -61,11 +61,7 @@ inline float resolve_feather_pixels(float requested,float shortSide) {
     if(requested!=-1.f)return requested;
     return (std::max)(4.f,(std::min)(12.f,std::floor(shortSide*.05f+.5f)));
 }
-struct Result {
-    bool drawn = false, restored = true;
-    HRESULT hr = S_OK;
-    const char* stage = "not_started";
-};
+using Result=bf2oe_gpu_zoom::Result;
 enum class FailPoint { none, after_snapshot, before_draw, after_draw };
 struct Context {
     bf2oe_gpu_zoom::Context gpu;
@@ -256,6 +252,8 @@ inline Result render_impl(IDirect3DDevice9* d, Context& ctx, const MaskView& mas
         value[16]=w;value[17]=h;value[18]=(b.x0+b.x1)*.5f;value[19]=(b.y0+b.y1)*.5f;
         value[20]=resolvedFeather;value[21]=settings.opacity;
     }
+    if(transitionActive)
+        bf2oe_gpu_zoom::transition_control(value+24,settings.spatialPercent,float(settings.fallbackScale));
     ready = ready && check(d->SetViewport(&full), "set_viewport") &&
         check(d->SetVertexShader(nullptr), "set_vs") &&
         check(d->SetFVF(D3DFVF_XYZRHW | D3DFVF_TEX1), "set_fvf") &&
@@ -268,11 +266,8 @@ inline Result render_impl(IDirect3DDevice9* d, Context& ctx, const MaskView& mas
         check(d->SetTexture(1, ctx.mask.p), "set_mask");
     if(ready&&postProcessed)ready=bf2oe_gpu_zoom::bind_heat_texture(d,settings.heat,settings.thermalStyle,
         settings.enemyHighlight,settings.enemyColor,check);
-    if(ready&&transitionActive){
-        const float radialControl[4]{settings.spatialPercent*.01f,0.f,0.f,0.f};
-        ready=check(d->SetPixelShaderConstantF(6,radialControl,1),"set_gpu_radial_fraction")&&
-            check(d->SetPixelShaderConstantF(7,settings.transitionBounds,1),"set_gpu_radial_bounds");
-    }
+    if(ready&&transitionActive)
+        ready=check(d->SetPixelShaderConstantF(7,settings.transitionBounds,1),"set_gpu_radial_bounds");
     // Scene and lens mask do not use the heat sampler.
     for (UINT i = 0; i < 2u && ready; ++i) {
         ready = check(d->SetSamplerState(i, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP), "sampler_u") &&
@@ -303,6 +298,10 @@ inline Result render_impl(IDirect3DDevice9* d, Context& ctx, const MaskView& mas
         {-.5f, h, 0, 1, 0, 1}, {w, h, 0, 1, 1, 1}};
     if (ready) {
         result.drawn = check(d->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, quad, sizeof(Vertex)), "composite_draw");
+        if(result.drawn){
+            result.maskPath="cpu_upload";
+            if(transitionActive){result.edgeReserve=value[25];result.largeReserve=value[26];}
+        }
         if (result.drawn) result.stage = transitionShaderFallback?"drawn_transition_shader_fallback":"drawn";
         if (result.drawn && fail == FailPoint::after_draw) { result.hr = E_FAIL; result.stage = "injected_after_draw"; }
     }
@@ -433,17 +432,17 @@ inline CacheResult cache_cpu(IDirect3DDevice9* d,MaskCache& cache,const MaskView
     cache.footprint=footprint;cache.ready=true;result.eligible=true;result.hr=S_OK;result.stage="cached_selected_cpu_display_mask";return result;
 }
 inline Result render_gpu_data(IDirect3DDevice9* d,Context& ctx,IDirect3DTexture9* texture,UINT width,UINT height,
-        const bf2oe_region::Bounds& bounds,const Domain& domain,const Settings& settings,int regionPercent,FailPoint fail,Replay* prepared,UINT divisor=1){
+        const bf2oe_region::Bounds& bounds,const Domain& domain,const Settings& settings,int regionPercent,FailPoint fail,Replay* prepared,UINT divisor=1,bool preScaled=false){
     if(prepared)prepared->clear();ctx.replayReady=false;Result result;
     // This backend's copied mask/snapshot are an independent resource domain.
     bf2oe_gpu_zoom::Settings gs{};gs.centerX=settings.centerX;gs.centerY=settings.centerY;gs.ratio=settings.ratio;
     gs.worldScene=settings.worldScene;gs.thermal=settings.thermal;gs.heat=settings.heat;
     gs.enemyHighlight=settings.enemyHighlight;gs.enemyColor=settings.enemyColor;
     gs.thermalStyle=settings.thermalStyle;
-    gs.maximumExtentPercent=settings.maximumExtentPercent;gs.liveBounds=settings.liveBounds;gs.seedRows=settings.seedRows;gs.liveFeatherRequest=settings.featherPixels;gs.opacity=settings.opacity;gs.radial=settings.radial;gs.spatialPercent=settings.spatialPercent;for(unsigned i=0;i<4;++i)gs.transitionBounds[i]=settings.transitionBounds[i];
+    gs.maximumExtentPercent=settings.maximumExtentPercent;gs.liveBounds=settings.liveBounds;gs.seedRows=settings.seedRows;gs.liveFeatherRequest=settings.featherPixels;gs.opacity=settings.opacity;gs.radial=settings.radial;gs.spatialPercent=settings.spatialPercent;gs.preScaled=preScaled;for(unsigned i=0;i<4;++i)gs.transitionBounds[i]=settings.transitionBounds[i];
     gs.recoveryMask=settings.recoveryMask;gs.recoveryBounds=settings.recoveryBounds;
     gs.featherPixels=resolve_feather_pixels(settings.featherPixels,
-        float((std::min)(bounds.x1-bounds.x0,bounds.y1-bounds.y0))*(regionPercent&&!settings.thermal&&!settings.enemyHighlight?1.f+regionPercent*.01f:1.f));
+        float((std::min)(bounds.x1-bounds.x0,bounds.y1-bounds.y0))*(!preScaled&&regionPercent&&!settings.thermal&&!settings.enemyHighlight?1.f+regionPercent*.01f:1.f));
     gs.bounds[0]=float(bounds.x0);gs.bounds[1]=float(bounds.y0);gs.bounds[2]=float(bounds.x1);gs.bounds[3]=float(bounds.y1);
     gs.scalePercent=float(regionPercent);gs.clip[0]=float(domain.viewport.X);gs.clip[1]=float(domain.viewport.Y);
     gs.clip[2]=float(domain.viewport.X+domain.viewport.Width);gs.clip[3]=float(domain.viewport.Y+domain.viewport.Height);
@@ -455,7 +454,7 @@ inline Result render_gpu_data(IDirect3DDevice9* d,Context& ctx,IDirect3DTexture9
     const bf2oe_gpu_zoom::MaskView mask{width,height,texture,nullptr,size_t(width)*height,divisor};
     const auto r=bf2oe_gpu_zoom::render(d,ctx.gpu,mask,{domain.target,domain.depth,domain.viewport,domain.preserveDepthBinding},gs,
         static_cast<bf2oe_gpu_zoom::FailPoint>(fail),prepared?&prepared->gpu:nullptr);
-    result={r.drawn,r.restored,r.hr,r.stage};
+    result=r;
     if(prepared&&r.drawn&&r.restored&&SUCCEEDED(r.hr)){
         ++ctx.snapshotSerial;prepared->owner=&ctx;prepared->serial=ctx.snapshotSerial;prepared->gpuActive=true;ctx.replayReady=true;
     }
@@ -480,7 +479,7 @@ inline Result render_cached(IDirect3DDevice9* d,Context& ctx,const MaskCache& ca
 inline Result redraw(IDirect3DDevice9* d,Context& ctx,const Replay& prepared){
     if(prepared.gpuActive){
         if(!ctx.replayReady||prepared.owner!=&ctx||prepared.serial!=ctx.snapshotSerial){Result r;r.hr=E_INVALIDARG;r.stage="snapshot_ticket";return r;}
-        ctx.replayReady=false;const auto r=bf2oe_gpu_zoom::redraw(d,ctx.gpu,prepared.gpu);return {r.drawn,r.restored,r.hr,r.stage};
+        ctx.replayReady=false;const auto r=bf2oe_gpu_zoom::redraw(d,ctx.gpu,prepared.gpu);return r;
     }
     if(!ctx.replayReady||prepared.owner!=&ctx||prepared.serial!=ctx.snapshotSerial||!prepared.target.p){
         Result rejected;rejected.hr=E_INVALIDARG;rejected.stage="snapshot_ticket";return rejected;
@@ -496,7 +495,7 @@ inline Result restore_lens_color(IDirect3DDevice9* d,Context& ctx,const Replay& 
     }
     if(prepared.gpuActive){
         const auto result=bf2oe_gpu_zoom::restore_lens_color(d,ctx.gpu,prepared.gpu,color,provenOutput);
-        return {result.drawn,result.restored,result.hr,result.stage};
+        return result;
     }
     auto settings=prepared.settings;
     settings.worldScene=color;settings.thermal=settings.enemyHighlight=false;settings.heat=nullptr;

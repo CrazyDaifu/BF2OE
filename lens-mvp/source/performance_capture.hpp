@@ -38,12 +38,16 @@ struct CompositeAttempt {
     bool returned=false,drawApiAccepted=false,stateRestored=false,nativeReturned=false;
     std::uint32_t resultHr=0,nativeHr=0;
     const char* stage="not_attempted";
+    const char* maskPath=nullptr;
+    float edgeReserve=0.f,largeReserve=0.f;
+    int regionPercent=0;
     template<class Sample> void begin(std::uint64_t interval,unsigned selectedMode,
                                      const std::array<std::uint32_t,37>& key,const Sample& sample) {
         static_assert(sizeof(Sample)==116,"diagnostic copies the unchanged Sample116");
         ++attempts;mode=selectedMode;rendererInterval=interval;maskKey=key;
         std::memcpy(candidateProbeWords.data(),&sample,sizeof(sample));
         returned=drawApiAccepted=stateRestored=nativeReturned=false;resultHr=nativeHr=0;
+        maskPath=nullptr;edgeReserve=largeReserve=0.f;regionPercent=0;
         stage="attempt_started_no_result";
     }
     void complete(bool accepted,bool restored,std::uint32_t hr,const char* reason) {
@@ -71,6 +75,8 @@ struct Diagnostic {
     struct Thermal {
         unsigned nativePostFlags=0, sameTargetRestores=0, finalTargetRestores=0, unprotectedFinalDraws=0;
         unsigned worldSoldierQueued=0, worldSoldierRejected=0;
+        unsigned ordinaryQueued=0,wornSeen=0,wornQueued=0,vehicleQueued=0;
+        bool highlightRequested=false,highlightSubmitted=false,maskReady=false;
         bool requested=false, compositeSubmitted=false, postCopyFailed=false, postRestoreFailed=false;
     } thermal;
     unsigned mcxOpticState=0,mcxLensRole=0,mcxSelectedRole=0,mcxSelectionRetirements=0,mcxRoleDeferrals=0;
@@ -102,6 +108,7 @@ struct Diagnostic {
     unsigned probeAgeMs=0,probeEntryRemaining=0,probeSeedRemaining=0,probeVariantRemaining=0,probeKeyHash=0,probeBase=0,probeFirst=0;
     std::uint64_t overlayRaster=0,overlayCreate=0,overlayUpload=0,overlayDraw=0;
     unsigned hudPublished=0,hudScoped=0,hudNoMask=0,hudOwnerMismatch=0,hudIndexMismatch=0,hudSubmitted=0,hudBypass=0,hudFailed=0;
+    unsigned pairedLodCandidates=0,pairedLodAttempts=0,independentCandidates=0,independentAttempts=0;
     unsigned summaryRowReadbacks=0,gpuGlassDecisions=0,k1GpuRetries=0;
     std::uint64_t summarySubmitTicks=0,summaryReadTicks=0,summaryCopyTicks=0,summaryCpuTicks=0;
     unsigned summaryLive=0,summaryPrior=0,summaryTracking=0,summaryWindow=0,summaryDirect=0,summaryGpuFallback=0;
@@ -113,6 +120,9 @@ struct Diagnostic {
     unsigned referenceStatus=0,referenceAnimation=0,referenceAttempts=0,referenceSuccesses=0;
     std::array<unsigned,EarlyGateCount> earlyGateCounts{};unsigned alphaCandidatePassed=0;
     // Geometry tuple only, before shader/material/owner proof. Never used for selection.
+    // One actual rejected matrix per interval. Preserve raw bits, even for NaN.
+    std::array<std::uint32_t,8> rejectedRows{};
+    std::array<std::uint32_t,5> rejectedDraw{};
     unsigned priorRangeChecks=0,priorRangePasses=0,priorRangeAlternateFirst=0;
     std::array<unsigned,EarlyGateCount> priorRangeRejects{};
     unsigned episodeStatus=0,qualificationLearned=0,pendingMissingReleased=0;
@@ -290,6 +300,8 @@ inline std::string json(const Job& j){
          <<",\"overlayTicks\":{\"raster\":"<<d.overlayRaster<<",\"create\":"<<d.overlayCreate
          <<",\"upload\":"<<d.overlayUpload<<",\"draw\":"<<d.overlayDraw<<"}"
          <<",\"k1GpuRetries\":"<<d.k1GpuRetries<<",\"wholeGlassDiscs\":"<<0 // Retired disc exception; retain the F6 field for older readers.
+         <<",\"independentCandidates\":"<<d.independentCandidates<<",\"independentAttempts\":"<<d.independentAttempts
+         <<",\"pairedLodCandidates\":"<<d.pairedLodCandidates<<",\"pairedLodAttempts\":"<<d.pairedLodAttempts
          <<",\"hudClip\":{\"published\":"<<d.hudPublished<<",\"scoped\":"<<d.hudScoped
          <<",\"noMask\":"<<d.hudNoMask<<",\"ownerMismatch\":"<<d.hudOwnerMismatch
          <<",\"indexMismatch\":"<<d.hudIndexMismatch<<",\"submitted\":"<<d.hudSubmitted
@@ -309,6 +321,10 @@ inline std::string json(const Job& j){
          <<",\"sameTargetRestores\":"<<heat.sameTargetRestores
          <<",\"finalTargetRestores\":"<<heat.finalTargetRestores
          <<",\"unprotectedFinalDraws\":"<<heat.unprotectedFinalDraws
+         <<",\"highlightRequested\":"<<(heat.highlightRequested?"true":"false")
+         <<",\"highlightSubmitted\":"<<(heat.highlightSubmitted?"true":"false")
+         <<",\"maskReady\":"<<(heat.maskReady?"true":"false")
+         <<",\"worldWornQueued\":"<<heat.wornQueued<<",\"worldVehicleQueued\":"<<heat.vehicleQueued
          <<",\"worldSoldierQueued\":"<<heat.worldSoldierQueued
          <<",\"worldSoldierRejected\":"<<heat.worldSoldierRejected
          <<",\"postCopyFailed\":"<<(heat.postCopyFailed?"true":"false")
@@ -323,6 +339,10 @@ inline std::string json(const Job& j){
             s<<",\"resultHRESULT\":";if(c.returned)s<<c.resultHr;else s<<"null";
             s<<",\"nativeDrawHRESULT\":";if(c.nativeReturned)s<<c.nativeHr;else s<<"null";
             s<<",\"stage\":";bf2oe_manual_capture::quoted(s,c.stage);
+            if(c.drawApiAccepted&&c.maskPath){
+                s<<",\"maskPath\":";bf2oe_manual_capture::quoted(s,c.maskPath);
+                s<<",\"regionScalePercent\":"<<c.regionPercent<<",\"edgeReserveFraction\":"<<c.edgeReserve<<",\"largeEdgeReserveFraction\":"<<c.largeReserve;
+            }
             s<<",\"maskKey\":[";for(size_t n=0;n<c.maskKey.size();++n){if(n)s<<',';s<<c.maskKey[n];}
             s<<"],\"candidateProbeWords\":[";for(size_t n=0;n<c.candidateProbeWords.size();++n){if(n)s<<',';s<<c.candidateProbeWords[n];}s<<']';
         }
@@ -333,6 +353,13 @@ inline std::string json(const Job& j){
         s<<",\"finalFov\":";bf2oe_manual_capture::quoted(s,d.finalFov?d.finalFov:"unknown");
         s<<",\"alphaCandidatePassed\":"<<d.alphaCandidatePassed<<",\"earlyGateCounts\":{";
         for(unsigned i=0;i<EarlyGateCount;++i){if(i)s<<',';bf2oe_manual_capture::quoted(s,early_gate_name(i));s<<':'<<d.earlyGateCounts[i];}s<<'}';
+        if(d.rejectedDraw[2]){
+            s<<",\"firstProjectionReject\":{\"draw\":[";
+            for(unsigned i=0;i<5;++i){if(i)s<<',';s<<d.rejectedDraw[i];}
+            s<<"],\"projectionWords\":[";
+            for(unsigned i=0;i<8;++i){if(i)s<<',';s<<d.rejectedRows[i];}
+            s<<"]}";
+        }
         s<<",\"priorDrawRange\":{\"testedDraws\":"<<d.priorRangeChecks
          <<",\"passed\":"<<d.priorRangePasses<<",\"alternateFirst\":"<<d.priorRangeAlternateFirst<<",\"rejected\":{";
         for(unsigned i=0;i<EarlyGateCount;++i){if(i)s<<',';bf2oe_manual_capture::quoted(s,early_gate_name(i));s<<':'<<d.priorRangeRejects[i];}s<<"}}";

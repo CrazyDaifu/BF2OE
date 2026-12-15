@@ -1,5 +1,6 @@
 #pragma once
 
+#include "PresentationClock.h"
 #include "DirectBafValidation.h"
 #include "SwimAnimationData.h"
 #include "SwimArmDepthPolicy.h"
@@ -148,6 +149,8 @@ struct State {
     u32 lastAt,diveEdge,diveAt,blendAt,blendMs;
     bool diving,recovering;
     float phase,rise,shore,lastArmWeight;
+    PresentationTime::State visualClock;
+    float blendElapsed,diveElapsed;
     PoseMatrix shown[ArmBones],blendFrom[ArmBones];
 };
 static State state={0};
@@ -198,10 +201,11 @@ static Gait gaitOf(void* actor){
 
 static void switchToward(const PoseMatrix* from,u32 now,u32 duration){
     copyPose(state.blendFrom,from);
-    state.blendAt=now;state.blendMs=duration;
+    state.blendAt=now;state.blendMs=duration;state.blendElapsed=0;
 }
 static void begin(const Owner& owner,Gait gait,u32 now){
     state.owner=owner;state.lastAt=now;state.gait=gait;
+    PresentationTime::Begin(state.visualClock,now,display_scope.serial,true);
     state.phase=state.rise=state.shore=0;state.diveAt=state.diveEdge=0;
     state.lastArmWeight=0;
     state.diving=state.recovering=false;
@@ -211,11 +215,11 @@ static float approach(float value,bool on,float step){
     return MovementMath::clamp01(value+(on?step:-step));
 }
 
-static bool swimmingPose(const SwimPresentationState& current,Gait gait,u32 now,u32 elapsed){
+static bool swimmingPose(const SwimPresentationState& current,Gait gait,u32 now,float elapsed){
     if(!state.recovering){
         const Clip& old=clips[state.gait];
         if(old.data.frames>=2)state.phase+=elapsed*.024f/(old.data.frames-1);
-        if(state.phase>=1)state.phase-=1;
+        if(state.phase>=1)state.phase-=static_cast<int>(state.phase);
     }
     const bool cancelled=state.diving&&current.intent>=0;
     if(state.recovering||state.gait!=gait||cancelled)switchToward(state.shown,now,TransitionMs);
@@ -224,8 +228,9 @@ static bool swimmingPose(const SwimPresentationState& current,Gait gait,u32 now,
     state.shore=approach(state.shore,current.nearShore,elapsed/160.f);
 
     if(cancelled||now-state.diveAt>=1000u)state.diving=false;
+    if(state.diving)state.diveElapsed+=elapsed;
     if(current.intent<0&&current.diveEdge&&current.diveEdge!=state.diveEdge){
-        state.diveAt=now;state.diving=true;state.diveEdge=current.diveEdge;
+        state.diveAt=now;state.diveElapsed=0;state.diving=true;state.diveEdge=current.diveEdge;
     }
     if(!takePose(gait,state.phase,target))return false;
     if(state.rise>0&&gait!=Still){
@@ -233,7 +238,7 @@ static bool swimmingPose(const SwimPresentationState& current,Gait gait,u32 now,
         mixPose(target,target,alternate,.65f*MovementMath::smooth(state.rise));
     }
     if(state.diving){
-        const float elapsed=static_cast<float>(now-state.diveAt);
+        const float elapsed=state.diveElapsed<1000.f?state.diveElapsed:1000.f;
         const float weight=MovementMath::smooth(elapsed/180)*MovementMath::smooth((1000-elapsed)/230);
         if(weight>0){
             if(!takePose(Dive,elapsed/1000,alternate))return false;
@@ -270,6 +275,11 @@ static bool postBlend(void* skeleton,void* actor,u32 caller){
     }
     const bool same=state.owner.sameRig(owner)&&now-state.lastAt<=330u;
     const bool surfacing=nativeSwimming&&armWeight<=0.f;
+    // One high-resolution delta per hierarchy. Wall time still owns expiry.
+    const bool changedEpoch=owner.epoch&&state.owner.epoch&&state.owner.epoch!=owner.epoch;
+    const float delta=same&&!changedEpoch&&!surfacing?
+        PresentationTime::Step(state.visualClock,now,display_scope.serial,true):0.f;
+    if(state.blendMs)state.blendElapsed+=delta;
     if(surfacing){
         // The Soldier update can use the last camera sample. If its
         // visibility survives into this draw, keep the arms below view.
@@ -278,18 +288,17 @@ static bool postBlend(void* skeleton,void* actor,u32 caller){
            !initializeLowPose())return false;
         copyPose(target,low);
     }else if(nativeSwimming){
-        const bool changedEpoch=owner.epoch&&state.owner.epoch&&state.owner.epoch!=owner.epoch;
         if(!same||changedEpoch){
             if(!GestureLocalSkeletonProfile(actor,skeleton,false)||!initializeLowPose()){
                 state.owner.actor=0;return false;
             }
             begin(owner,gaitOf(actor),now);
         }else if(owner.epoch)state.owner.epoch=owner.epoch;
-        if(!swimmingPose(current,gaitOf(actor),now,now-state.lastAt)){
+        if(!swimmingPose(current,gaitOf(actor),now,delta)){
             state.owner.actor=0;return false;
         }
     }else {
-        if(!same){state.owner.actor=0;return false;}
+        if(!same||changedEpoch){state.owner.actor=0;return false;}
         if(!state.recovering){
             mixPose(alternate,low,state.shown,state.lastArmWeight);
             switchToward(alternate,now,RecoverMs);
@@ -300,8 +309,8 @@ static bool postBlend(void* skeleton,void* actor,u32 caller){
     }
 
     if(!surfacing&&state.blendMs){
-        const u32 age=now-state.blendAt;
-        if(age>=state.blendMs)state.blendMs=0;
+        const float age=state.blendElapsed;
+        if(age>=state.blendMs||now-state.blendAt>=state.blendMs)state.blendMs=0;
         else mixPose(target,state.blendFrom,target,MovementMath::smooth(age/static_cast<float>(state.blendMs)));
     }
     u8* locals=static_cast<u8*>(owner.local);

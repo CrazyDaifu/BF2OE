@@ -33,6 +33,7 @@ class RadialGestureSpot(unittest.TestCase):
         observer = (NATIVE / 'RadialFollowObserver.h').read_text(encoding='utf-8')
         fixture = Path(__file__).with_name('radial_gesture_spot_fixture.cpp').read_text()
         for name, source, marker in (
+            ('ENABLED', gestures, 'static bool GestureEnabled('),
             ('ROW', observer, 'struct RadialFollowRow'),
             ('MATCH', gestures, 'static bool GestureSameMessage('),
             ('COMMAND', gestures, 'static u32 GestureMessageAsset('),

@@ -79,7 +79,7 @@ AI Python 更新后，按仓库相对路径的 UTF-8 字典序逐文件累加路
 
 每轮只上传两个文件。常规 Release 标题只用 R 编号。R168 的标签仍为 `R168`，展示标题为 `R168 · 中英双语版 / English & Chinese`。
 
-日常开发以中文为准。新增功能、界面文字、文档和更新说明无需同步翻译，也不要求多语言测试。仅在明确开展多语言工作时参考[R168 中英双语版](https://github.com/CrazyDaifu/BF2OE/releases/tag/R168)的完整工程。
+每轮正式构建使用同一个中英双语 EXE，首次启动默认中文，后续按已保存的选择显示。新增或修改界面、提示和内置帮助时，按[本地化维护](localization.md)同步两种语言并检查受影响入口。对外更新说明同步中英文。内部开发文档以中文为准。
 
 | 附件 | 内容 |
 | --- | --- |
@@ -91,12 +91,12 @@ R168 保留已发布的完整工程名 `BF2OE_R168_Standalone_Hotfix.zip`。R167
 1. 核对公开提交与构建分支的产品差异、版本、组件和主程序哈希。公开提交与内部构建提交分别记录。用干净的公开标签检出目录执行下例，将示例编号和输入路径换成当轮实际值。
 
 ```cmd
-python -X utf8 -B build-tools/source_package.py export --output-dir ../source-R169
-python -X utf8 -B build-tools/release_gate.py --tag R169 --source ../source-R169/BF2OE_R169_Source.zip --exe ../BF2OE_R169.exe --report ../result.json --out ../release-R169
+python -X utf8 -B build-tools/source_package.py export --output-dir ../source-R172
+python -X utf8 -B build-tools/release_gate.py --tag R172 --source ../source-R172/BF2OE_R172_Source.zip --exe ../BF2OE_R172.exe --report ../result.json --out ../release-R172
 ```
 
-2. 仅上传生成的 `assets/` 目录里的 EXE 和工程 ZIP。用外层 `RELEASE.md` 作为正文，保留两条 SHA-256。不要附加校验文件、说明、补丁、运行库、内部 Full ZIP、构建报告或诊断包。缺件时修复完整工程，依照版本规则交付。工作流的 `--source-check-only` 只做本地演练。
-3. 在草稿和发布后各核对一次附件数量、名称与正文哈希。可运行 `gh release view R169 --json assets,body`。下载回验，完整工程单独解压运行 `VERIFY.cmd`，不得借用其他版本的文件。
+2. 仅上传生成的 `assets/` 目录里的 EXE 和工程 ZIP。用外层 `RELEASE.md` 作为正文，保留两条 SHA-256。中英文同步说明主要更新和验证边界。构建报告缺少 `sourceCommit` 时，保留原值并披露。另行比对实际构建输入、公开工程和成品内嵌资源，无法确认配对时停止发布。不要附加校验文件、说明、补丁、运行库、内部 Full ZIP、构建报告或诊断包。缺件时修复完整工程，依照版本规则交付。工作流的 `--source-check-only` 只做本地演练。
+3. 在草稿和发布后各核对一次附件数量、名称与正文哈希。可运行 `gh release view R172 --json assets,body`。下载回验，完整工程单独解压运行 `VERIFY.cmd`，不得借用其他版本的文件。
 
 ## 内部完整包校验
 

@@ -24,7 +24,7 @@ class Verify494 {
   var persistedBoolFields=registryFields.Where(field=>(bool)field["persist"]&&(string)field["type"]=="bool").ToArray();
   var fixedPolicy=(Dictionary<string,object>)registry["fixedFeaturePolicy"];
   var fixedValues=((IEnumerable)fixedPolicy["fields"]).Cast<object>().Select(v=>(Dictionary<string,object>)v).ToDictionary(v=>(string)registryFields.Single(f=>(string)f["stableKey"]==(string)v["key"])["currentProperty"],v=>v["value"]);
-  Check(fixedValues.Count==11&&Equals(fixedValues["LargeAddressAware"],true),"eleven approved fixed properties including large-address");
+  Check(fixedValues.Count==10&&Equals(fixedValues["LargeAddressAware"],true)&&!fixedValues.ContainsKey("RadialGesturesEnabled"),"ten approved fixed properties with separate optional radial gestures");
   foreach(var field in (IEnumerable)T("SettingsRegistry").GetField("Fields",F).GetValue(null))if((string)field.GetType().GetField("TypeName",F).GetValue(field)=="bool")Call(field,"Set",settings,false);
   foreach(string name in new[]{"AimMode","SprintMode","CrouchMode","DirectionMode","AdsMode","AdsMouseMode","MouseFix","HealthRegenMode","HandheldAmmoCountingMode","CustomKitBotMode","HudWidescreenMode"})T("Settings").GetProperty(name,F).SetValue(settings,0,null);
   var engine=Static("FeatureEngine","Embedded");var catalog=engine.GetType().GetField("Catalog",F).GetValue(engine);
@@ -39,7 +39,7 @@ class Verify494 {
   var mandatory=((IEnumerable)registry["sharedDispatchExpressions"]).Cast<object>().Select(v=>(Dictionary<string,object>)v).Where(v=>(v.ContainsKey("mandatoryInfrastructure")&&(bool)v["mandatoryInfrastructure"])||v.ContainsKey("fixedFeatureSourceExpression")).Select(v=>(string)v["group"]).ToArray();
   // Historical dispatch declaration only: current assemble/catalog has no reload-visual write.
   // This is an explicit reviewed exception, NOT an intersection with whatever the build happened to emit.
-  var declarationOnly=new[]{"reload-visual","presentation-shared"};
+  var declarationOnly=new[]{"reload-visual"};
   foreach(string group in declarationOnly){
    Check(mandatory.Contains(group),"reviewed declaration-only group is still registered "+group);
    Check(!((IEnumerable)Prop(catalog,"Conditional")).Cast<object>().Any(p=>(string)Prop(p,"Group")==group),"declaration-only group has no conditional site; new sites require review "+group);

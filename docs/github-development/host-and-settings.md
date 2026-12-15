@@ -6,6 +6,8 @@
 
 ## 界面与应用入口
 
+界面文字、语言偏好和双语验证见[本地化维护](localization.md)。
+
 入口是 [Program.cs](../../work/bf2-native/Program.cs)。[MainForm](../../work/bf2-native/MainForm.cs) 持有已读取的安装状态和独立的 `settingsDraft`。选安装后在后台读取实际磁盘文件及资源状态，结果绑定物理路径和本次读取代次。切换目标或应用后，过期结果不得覆盖当前界面。
 
 [GameLocator](../../work/bf2-native/GameLocator.cs) 从修改器所在目录、上一层和直接子目录，以及 Windows 注册表收集候选。手动浏览可另选安装。定位成功只代表找到了文件，后续仍由安装和映像检查确认目标。
@@ -61,7 +63,7 @@
 | --- | --- |
 | 宽屏 HUD | [HudBackendResources](../../work/bf2-native/Host/Resources/HudBackendResources.cs) 随设置 0/2 部署成对的 HUD DLL 与 Loader。 |
 | 镜片、游泳与 ADS 换弹 | 共同使用 `BF2OE.LensMVP.dll`。镜片区域识别、游泳或 ADS 换弹任一开启即需要组件，各自按功能设置启动。资源待维护与应用使用同一判断。 |
-| 动作与兵种 | [GestureResourcePack](../../work/bf2-native/Host/Resources/GestureResourcePack.cs) 识别当前资源包并保留有效的自定义手势。[CustomKitEditorPack](../../work/bf2-native/Host/Resources/CustomKitEditorPack.cs) 从已核验的界面包、配装设置和解锁文档生成兵种模块包。需要其中任一原生资源包时，游戏安装目录须为 ASCII 路径。 |
+| 动作与兵种 | [GestureResourcePack](../../work/bf2-native/Host/Resources/GestureResourcePack.cs) 识别当前资源包并保留有效的自定义手势。[CustomKitEditorPack](../../work/bf2-native/Host/Resources/CustomKitEditorPack.cs) 从已核验的界面包、配装设置和解锁文档生成兵种模块包。支持含中文的游戏安装目录。原生读取使用 [UTF-16 路径](../../work/native/owned_resource_path.hpp)，游戏通过 UTF-8 挂载这两个包。 |
 | 音频 | 默认关闭，应用后下次启动生效。首次开启部署配套 AudioRedux 1.3.0 三件，[AudioEnhancementCompatibility](../../work/bf2-native/Host/Resources/AudioEnhancementCompatibility.cs) 核对文件架构与基本导出。常规规划复用预览的音频观察，提交时仍复查实际文件。普通应用保留通过检查的三件，显式升级或修复经用户确认后更新整组。关闭时只删除有安装记录且内容仍匹配的文件。音频设备和实际听感另行实测。 |
 | AI | 启用时选择普通 V022 或异步桥的 BF2OE 子目录 DLL。[AiServiceResources](../../work/bf2-native/Host/Resources/AiServiceResources.cs) 部署并校验异步服务树 `BF2OE/AIService`。根目录原有 `AIDLL.dll` 继续由游戏安装管理。 |
 | 烟雾 | [SmokeIndependent.cs](../../work/native/smoke_occlusion/host/SmokeIndependent.cs) 从内嵌资源提取 `BF2OE/resources/Smoke.zip`，独立配置写入 `BF2OE/resources/smoke-v1/settings.bin`。关闭时移除烟雾回调入口，保留公共资源和旧散文件。资源准备失败后可按保存的设置重试。 |

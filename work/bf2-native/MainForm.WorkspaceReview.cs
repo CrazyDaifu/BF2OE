@@ -268,8 +268,7 @@ namespace BF2Patcher {
                 string text=(string)value;
                 if(field.Key=="custom-kit.editor-document"||field.Key=="custom-kit.unlock-rules")return text.Length==0?UiLanguage.Translate("空"):UiLanguage.Translate("已配置（")+text.Length+UiLanguage.Translate(" 字符）");
                 if(field.Key=="smoke.user-names"){
-                    var names=SmokeNamesDocument.Read(text);
-                    return names.Count==0?UiLanguage.Translate("空"):names.Count+UiLanguage.Translate(" 个名称：")+String.Join(UiLanguage.IsEnglish?", ":"、",names);
+                    return SmokeNamesDocument.Summary(text,UiLanguage.IsEnglish);
                 }
                 return String.IsNullOrEmpty(text)?UiLanguage.Translate("空"):text;
             }

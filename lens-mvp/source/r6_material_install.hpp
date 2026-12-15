@@ -127,11 +127,24 @@ static Result install_flame_calls(HMODULE module,DWORD& error) {
     r6bridge::ConfigureWorldFlame(0);
     return Result::RecoveredFailure;
 }
+// Forward supplies a different return address. Reproduce the verified first
+// nine bytes with the original caller PC, then run the renderer's own branch.
+static uintptr_t terrainReturn,terrainBody;
+static HRESULT __declspec(naked) __stdcall terrain_forward(
+    uint32_t,uint32_t,int32_t,uint32_t,uint32_t,uint32_t,uint32_t) {
+    __asm {
+        mov edx,terrainReturn
+        sub edx,04b7a2h
+        jmp dword ptr [terrainBody]
+    }
+}
+
 static Result install(HMODULE module,bool enableThermal,DWORD& error) {
     static HMODULE installed=nullptr;error=ERROR_SUCCESS;
     if(installed)return module==installed?Result::AlreadyInstalled:Result::UnknownRenderer;
     if(!module)return Result::UnknownRenderer;
-    const auto entry=draw_entry(module);
+    DWORD target=0,checkedTarget=0;
+    const auto entry=draw_entry(module,target);
     if(entry==DrawEntry::Unknown)return Result::UnknownRenderer;
     const bool a8=entry==DrawEntry::A8;
     const HMODULE game=GetModuleHandleW(nullptr);
@@ -159,7 +172,7 @@ static Result install(HMODULE module,bool enableThermal,DWORD& error) {
         sceneClear=false;error=ERROR_SUCCESS;
     }
     // Recheck after protection change; reject a foreign patch before publication.
-    if(draw_entry(module)!=entry){
+    if(draw_entry(module,checkedTarget)!=entry||target!=checkedTarget){
         DWORD ignored=0;error=ERROR_ALREADY_EXISTS;
         if(sceneClear&&!VirtualProtect(clearSite,sizeof(clearPatch),clearProtect,&ignored))error=api_error();
         if(!VirtualProtect(site,sizeof(patch),protect,&ignored))error=api_error();
@@ -172,12 +185,23 @@ static Result install(HMODULE module,bool enableThermal,DWORD& error) {
         }
         sceneClear=false;
     }
-    const bool thermal=sceneClear&&enableThermal&&a8&&bf2oe_world_thermal_layout::matches(module,game);
+    // draw_entry already validated the calling convention. All supported
+    // entries expose the same pre-dispatch geometry and record; verify the
+    // world layout and depth boundary independently of how the draw forwards.
+    const bool thermal=sceneClear&&enableThermal&&bf2oe_world_thermal_layout::matches(module,game);
     BYTE original[6];memcpy(original,site,6);
     BYTE clearOriginal[5];
     if(sceneClear)memcpy(clearOriginal,clearSite,sizeof(clearOriginal));
-    r6bridge::ConfigureForOwnedAdapter({base,!a8,a8},
-        a8?nullptr:reinterpret_cast<r6bridge::OriginalDip>(reinterpret_cast<BYTE*>(module)+R6Adapter));
+    r6bridge::OriginalDip forward=nullptr;
+    if(entry==DrawEntry::ShaderRedux){
+        terrainReturn=reinterpret_cast<uintptr_t>(site+5);
+        terrainBody=base+target+9;
+        forward=&terrain_forward;
+    }else if(entry==DrawEntry::R6){
+        forward=reinterpret_cast<r6bridge::OriginalDip>(base+target);
+    }
+    // Both verified adapter routes use the R6 scope ABI. Only A8 owns a direct device call.
+    r6bridge::ConfigureForOwnedAdapter({base,!a8,a8},forward);
     if(thermal)r6bridge::ConfigureWorldThermal(base,reinterpret_cast<uintptr_t>(game),
         bf2oe_world_thermal_layout::worn_kit_matches(game));
     memcpy(site,patch,sizeof(patch));installed=module;
@@ -194,8 +218,8 @@ static Result install(HMODULE module,bool enableThermal,DWORD& error) {
         if(thermal){
             DWORD flameError=ERROR_SUCCESS;
             if(install_flame_calls(module,flameError)==Result::PatchFailure){error=flameError;return Result::PatchFailure;}
-        }
-        if(enableThermal&&a8){
+            // Post-processing helpers have their own layout checks. A missing
+            // optional helper does not remove the verified world mask.
             DWORD postError=ERROR_SUCCESS;
             const auto post=install_thermal_post(module,postError);
             if(post==Result::PatchFailure){error=postError;return Result::PatchFailure;}

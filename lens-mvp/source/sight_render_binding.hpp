@@ -9,7 +9,7 @@ using bf2oe_sight_pose::Projection;
 struct View {
     Owner owner;
     Projection projection;
-    unsigned thread,generation,revision,ownerId,proof,at,partCount;
+    unsigned thread,generation,revision,ownerId,proof,at,partCount,resumeEpoch,resumeProof;
 };
 static SRWLOCK lock=SRWLOCK_INIT;
 static View view{};
@@ -23,7 +23,7 @@ static bool same(const Owner& a,const Owner& b) {
 static bool same(const Projection& a,const Projection& b) {
     return a.id==b.id&&a.slopeX==b.slopeX&&a.slopeY==b.slopeY&&a.nearZ==b.nearZ;
 }
-static unsigned next() {return sequence==0xffffffffu?0u:++sequence;}
+static unsigned next() {return sequence>=bf2oe_ads_sight::ResumeRequest-1u?0u:++sequence;}
 
 static bf2oe_sight::Sight sightKey() {
     const auto& o=view.owner;
@@ -32,7 +32,7 @@ static bf2oe_sight::Sight sightKey() {
 }
 
 static void __cdecl capture(const Owner& owner,const Projection& projection,
-                             const bf2oe_sight_pose::Matrix (&matrices)[16],unsigned partCount) {
+                             const bf2oe_sight_pose::Matrix (&matrices)[16],unsigned partCount,bool checkOnly) {
     if(!TryAcquireSRWLockExclusive(&lock))return;
     const unsigned generation=bf2oe_sight::Generation(),revision=bf2oe_sight::Revision(owner.meshTemplate);
     const unsigned thread=GetCurrentThreadId();
@@ -41,9 +41,19 @@ static void __cdecl capture(const Owner& owner,const Projection& projection,
         ReleaseSRWLockExclusive(&lock);
         return;
     }
+    if(checkOnly){
+        Owner expected=view.owner;
+        expected.aimEpoch=view.resumeEpoch;
+        if(view.resumeProof&&(!same(expected,owner)||!same(view.projection,projection)||
+           view.thread!=thread||view.generation!=generation||view.revision!=revision||view.partCount!=partCount))
+            view={};
+        ReleaseSRWLockExclusive(&lock);
+        return;
+    }
+    view.resumeEpoch=view.resumeProof=0;
     if(!same(view.owner,owner)||!same(view.projection,projection)||view.thread!=thread||
        view.generation!=generation||view.revision!=revision||view.partCount!=partCount)
-        view={owner,projection,thread,generation,revision,next(),0,0,partCount};
+        view={owner,projection,thread,generation,revision,next(),0,0,partCount,0,0};
     if(view.ownerId) {
         bf2oe_sight::Matrix parts[16];
         static_assert(sizeof(parts)==sizeof(matrices),"Sight matrix handoff");
@@ -60,6 +70,24 @@ static int resolve(const Owner& owner,unsigned& proof) {
     using namespace bf2oe_ads_sight;
     if(!view.ownerId)return bf2oe_sight::Revision(owner.meshTemplate)?NoDraw:NoRevision;
     if(view.thread!=GetCurrentThreadId())return WrongThread;
+    // An idle classification belongs to the model, not to the current
+    // reload pose. Reissue only after an explicit new ADS edge. No change
+    // to the original draw timestamp, projection, owner or worker cache key.
+    if(proof==ResumeRequest||(proof&&proof==view.resumeProof)){
+        Owner expected=view.owner;
+        expected.aimEpoch=owner.aimEpoch;
+        if(!owner.aimEpoch||owner.aimEpoch==view.owner.aimEpoch||!same(expected,owner))return ChangedView;
+        if(view.generation!=bf2oe_sight::Generation()||
+           view.revision!=bf2oe_sight::Revision(owner.meshTemplate))return NoRevision;
+        if(!view.proof)return LostProof;
+        if(proof==ResumeRequest){
+            view.resumeEpoch=owner.aimEpoch;
+            view.resumeProof=next();
+            if(!view.resumeProof)return LostProof;
+            proof=view.resumeProof;
+        }
+        return view.resumeEpoch==owner.aimEpoch?Fullscreen:LostProof;
+    }
     if(!same(view.owner,owner))return ChangedView;
     if(proof&&proof!=view.proof)return LostProof;
     if(!proof&&DWORD(GetTickCount()-view.at)>250u)return StaleDraw;
@@ -71,30 +99,38 @@ static int resolve(const Owner& owner,unsigned& proof) {
     const int result=proof?bf2oe_sight::Overlay:bf2oe_sight::Collect(sightKey(),view.partCount);
     if(view.generation!=bf2oe_sight::Generation()||view.revision!=bf2oe_sight::Revision(owner.meshTemplate))
         return NoRevision;
+    if(result==bf2oe_sight::Pending)return ProbePending;
+    if(result==bf2oe_sight::NoPacket)return GeometryUnavailable;
     if(result!=bf2oe_sight::Overlay)return result==bf2oe_sight::Normal?Ordinary:Unresolved;
     if(!view.proof)view.proof=next();
     proof=view.proof;
     return proof?Fullscreen:LostProof;
 }
 
-static int __cdecl lookup(const Owner* owner,unsigned* proof) {
+static int __cdecl lookup(Owner* owner,unsigned* proof) {
     if(!owner||owner->size!=sizeof(*owner)||!proof)return bf2oe_ads_sight::InvalidOwner;
     if(!TryAcquireSRWLockExclusive(&lock))return bf2oe_ads_sight::Busy;
+    owner->verifiedParts=0;
     const int status=resolve(*owner,*proof);
+    if(status==bf2oe_ads_sight::Fullscreen)owner->verifiedParts=view.partCount;
     ReleaseSRWLockExclusive(&lock);
     return status;
 }
 
-static bf2oe_ads_sight::Lookup bind(HMODULE renderer,bf2oe_ads_sight::Read read) {
+static bf2oe_ads_sight::Lookup bind(HMODULE renderer,bf2oe_ads_sight::Read read,const char*& stage) {
+    stage="ads_sight_renderer_unavailable";
     if(retainedRenderer)return installed&&retainedRenderer==renderer?&lookup:nullptr;
     if(!renderer||!read||GetModuleHandleW(L"RendDX9.dll")!=renderer)return nullptr;
     HMODULE retained=nullptr;
     if(!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
         reinterpret_cast<LPCWSTR>(renderer),&retained))return nullptr;
+    stage="ads_sight_worker_failed";
     if(!bf2oe_sight::Start()) {FreeLibrary(retained);return nullptr;}
+    stage="ads_sight_mesh_unavailable";
     if(!bf2oe_sight_mesh::Install(renderer)) {bf2oe_sight::Stop();FreeLibrary(retained);return nullptr;}
     // The renderer and the DLL owning its published hooks stay resident.
     retainedRenderer=retained;
+    stage="ads_sight_projection_unavailable";
     installed=bf2oe_sight_pose::install(renderer,read,&capture);
     if(!installed) {bf2oe_sight_mesh::Disable();bf2oe_sight::Stop();}
     return installed?&lookup:nullptr;

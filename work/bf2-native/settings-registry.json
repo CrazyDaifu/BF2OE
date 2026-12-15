@@ -52,7 +52,7 @@
     "d59RequestedDefaults": "Nineteen retained approved changed fields; bot-affinity excluded in 4.8.6: new/missing/invalid use current defaults; valid recovered semantics1..18 or registered legacy values equal old defaults migrate once; other values and semantics19+ explicit values preserved. Old manually chosen values equal old defaults cannot be distinguished.",
     "u2WeaponActionDefaults": "User requested: all 11 current capabilities ON except ads-fov-timing OFF; anti-clip ON retained. Valid explicit saved switch values preserved, including prior D59 flags; missing/invalid use current defaults. Outside-module defaults unchanged.",
     "fixedFeatureException": "fixedFeaturePolicy overrides saved values and defaults for its registered keys; other valid explicit values retain existing policy, with legacy effective holster state carried into the separate choice",
-    "weaponNativeControls": "Four independent optional switches default ON; explicit false/true retained. Semantics21 radial-gestures requirement does not make any of these four fixed."
+    "weaponNativeControls": "Four independent optional switches default ON; explicit false/true retained."
   },
   "fields": [
     {
@@ -1137,7 +1137,7 @@
       "disabledRetention": true,
       "canonicalRole": "stored",
       "persist": true,
-      "status": "SEMANTICS21_USER_APPROVED_FIXED_FEATURE",
+      "status": "default-on-optional",
       "inventoryIndex": 10,
       "nativeEncoding": {
         "configVersion": 90,
@@ -1227,7 +1227,7 @@
           "symbol": "signed millimetre offsets"
         }
       ],
-      "notes": "固定开启；旧关闭设置归一为开启并保留FORCED_REQUIRED_FEATURE记录。ADS及专用/通用侧瞄姿态不播放手势，命令照常发送；过渡与位置参数保留。"
+      "notes": "默认开启，保留显式关闭和过渡、位置参数。关闭时或处于 ADS、专用侧瞄、通用侧瞄时不播放手势，轮盘命令照常发送。"
     },
     {
       "stableKey": "crawl.enabled",
@@ -12177,8 +12177,8 @@
       "type": "int",
       "valueKind": "integer",
       "unit": "permille",
-      "default": 1700,
-      "sourceDefault": 1700,
+      "default": 1600,
+      "sourceDefault": 1600,
       "minimum": 1000,
       "maximum": 8000,
       "step": 100,
@@ -12193,7 +12193,7 @@
         "bytes": 4,
         "member": "LensMinimumMagnificationPermille",
         "kind": "u32-le",
-        "sourceInitializer": 1700,
+        "sourceInitializer": 1600,
         "transform": "identity",
         "group": "lens-magnification-prototype"
       },
@@ -12210,9 +12210,9 @@
         "transform": "u32-to-int"
       },
       "migrationRule": {
-        "missingDefault": 1700
+        "missingDefault": 1600
       },
-      "notes": "Weapon trigger default1.7. Valid saved/manual values remain. Automatic recommendation ceil_tenth(max(1.7,1.1*S,1.1*S/K)), capped at 8; update only still-linked values. Coupling inactive when configured trigger<S; equality allowed but actual weapon must remain strictly greater than trigger."
+      "notes": "Weapon trigger default1.6. Valid saved/manual values remain. Automatic recommendation factory trigger for factory S/K; otherwise ceil_tenth(max(1.6,1.1*S,1.1*S/K)), capped at 8; update only still-linked values. Coupling inactive when configured trigger<S; equality allowed but actual weapon must remain strictly greater than trigger."
     },
     {
       "stableKey": "lens.preserve-details.enabled",
@@ -16479,7 +16479,7 @@
     {
       "group": "radial-gestures",
       "sourceExpression": "s.RadialGesturesEnabled",
-      "currentCv90Expression": "true",
+      "currentCv90Expression": "s.RadialGesturesEnabled",
       "declaredFeatureOwners": [
         "radial-gestures"
       ],
@@ -16489,14 +16489,12 @@
           "line": 7,
           "symbol": "ConditionalEnabled radial-gestures"
         }
-      ],
-      "fixedFeatureSourceExpression": "s.RadialGesturesEnabled",
-      "fixedFeaturePolicyReason": "mandatory radial gestures availability; ADS/side visual eligibility and other optional consumers remain independent"
+      ]
     },
     {
       "group": "presentation-shared",
       "sourceExpression": "s.AdsReloadEnabled||s.RadialGesturesEnabled",
-      "currentCv90Expression": "true",
+      "currentCv90Expression": "s.AdsReloadEnabled||s.RadialGesturesEnabled",
       "declaredFeatureOwners": [
         "ads-reload",
         "radial-gestures"
@@ -16507,9 +16505,7 @@
           "line": 7,
           "symbol": "ConditionalEnabled presentation-shared"
         }
-      ],
-      "fixedFeatureSourceExpression": "s.AdsReloadEnabled||s.RadialGesturesEnabled",
-      "fixedFeaturePolicyReason": "mandatory radial gestures availability; ADS/side visual eligibility and other optional consumers remain independent"
+      ]
     },
     {
       "group": "crawl",
@@ -17975,11 +17971,6 @@
       {
         "key": "aim-mode-switch.enabled",
         "value": true
-      },
-      {
-        "key": "radial-gestures.enabled",
-        "value": true,
-        "introducedSettingsSemanticsVersion": 21
       },
       {
         "key": "large-address.enabled",

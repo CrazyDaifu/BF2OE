@@ -137,16 +137,8 @@ static bool enemy_soldier(uintptr_t actor,unsigned localTeam) {
         enemy_controller(actor,*reinterpret_cast<const uintptr_t*>(actor+0x168),localTeam);
 }
 
-bool WorldSoldier(const Token& token, bool* wornKit, const char** wornRejection,unsigned localTeam) {
-    if (wornKit) *wornKit=false;
-    if (wornRejection) *wornRejection=nullptr;
-    if (!WorldThermalSupported()) return false;
-    ObserveLifecycle();
-    uintptr_t geometry=0,record=0;
-    if (!scopes_.MarkerAddresses(token,GetCurrentThreadId(),frame_,geometry,record)) return false;
+static bool world_soldier(uintptr_t parameters,bool* wornKit,const char** wornRejection,unsigned localTeam) {
     __try {
-        if (*reinterpret_cast<const uintptr_t*>(record) != geometry) return false;
-        const auto parameters=*reinterpret_cast<const uintptr_t*>(record+0x118);
         if (parameters<=0x360) return false;
         const auto mesh=parameters-0x360;
         if (*reinterpret_cast<const uintptr_t*>(mesh)!=thermalRenderer_+bf2oe_world_thermal_layout::SkinnedVtable) return false;
@@ -187,15 +179,10 @@ bool WorldSoldier(const Token& token, bool* wornKit, const char** wornRejection,
     }
 }
 
-bool WorldVehicle(const Token& token,unsigned localTeam) {
+static bool world_vehicle(uintptr_t parameters,unsigned localTeam) {
     if (!thermalVehicle_||(localTeam&&!thermalVehicleOccupant_)) return false;
-    ObserveLifecycle();
-    uintptr_t geometry=0,record=0;
-    if (!scopes_.MarkerAddresses(token,GetCurrentThreadId(),frame_,geometry,record)) return false;
     using namespace bf2oe_world_thermal_layout;
     __try {
-        if (*reinterpret_cast<const uintptr_t*>(record)!=geometry) return false;
-        const auto parameters=*reinterpret_cast<const uintptr_t*>(record+0x118);
         if (parameters<=0x34) return false;
         const auto mesh=parameters-0x34;
         if (*reinterpret_cast<const uintptr_t*>(mesh)!=thermalRenderer_+BundledVtable||
@@ -231,6 +218,29 @@ bool WorldVehicle(const Token& token,unsigned localTeam) {
                     ?EXCEPTION_EXECUTE_HANDLER:EXCEPTION_CONTINUE_SEARCH) {
         return false;
     }
+}
+
+// The scope and parameter address are valid for this synchronous draw only.
+// Read them once, including when the soldier test falls through to vehicles.
+HeatSource ClassifyWorldDraw(const Token& token,unsigned localTeam,bool includeVehicles,const char*& wornRejection) {
+    wornRejection=nullptr;
+    if(!WorldThermalSupported())return HeatSource::None;
+    ObserveLifecycle();
+    uintptr_t geometry=0,record=0;
+    if(!scopes_.MarkerAddresses(token,GetCurrentThreadId(),frame_,geometry,record))return HeatSource::None;
+    uintptr_t parameters=0;
+    __try {
+        if(*reinterpret_cast<const uintptr_t*>(record)!=geometry)return HeatSource::None;
+        parameters=*reinterpret_cast<const uintptr_t*>(record+0x118);
+    } __except ((GetExceptionCode()==EXCEPTION_ACCESS_VIOLATION||GetExceptionCode()==EXCEPTION_IN_PAGE_ERROR)
+                    ?EXCEPTION_EXECUTE_HANDLER:EXCEPTION_CONTINUE_SEARCH) {
+        return HeatSource::None;
+    }
+    bool worn=false;
+    if(world_soldier(parameters,&worn,&wornRejection,localTeam))
+        return worn?HeatSource::WornGear:HeatSource::Soldier;
+    if(includeVehicles&&world_vehicle(parameters,localTeam))return HeatSource::Vehicle;
+    return HeatSource::None;
 }
 
 extern "C" HRESULT __fastcall A8WorldDepthClear(void* self, void*, DWORD flags, DWORD color,

@@ -435,7 +435,10 @@ static void observeRenderer(HMODULE module) {
     if(context.lensModule&&BF2OEAdsSightRequested()) {
         const auto open=reinterpret_cast<AdsSightInitializeFn>(context.procedure(
             context.lensModule,"BF2OELensMVPAdsSightInitialize"));
-        BF2OEAdsSightBind(module,open?open(module,context.mainModule,&BF2OEAdsSightRead):nullptr);
+        const auto lookup=open?open(module,context.mainModule,&BF2OEAdsSightRead):nullptr;
+        BF2OEAdsSightBind(module,lookup);
+        if(!lookup)diagnostic(open?"ADS sight initialization rejected":"ADS sight export missing",
+                              open?ERROR_NOT_SUPPORTED:ERROR_PROC_NOT_FOUND);
     }
 }
 static bool publishObservers(DWORD* loadA,DWORD* loadExA,DWORD* procedure,DWORD* freeLibrary) {

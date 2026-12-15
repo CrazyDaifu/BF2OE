@@ -29,7 +29,7 @@ def profile_text(profile):
     raise ValueError('Unknown tutorial profile: ' + profile)
 
 
-def blank_preview(code, hints):
+def blank_preview(code, hints, translate):
     keys = [line for line in code.splitlines() if line and not line.startswith('rem ')]
     if [item['Key'] for item in hints] != keys or any(
         type(item['Required']) is not bool or not item['Text'].strip() for item in hints
@@ -41,33 +41,31 @@ def blank_preview(code, hints):
         hint = by_key.get(line)
         escaped = html.escape(line)
         if hint:
-            escaped += '<span class="value-hint">    ' + html.escape(hint['Text']) + '</span>'
+            escaped += '<span class="value-hint">    ' + html.escape(translate(hint['Text'])) + '</span>'
             if hint['Required']:
                 escaped = '<span class="required">' + escaped + '</span>'
         lines.append(escaped)
     return '\n'.join(lines) + '\n'
 
 
-def build(info):
-    esc = html.escape
+def render_html(info, profiles, lang, translate):
+    def prose(text):
+        return html.escape(translate(text))
+
     pages = info['pages']
-    ids = [p['id'] for p in pages]
-    if len(set(ids)) != len(ids):
-        raise ValueError('Duplicate manual section IDs')
-    parts = ['<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">',
+    parts = [f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8">',
              '<meta name="viewport" content="width=device-width, initial-scale=1">',
              '<meta http-equiv="X-UA-Compatible" content="IE=edge"><title>',
-             esc(info['title']), '</title><style>', CSS,
+             prose(info['title']), '</title><style>', CSS,
              '.required{color:#a12622;font-weight:bold}.value-hint{color:#596774}'
              '.required .value-hint{color:inherit}p{overflow-wrap:break-word;word-wrap:break-word}',
-             '</style></head><body><div id="nav" role="navigation" aria-label="目录"><strong>武器动作说明</strong>']
-    parts.extend('<a href="#' + esc(p['id'], quote=True) + '">' + esc(p['title']) + '</a>' for p in pages)
-    parts.extend(['</div><div id="content" role="main"><h1>', esc(info['title']), '</h1><div id="hint">',
-                  esc(info['subtitle']), '</div>'])
-    outputs = {}
-    codes = []
+             '</style></head><body><div id="nav" role="navigation" aria-label="', prose('目录'), '"><strong>',
+             prose('武器动作说明'), '</strong>']
+    parts.extend('<a href="#' + html.escape(p['id']) + '">' + prose(p['title']) + '</a>' for p in pages)
+    parts.extend(['</div><div id="content" role="main"><h1>', prose(info['title']), '</h1><div id="hint">',
+                  prose(info['subtitle']), '</div>'])
     for page in pages:
-        parts.extend(['<section id="', esc(page['id'], quote=True), '"><h2>', esc(page['title']), '</h2>'])
+        parts.extend(['<section id="', html.escape(page['id']), '"><h2>', prose(page['title']), '</h2>'])
         for block in page['blocks']:
             kind = block['type']
             if kind == 'table':
@@ -76,49 +74,86 @@ def build(info):
                 if any(len(row) != len(block['headers']) for row in block['rows']):
                     raise ValueError('Invalid table row in ' + page['id'])
                 parts.append('<table><colgroup>' + ''.join('<col style="width:%.1f%%">' % (w * 100) for w in block['widths']) + '</colgroup><thead><tr>')
-                parts.extend('<th scope="col">' + esc(value) + '</th>' for value in block['headers'])
+                parts.extend('<th scope="col">' + prose(value) + '</th>' for value in block['headers'])
                 parts.append('</tr></thead><tbody>')
-                parts.extend('<tr>' + ''.join('<td>' + esc(value).replace('\n', '<br>') + '</td>' for value in row) + '</tr>' for row in block['rows'])
+                parts.extend('<tr>' + ''.join('<td>' + prose(value).replace('\n', '<br>') + '</td>' for value in row) + '</tr>' for row in block['rows'])
                 parts.append('</tbody></table>')
             elif kind == 'tree':
-                parts.extend(['<pre>', esc(block['text']), '</pre>'])
+                parts.extend(['<pre>', html.escape(block['text']), '</pre>'])
             elif kind == 'code':
                 profile = block['profile']
-                code = profile_text(profile).rstrip() + '\n'
-                hints = info['blankValueHints'] if profile == 'blank' else None
-                preview = blank_preview(code, hints) if hints is not None else esc(code)
-                parts.extend(['<h3>', esc(block['label']), '</h3><pre><code>', preview, '</code></pre>'])
-                if block.get('copy'):
-                    item = {'Id': profile, 'Label': block['label'], 'Code': code.replace('\n', '\r\n'),
-                            'FileName': block.get('exportName')}
-                    if hints is not None:
-                        item['ValueHints'] = hints
-                    codes.append(item)
-                if block.get('exportName'):
-                    name = block['exportName']
-                    if Path(name).name != name or not name.endswith('.ini'):
-                        raise ValueError('Unsafe export name')
-                    # Require a useful example without prescribing a header.
-                    statements = [line.strip() for line in code.splitlines()
-                                  if line.strip() and not line.lstrip().lower().startswith('rem ')]
-                    if not statements:
-                        raise ValueError('Exportable example has no configuration statements: ' + block['label'])
-                if block.get('exampleFile'):
-                    name = block['exampleFile']
-                    if Path(name).name != name or not name.endswith('.ini'):
-                        raise ValueError('Unsafe example output name')
-                    target = EXAMPLES / name
-                    if target in outputs:
-                        raise ValueError('Duplicate example output: ' + name)
-                    outputs[target] = code
+                code = profiles[profile]
+                preview = (blank_preview(code, info['blankValueHints'], translate)
+                           if profile == 'blank' else html.escape(code))
+                parts.extend(['<h3>', prose(block['label']), '</h3><pre><code>', preview, '</code></pre>'])
             elif kind in ('p', 'note', 'requirement'):
                 css_class = {'note': ' class="note"', 'requirement': ' class="required"'}.get(kind, '')
-                parts.extend(['<p' + css_class + '>', esc(block['text']), '</p>'])
+                parts.extend(['<p' + css_class + '>', prose(block['text']), '</p>'])
             else:
                 raise ValueError('Unknown manual block: ' + kind)
         parts.append('</section>')
     parts.append('</div></body></html>\n')
-    outputs[Path('weapon-actions.html')] = ''.join(parts)
+    return ''.join(parts)
+
+
+def build(info):
+    pages = info['pages']
+    ids = [page['id'] for page in pages]
+    if len(set(ids)) != len(ids):
+        raise ValueError('Duplicate manual section IDs')
+
+    translations = json.loads((ROOT / 'weapon-actions.en.json').read_text(encoding='utf-8'))
+    used_keys = set()
+
+    def english(text):
+        translation = translations.get(text)
+        if not isinstance(translation, str) or not translation.strip():
+            raise ValueError('Missing English manual text: ' + text)
+        used_keys.add(text)
+        return translation
+
+    outputs = {}
+    codes = []
+    profiles = {}
+    for page in pages:
+        for block in page['blocks']:
+            if block['type'] != 'code':
+                continue
+            profile = block['profile']
+            if profile not in profiles:
+                profiles[profile] = profile_text(profile).rstrip() + '\n'
+            code = profiles[profile]
+            if block.get('copy'):
+                item = {'Id': profile, 'Label': block['label'], 'Code': code.replace('\n', '\r\n'),
+                        'FileName': block.get('exportName')}
+                if profile == 'blank':
+                    item['ValueHints'] = [
+                        {**hint, 'EnglishText': english(hint['Text'])}
+                        for hint in info['blankValueHints']
+                    ]
+                codes.append(item)
+            if block.get('exportName'):
+                name = block['exportName']
+                if Path(name).name != name or not name.endswith('.ini'):
+                    raise ValueError('Unsafe export name')
+                statements = [line.strip() for line in code.splitlines()
+                              if line.strip() and not line.lstrip().lower().startswith('rem ')]
+                if not statements:
+                    raise ValueError('Exportable example has no configuration statements: ' + block['label'])
+            if block.get('exampleFile'):
+                name = block['exampleFile']
+                if Path(name).name != name or not name.endswith('.ini'):
+                    raise ValueError('Unsafe example output name')
+                target = EXAMPLES / name
+                if target in outputs:
+                    raise ValueError('Duplicate example output: ' + name)
+                outputs[target] = code
+
+    outputs[Path('weapon-actions.html')] = render_html(info, profiles, 'zh-CN', lambda text: text)
+    outputs[Path('weapon-actions.en.html')] = render_html(info, profiles, 'en', english)
+    unused = translations.keys() - used_keys
+    if unused:
+        raise ValueError('Unused English manual text: ' + ', '.join(sorted(unused)))
     outputs[Path('weapon-actions-codes.json')] = json.dumps(codes, ensure_ascii=False, indent=2) + '\n'
     outputs[EXAMPLES / 'README.md'] = '''# 当前武器动作配置
 

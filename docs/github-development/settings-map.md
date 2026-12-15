@@ -2,7 +2,7 @@
 
 从 [技术路线](feature-routes.md) 选功能，再用稳定键或 C# 属性搜索本页。生成源为 [设置注册表](../../work/bf2-native/settings-registry.json) 和 [功能合同](../../work/bf2-native/feature-contracts.json)。
 
-共 56 个启用条件，54 个目录模块，204 个持久键，11 个固定键。原生配置 CV142，偏移单位为字节。
+共 56 个启用条件，54 个目录模块，204 个持久键，10 个固定键。原生配置 CV142，偏移单位为字节。
 
 ## 功能如何启用
 
@@ -56,7 +56,7 @@
 | `quick-fast` | `quick-fast.enabled == true` | 开 | quick-fast, reload-visual |
 | `quick-grenade` | `quick-grenade.enabled == true` | 开 | input-binding, return, grenade |
 | `quick-melee` | `quick-melee.enabled == true` | 关 | input-binding, return, grenade |
-| `radial-gestures` | `radial-gestures.enabled == true` | 固定开 | presentation-shared, radial-gestures |
+| `radial-gestures` | `radial-gestures.enabled == true` | 开 | presentation-shared, radial-gestures |
 | `real-equipment-drop` | `real-equipment-drop.enabled == true` | 开 | real-equipment-drop, resource-startup, kit-receive-shared, equipment-receive-shared, kit-destruct-shared |
 | `slide` | `slide.enabled == true` | 开 | slide, slide-dive-fov, slide-dive-movement, slide-dive-impact, weapon-visual, resource-startup |
 | `smoke` | `smoke.enabled == true` | 关 | — |
@@ -211,7 +211,7 @@
 | `lens.mask-refresh-frames` | `LensMaskRefreshFrames` | `2` | `LensMaskRefreshFrames` @ 528 | lens-magnification-prototype |
 | `lens.mask-resolution-mode` | `LensMaskResolutionMode` | `1` | `LensMaskResolutionMode` @ 536 | lens-magnification-prototype |
 | `lens.maximum-component-extent-percent` | `LensMaximumComponentExtentPercent` | `80` | `LensMaximumComponentExtentPercent` @ 548 | lens-magnification-prototype |
-| `lens.minimum-magnification-permille` | `LensMinimumMagnificationPermille` | `1700` | `LensMinimumMagnificationPermille` @ 484 | lens-magnification-prototype |
+| `lens.minimum-magnification-permille` | `LensMinimumMagnificationPermille` | `1600` | `LensMinimumMagnificationPermille` @ 484 | lens-magnification-prototype |
 | `lens.preserve-details.enabled` | `LensPreserveDetailsEnabled` | `true` | `LensPreserveDetailsEnabled` @ 496 | lens-magnification-prototype |
 | `lens.region-recognition-enabled` | `LensRegionRecognitionEnabled` | `true` | `LensRegionRecognitionEnabled` @ 696 | lens-magnification-prototype |
 | `lens.region-scale-percent` | `LensRegionScalePercent` | `0` | `lensRegionScalePercent` @ 504 | lens-magnification-prototype |

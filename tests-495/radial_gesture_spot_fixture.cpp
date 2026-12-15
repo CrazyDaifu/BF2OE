@@ -7,7 +7,9 @@
 using u8 = unsigned char;
 using u32 = unsigned int;
 static_assert(sizeof(void*) == 4, "B420 stack frame needs 32-bit pointers");
-static u32 RadialGestureMode = 1;
+static constexpr u32 RadialGestureMode = 1;
+static struct { u32 radialGestureEnabled = 1; } RuntimeConfig;
+@@ENABLED@@
 static int playerObject, otherPlayerObject, managerObject;
 static void* localPlayer = &playerObject;
 static void* manager = &managerObject;
@@ -105,7 +107,7 @@ static void runCases() {
     GestureDispatchRaw(2, following.args);
     check(gestureCount == before + 2 && lastAsset == 1, "legacy follow command is unchanged");
 
-    RadialGestureMode = 0;
+    RuntimeConfig.radialGestureEnabled = 0;
     Frame disabled(wheelSpot, "infantry_spotted");
     RadialPrimaryEntryRecord(disabled.args);
     check(gestureCount == before + 2, "disabled gesture ignores the wheel command");

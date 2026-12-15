@@ -23,7 +23,8 @@ static void SegmentedObserve(void* actor,void* weapon,void* ammo,u32 source,u32 
  r.kind=field<u32>(templ,0x3c);r.ticks=field<u32>(templ,0x10);r.secondsBits=field<u32>(templ,0xc);r.phase18=field<u32>(templ,0x18);r.phase20=field<u32>(templ,0x20);r.fraction24=field<u32>(templ,0x24);
  void* zoom=field<void*>(weapon,0x18c);r.zoom=zoom?field<u32>(zoom,0xc):0xffffffffu;r.ammoFlags=field<u32>(ammo,0x40);r.stance=field<u32>(actor,0x230);r.selector=field<u32>(actor,0x2b8);
  if(source==2&&segmentedLast.source==2&&r.actor==segmentedLast.actor&&r.weapon==segmentedLast.weapon&&r.ammo==segmentedLast.ammo&&r.context==segmentedLast.context&&r.state==segmentedLast.state&&r.mag==segmentedLast.mag&&r.end==segmentedLast.end&&r.commit==segmentedLast.commit&&r.zoom==segmentedLast.zoom&&r.ammoFlags==segmentedLast.ammoFlags){_InterlockedExchange(&segmentedObserveLock,0);return;}
- r.clock=clock_ms();void* trigger=RootResolveReload(context);void* container=RootReloadContainer(trigger);
+ RootSegmentWindow cycle{};
+ r.clock=clock_ms();void* trigger=RootResolveReload(context);void* container=RootReloadContainer(trigger,&cycle);
  r.normalTrigger=(u32)trigger;r.normalBundle=container?*(u32*)field<u32>(container,8):0;
  void* head=field<void*>(context,0x60);u32 count=field<u32>(context,0x64);r.instanceCount=count;
  if(head&&count<=128){void* node=field<void*>(head,0);for(u32 i=0;i<count&&node&&node!=head;i++){

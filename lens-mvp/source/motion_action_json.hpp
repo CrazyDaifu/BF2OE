@@ -28,6 +28,8 @@ inline const char* sight_status(int status){
     case bf2oe_ads_sight::InvalidPose:return "InvalidPose";
     case bf2oe_ads_sight::PublishFailed:return "PublishFailed";
     case bf2oe_ads_sight::Published:return "Published";
+    case bf2oe_ads_sight::ProbePending:return "ProbePending";
+    case bf2oe_ads_sight::GeometryUnavailable:return "GeometryUnavailable";
     default:return "Unknown";
     }
 }
@@ -88,6 +90,23 @@ inline void changed_layers(std::ostream& out,const ActionSample& a,const ActionS
     }
     out<<']';
 }
+inline const char* acceptance(unsigned i){
+    static const char* const names[]={"Accepted","OwnerOrDisabled","Duplicate","PrepareOrState",
+        "AmmoTemplate","Timer","Dispatch"};
+    return i<sizeof(names)/sizeof(*names)?names[i]:"NotChecked";
+}
+inline const char* reference_source(unsigned i){
+    static const char* const names[]={"None","Mounted","Detached","Repeated","ConfirmedEndpoint"};
+    return i<sizeof(names)/sizeof(*names)?names[i]:"Unknown";
+}
+inline const char* eligibility(unsigned i,bool side){
+    static const char* const reload[]={"Ready","OwnerOrDisabled","Selection","Skeleton","ContextOrZoom",
+        "ReloadGraph","PoseRead","MissingIdle","WaitingForStableAim"};
+    static const char* const lateral[]={"Ready","DedicatedOrOwner","Context","BranchOrIdle","Transition",
+        "Timing","HipIdle","RequiredBones","GraphMapping"};
+    if(side)return i<sizeof(lateral)/sizeof(*lateral)?lateral[i]:"NotChecked";
+    return i<sizeof(reload)/sizeof(*reload)?reload[i]:"NotChecked";
+}
 inline void action_json(std::ostream& out,const ActionSample& a,const ActionSample* prior){
     if(!a.pass){out<<"null";return;}
     out<<"{\"pass\":"<<a.pass<<",\"weaponName\":";
@@ -100,6 +119,11 @@ inline void action_json(std::ostream& out,const ActionSample& a,const ActionSamp
        <<",\"sideMessage\":"<<((a.messages&16)?"true":"false")
        <<",\"adsMessage\":"<<((a.messages&4)?"true":"false")
        <<",\"reloadMessage\":"<<((a.messages&2)?"true":"false")
+       <<",\"adsReferenceSource\":\""<<reference_source(a.referenceSource)<<"\""
+       <<",\"adsReloadEligibility\":\""<<eligibility(a.reloadEligibility,false)<<"\""
+       <<",\"adsReloadAcceptance\":\""<<acceptance(a.reloadAcceptance)<<"\""
+       <<",\"sideEligibility\":\""<<eligibility(a.sideEligibility,true)<<"\""
+       <<",\"sightBound\":"<<(a.sightBound?"true":"false")
        <<",\"sightEntry\":\""<<sight_status(a.sightEntry)<<"\",\"sightStatus\":\""<<sight_status(a.sightStatus)<<"\""
        <<",\"adsReloadInstance\":"<<a.reloadInstance<<",\"modernInstance\":"<<a.modernInstance
        <<",\"modernAds\":"<<a.modernAds<<",\"modernFast\":"<<a.modernFast<<",\"modernEmpty\":"<<a.modernEmpty

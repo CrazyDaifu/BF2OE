@@ -8,7 +8,16 @@
 // semantic binding only; current D3D texture identity is always checked separately.
 namespace bf2oe_shader_sampler {
 enum class Reason:unsigned {Unavailable,Missing,Malformed,Ambiguous,Unsupported,Resolved,Budget};
-struct Resolution {Reason reason=Reason::Unavailable;unsigned slot=~0u;};
+struct Resolution {
+ Reason reason=Reason::Unavailable;
+ unsigned slot=~0u;
+ // Stripped bytecode has no named diffuse binding. A single 2D sample
+ // at s0 can support a geometry proof, never a manual texture marker.
+ bool singleTexture0=false;
+ bool supports_aperture()const{
+  return (reason==Reason::Resolved&&slot==0)||(reason==Reason::Missing&&singleTexture0);
+ }
+};
 inline const char* reason_name(Reason reason){switch(reason){
  case Reason::Unavailable:return "current_pixel_shader_unavailable";
  case Reason::Missing:return "diffuse_sampler_metadata_missing";
@@ -79,6 +88,8 @@ template<class Word> inline Resolution resolve(const Word* words,std::size_t cou
   const uint32_t instruction=words[at];const unsigned opcode=instruction&0xffffu;
   if(opcode==0xffffu){
    if(instruction!=0xffffu||at+1!=count)return {Reason::Malformed,~0u};
+   if(!tables&&declared==1u&&declared2D==1u&&sampled==1u&&!duplicateDeclarations)
+    result.singleTexture0=true;
    if(result.reason!=Reason::Resolved)return result;
    const unsigned bit=1u<<result.slot;
    if(duplicateDeclarations&bit)return {Reason::Ambiguous,~0u};

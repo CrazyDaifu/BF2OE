@@ -1,6 +1,6 @@
 # 构建输入与输出
 
-从仓库根目录运行命令。分发快照先做 [ZIP 检查](package-checklist.md)，再用 [原版导入](build-and-recovery.md) 和 `VERIFY.cmd`。锁定版本和文件身份见 [恢复清单](recovery-inputs.json)。
+从仓库根目录运行命令。分发快照先做 [ZIP 检查](package-checklist.md)，再按[构建说明](build-and-recovery.md)运行 `VERIFY.cmd`。锁定版本和文件身份见 [恢复清单](recovery-inputs.json)。
 
 | 阶段 | 提交到源码的输入 | 本地生成及消费关系 |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ python -X utf8 -B build-tools/check_development.py ai-diff work/artifacts/archit
 
 ### 独立烟雾资源
 
-[打包脚本](../../work/bf2-native/Host/Resources/SmokeSupport/package_support.py)从 [smoke_occlusion/assets](../../work/native/smoke_occlusion/assets) 读取 7 套网格、脚本和绑定脚本，共 21 项。另写入 `meta/native.identity`，将公共包作为 `shared/Smoke.zip` 放入宿主内嵌的 `SmokeSupport.zip`。源码归档需收录整个[独立烟雾模块](../../work/native/smoke_occlusion/README.md)，包括挂载代码、宿主、资源、生成器和夹具。
+[打包脚本](../../work/bf2-native/Host/Resources/SmokeSupport/package_support.py)从 [smoke_occlusion/assets](../../work/native/smoke_occlusion/assets) 读取 11 套网格、脚本和绑定脚本，共 33 项。另写入 `meta/native.identity`，将共 34 项的公共包作为 `shared/Smoke.zip` 放入宿主内嵌的 `SmokeSupport.zip`。源码归档需收录整个[独立烟雾模块](../../work/native/smoke_occlusion/README.md)，包括挂载代码、宿主、资源、生成器和夹具。
 
 ## 从 R 编号核对输出
 

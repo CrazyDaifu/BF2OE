@@ -21,6 +21,39 @@ inline bool glass_topology(const Key& glass,const Key& zoom){
     const bool pair=glass[11]==2ull*zoom[11]&&glass[13]==2ull*zoom[13];
     return (single||pair)&&glass[11]&&glass[13];
 }
+// A transition draw can span both faces. The next LOD splits them
+// into independent draws in the same pinned vertex and index buffers.
+// This is permission to test the current pixels, never a mask or FOV ticket.
+inline bool ring_counts(unsigned vertices,unsigned triangles){
+    // A triangulated disk with n boundary vertices and r concentric rings.
+    if(vertices<4||triangles<2||triangles>=2ull*(vertices-1))return false;
+    const auto segments=2ull*(vertices-1)-triangles;
+    if(segments<8||segments>128||(vertices-1)%segments)return false;
+    const auto rings=(vertices-1)/segments;
+    return rings>=2&&rings<=16;
+}
+inline bool aperture_counts(unsigned vertices,unsigned triangles){
+    // Counts only shortlist likely glass. They cannot certify a lens.
+    if(triangles<8||vertices<8||vertices>2049)return false;
+    return vertices==triangles+2ull||vertices==triangles+1ull||
+           ring_counts(vertices,triangles);
+}
+inline bool standalone_draw(const Key& key){
+    return key[8]==4&&key[6]&&key[7]&&key[4]&&key[5]&&key[20]&&key[21]&&
+           key[27]&&key[35]&&aperture_counts(key[11],key[13]);
+}
+inline bool paired_counts(unsigned vertices,unsigned triangles,const Key& glass){
+    if(vertices<4||triangles<2)return false;
+    if(glass[11]==2ull*vertices&&glass[13]==2ull*triangles)return true;
+    // A simple fan can become a disk with concentric rings at higher LOD.
+    // V=1+r*n, T=(2*r-1)*n. Counts only shortlist a draw for GPU proof.
+    if(glass[11]!=glass[13]+2ull||glass[13]<8||vertices<=glass[11])return false;
+    return ring_counts(vertices,triangles);
+}
+inline bool paired_lod(const Key& glass,const Key& zoom){
+    return zoom[8]==4&&zoom[6]&&zoom[7]&&zoom[35]&&zoom[27]&&
+        paired_counts(zoom[11],zoom[13],glass)&&same_zoom_domain(glass,zoom);
+}
 // Keep the last settled legacy view through its transparent sorting changes.
 // A narrower native target can authorize a new proof, never a reused mask.
 struct ZoomReturn {

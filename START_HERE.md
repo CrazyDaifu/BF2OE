@@ -1,12 +1,8 @@
 # BF2OE 从这里开始
 
-**[Hotfix 构建指南](HOTFIX.md)** · 本工程已包含全部项目依赖。在 Windows 上运行 `SETUP_AND_BUILD.cmd`，无需另下补包。
-
 把整个源码目录和下面这句话一起交给 AI。
 
 > 先读根目录的 `START_HERE.md`，按里面的入口定位我的需求，再根据当前源码做修改和定向验证。
-
-日常开发以中文为准。新增功能、界面文字、文档和更新说明无需同步翻译，也不要求多语言测试。仅在明确开展多语言工作时参考[R168 中英双语版](https://github.com/CrazyDaifu/BF2OE/releases/tag/R168)的完整工程。
 
 ## 上传更新与发起 PR
 
@@ -29,6 +25,7 @@
 | 要做什么 | 先看哪里 |
 | --- | --- |
 | 查功能、默认值和界面位置 | [功能索引](docs/github-development/feature-overview.md)、[设置注册表](work/bf2-native/settings-registry.json) |
+| 改中英文界面、提示或内置帮助 | [本地化维护](docs/github-development/localization.md)，首次启动用中文，常规构建在同一 EXE 提供两种语言。 |
 | 改界面、设置回读、应用或恢复 | [宿主与设置](docs/github-development/host-and-settings.md)、[`work/bf2-native`](work/bf2-native) |
 | 改武器动作、移动、HUD、镜片、AI 或音频 | [原生运行时与渲染](docs/github-development/native-and-rendering.md)。涉及原生入口时，先确认 [逆向词典](docs/reverse/README.md) 中的映像身份和验证范围。 |
 | 改武器 INI | [共享解析器](work/native/action_core/WeaponProfileParser.h)、[空白模板](ProfileTemplates/weapon-template.ini)、[教程源](work/bf2-native/Tutorials/Source) |
@@ -36,7 +33,7 @@
 
 ## 定向验证与发版
 
-GitHub Release 仅上传玩家 EXE 和完整工程 ZIP，校验值随正文发布。详见[附件规则](docs/github-development/package-checklist.md#github-release-附件)。
+只上传一个中英双语 EXE 和一个独立完整工程 ZIP。发布正文中英文同步，附两项 SHA-256。
 
 在 Git 检出目录用 [UPDATE.cmd](UPDATE.cmd) 查看本地已知的上游进度或比较指定分支。运行 `python -X utf8 -B build-tools/check_development.py plan` 查看当前改动涉及的模块和建议测试。运行 `python -X utf8 -B build-tools/check_development.py source` 做无需游戏输入的检查。其他入口见[按改动选择检查](docs/github-development/inputs-and-outputs.md#定向检查)。
 
@@ -45,6 +42,6 @@ GitHub Release 仅上传玩家 EXE 和完整工程 ZIP，校验值随正文发�
 
 ## 验证与构建
 
-日常修改走定向测试。使用包内构建基底和 Python，运行 `VERIFY.cmd`，无需用户提供原版游戏或运行时。用户明确要求构建 EXE 时运行 `SETUP_AND_BUILD.cmd`。详见[构建与恢复](docs/github-development/build-and-recovery.md)。
+日常修改走对应功能的定向测试。按[独立工程指南](HOTFIX.md)准备 Windows 编译工具链。工程包含 Python 和预处理输入，直接运行 `VERIFY.cmd`。用户明确要求构建 EXE 时运行 `SETUP_AND_BUILD.cmd`。
 
 原标签 v5.2.0 的构建基线在全新解压目录通过了 52 项源码预检和 31 项核心检查，修改器启动、隔离安装的设置回读与原版恢复也已验证。9 项扩展检查未运行，实际游戏内效果待测。架构调整后的源码需单独复核完整构建。遇到游戏反馈时，先记下窗口显示的 R 编号、模组和复现步骤，再判断需要补哪一层验证。

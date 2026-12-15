@@ -1,11 +1,11 @@
 #pragma once
 
 namespace AdsReloadGrip {
-constexpr u32 First=28,Count=6,MaxFrames=512,Ahead=40,Budget=8,Entries=8;
-struct Sample {PoseMatrix arm[Count],gun;};
+constexpr u32 First=FirstPersonRig::Right,Count=FirstPersonRig::ArmSlots,MaxFrames=512,Ahead=40,Budget=8,Entries=8;
+struct Sample {u32 mask;PoseMatrix arm[Count],gun;};
 struct Entry {
  void *animation,*storage,*definition;
- u32 frames,prepared,stamp,revision;
+ u32 frames,prepared,stamp,revision,mask;
  bool invalid;
  u8 rank[MaxFrames];
  PoseMatrix anchor[Count],wrist,middle,end;
@@ -144,29 +144,46 @@ static float distance2(const PoseMatrix& a,const PoseMatrix& b){
  for(u32 i=12;i<15;i++){const float d=a.a[i]-b.a[i];value+=d*d;}
  return value;
 }
-static u32 classify(const PoseMatrix& a,const PoseMatrix& b){
+static u32 classify(const PoseMatrix& a,const PoseMatrix& b,float* confidence=nullptr){
  float dot=0;for(u32 row=0;row<3;++row)for(u32 col=0;col<3;++col)dot+=a.a[row*4+col]*b.a[row*4+col];
  const float angle=(dot-1)*.5f;
  const float d=distance2(a,b);
+ // The authored rank still decides when to release. Fade only the final
+ // part of the live uncertainty band (23–30 mm or 18–22 degrees).
+ if(confidence){
+  const float position=(.03f*.03f-d)/(.03f*.03f-.023f*.023f);
+  const float rotation=(angle-.92718385f)/(.95105652f-.92718385f);
+  *confidence=RootSmooth(position<rotation?position:rotation);
+ }
  if(d>.03f*.03f||angle<.92718385f)return 2;
  return d>.016f*.016f||angle<.9702957f?1u:0u;
 }
 static bool wrist(const Sample& sample,const PoseMatrix* anchor,PoseMatrix& out){
  if(!PoseRigid(sample.gun))return false;
+ const bool direct=sample.mask==FirstPersonRig::DirectArm;
  out=PoseIdentity();
  for(u32 i=0;i<Count;++i){
+  if(!(sample.mask&(1u<<i)))continue;
   const PoseMatrix& bone=sample.arm[i];
   const float length=bone.a[12]*bone.a[12]+bone.a[13]*bone.a[13]+bone.a[14]*bone.a[14];
+  // A direct wrist spans the entire forearm. Reject short helper-sized
+  // wrist tracks paired with this rig instead of inventing a grip.
+  const float limit=direct&&(i==2||i==Count-1)?.35f*.35f:.09f;
+  if(direct&&i==Count-1&&length<.18f*.18f)return false;
   if(!PoseRigid(bone)||(!i&&length>.81f)||
-     (i&&(!(length>.0004f&&length<.09f)||(anchor&&distance2(bone,anchor[i])>.0004f))))return false;
+     (i&&(!(length>.0004f&&length<limit)||(anchor&&distance2(bone,anchor[i])>.0004f))))return false;
   out=PoseMul(bone,out);
  }
  out=PoseMul(out,PoseInv(sample.gun));
  return PoseRigid(out)&&out.a[12]*out.a[12]+out.a[13]*out.a[13]+out.a[14]*out.a[14]<2.25f;
 }
-static bool readFrame(void* animation,u32 frame,Sample& out){
- if(!RootReadAssetFrame(animation,54,frame,&out.gun))return false;
- for(u32 i=0;i<Count;++i)if(!RootReadAssetFrame(animation,First+i,frame,&out.arm[i]))return false;
+static bool readFrame(void* animation,u32 frame,u32 mask,Sample& out){
+ out.mask=mask;
+ if(!RootReadAssetFrame(animation,FirstPersonRig::Equipment,frame,&out.gun))return false;
+ for(u32 i=0;i<Count;++i){
+  if(!(mask&(1u<<i)))out.arm[i]=PoseIdentity();
+  else if(!RootReadAssetFrame(animation,First+i,frame,&out.arm[i]))return false;
+ }
  return true;
 }
 static bool same(const PoseMatrix& a,const PoseMatrix& b){
@@ -176,7 +193,7 @@ static bool same(const PoseMatrix& a,const PoseMatrix& b){
 static bool recheck(Entry& e){
  Sample s;PoseMatrix w;
  --budget;
- if(!readFrame(e.animation,0,s)||!wrist(s,nullptr,w)||!same(w,e.wrist))return false;
+ if(!readFrame(e.animation,0,e.mask,s)||!wrist(s,nullptr,w)||!same(w,e.wrist))return false;
  for(u32 i=0;i<Count;++i){
   const auto hold=i?s.arm[i]:PoseMul(s.arm[0],PoseInv(s.gun));
   if(!same(hold,e.anchor[i]))return false;
@@ -185,7 +202,7 @@ static bool recheck(Entry& e){
  const PoseMatrix* expected[]={&e.middle,&e.end};
  for(u32 i=0;i<2;++i)if(points[i]<e.prepared){
   --budget;
-  if(!readFrame(e.animation,points[i],s)||!wrist(s,e.anchor,w)||!same(w,*expected[i]))return false;
+  if(!readFrame(e.animation,points[i],e.mask,s)||!wrist(s,e.anchor,w)||!same(w,*expected[i]))return false;
  }
  return true;
 }
@@ -216,11 +233,11 @@ static Entry* prepare(void* actor,void* skeleton){
  const u32 frames=field<unsigned short>(animation,0x3c);
  void* definition=field<void*>(skeleton,8);
  if(!storage||frames<2||frames>MaxFrames)return nullptr;
- for(u32 i=0;i<Count;++i)if(field<unsigned short>(definition,(First+i)*36+6)!=(i?First+i-1:1))return nullptr;
+ const u32 mask=FirstPersonRig::armMask(definition,First);if(!mask)return nullptr;
  Entry* selected=nullptr;
  Entry* oldest=&entries[0];
  for(auto& e:entries){
-  if(e.revision&&e.animation==animation&&e.storage==storage&&e.definition==definition&&e.frames==frames){selected=&e;break;}
+  if(e.revision&&e.animation==animation&&e.storage==storage&&e.definition==definition&&e.mask==mask&&e.frames==frames){selected=&e;break;}
   if(!e.revision||(oldest->revision&&stamp-e.stamp>stamp-oldest->stamp))oldest=&e;
  }
  if(!level)return preparedWeapon==weapon?selected:nullptr;
@@ -231,14 +248,14 @@ static Entry* prepare(void* actor,void* skeleton){
  if(!selected){
   selected=oldest;
   selected->animation=animation;selected->storage=storage;selected->definition=definition;
-  selected->frames=frames;selected->prepared=0;selected->invalid=false;selected->revision=++revision;
+  selected->mask=mask;selected->frames=frames;selected->prepared=0;selected->invalid=false;selected->revision=++revision;
  }
  preparedWeapon=weapon;
  Entry& e=*selected;e.stamp=++stamp;
  Sample s;PoseMatrix w;
  while(!e.invalid&&budget&&e.prepared<e.frames){
   --budget;const u32 frame=e.prepared;
-  if(!readFrame(animation,frame,s)||!wrist(s,frame?e.anchor:nullptr,w)){e.invalid=true;break;}
+  if(!readFrame(animation,frame,e.mask,s)||!wrist(s,frame?e.anchor:nullptr,w)){e.invalid=true;break;}
   if(!frame){
    for(u32 i=0;i<Count;++i)e.anchor[i]=s.arm[i];
    e.anchor[0]=PoseMul(s.arm[0],PoseInv(s.gun));e.wrist=w;
@@ -273,6 +290,7 @@ static float weight(const Entry& e,u32 frame){
 static bool solve(const Sample& raw,const Entry& e,float gain,PoseMatrix* out){
  PoseMatrix src=PoseIdentity(),dst=PoseIdentity(),prev=PoseIdentity(),shown=PoseIdentity(),target;
  for(u32 i=0;i<Count;++i){
+  if(!(e.mask&(1u<<i))){out[i]=PoseIdentity();continue;}
   src=PoseMul(raw.arm[i],src);
   dst=PoseMul(i?e.anchor[i]:PoseMul(e.anchor[0],raw.gun),dst);
   target=RootArmInterpolate(src,dst,gain);
@@ -309,16 +327,21 @@ static bool apply(Entry* e,void* actor,void* weapon,void* ctx,u8* pose,float gai
  const float lockWeight=weight(*e,i)*(1-t)+weight(*e,next)*t;
  const float alpha=lockWeight*gain;
  if(!(alpha>0))return false;
- Sample raw;
+ Sample raw;raw.mask=e->mask;
  for(u32 j=0;j<16;++j){
-  raw.gun.a[j]=field<float>(pose,54*72+j*4);
+  raw.gun.a[j]=field<float>(pose,FirstPersonRig::Equipment*72+j*4);
   for(u32 b=0;b<Count;++b)raw.arm[b].a[j]=field<float>(pose,(First+b)*72+j*4);
  }
+ // Keep virtual helpers neutral for the existing reversal filter. Neither
+ // publication nor restoration touches their actual local transforms.
+ if(raw.mask!=FirstPersonRig::FullArm)for(u32 slot=0;slot<Count;++slot)
+  if(!(raw.mask&(1u<<slot)))raw.arm[slot]=PoseIdentity();
  PoseMatrix w;
- if(!wrist(raw,e->anchor,w)||classify(w,e->wrist)==2||!solve(raw,*e,alpha,out)){
+ float confidence=0;
+ if(!wrist(raw,e->anchor,w)||classify(w,e->wrist,&confidence)==2||!solve(raw,*e,alpha*confidence,out)){
   session.stopped=true;return false;
  }
- smoothReversal(out,raw,PoseMul(root,PoseInv(camera)),gain,lockWeight,now);
+ smoothReversal(out,raw,PoseMul(root,PoseInv(camera)),gain,lockWeight*confidence,now);
  return true;
 }
 }

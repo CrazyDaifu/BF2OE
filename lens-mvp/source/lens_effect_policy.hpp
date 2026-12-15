@@ -8,9 +8,14 @@ constexpr unsigned EnemyHighlight = 8;
 constexpr unsigned PostProcessing = Thermal | EnemyHighlight;
 constexpr unsigned All = Magnification | PostProcessing; // Per-weapon settings (request 35).
 constexpr unsigned ComponentFlags = All | AdsReticleClip;
+constexpr unsigned BypassMagnificationThreshold = 16; // Native profile metadata, not an EffectControl flag.
 inline unsigned configured_flags(bool recognize,bool magnify,bool clip) {
     return recognize ? (PostProcessing | (magnify ? Magnification : 0u) |
                         (clip ? AdsReticleClip : 0u)) : 0u;
+}
+inline unsigned weapon_flags(unsigned configured,unsigned profile) {
+    const unsigned effects=configured&profile&All;
+    return effects|((effects&Magnification)?profile&BypassMagnificationThreshold:0u);
 }
 constexpr int WeaponSettingsRequest = 35;
 constexpr int AdsHudReferenceRequest = 37;

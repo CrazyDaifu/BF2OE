@@ -2,8 +2,50 @@
 #include <d3d9.h>
 #include <cstddef>
 #include <cstring>
-// F7 evidence priority only. This is neither a lens classifier nor effect permission.
+#include <cmath>
 namespace bf2oe_capture_projection {
+// D3D perspective rows: z.xyz = scale*w.xyz, z.w = scale*w.w - near*scale.
+// Match measured projection families separately. Never widen the scale
+// interval between a finite first-person frustum and an effectively infinite one.
+using NearViewCheck=bool (*)(const float*,const float*) noexcept;
+
+// Additional projection families need the current native near view. The
+// renderer stores the view-projection columns in row-major memory, while
+// the shader receives those columns as registers c80 and c81.
+inline bool matches_near_view(const float* z,const float* w,const float* vp,
+                              float depth,float nearZ) noexcept {
+    if(!(depth>=1.f&&depth<10.f&&nearZ>0.f&&nearZ<1.f))return false;
+    double norm=0;
+    for(unsigned i=0;i<4;++i){
+        if(!std::isfinite(z[i])||!std::isfinite(w[i])||
+           !(std::abs(vp[4*i+2]-z[i])<=1e-5f)||!(std::abs(vp[4*i+3]-w[i])<=1e-5f))return false;
+        if(i<3){
+            norm+=double(w[i])*w[i];
+            if(std::abs(double(z[i])-double(depth)*w[i])>1e-5)return false;
+        }
+    }
+    return norm>=1e-12&&std::abs(double(z[3])-double(depth)*(double(w[3])-nearZ))<.002;
+}
+
+inline bool first_person_rows(const float* z,const float* w,NearViewCheck live=nullptr) noexcept {
+    double dot=0,norm=0;
+    for(unsigned i=0;i<3;++i){
+        if(!std::isfinite(z[i])||!std::isfinite(w[i]))return false;
+        dot+=double(z[i])*w[i];norm+=double(w[i])*w[i];
+    }
+    if(norm<1e-12||!std::isfinite(z[3])||!std::isfinite(w[3]))return false;
+    const double scale=dot/norm;
+    constexpr double stock=15.0/(15.0-.01),extended=15.0/(15.0-.04);
+    const bool standard=std::abs(scale-stock)<=5e-6;
+    if(standard||std::abs(scale-extended)<=5e-6){
+        for(unsigned i=0;i<3;++i)if(std::abs(double(z[i])-scale*w[i])>1e-5)return false;
+        if(std::abs(double(z[3])-scale*w[3]+(standard?.01:.04*extended))<.002)return true;
+    }
+    // Very large far planes can round the multiplier to exactly one.
+    if(z[0]==w[0]&&z[1]==w[1]&&z[2]==w[2]&&
+       std::abs((double(z[3])-w[3])+.01)<.0005)return true;
+    return live&&scale>=1.-1e-6&&live(z,w);
+}
 inline unsigned reg_type(DWORD p){return ((p&D3DSP_REGTYPE_MASK)>>D3DSP_REGTYPE_SHIFT)|((p&D3DSP_REGTYPE_MASK2)>>D3DSP_REGTYPE_SHIFT2);}
 inline int reg_slot(DWORD p){const unsigned t=reg_type(p),n=p&D3DSP_REGNUM_MASK;return t==D3DSPR_TEMP&&n<32?int(n):t==D3DSPR_OUTPUT&&n<12?int(32+n):t==D3DSPR_RASTOUT&&n<3?int(44+n):t==D3DSPR_INPUT&&n<16?int(47+n):-1;}
 struct Source {DWORD token=0,version[4]{};};

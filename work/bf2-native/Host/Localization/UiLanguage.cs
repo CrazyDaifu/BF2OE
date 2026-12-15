@@ -12,6 +12,7 @@ namespace BF2Patcher {
         static readonly Dictionary<Control,Binding> bindings=new Dictionary<Control,Binding>();
         static readonly Dictionary<Form,FormFonts> formFonts=new Dictionary<Form,FormFonts>();
         static readonly HashSet<Control> observed=new HashSet<Control>();
+        internal static readonly object LiteralText=new object();
         static bool english=ReadPreference();
         internal static bool IsEnglish { get { return english; } }
         static string PreferencePath {
@@ -21,9 +22,9 @@ namespace BF2Patcher {
             }
         }
         static bool ReadPreference() {
-            try { return !String.Equals(File.ReadAllText(PreferencePath).Trim(),"zh",StringComparison.OrdinalIgnoreCase); }
-            catch (IOException) { return true; }
-            catch (UnauthorizedAccessException) { return true; }
+            try { return String.Equals(File.ReadAllText(PreferencePath).Trim(),"en",StringComparison.OrdinalIgnoreCase); }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
         }
         internal static bool SetEnglish(bool value) {
             english=value;
@@ -52,6 +53,7 @@ namespace BF2Patcher {
         }
 
         static bool IsDisplayText(Control control) {
+            if(Object.ReferenceEquals(control.Tag,LiteralText))return false;
             return control is Form || control is Label || control is ButtonBase || control is GroupBox || control is TabPage ||
                 (control is TextBox && ((TextBox)control).ReadOnly);
         }

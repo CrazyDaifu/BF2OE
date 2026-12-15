@@ -5,14 +5,16 @@
 #include <cstdint>
 #include <cstring>
 #include "ads_sight_protocol.hpp"
+#include "renderer_layout.hpp"
+#include "capture_projection_policy.hpp"
 
-// The C867 BundledMesh material submission samples the same near view and
+// The verified BundledMesh material submission samples the same near view and
 // part transforms it just published to the native drawing parameters.
 namespace bf2oe_sight_pose {
 struct Projection { unsigned id; float slopeX,slopeY,nearZ; };
 struct Matrix { float a[4][3]; };
 using Capture = void (__cdecl*)(const bf2oe_ads_sight::Owner&,const Projection&,
-                              const Matrix (&)[16],unsigned partCount);
+                              const Matrix (&)[16],unsigned partCount,bool checkOnly);
 
 constexpr unsigned Site=0x10604d,RendererGlobal=0x23b970;
 constexpr unsigned BundledMeshTable=0x21b350,BundledMeshDraw=0x105550;
@@ -71,6 +73,20 @@ static bool view_projection(const BYTE* view,Projection& result) {
         field<float>(view,0x28),reinterpret_cast<const float*>(view+8),result);
 }
 
+// Called only for an unfamiliar projection after the verified world clear.
+// Do not cache a pointer or accept a projection learned on a previous map.
+static bool confirms_near_rows(const float* z,const float* w) noexcept {
+    if(!capture.load()||!imageBase)return false;
+    __try {
+        const auto* view=current_view();
+        Projection current{};
+        if(!view_projection(view,current))return false;
+        return bf2oe_capture_projection::matches_near_view(z,w,
+            reinterpret_cast<const float*>(view+0xfc),
+            field<float>(view,ViewProjectionMatrix+10*sizeof(float)),current.nearZ);
+    } __except(read_filter(GetExceptionCode())) {return false;}
+}
+
 static bool affine(const float* matrix) {
     if(matrix[3]!=0.f||matrix[7]!=0.f||matrix[11]!=0.f||matrix[15]!=1.f)return false;
     for(unsigned i=0;i<16;++i)if(!(std::fabs(matrix[i])<100000.f))return false;
@@ -110,7 +126,9 @@ static void __cdecl after_view(void* mesh,const BYTE* viewProjection) {
     if(!signal||!mesh||!viewProjection)return;
     bf2oe_ads_sight::Owner owner{};
     owner.size=sizeof(owner);
-    if(readOwner(&owner,reinterpret_cast<unsigned>(mesh))!=1||owner.size!=sizeof(owner)||
+    const int mode=readOwner(&owner,reinterpret_cast<unsigned>(mesh));
+    const bool checkOnly=mode==bf2oe_ads_sight::CheckProjection;
+    if((mode!=1&&!checkOnly)||owner.size!=sizeof(owner)||
        owner.renderer!=reinterpret_cast<unsigned>(mesh)||!owner.weapon)return;
     Projection projection{};
     Matrix parts[16]{};
@@ -125,13 +143,13 @@ static void __cdecl after_view(void* mesh,const BYTE* viewProjection) {
         const auto* lod=displayed_lod(mesh,owner);
         const auto* bones=field<const float* const*>(mesh,0x25c);
         const auto* worldToView=reinterpret_cast<const float*>(view+ViewInverseMatrix);
-        if(!lod||!bones||bones!=field<const float* const*>(mesh,0x1d8)||!affine(worldToView))return;
+        if(!lod||(!checkOnly&&(!bones||bones!=field<const float* const*>(mesh,0x1d8)||!affine(worldToView))))return;
         count=field<unsigned>(lod,0);
         const auto* definition=field<const BYTE*>(mesh,0x258);
         if(!count||count>16||count>field<unsigned>(definition,0x120)||count!=field<unsigned>(mesh,0x1dc))return;
-        for(unsigned i=0;i<count;++i)if(!to_camera(bones[i],worldToView,parts[i]))return;
+        if(!checkOnly)for(unsigned i=0;i<count;++i)if(!to_camera(bones[i],worldToView,parts[i]))return;
     } __except(read_filter(GetExceptionCode())) { return; }
-    signal(owner,projection,parts,count);
+    signal(owner,projection,parts,count,checkOnly);
 }
 
 static __declspec(naked) void projection_boundary() {
@@ -172,12 +190,12 @@ static bool matches(const BYTE* base) {
     constexpr BYTE firstMaterial[]={0xc7,0x45,0xe4,0x00,0x00,0x00,0x00,0x0f,0x86,0x02,0x0b,0x00,0x00};
     constexpr BYTE viewReturn[]={0x8d,0x86,0xfc,0x00,0x00,0x00,0x5e,0xc3};
     __try {
-        const auto* dos=reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
-        if(dos->e_magic!=IMAGE_DOS_SIGNATURE||dos->e_lfanew<=0||dos->e_lfanew>4096)return false;
-        const auto* pe=reinterpret_cast<const IMAGE_NT_HEADERS32*>(base+dos->e_lfanew);
-        return pe->Signature==IMAGE_NT_SIGNATURE&&pe->FileHeader.Machine==IMAGE_FILE_MACHINE_I386&&
-            pe->OptionalHeader.Magic==IMAGE_NT_OPTIONAL_HDR32_MAGIC&&pe->OptionalHeader.SizeOfImage==0x2cc000&&
-            pe->FileHeader.TimeDateStamp==0x4aa4de2d&&pe->OptionalHeader.CheckSum==0x29df41&&
+        using namespace bf2oe_renderer_layout;
+        const auto* pe=headers(base);
+        return covers(pe,BundledMeshDraw,Site+6-BundledMeshDraw,Code)&&
+            covers(pe,ViewProjectionGetter,0x34,Code)&&covers(pe,NearViewGetter,8,Code)&&
+            covers(pe,BundledMeshTable,0x1c,IMAGE_SCN_MEM_READ)&&covers(pe,ViewTable,0x88,IMAGE_SCN_MEM_READ)&&
+            covers(pe,RendererGlobal,4,Data)&&
             !std::memcmp(base+0x106018,viewFetch,sizeof(viewFetch))&&
             !std::memcmp(base+0x105c91,firstMaterial,sizeof(firstMaterial))&&
             !std::memcmp(base+0x106043,beforeCopy,sizeof(beforeCopy))&&

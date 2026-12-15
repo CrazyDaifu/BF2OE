@@ -27,7 +27,10 @@ static bool SlideSideRecoveryBlocksAim(void* actor){
 static u32 SlideSideReturnStart(){
  return SlideP1::durationMs()-SlideSideReturnMs-SlideSideSettleMs;
 }
-static void SlideSideBeginReturn(SlideSideLease& s,u32 at){
+static void SlideSideBeginReturn(SlideSideLease& s,u32 at,u32 now){
+ // Preserve any missed start time while giving the return a fresh clock.
+ PresentationTime::Begin(s.visualClock,now,DisplayPoseSerial(),DisplayPoseCanEvaluate());
+ s.visualClock.elapsed=(float)(now-at);
  s.active=0;s.releasing=1;s.reentryActive=0;s.exitDone=0;s.exitAt=at;
  s.exitPhase=s.motion.phase;s.exitLower=s.motion.lowering;s.exitOffset=s.motion.offset;
 }
@@ -38,11 +41,11 @@ static void SlideSideAdvance(){
  // extend a normal return beyond the planned end of the slide.
  if(s.active&&SlideP1::state.mode==SlideP1::Active&&SlideP1::state.actor==s.actor&&
     SlideP1::state.activeAt==s.activationAt&&now-s.activationAt>=SlideSideReturnStart())
-  SlideSideBeginReturn(s,s.activationAt+SlideSideReturnStart());
+  SlideSideBeginReturn(s,s.activationAt+SlideSideReturnStart(),now);
  if(s.releasing){
-  const u32 elapsed=now-s.exitAt;
-  s.exitDone=elapsed>=SlideSideReturnMs;
-  const float t=s.exitDone?1.0f:(float)elapsed/SlideSideReturnMs;
+  s.exitDone=now-s.exitAt>=SlideSideReturnMs;
+  const float elapsed=PresentationTime::Elapsed(s.visualClock,now,DisplayPoseSerial(),DisplayPoseCanEvaluate());
+  const float t=s.exitDone||elapsed>=SlideSideReturnMs?1.f:elapsed/SlideSideReturnMs;
   const float remaining=1-t*t*(3-2*t);
   s.motion.phase=s.exitPhase*remaining;
   s.motion.lowering=s.exitLower*remaining;
@@ -74,7 +77,7 @@ static void SlideSideRelease(){
  SlideSideLease& s=slide_side;if(!s.kind||!s.active)return;
  if(!SlideSideIdentityLive()){SlideSideForget();return;}
  SlideSideAdvance();
- if(s.active)SlideSideBeginReturn(s,clock_ms());
+ if(s.active){const u32 now=clock_ms();SlideSideBeginReturn(s,now,now);}
  if(!RuntimeConfig.slideEnabled||SlideSideProtected())SlideSideForget();
 }
 static void SlideSideUpdate(){

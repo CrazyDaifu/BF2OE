@@ -215,7 +215,10 @@ static bool StoreProfile(const char* source,const WeaponProfile::Profile& profil
  Copy(record.weapon,profile.weapon);
  const unsigned postProcess=profile.lensPostProcess==WeaponProfile::LensPostProcessEnemyHighlight?bf2oe_lens_effect::EnemyHighlight:
                             profile.lensPostProcess==WeaponProfile::LensPostProcessThermal?bf2oe_lens_effect::Thermal:0u;
- const unsigned effects=(profile.lensMagnification?bf2oe_lens_effect::Magnification:0u)|postProcess;
+ const unsigned magnification=profile.lensMagnification==WeaponProfile::LensMagnificationOff?0u:
+     bf2oe_lens_effect::Magnification|
+         (profile.lensMagnification==WeaponProfile::LensMagnificationBypass?bf2oe_lens_effect::BypassMagnificationThreshold:0u);
+ const unsigned effects=magnification|postProcess;
  SetMetadata(record,{profile.chamber,effects,profile.crawlMode,profile.sideHudIndex,profile.adsReload,
                      profile.sideZoomFovMilli,profile.sprintFire,profile.jumpFire});
  return true;

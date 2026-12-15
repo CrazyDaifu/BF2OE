@@ -130,7 +130,7 @@ inline bool world_clear_matches(HMODULE renderer) {
     } __except(EXCEPTION_EXECUTE_HANDLER) {return false;}
 }
 
-// The A8-compatible world heat route also needs the native soldier layout.
+// All draw adapters require the same verified world mesh and soldier layouts.
 inline bool matches(HMODULE renderer,HMODULE main) {
     if(!renderer||!main)return false;
     const auto* r=reinterpret_cast<const BYTE*>(renderer);

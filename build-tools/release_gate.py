@@ -221,11 +221,14 @@ def prepare(args, revision, commit, notes):
         if not body.strip():
             raise ValueError('Missing current changelog section')
         if not rehearsal:
-            body = (f'**Windows · BF2 1.5 B420 x86 · 单人游戏**\n\n'
-                    f'- 玩家下载 `{exe.name}`\n'
-                    f'- 完整工程下载 `{args.source.name}`\n\n'
-                    '解压工程包后运行 `SETUP_AND_BUILD.cmd`。构建需 Windows C++ 工具链，无需安装 BF2 或 Python。\n\n'
-                    + body)
+            body = (f'**Windows · BF2 1.5 B420 x86 · 单人游戏 / Single-player**\n\n'
+                    f'- 玩家 / Players · `{exe.name}`\n'
+                    f'- 完整工程 / Standalone project · `{args.source.name}`\n\n'
+                    '首次启动默认中文。右上角切换语言，重启后沿用上次选择。\n\n'
+                    'Select **English** in the upper-right corner on first launch. The app remembers your choice.\n\n'
+                    '解压工程后运行 `SETUP_AND_BUILD.cmd`。构建只需 Windows C++ 工具链。\n\n'
+                    'Extract the kit and run `SETUP_AND_BUILD.cmd` with the Windows C++ toolchain. '
+                    'No game or Python installation is needed to build.\n\n' + body)
     else:
         with ZipFile(args.source) as source:
             check_player(args.player, report, revision, commit, notes, player_inputs(source))

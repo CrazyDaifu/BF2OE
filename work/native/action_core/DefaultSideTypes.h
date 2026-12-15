@@ -5,5 +5,5 @@ struct DefaultSidePair {void *source,*target;u32 role;};
 struct DefaultSideGraphRef {void *bundle,*trigger;u32 role;bool poseSelected;};
 struct DefaultSideContract {
  void *context,*root,*still,*transition,*idle,*animation,*factory,*hipIdle,*hipAnimation,*hipFire,*adsFire;
- u32 pose,endpointReference;float duration;float movementVisualScale;DefaultSidePair pairs[32];u32 pairCount;void* nodes[96];u32 nodeCount;
+ u32 pose,endpointReference,detachedIdle,genericGrip;float duration,exitDuration;float movementVisualScale;DefaultSidePair pairs[32];u32 pairCount;void* nodes[96];u32 nodeCount;
 };

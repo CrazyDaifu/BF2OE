@@ -65,9 +65,8 @@ static bool current(Current& c){
 static void* animation(void* weapon,void* context){
  if(WeaponProfileIndex(weapon)<0){
   const bool side=(field<u32>(context,8)&16)!=0;
-  void* idle=0;
-  if(!RootAuthoredAdsIdle(context,side,RootAuthoredSideIdle(weapon,context,side),idle))idle=RootMountedAdsIdle(context);
-  return RootSingleAnimation(idle);
+  u32 kind=0;
+  return AdsPoseReference::genericClip(context,side,RootAuthoredSideIdle(weapon,context,side),kind);
  }
  return RootSingleAnimation(RootSingleBundle(RootNamedTrigger(context,"zoom_still")));
 }

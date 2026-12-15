@@ -97,18 +97,19 @@ static void ScheduleActions(bf2oe_motion_schedule::ActionSample& a,const OwnedMo
 }
 
 static bool ScheduleLocalPose(const OwnedMotion::Input& in,bf2oe_motion_schedule::LocalPose& out){
-    const u32 slots[]={7,33,54,1};
+    const u32 slots[]={FirstPersonRig::Left+FirstPersonRig::Wrist,
+        FirstPersonRig::Right+FirstPersonRig::Wrist,FirstPersonRig::Equipment,FirstPersonRig::Root};
     for(u32 k=0;k<4;++k){
         u32 bone=slots[k];
         PoseMatrix m=Read(in.pose,bone);
-        if(k==3)m=PoseMul(m,PoseInv(Read(in.pose,0)));
+        if(k==3)m=PoseMul(m,PoseInv(Read(in.pose,FirstPersonRig::Camera)));
         else{
             // Use the validated hierarchy, including CND's shorter wrist chain.
-            while(bone!=1){
+            while(bone!=FirstPersonRig::Root){
                 u32 parent=field<unsigned short>(in.definition,bone*36+6);
                 if(!parent||parent>=bone)return false;
                 bone=parent;
-                if(bone!=1)m=PoseMul(m,Read(in.pose,bone));
+                if(bone!=FirstPersonRig::Root)m=PoseMul(m,Read(in.pose,bone));
             }
         }
         if(!PoseRigid(m))return false;

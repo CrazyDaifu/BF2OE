@@ -4,7 +4,7 @@ namespace BF2Patcher {
   CustomKitUnlockDocument document;
   readonly DataGridView list=new DataGridView{Dock=DockStyle.Fill,ReadOnly=false,AllowUserToAddRows=false,AllowUserToDeleteRows=false,AllowUserToResizeRows=false,RowHeadersVisible=false,MultiSelect=false,SelectionMode=DataGridViewSelectionMode.FullRowSelect,AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.Fill,ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.AutoSize};
   readonly Label status=new Label{Dock=DockStyle.Top,AutoSize=true,MaximumSize=new Size(390,0)};
-  readonly TextBox intro=new TextBox{Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,BackColor=SystemColors.Window};
+  readonly TextBox intro=new TextBox{Dock=DockStyle.Fill,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,BackColor=SystemColors.Window,Tag=UiLanguage.LiteralText};
   bool updating;
   internal CustomKitUnlockDocument Result;
   internal CustomKitPythonRulesDialog(CustomKitUnlockDocument value){

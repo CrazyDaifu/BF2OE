@@ -27,6 +27,7 @@ struct ActionSample {
     uint32_t stages;
     LocalPose before, after;
     int32_t sightEntry, sightStatus;
+    uint32_t referenceSource, reloadEligibility, sideEligibility, sightBound, reloadAcceptance;
 };
 // Native hierarchy evidence and render evidence are independent. These
 // matrices are the hierarchy's output, not the vertices consumed by a draw.
@@ -36,5 +37,5 @@ struct Snapshot {
     uint32_t matrices[3][16]; // left wrist 7, right wrist 33, weapon bone 54
     ActionSample action;
 };
-static_assert(sizeof(Snapshot)==2664,"motion schedule x86 ABI");
+static_assert(sizeof(Snapshot)==2684,"motion schedule x86 ABI");
 }

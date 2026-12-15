@@ -120,9 +120,14 @@ namespace BF2Patcher {
                 CheckAudio(form);
 
                 Page(form, "Movement");
-                var fixedGesture = Find(form, "radial-gestures");
-                Check(fixedGesture.Cells[2] is DataGridViewTextBoxCell && fixedGesture.Cells[2].ReadOnly &&
-                    Convert.ToString(fixedGesture.Cells[2].Value) == "固定开启", "required feature uses read-only visible text");
+                var gesture = Find(form, "radial-gestures");
+                Check(gesture.Cells[2] is DataGridViewComboBoxCell && !gesture.Cells[2].ReadOnly &&
+                    FeatureUiRows.SelectionChoice((int)gesture.Tag,gesture.Cells[2].Value) == 1, "gesture is editable and defaults on");
+                Edit(form, "radial-gestures", 0);
+                Check(!settings().RadialGesturesEnabled && applied.RadialGesturesEnabled &&
+                    Field<Button>(form,"gestureParameters").Enabled, "gesture off edits the draft and retains access to parameters");
+                Field<Button>(form,"defaults").PerformClick();
+                Check(settings().RadialGesturesEnabled, "gesture reset restores the enabled default");
                 Edit(form, "ads-mouse", 1);
                 var threshold = Field<NumericUpDown>(form, "threshold");
                 threshold.Value = .83m;

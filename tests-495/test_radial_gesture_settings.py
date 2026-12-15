@@ -1,4 +1,4 @@
-"""Source/generation contracts for mandatory gestures; Windows fixtures remain separate."""
+"""Source/generation contracts for optional gestures; Windows fixtures remain separate."""
 import json
 import runpy
 from pathlib import Path
@@ -6,19 +6,19 @@ import tempfile
 import unittest
 R=Path(__file__).resolve().parents[1];H=R/'work/bf2-native'
 GESTURE_KEY='radial-gestures.enabled'
-class RequiredGestures(unittest.TestCase):
- def test_fixed_gesture_slot_and_current_layout(self):
+class GestureSettings(unittest.TestCase):
+ def test_optional_gesture_slot_and_current_layout(self):
   registry=json.loads((H/'settings-registry.json').read_text())
   native=json.loads((H/'native-config-generated.json').read_text())
   fixed={x['key']:x['value'] for x in registry['fixedFeaturePolicy']['fields']}
-  self.assertIs(fixed[GESTURE_KEY],True)
+  self.assertNotIn(GESTURE_KEY,fixed)
   field=next(x for x in registry['fields'] if x['stableKey']==GESTURE_KEY)
   self.assertIs(field['default'],True)
   slot=field['nativeEncoding']['offset']
   self.assertEqual(slot,344)
   self.assertEqual(native['Offsets'][field['currentProperty']],slot)
   self.assertEqual(native['Defaults'][slot//4],1)
- def test_real_generator_normalizes_current_writer(self):
+ def test_real_generator_preserves_explicit_off(self):
   with tempfile.TemporaryDirectory(prefix='radial-settings-',dir=R/'temp') as tmp:
    source=Path(tmp)
    for name in ('settings-registry.json','feature-contracts.json'):
@@ -29,21 +29,22 @@ class RequiredGestures(unittest.TestCase):
    generate(output,host_only=True)
    settings=(output/'SettingsRegistry.g.cs').read_text(encoding='utf-8-sig')
    d=(output/'CurrentDispatch.g.cs').read_text(encoding='utf-8-sig')
-  self.assertIn('case "radial-gestures":return true;',settings)
+  self.assertIn('case "radial-gestures":return s.RadialGesturesEnabled==true;',settings)
   normalize=settings.split('internal static void NormalizeFixedFeatures(Settings s) {',1)[1].split('}',1)[0]
-  self.assertIn('s.RadialGesturesEnabled=true;',normalize)
+  self.assertNotIn('s.RadialGesturesEnabled=',normalize)
   self.assertIn('words[86]=(s.RadialGesturesEnabled?1u:0u);',settings)
-  for group in ('radial-gestures','presentation-shared'):self.assertIn('case "'+group+'":return true;',d)
- def test_fixed_ui_retains_parameter_controls(self):
+  self.assertIn('case "radial-gestures":return s.RadialGesturesEnabled;',d)
+  self.assertIn('case "presentation-shared":return s.AdsReloadEnabled||s.RadialGesturesEnabled;',d)
+ def test_optional_ui_retains_parameter_controls(self):
   main=(H/'MainForm.cs').read_text();rows=(H/'FeatureUiRows.cs').read_text()
   workspace=(H/'MainForm.WorkspaceCatalog.cs').read_text()
-  self.assertIn('"radial-gestures","命令轮盘手势",new string[]{"关闭（旧设置）","固定开启"}',rows)
+  self.assertIn('"radial-gestures","命令轮盘手势",new string[]{"关闭","开启"}',rows)
   self.assertIn('if(SettingsRegistry.IsFixedFeature(uiRows[index].Key))return new DataGridViewTextBoxCell();',workspace)
   self.assertIn('draft.ReadOnly=fixedChoice||!Ready||lensUnavailable;',workspace)
   self.assertIn('gestureParameters.Enabled=Ready&&Row==31',main)
   self.assertIn('SettingsRegistry.IsFixedFeature(uiRows[row].Key))return;',main)
   button=main.split('gestureParameters.Click+=',1)[1].splitlines()[0]
-  opens,accepts=button.split('if(dialog.ShowDialog(this)==DialogResult.OK)',1)
+  opens,accepts=button.split('if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK)',1)
   self.assertIn('new GestureParameterDialog(',opens)
   for field in ('EnterPercent','ExitPercent','OffsetXMm','OffsetYMm','OffsetZMm'):
    self.assertIn('settingsDraft.RadialGesture'+field,opens)
@@ -51,7 +52,7 @@ class RequiredGestures(unittest.TestCase):
   self.assertIn('var reset=new Button{Text="恢复默认值"',(H/'GestureParameterDialog.cs').read_text())
  def test_required_root_boundaries_have_explicit_pe_checks(self):
   source=(R/'tests-unified/Verify494.cs').read_text();native=(R/'work/native/assemble.py').read_text()
-  self.assertIn('new[]{"reload-visual","presentation-shared"}',source)
+  self.assertIn('new[]{"reload-visual"}',source)
   self.assertIn('new[]{0x7f5370,0x7f4e10},new[]{0x61deb8,0x7f5360}',source)
   for text in ('targetOffset>=(int)Prop(catalog,"BaselineLength")','edits.Length==1','"OldBytes"','"NewBytes"','requiredSiteGroups.All(g=>observed.Contains(g))'):self.assertIn(text,source)
   self.assertIn("(0x7f5370,'LocalRootBoundaryHook',0x7f4e10),(0x61deb8,'RootHierarchyHook',0x7f5360)",native)

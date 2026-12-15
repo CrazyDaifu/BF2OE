@@ -265,6 +265,21 @@ extern "C" void __cdecl MotionObserveBoundary(u32 event,void* skeleton,void* act
     ScheduleActions(a,in);
     a.sightEntry=a.reloadInstance?root_reload.sightEntry:0;
     a.sightStatus=0;
+    a.sightBound=ads_sight_lookup!=nullptr;
+    const auto& accept=NativeRootAcceptanceDebug;
+    a.reloadAcceptance=accept.actor==(u32)in.actor&&accept.weapon==(u32)in.weapon&&
+        accept.ammo==(u32)reload_ammo(in.weapon)&&a.ammoState>=3&&a.ammoState<=6?
+        accept.reason:~0u;
+    const auto& rd=NativeRootEligibilityDebug;
+    const auto& sd=DefaultSideEligibilityDebug;
+    const bool current=rd.weapon==(u32)in.weapon&&rd.actor==(u32)in.actor&&
+        (!rd.context||rd.context==(u32)in.context);
+    a.reloadEligibility=current?rd.reason:~0u;
+    if(current&&rd.reason==5&&rd.bundle&&!rd.animation)a.reloadEligibility=AdsPoseReference::pending==in.context?8:7;
+    a.referenceSource=current&&!rd.reason&&root_cache.valid&&root_cache.context==in.context&&
+        root_cache.weapon==in.weapon&&root_cache.actor==in.actor?AdsPoseReference::source:0;
+    a.sideEligibility=sd.weapon==(u32)in.weapon&&(!sd.actor||sd.actor==(u32)in.actor)&&
+        (!sd.context||sd.context==(u32)in.context)&&!(sd.sequence&1)?sd.stage:~0u;
    }
    if(event==3&&ScheduleMatches(*s,in)){
     if(ScheduleLocalPose(in,a.after))a.stages|=2u;

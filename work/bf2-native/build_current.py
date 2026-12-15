@@ -284,7 +284,8 @@ def build():
               'AIPerformance.Frames.ps1','PresentMon-2.3.1-x64.exe','PresentMon-LICENSE.txt'):
   args+=['/resource:'+str(S.parents[1]/'diagnostics'/name)+',ai-monitor-'+name]
  for path,name in [(O/'build-identity.json','build-identity'),(S/'CpuSets/tools/bf2_default_cpu_sets.ps1','cpu-sets-tool'),(S/'CpuSets/reports/a2/current-image-callsite-20260930-001.txt','cpu-sets-evidence')]:args+=['/resource:'+str(path)+','+name]
- for name,file in [('weapon-actions-html','weapon-actions.html'),('weapon-actions-codes','weapon-actions-codes.json')]:
+ for name,file in [('weapon-actions-html','weapon-actions.html'),('weapon-actions-html-en','weapon-actions.en.html'),
+                   ('weapon-actions-codes','weapon-actions-codes.json')]:
   args+=['/resource:'+str(TUTORIALS/file)+','+name]
  args += [str(S.parent/'native/smoke_occlusion/host/SmokeIndependent.cs')]
  args += [str(S/n) for n in files]+[str(p) for p in (S/'Host').rglob('*.cs')]+[str(O/name) for name in GENERATED_SOURCES]+[str(S/'Program.cs')]

@@ -7,6 +7,7 @@ using System.Windows.Forms;
 namespace BF2Patcher {
     internal sealed class LensEffectsDialog : Form {
         internal const string WeaponProfileLocation="将配置文件放在武器文件夹的 BF2OE 子目录里，文件名与 .tweak 同名，扩展名为 .ini。例如 xxx.tweak 对应 BF2OE/xxx.ini。";
+        static readonly Settings FactoryDefaults=new Settings();
         static readonly string[] ThermalPaletteNames={"白热","黑热","铁红"};
 
         enum Section { Recognition, Magnification, PostProcess }
@@ -77,7 +78,7 @@ namespace BF2Patcher {
                 recognition.Margin=new Padding(3,3,18,3);
                 choices.Controls.Add(recognition);choices.Controls.Add(clip);
                 layout.Controls.Add(choices,0,0);
-                tooltips.SetToolTip(clip,"手持装备瞄准时，只有识别到镜片才按镜片范围裁剪当前 ADS 准星。");
+                tooltips.SetToolTip(clip,UiLanguage.Translate("手持装备瞄准时，只有识别到镜片才按镜片范围裁剪当前 ADS 准星。"));
                 contentArea=tabs;
                 BuildRegionPage(AddPage("lensRegionPage","区域与遮罩"));
                 BuildMarkerPage(AddPage("lensMarkerPage","手动标记"));
@@ -127,9 +128,10 @@ namespace BF2Patcher {
             Row(common,"倍率关联状态",linkState);Row(common,"自动计算触发倍率",restoreLink);
             Row(common,"作用范围缩放（%）",region);Row(common,"内侧过渡宽度（%）",edge);
             Note(common,"默认 0%，不缩放。负值内缩，正值外扩。内侧过渡默认 25%，填 0 关闭渐变。两项只影响放大，不改变热成像、敌人高亮或 ADS 准星裁剪的范围。");
-            Note(common,"默认镜内 1.5×、触发 1.7×。自动关联时，触发倍率取镜内倍率的 1.1 倍，向上取到 0.1×，最低 1.7×。保留手动设置的触发倍率。");
-            Note(common,"触发倍率低于镜内倍率时，仍应用镜内放大，FOV 联动停用。武器实际倍率须高于触发值。");
-            Note(common,WeaponProfileLocation+" Lens.Magnification 留空或填 1 使用放大，填 0 关闭此武器的放大。");
+            Note(common,"默认镜内 1.5×、触发 1.6×。调整镜内倍率或最终放大系数时，关联的触发倍率会自动重算。手动设置的触发倍率会保留。");
+            Note(common,"触发倍率低于镜内倍率时，FOV 联动停用，符合条件的武器仍可放大。");
+            Note(common,WeaponProfileLocation);
+            Note(common,"全局镜内放大开关优先。全局开启时，Lens.Magnification 填 1 跳过武器倍率门槛，填 0 禁用本枪放大，留空或省略按全局触发倍率。");
 
             var fovRows=Group(page,"FOV 联动");
             fovSection=(GroupBox)fovRows.Parent;fovSection.Name="lensFovSection";
@@ -149,10 +151,10 @@ namespace BF2Patcher {
         void BuildRegionPage(TableLayoutPanel page) {
             var display=Group(page,"遮罩与显示");
             Row(display,"镜片尺寸上限（%）",extent);
-            tooltips.SetToolTip(extent,"原始镜片宽高都须在游戏视口短边的此比例内。默认 80%，可设至 85%。");
+            tooltips.SetToolTip(extent,UiLanguage.Translate("原始镜片宽高都须在游戏视口短边的此比例内。默认 80%，可设至 85%。"));
             Row(display,"CPU 遮罩刷新间隔（帧）",refresh);Row(display,"CPU 显示遮罩分辨率",resolution);
             Row(display,"保留原镜片细节",preserve);
-            tooltips.SetToolTip(preserve,"保留镜片贴图上的刻线与纹理。激光和枪口火焰由场景效果处理。");
+            tooltips.SetToolTip(preserve,UiLanguage.Translate("保留镜片贴图上的刻线与纹理。激光和枪口火焰由场景效果处理。"));
             Note(display,"CPU 回退默认每 2 帧更新半分辨率遮罩，GPU 路径按当前帧更新。");
             Note(display,"ADS 准星裁剪只作用于当前瞄准准星。没有识别到镜片时，沿用原显示。");
         }
@@ -161,7 +163,7 @@ namespace BF2Patcher {
             Note(page,WeaponProfileLocation+" Lens.PostProcess 留空或填 0 关闭，填 1 使用热成像，填 2 使用敌人高亮。","lensPostProcessHelp");
             var thermal=Group(page,"热成像");
             AddSpanning(thermal,thermalEnemyOnly);
-            tooltips.SetToolTip(thermalEnemyOnly,"默认开启。勾选后，热成像只高亮识别到的敌方热源。");
+            tooltips.SetToolTip(thermalEnemyOnly,UiLanguage.Translate("默认开启。勾选后，热成像只高亮识别到的敌方热源。"));
             Row(thermal,"色板",palette);Row(thermal,"背景对比度（%）",contrast);
             Row(thermal,"热源强度（%）",thermalStrength);Row(thermal,"细节强度（%）",detail);
             var defaults=new Settings();
@@ -182,7 +184,6 @@ namespace BF2Patcher {
 
         void BuildMarkerPage(TableLayoutPanel page) {
             var marker=Group(page,"自动识别失败时");
-            Note(marker,"自动识别在 ShaderRedux 环境开发和测试，普通 BF2 环境可用手动标记提高识别率。","lensMarkerHelpEnvironment");
             Note(marker,"1. 复制原镜片 DDS，保留内容和 Alpha 通道。","lensMarkerHelpStep1");
             Note(marker,"2. 在副本名称中加入 BF2OELENS，例如 1p87_BF2OELENS.dds。名称大小写均可。","lensMarkerHelpStep2");
             Note(marker,"MCX 或 SCAR-H 更换主瞄玻璃时，可用 _BF2OELENS_MAIN。MCX 合镜近眼玻璃可用 _BF2OELENS_NEAR。把后缀写在 .dds 前，仅用于对应玻璃的独立材质。","lensMarkerHelpOpticRole");
@@ -299,8 +300,11 @@ namespace BF2Patcher {
         int Coefficient(){return Permille(coefficient);}
         static int Permille(NumericUpDown control){return (int)(Decimal.Round(control.Value,1,MidpointRounding.AwayFromZero)*1000m);}
         internal static int LinkedLensTrigger(int ratio,int coefficient){
+            int minimum=FactoryDefaults.LensMinimumMagnificationPermille;
+            if(ratio==FactoryDefaults.LensMagnificationPermille&&coefficient==FactoryDefaults.LensFinalMagnificationCoefficientPermille)
+                return minimum;
             decimal threshold=Math.Max(1.1m*ratio,1100m*ratio/coefficient);
-            return Math.Max(1700,Math.Min(8000,(int)(Decimal.Ceiling(threshold/100m)*100m)));
+            return Math.Max(minimum,Math.Min(8000,(int)(Decimal.Ceiling(threshold/100m)*100m)));
         }
 
         void RememberValues() {

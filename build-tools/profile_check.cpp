@@ -293,7 +293,11 @@ int main(int argc,char** argv){
  const bool authoredSide=unregistered&&WeaponProfile::ReadAuthoredSide(profile,side);
  const bool authoredOptic=authoredSide&&WeaponProfile::ReadAuthoredOptic(profile,optic);
  const bool registrationMissing=unregistered&&requiresRegisteredAdapter(profile,authoredSide,authoredOptic);
- printf("[LENS] Magnification=%u PostProcess=%u (0=off, 1=thermal, 2=enemy highlight)\n",profile.lensMagnification,profile.lensPostProcess);
+ const char* magnification=profile.lensMagnification==WeaponProfile::LensMagnificationBypass?"on (bypass threshold; global switch still applies)":
+     profile.lensMagnification==WeaponProfile::LensMagnificationOff?"off":"inherit global threshold";
+ printf("[LENS] Magnification=%u PostProcess=%u (0=off, 1=thermal, 2=enemy highlight)\n",
+   profile.lensMagnification==WeaponProfile::LensMagnificationOff?0u:1u,profile.lensPostProcess);
+ printf("[LENS MAGNIFICATION POLICY] %s\n",magnification);
  if(index>=0){
   const WeaponProfileRegistration& r=WeaponProfileRegistrations[index];
   printf("[REGISTERED] weapon=%s\nPer-tweak profile: %s\nRegistered graph path: %s\n",r.weapon,r.profile,r.graph);

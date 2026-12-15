@@ -11,6 +11,8 @@
 | 进程启动 | [missing_texture_startup.cpp](../../work/native/missing_texture_startup/missing_texture_startup.cpp) 处理启动分流、渲染身份复核与私有 DLL 路由。根据有效设置加载组件，保留原生调用的顺序与结果。 |
 | 一次输入与画面 | [runtime.cpp](../../work/native/runtime.cpp) 的 `HoldInput` 先读原生输入包。[EngineAdapter.h](../../work/native/action_core/EngineAdapter.h) 在功能消费前发布帧快照，各动作使用各自的原生接受证据。画面修改集中在第一人称层级计算前后的借还边界。 |
 
+BF2OE 从 `GetModuleFileNameW` 取得游戏安装目录。直接读盘和日志使用 UTF-16，送给 B420 文件管理器的归档路径使用 UTF-8。[minizip 打开入口](../../work/crawl/owned_zip_open.hpp) 只对从本安装目录解析出的动作、兵种和烟雾托管 ZIP 用同一个 MSVCR71 的 `_wfopen`，以便后续读写定位和释放继续由原归档代码处理。配装规则向嵌入 Python 传 Unicode 文件名。目标模组自身的归档和脚本仍走它们原有的加载路径。
+
 ## 输入、手持装备与武器配置
 
 - **基础操控与瞄准 FOV**。[runtime.cpp](../../work/native/runtime.cpp) 的 `HoldInput` 处理按住或混合瞄准、切换或混合奔跑与蹲下、奔跑方向及装备输入。单击原版瞄准、按住瞄准和混合瞄准是替代方案；混合瞄准沿当前武器的原生倍率顺序推进。ADS 移速与鼠标 FOV 匹配分别从 `AdsSpeedValue` 和 `AdsMouseSensitivity` 查阅。[AdsFovTiming.h](../../work/native/action_core/AdsFovTiming.h) 的实验曲线只接管符合条件且有时长的腰射与 ADS 过渡，使用原生倍率和目标。镜内放大联动由 [LensFovCouplingRuntime.h](../../work/native/action_core/LensFovCouplingRuntime.h) 单独处理。
@@ -28,15 +30,25 @@
 3. 游泳收枪或游泳姿态可以在这个作用域先取得显示控制。常规武器路径先完成拉栓、侧瞄、换弹、镜模配对和附件，随后才处理翻越与轮盘。轮盘只借左臂。轮盘与通用收枪等已有画面所有者占用时，换弹侧瞄的模型交接有明确退让条件。
 4. [PresentationClock.h](../../work/native/action_core/PresentationClock.h) 管理显示动作相位，[NativeTransitionRuntime.h](../../work/native/action_core/NativeTransitionRuntime.h) 管理原生移动混合，[MotionDiagnostic.h](../../work/native/action_core/MotionDiagnostic.h) 提供诊断边界。排查闪帧时先核对当帧动作实例、姿态所有者和 LOD，再调 FOV、混合时间或动作资源。
 
-通用侧瞄的 `DefaultSideRetarget` 仅在 `endpointReference` 生效时保留当帧原生子骨局部姿态。先按既有过渡权重算出目标枪身轨迹，再用原生枪骨反解共同根骨。模型配对失败仍按原交接规则处理。另查 [BoltFallbackPresentation.h](../../work/native/action_core/BoltFallbackPresentation.h) 的 `BoltFallbackPrepare`。腰射与主瞄待机仍须通过原资源检查，拉栓片段允许只含部分轨道。`BoltFallbackClip` 要求轨道编号在 0–69 内且互不重复，并包含 0、1、54。回归时分别检查缺少非必需轨道可接续、缺少必需轨道或重复编号拒绝接续。
+在满足条件的通用侧瞄中，`DefaultSideRetarget` 用原生枪骨反解共同根骨，使枪身达到既有目标轨迹，同时保留实时子骨骼局部姿态。已确认完整模型且动画队列确实为空时，可采用已校验的待机参考。原动画收臂、肩部近镜或模型交接不满足条件时沿用既有过渡。
 
-ADS 换弹开始时，[ScopedReloadPresentation.h](../../work/native/action_core/ScopedReloadPresentation.h) 只接受当前瞄具已有的类 2D 识别结果。C867 渲染器在顶点上传前复制有限的 CPU 几何，在稳定的第一人称瞄准绘制中取得近景投影和部件矩阵。后台分别验证四角遮罩的中央开窗和独立透明层。模型、瞄准分支、档位或投影失配时走正常 ADS 换弹。简化分支保留有效瞄准待机轨道，包含独立准星槽，仅加入微幅晃动。识别与镜内放大有各自的启用条件。[渲染绑定](../../lens-mvp/source/sight_render_binding.hpp)
+[FirstPersonRig.h](../../work/native/action_core/FirstPersonRig.h) 记录已验证的 70 槽布局。通用侧瞄与 ADS 握姿分别核对左右腕实际父链。ADS 握姿写入和归还共用同一位图，跳过未参与的辅助骨。整套手势、翻越与游泳仍要求标准腕链。翻越、滑铲退出、游泳与下潜的显示相位使用精细计时，物理、停止和超时按原时序处理。
+
+另查 [BoltFallbackPresentation.h](../../work/native/action_core/BoltFallbackPresentation.h) 的 `BoltFallbackPrepare`。腰射与主瞄待机仍须通过原资源检查，拉栓片段允许只含部分轨道。`BoltFallbackClip` 要求轨道编号在 0–69 内且互不重复，并包含 0、1、54。回归时分别检查缺少非必需轨道可接续、缺少必需轨道或重复编号拒绝接续。
+
+翻越的肩、肘和手腕在共同根空间求解，按两段臂长和目标距离逐步收小位置修正，掌向独立过渡。[PoseRotationBridge.h](../../work/native/action_core/PoseRotationBridge.h) 让翻越、通用侧瞄收尾和拉栓过渡跨越 180° 时沿同一旋转方向连续插值。临时旋转历史随显示会话更新。拉栓附件桥接失败时仍可发布合格的核心姿态。ADS 握姿在接近松手上限时渐退。
+
+单片段逐发换弹再进入准备状态时，[保镜判定](../../work/native/action_core/NativeRootReloadPolicy.h) 仍要求已有保镜意图、同一有效实例及足够的机械动画权重。实机可先检查 bf2 AKS-74U 和 PW M2 的回握，再用 SCAR-H 复测换弹中保镜。PW 喷火器的低帧率跑动样本仍需观察肘袖。
+
+ADS 换弹开始时，[ScopedReloadPresentation.h](../../work/native/action_core/ScopedReloadPresentation.h) 只接受当前瞄具已有的类 2D 识别结果。通过布局检查的渲染器在顶点上传前复制有限的 CPU 几何，在稳定的第一人称瞄准绘制中取得近景投影和部件矩阵。后台分别验证四角遮罩的中央开窗和独立透明层。模型、瞄准分支、档位或投影失配时走正常 ADS 换弹。简化分支保留有效瞄准待机轨道，包含独立准星槽，仅加入微幅晃动。识别与镜内放大有各自的启用条件。[渲染绑定](../../lens-mvp/source/sight_render_binding.hpp)
+
+RendDX9 兼容性按功能核对已加载模块。全屏镜检查网格加载、销毁、上传和近景投影的指令与虚表，允许文件大小、校验和及附加节变化。材质绘制入口分别识别原生间接调用、既有 R6 和 ShaderRedux 地形扩展。地形扩展可随附加节整体移动，转发时保留其原始分支和设备回退。绘制入口、近景深度分界、全屏镜和热成像各有准入条件；诊断中 `nearClears=0` 时先检查材质桥与深度分界。参见 [绘制识别](../../lens-mvp/source/renderer_profiles.hpp) 和 [渲染节检查](../../lens-mvp/source/renderer_layout.hpp)。
 
 ### 第一人称调度诊断
 
 打开镜片区域识别，在本地单人第一人称腰射时按一次 `Ctrl+F10`。先静止约 2 秒，再持续移动、冲刺与短暂停速约 12 秒。采集自动结束，日志写到游戏目录 `BF2OE/logs/motion-schedule/motion-*.jsonl`。读数区分原生动画更新、骨架计算完成、原始手部网格提交和主交换链成功提交。只在已验证的原始材质作用域、当前本地骨架及第一人称深度分界均匹配时计入绘制记录。材质表槽数表示表长，实际贡献槽和所消费的骨架版本无法确认时记为未知。此时复用和混代同样记为未知。
 
-[动作诊断日志 v3](../../lens-mvp/source/motion_schedule_capture.hpp) 沿用同一快捷键，记录全屏镜识别和换弹姿态发布结果。复现动作交接时，可在静止校准后正常进行换弹、主侧瞄切换和切枪。先查看末行的 `wristJumpAttempts`，按 `attempt` 找对应记录并查看前后约 100 ms。连续同一角色、装备、上下文和骨架的相邻层级中，手腕相对装备 54 单步转角超过 30° 或位移超过 0.05 个资源单位时标记。左腕为 `wristJumpMask` 的位 0，右腕为位 1。该标记用于选取复查片段，切换装备时另看 `hierarchy.epoch` 和 `weapon` 的变化。
+[动作诊断日志 v4](../../lens-mvp/source/motion_schedule_capture.hpp) 沿用同一快捷键，记录全屏镜识别、ADS 参考来源、换弹姿态发布结果与侧瞄准入状态。复现动作交接时，可在静止校准后正常进行换弹、主侧瞄切换和切枪。先查看末行的 `wristJumpAttempts`，按 `attempt` 找对应记录并查看前后约 100 ms。连续同一角色、装备、上下文和骨架的相邻层级中，手腕相对装备 54 单步转角超过 30° 或位移超过 0.05 个资源单位时标记。左腕为 `wristJumpMask` 的位 0，右腕为位 1。该标记用于选取复查片段，切换装备时另看 `hierarchy.epoch` 和 `weapon` 的变化。
 
 `native.action` 与当前层级配对。它记录武器模板、瞄准层级、原生消息位、默认侧瞄状态、弹药状态及已匹配的换弹事务。原生消息位 2、4、16 分别为换弹、瞄准和侧瞄选择，侧瞄选择位可在腰射时保留。`layers` 按当前列表顺序最多记录 8 项，含 Trigger、Bundle、实例、单片段地址、时间、时长、速度、原生混合权重和乘数。动作名来自当前工厂的注册名，无法解析时为 null。多片段 Bundle 的 `singleClip` 为 0。`progress` 为 elapsed/duration，分母无效时为 null。权重为实例字段，不能直接当作骨骼最终贡献。仅在相邻记录同源且列表均完整时提供 `entered` 和 `left` 的实例差集；这些变化不能单独认定为按键或取消原因。
 
@@ -63,14 +75,30 @@ ADS 换弹开始时，[ScopedReloadPresentation.h](../../work/native/action_core
 - **镜内效果**。[Lens MVP 入口](../../lens-mvp/source/component.cpp) 通过 [lens_mvp.hpp](../../lens-mvp/source/lens_mvp.hpp) 和 [R6BridgeX86.cpp](../../lens-mvp/source/R6BridgeX86.cpp) 接收原生相机、瞄具和材质事实。镜片区域识别是组件内这些镜内效果的共同基础。放大和 ADS 准星裁剪各有设置。低于放大阈值或等待相机时，已确认的 HUD 镜片按当前帧重建遮罩，不占用其他放大候选的机会。换序按已确认的绘制范围分别跟踪，实际放大仍需相机允许。逐武器 `Lens.PostProcess` 填 1 选择热成像、填 2 选择敌人高亮，留空或填 0 关闭后处理。世界标记、镜片遮罩和后处理复原依赖当帧目标、深度及当前武器、相机身份。GPU 路径与回退分别验证，设备重置时清理私有资源。 [许可策略](../../lens-mvp/source/lens_effect_policy.hpp) · [世界遮罩](../../lens-mvp/source/world_thermal_mask.hpp)
 - **水下和出水渲染**。游泳也使用 Lens MVP。由 [水下场景样本](../../lens-mvp/source/swim_scene_sample.hpp) 与 [出水后处理](../../lens-mvp/source/underwater_postprocess.hpp) 接通实际下潜、出水状态和镜头污渍。当前 C++ 桥与 HLSL 都在本仓源码树。
 - **水下音频与电台**。[SwimAudioMix.h](../../work/native/action_core/SwimAudioMix.h) 与 [swim_audio_filter.hpp](../../work/native/missing_texture_startup/swim_audio_filter.hpp) 使用有效水下视点调节音色，[audio_route.hpp](../../work/native/missing_texture_startup/audio_route.hpp) 管理 AudioRedux 组件的选择与验证。潜水时的阵营无线电与近身播报由 [SwimCommandGate.h](../../work/native/action_core/SwimCommandGate.h)、[SwimRadioPlayback.h](../../work/native/action_core/SwimRadioPlayback.h) 处理，离开水下恢复原生播放路由，轮盘文字与语音有各自的边界。改滤镜须分别验证原版音频、AudioRedux 和离水后的原声恢复。
-- **武器激光与烟雾**。[HandheldLaserLifetime.h](../../work/native/action_core/HandheldLaserLifetime.h) 管理 `e_Laser+` 随本地武器选择启停，视觉参数来自模组特效。独立烟雾遮蔽走 [SmokeIndependent.cs](../../work/native/smoke_occlusion/host/SmokeIndependent.cs) 和 [原生烟雾控制器](../../work/native/smoke_occlusion/runtime.hpp)。[挂载入口](../../work/native/smoke_occlusion/mount.hpp) 将公共 `Smoke.zip` 映射到虚拟目录 `bf2oe_fog_v1`。手持烟失效或换图后异常时，先查 `BF2OE/logs/BF2OE.Smoke.log` 的模板登记与代理创建记录。控制器按当前关卡的直接效果模板选择公共网格，实例及清退跟随模拟步。未识别的别名、复杂嵌套及旋转层当前跳过。原生可见性和查询边界见 [particle_gas/live.hpp](../../work/native/particle_gas/live.hpp)。
+- **武器激光与烟雾**。[HandheldLaserLifetime.h](../../work/native/action_core/HandheldLaserLifetime.h) 管理 `e_Laser+` 随本地武器选择启停，视觉参数来自模组特效。独立烟雾遮蔽走 [SmokeIndependent.cs](../../work/native/smoke_occlusion/host/SmokeIndependent.cs) 和 [原生烟雾控制器](../../work/native/smoke_occlusion/runtime.hpp)。[挂载入口](../../work/native/smoke_occlusion/mount.hpp) 将公共 `Smoke.zip` 映射到虚拟目录 `bf2oe_fog_v1`。手持烟失效或换图后异常时，先查 `BF2OE/logs/BF2OE.Smoke.log` 的模板登记与代理创建记录。控制器按直接效果模板或当前模组内唯一匹配的别名，结合已核实的主烟层和有效寿命选择公共网格。嵌套深度有上限，支持子层旋转；实例创建及清退跟随模拟步。公共资源含 11 档网格，最大遮蔽时长默认 90 秒，已保存的自定义上限继续生效。详见[烟雾遮蔽](../../work/native/smoke_occlusion/README.md)。原生可见性和查询边界见 [particle_gas/live.hpp](../../work/native/particle_gas/live.hpp)。
 - **资源容错与全屏报错**。界面把全屏报错与缺失贴图容错投影到同一方案。受支持的缺图路径使用替代纹理并报告缺图名称。全屏报错包装在显示原生错误框前尝试最小化游戏窗口。 [缺图实现](../../work/native/missing_texture/missing_texture_runtime.cpp) · [报错包装源码](../../work/native-error-wrapper/source/)
 
 ### 热成像与敌人高亮
 
+[材质入口](../../lens-mvp/source/r6_material_install.hpp)先确认原版间接调用、R6 或 ShaderRedux 地形转发，再分别验证世界深度分界、[场景对象布局](../../lens-mvp/source/world_thermal_layout.hpp)和后处理调用。入口类型只决定绘制如何转发。深度分界或角色布局不匹配时不启用热源识别。装备、载具、乘员、火焰和后处理各自校验，不能凭 DLL 名称或文件大小启用。
+
+[场景分类](../../lens-mvp/source/R6BridgeX86.cpp)在当前绘制内取得一次对象记录。敌人高亮只接受已验证的敌方人物和穿戴装备，热成像按设置处理载具和其他热源。阵营不明时不猜测敌我。[热源队列](../../lens-mvp/source/world_thermal_mask.hpp)仅在本帧同一颜色、深度及视口组合中复用静态缓冲属性和顶点声明。每次绘制仍检查实际绑定、偏移、步长与频率，动态缓冲不进入延迟回放。世界深度清除前由 GPU 完成可见性判断，无新增像素读回。RendDX9 的选定调用点在深度清除失败后仍可能继续绘制。镜片收到失败返回时清掉当帧热源遮罩、场景底图和 F6 就绪标记，关闭本帧的热源收集。原生 HRESULT 照常返回。
+
+实测先检查启动日志的 `world_soldier_heat_binding_verified`。F6 的 `diagnostic.thermal` 中，`requested` 和 `highlightRequested` 分别表示请求热成像和高亮，`worldSoldierQueued`、`worldWornQueued`、`worldVehicleQueued` 统计成功入队数量，`maskReady` 表示当帧生成了世界遮罩，`compositeSubmitted`、`highlightSubmitted` 分别表示两类合成已提交。无人可高亮时遮罩可能为空，热成像还可使用无热源的调色。合成提交不能证明屏幕上一定存在高亮像素。
+
 两种效果共用世界热源遮罩。CPU 根据当前绘制的归属确定热源，再记录和提交绘制状态。GPU 用场景深度绘制遮罩，并在镜口内合成热成像或高亮。热成像开启「只显示敌方」时，队伍过滤在记录绘制状态前执行。F6 的热源绘制计数可以比较过滤前后的提交量，包含其他镜片工作的计时不能直接作为热源耗时。
 
 效果一致且总耗时接近时，优先选减轻 BF2 渲染线程负担的 GPU 路径。比较方案时把驱动等待和 GPU 到 CPU 的读回同步计入耗时。
+
+### 第一人称投影
+
+候选筛选、连续跟随、近景识别和 F7 采集优先级共用 `capture_projection_policy.hpp` 的 `first_person_rows`。第一人称远裁面为 15 时，分别核对默认近裁面 0.01 与 CND 的 `renderer.tweaknearplane1p 0.04` 对应的深度比例和偏移，保留方向一致性检查。AATW_LAC 的 Ejod Desert 6 把第一人称远裁面设为 10000001。此时只接受深度行与齐次行前三项完全一致、第四项差值接近 −0.01 的投影。同帧场景的 −0.08 近裁面不适用。K1 跟随也要复核本次投影。
+
+陌生参数只有在本帧已成功通过世界深度分界、近景视图来源可用时才允许补充验证。比较当前相机的视图投影矩阵与着色器深度行、齐次行，并核实透视参数和近裁面。额外的近景视图证据由 ADS 换弹的瞄具桥提供，需要该入口启用且渲染布局通过核验。未取得独立证据时沿用原有判定，不缓存跨帧或跨地图的裁面参数。匹配投影只允许继续检查材质和遮罩。
+
+若 F6 的 `earlyGateCounts.projection` 持续非零而 `alphaCandidatePassed` 为零，先查看 `diagnostic.firstProjectionReject` 中当帧首个投影拒绝的绘制参数与原始投影字，再用 F7 的 `positionMatrixUsed`、`packed24` 和 `projectionWords` 配合模组设置检查。F6 的计数覆盖所有绘制，新增字段不读取 GPU 像素。
+
+实机回归使用 AATW_LAC 的同一装备和普通开镜模式，保持 ADS 换弹等设置一致，在同一进程依次进入 Burning Sands、Ejod Desert 6，再返回 Burning Sands。重点核对回图后能否继续识别。未识别时分别采集故障地图或回图后的 F6 与 F7。
 
 ### 普通主瞄 K1 的首次识别与重入
 
@@ -97,11 +125,17 @@ ADS 换弹开始时，[ScopedReloadPresentation.h](../../work/native/action_core
 - [侧瞄返回主瞄](../../lens-mvp/source/candidate_schedule.hpp)沿用同一次 ADS 中已稳定的旧镜片视角。视角收窄并到达目标后，同一网格、视口和深度目标中的匹配主瞄可以当帧重新验证。F6 的 `zoom_return_probe` 表示已进入验证，只有合成成功才交接。普通短暂缺失仍沿用原来的 8 帧保护。
 - [GPU 过渡选区](../../lens-mvp/source/glass_bounds_shader.hlsl)按当前行区间核验连通性、中心、尺寸与边界。偏心重开仅可参考同一绘制键和等级的尺寸，显示像素取自当帧镜片投影。F6 的 `gpuGlassDecisions` 统计交给 GPU 判定的次数，`summaryRowReadbacks` 统计常规行摘要读回尝试。`glass_gpu_submitted` 表示已提交条件绘制，空区域也可提交成功，首个可见放大需对齐录屏。
 - 普通 K1 在首次确认中心为空后，仅相邻下一帧的同一绘制有机会使用 GPU 条件复查。要求当前纹理、材质和已应用的相机状态能核实，且此前没有竞争候选。热成像还需要已验证的镜片绘制范围。F6 的 `k1GpuRetries` 和 `k1_gpu_submitted` 记录复查与提交，二者都不代表已确认可见或建立跟随锁。索引改变时恢复完整判定。
+- 全局放大开启时，逐武器 `Lens.Magnification 1` 跳过武器倍率门槛，`0` 禁用放大，留空或省略按全局门槛判定。明确开启仍需有效相机与镜片证据。实际武器倍率不足以分配 FOV 补偿时，按固定镜内倍率显示。此优先级不影响准星裁剪和独立后处理。
+- 普通放大与准星裁剪在没有材质回调时可从当前 D3D9 绘制首次识别。先检查透明状态、紧凑顶点格式、第一人称投影、当前纹理和网格计数。着色器优先使用实际采样的漫反射绑定。没有常量表时，只有唯一声明且实际采样的 2D 纹理位于 s0 才接受该采样证据。它不能替代手动标记。已有材质回调拒绝、失效或作用域不匹配时不降级。
+- 扇形和同心环候选可以直接进入 GPU 验证。已确认的 K1 过渡玻璃仍可按同一对象、倍率档、缓冲及绘制目标补充筛选。只有当帧可见区域、原始覆盖、闭合边界和尺寸等检查通过后才能建立跟踪。独立路径不能用整图读回兜底。无需缩放时，支持当前行遮罩的路径从首次确认开始使用全分辨率行数据，跳过额外的显示遮罩生成。热成像、敌人高亮和具名材质标记仍依赖各自的渲染器支持。
+- F6 的 `diagnostic.independentCandidates`、`independentAttempts` 统计直接匹配或精确跟随的绘制及合成尝试。`pairedLodCandidates`、`pairedLodAttempts` 只记录用过渡玻璃匹配的当次绘制。结合 `initialGpuReason`、`initialCompactReads`、`lastComposite` 和 `hudClip` 核对首次确认、跟随和裁剪。提交成功不能证明最终画面。
+- 镜片投影和可见行遮罩都可能包含镜口装饰边。边缘处理由合成器的 `transition_control` 统一生成，识别分支不再决定是否补偿。固定遮罩、实时边界、行遮罩、CPU 上传和预缩放路径均使用同一规则。已缩放的输入保留原设置用于计算剩余边缘宽度，不重复缩放。启用内侧过渡时，沿 GPU 已有的各方向半径提前将放大位移平滑降到零。沿每条射线换算实际像素半径，在视口短边的 15% 到 27.5% 之间连续插值。默认 25% 过渡时，常规预留为半径的 12.5%，大镜片上限为 20%，两端均扣除已有内缩。F6 的 `edgeReserveFraction` 和 `largeEdgeReserveFraction` 记录两端参数，未读回逐像素结果。此策略不检测实际镜筒深度，也不修改镜片遮罩、准星或后处理范围。过渡为 0 时不使用该策略。
+- F6 的 `diagnostic.lastComposite` 在合成提交后记录 `maskPath`、`regionScalePercent`、`edgeReserveFraction` 和 `largeEdgeReserveFraction`。末两项是提交给着色器的半径预留系数，实际预留按当帧镜片尺寸插值。旧版仅有一个预留值时，汇总工具用该值表示原固定过渡。从仓库运行 `python -B build-tools/lens_f6_review.py <采集目录或 summary.json>` 可逐份核对合成路径、过渡参数和读回尝试次数。输出的合成耗时是 CPU 经过时间，包含驱动等待。旧记录缺少这些字段时标明缺失。成功提交仍需对照截图或录屏确认画面。 [F6 汇总工具](../../build-tools/lens_f6_review.py)
 - K1 在倍率未达标时，完整的当前镜片也可建立仅用于 HUD 的跟踪。中心移出后用当前几何重建，不需要再次命中中心。首次就偏心且没有可信历史时仍需取得有效选区。临时过渡玻璃不能单独建立跟踪。
 - F6 的 `diagnostic.hudClip` 按帧记录已发布遮罩 `published`、进入准星绘制分支 `scoped`、缺少当帧遮罩 `noMask`、身份或瞄具变化 `ownerMismatch`、HUD 索引不匹配 `indexMismatch`、合成提交成功 `submitted`、回退原绘制 `bypass` 和调用失败 `failed`。一个遮罩可对应多个 HUD 绘制。提交成功不保证可见像素，未增加 GPU 读回。
 - F6 的 `summaryPath` 记录实际捕获、历史尺寸、种子与搜索窗、直通和回退次数。`summaryTicks` 拆分命令提交、读回、锁定复制和 CPU 判定，`overlayTicks` 单列提示文字栅格化、纹理创建、上传和绘制。这些值都是已有阶段的子项，除以 `qpcFrequency` 换算为秒，不要与阶段总数重复相加。
 - [首次正式选区](../../lens-mvp/source/gpu_initial_proof.hpp)仍读取当前候选的判定结果。普通主瞄内缩后能保证区域非空时，首帧直接消费跟随用的全分辨率行数据，省去缩放坐标上传和第二次结果读回。裁切、稀疏或大幅缩放等无法证明的情况沿用精确缩放检查。
-- [合成入口](../../lens-mvp/source/component.cpp)重新核对当帧相机和可见区域。过渡合成成功后记录 `waiting_glass_composited`，正式镜片仍需独立确认。[D3D9 夹具](../../tests-unified/lens_gpu_glass.cpp)使用更新后的着色器头，检查偏心、空区、跨等级和缩放读回。实机回归应分别观察首次无历史、重复开镜、遮挡和正式镜片接替时的画面。
+- [合成入口](../../lens-mvp/source/component.cpp)重新核对当帧相机和可见区域。过渡合成成功后记录 `waiting_glass_composited`，正式镜片仍需独立确认。[D3D9 夹具](../../tests-unified/lens_gpu_glass.cpp)使用更新后的着色器头，检查偏心、空区、跨等级和缩放读回。改动 [公共边缘过渡](../../lens-mvp/source/gpu_radial_transition.hlsli) 后，构建时重编固定遮罩、实时边界、行遮罩和 CPU 上传的过渡着色器，包括无缩放变体。实机回归应分别观察 CND 原三把样本武器的普通模式和 F8，并检查大镜片对亮背景、左右偏移和 ADS 换弹时的镜口。
 
 ## AI 的三个责任层
 

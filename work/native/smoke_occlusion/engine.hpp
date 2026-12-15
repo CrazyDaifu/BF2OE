@@ -16,35 +16,75 @@ struct Path {
         text[used]=0;return true;
     }
 };
-inline bool file(const char* path,void* buffer,Id limit,Id& size) {
-    SmokeStartupOps s;
-    if(!s.archiveExists(path))return false;
+inline bool file(const char* relative,void* buffer,Id limit,Id& size) {
+    OwnedResourcePath::Wide path[OwnedResourcePath::WideCapacity];
+    if(!OwnedResourcePath::gameFile(path,relative))return false;
+    void* file=OwnedResourcePath::openRead(path);
+    if(!file)return false;
     using Size=Id(__stdcall*)(void*,Id*);
     using Close=int(__stdcall*)(void*);
-    size=(*(Size*)0x87f198)(s.archive,0);
-    bool ok=size && size<=limit && StartupReadFile(s.archive,0,buffer,size);
-    (*(Close*)0x87f15c)(s.archive);
+    size=(*(Size*)0x87f198)(file,0);
+    bool ok=size && size<=limit && StartupReadFile(file,0,buffer,size);
+    (*(Close*)0x87f15c)(file);
     return ok;
 }
 struct Api : Calls {
     Id renderer,collision,world,thread;
     Id previous[gridCount],registered[gridCount];
-    char root[512];
-    Id notices;
+    Id notices,reported;
+    Id buffered;
+    char lines[4096];
+    unsigned char raw[maxBytes];
+    static void appendInt(Path& p,Id v) {
+        char digits[12];Id pos=11;digits[pos]=0;
+        do{digits[--pos]=char('0'+v%10);v/=10;}while(v);
+        p.append(digits+pos);
+    }
+    static void appendSize(Path& row,Vec v) {
+        appendInt(row,Id(int(v.x*1000.f+.5f)));row.append("x");
+        appendInt(row,Id(int(v.y*1000.f+.5f)));row.append("x");
+        appendInt(row,Id(int(v.z*1000.f+.5f)));
+    }
+    void report(const char* name,Reject why,const Profile* p) {
+        // Bound retries from repeated rejected effects, not the initial name list.
+        if(reported>=maxNames+16)return;
+        ++reported;
+        Path row;row.used=0;row.append("template ");row.append(name);row.append(": ");
+        if(!p) {
+            static const char* const reasons[]={"unavailable","not found / no main layer","invalid layer or nested cycle",
+                "looping or unlimited emission","lifetime below minimum","empty window","size below minimum",
+                "size outside safe bounds","no fitting grid","grid not ready","renderer incompatible, set size and life"};
+            row.append(reasons[why]);
+        } else {
+            row.append(p->primary==ExplicitEffect?"manual ":"bound ");
+            appendInt(row,p->ms);row.append(" ms, mm ");
+            appendSize(row,p->size);row.append(", grid ");
+            Id i=chooseGrid(p->size,minimumAxis);
+            if(i<gridCount){
+                row.append(grids[i].name);row.append(", grid mm ");appendSize(row,grids[i].size);
+                row.append(", active ");appendInt(row,p->activeMs);row.append(" ms");
+            }
+        }
+        row.append("\r\n");
+        if(buffered+row.used>=sizeof lines)flush();
+        for(Id j=0;j<row.used;++j)lines[buffered++]=row.text[j];
+    }
+    void flush(){
+        if(!buffered)return;
+        lines[buffered]=0;
+        buffered=0;note(0,lines);
+    }
+    Id minimumAxis;
     // First occurrence per world only. Do not write from the effect callback.
     void note(Id bit,const char* message) {
         if(notices&bit)return;
         notices|=bit;
-        SmokeStartupOps ops;
-        Path path;path.used=0;
-        if(!ops.exeDirectory(ops.root,sizeof ops.root) || !path.append(ops.root) ||
-           !path.append("BF2OE/logs/BF2OE.Smoke.log"))return;
-        unsigned short wide[512];
-        for(Id j=0;j<=path.used;++j)wide[j]=(unsigned char)path.text[j];
+        OwnedResourcePath::Wide path[OwnedResourcePath::WideCapacity];
+        if(!OwnedResourcePath::gameFile(path,"BF2OE\\logs\\BF2OE.Smoke.log"))return;
         using Open=void*(__stdcall*)(const unsigned short*,Id,Id,void*,Id,Id,void*);
         using Write=int(__stdcall*)(void*,const void*,Id,Id*,void*);
         using Close=int(__stdcall*)(void*);
-        void* f=(*(Open*)0x87f110)(wide,4,3,nullptr,4,0x80,nullptr);
+        void* f=(*(Open*)0x87f110)(path,4,3,nullptr,4,0x80,nullptr);
         if(!f || f==(void*)-1)return;
         Id n=0,done=0;
         while(message[n])++n;
@@ -66,15 +106,33 @@ struct Api : Calls {
         manager=word(0xa08f58);templates=word(0xa08f5c);collision=word(0xa05f90);
         using Module=Id(__stdcall*)(const char*);
         renderer=(*(Module*)0x87f148)("RendDX9.dll");
+        reported=0;
         if(!renderer || word(renderer+0x21f300+0x168)!=renderer+0x176310 ||
-           word(renderer+0x21f300+0x78)!=renderer+0x1774a0 ||
-           word(manager)!=0x9202e0 || word(templates)!=0x920708 || word(collision)!=0x919160 ||
-           word(word(0x978f14))!=0x911320)return false;
-        SmokeStartupOps s;
-        if(!SmokeVfs::current()||!s.exeDirectory(root,sizeof root))return false;
-        Path path;path.used=0;Id bytes;
-        return path.append(root) && path.append("BF2OE/resources/smoke-v1/settings.bin") &&
-            file(path.text,&config,sizeof config,bytes) && config.decode(bytes,settings);
+           word(renderer+0x21f300+0x78)!=renderer+0x1774a0)renderer=0;
+        note(0,renderer?"renderer: Type0 layout matched\r\n":"renderer: manual size and life required\r\n");
+        if(word(manager)!=0x9202e0 || word(templates)!=0x920708 || word(collision)!=0x919160 ||
+           word(word(0x978f14))!=0x911320){note(0,"manager: incompatible layout\r\n");return false;}
+        bool mounted=SmokeVfs::current();
+        note(0,SmokeVfs::status());
+        if(!mounted)return false;
+        char mod[512]={},path[512];
+        SmokeStartupOps ops;
+        if(ops.writePath(SmokeVfs::mounted,path,sizeof path)){
+            const char* start=path;
+            for(const char* q=path;*q;++q) {
+                if((*q=='/'||*q=='\\') && q-path>=4){
+                    char tag[5]={q[-4],q[-3],q[-2],q[-1],0};
+                    if((q-path==4 || q[-5]=='/' || q[-5]=='\\') && equalName(tag,"mods"))start=q+1;
+                }
+            }
+            if(start!=path){Id n=0;while(start[n]&&start[n]!='/'&&start[n]!='\\'&&n<511){mod[n]=start[n];++n;}}
+        }
+        Path line;line.used=0;line.append("mod: ");line.append(mod[0]?mod:"unknown");line.append("\r\n");note(0,line.text);
+        Id bytes;
+        if(!file("BF2OE\\resources\\smoke-v1\\settings.bin",raw,sizeof raw,bytes) ||
+           !config.decode(raw,bytes,mod,settings)){note(0,"settings: missing or invalid\r\n");return false;}
+        minimumAxis=config.axis;
+        return true;
     }
     bool stringAt(Id addr,char* dest,Id cap) const {
         EngineString str;

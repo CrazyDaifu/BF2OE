@@ -12,8 +12,8 @@ namespace BF2Patcher {static class Program {
    if(args.Length!=0&&!preview&&!unlockPreview&&!startup&&(!fullscreen||args.Length>2))throw new ArgumentException("可用参数：--fullscreen-error [游戏 EXE 路径]；--editor-preview；--unlock-preview。");
    var startupTiming=args.Length==0?new HostOperationTiming("startup"):null;
    Application.EnableVisualStyles();Application.SetCompatibleTextRenderingDefault(false);
-   if(preview){using(var editor=new CustomKitLayoutDialog(new Settings()))Application.Run(editor);return 0;}
-   if(unlockPreview){using(var editor=new CustomKitUnlockDialog(new Settings()))Application.Run(editor);return 0;}
+   if(preview){using(var editor=new CustomKitLayoutDialog(new Settings())){UiLanguage.Bind(editor);Application.Run(editor);}return 0;}
+   if(unlockPreview){using(var editor=new CustomKitUnlockDialog(new Settings())){UiLanguage.Bind(editor);Application.Run(editor);}return 0;}
    string startupReport=null;
    using(var form=fullscreen||startup?new MainForm(FeatureEngine.Embedded(),fullscreen&&args.Length==2?args[1]:null):new MainForm(null,startupTiming)){
     if(fullscreen)form.Shown+=(s,e)=>{try{form.OpenFullscreenError();}catch(Exception ex){UiLanguage.MessageBox(form,ex.Message,"无法打开全屏报错",MessageBoxButtons.OK,MessageBoxIcon.Error);}};

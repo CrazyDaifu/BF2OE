@@ -124,7 +124,7 @@
     300,
     1,
     1500,
-    1700,
+    1600,
     0,
     0,
     1,
@@ -197,7 +197,7 @@
     15,
     1
   ],
-  "RegistryDigest": "cc5a21a928f337b72cad8864c9f146ceab4490c772e646fff3f05413d7bc34fc",
+  "RegistryDigest": "c67e48f73f4d865771ecf7b3ee4427f7c16a52530476b918660fd35ae1be15e8",
   "ReservedSlots": [
     {
       "offset": 488,

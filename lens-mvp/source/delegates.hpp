@@ -101,7 +101,7 @@ HRESULT draw_thermal_post(D3DPRIMITIVETYPE,INT,UINT,UINT,UINT,UINT);
 bf2oe_world_heat::Capture worldHeat;
 coverage::Ref<IDirect3DSurface9> sceneColor;
 D3DVIEWPORT9 sceneViewport{};
-bool worldBoundarySeen=false,worldHeatAdsKnown=false,worldHeatAds=false;
+bool worldBoundarySeen=false,nearViewActive=false,worldHeatAdsKnown=false,worldHeatAds=false;
 unsigned worldMaskEffect=0,worldEnemyTeam=0;
 bool worldEnemyDrawn=false;
 bool world_heat_requested();
@@ -127,7 +127,7 @@ void tick(); void finish_frame(); void clear_gpu(); void clear_probe(bool preser
 void draw_marker(IDirect3DSurface9*);
 void set_mode(LensMode); void report_mode(const char*,HRESULT=S_OK);
 void gate(const char*,HRESULT=S_OK); void report_gates();
-HRESULT try_lens(const coverage::DrawArgs&,masked_zoom::Replay* =nullptr,const r6bridge::MaterialSnapshot& ={},const r6bridge::Token* =nullptr); HRESULT wrapSwap(HRESULT,IDirect3DSwapChain9*,IDirect3DSwapChain9**);
+HRESULT try_lens(const coverage::DrawArgs&,masked_zoom::Replay* =nullptr,const r6bridge::MaterialSnapshot& ={},const r6bridge::Token* =nullptr,bool noMaterialScope=false); HRESULT wrapSwap(HRESULT,IDirect3DSwapChain9*,IDirect3DSwapChain9**);
 HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid,void** ppvObj) override;
 ULONG STDMETHODCALLTYPE AddRef() override;
 ULONG STDMETHODCALLTYPE Release() override;

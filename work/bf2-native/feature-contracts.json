@@ -300,7 +300,7 @@
         "ads-reload",
         "radial-gestures"
       ],
-      "SharedReason": "Single post-blend/pre-hierarchy route always installed for mandatory radial gesture availability; visual eligibility and paired borrow restore remain guarded, ADS reload remains independently optional"
+      "SharedReason": "Historical dispatch label for optional ADS reload and radial gestures; unconditional shared pose hooks keep independent guards and paired borrow restoration for all consumers"
     },
     "radial-gestures": {
       "Owners": [
@@ -2179,47 +2179,47 @@
   "AppendToggleSites": [
     {
       "Group": "aim-mode-hud",
-      "Offset": 14782346,
+      "Offset": 14800266,
       "Length": 2
     },
     {
       "Group": "ads",
-      "Offset": 14782336,
+      "Offset": 14800256,
       "Length": 2
     },
     {
       "Group": "ads",
-      "Offset": 14782208,
+      "Offset": 14800128,
       "Length": 2
     },
     {
       "Group": "ads",
-      "Offset": 14782972,
+      "Offset": 14800892,
       "Length": 2
     },
     {
       "Group": "jetpack-skydive",
-      "Offset": 14782916,
+      "Offset": 14800836,
       "Length": 2
     },
     {
       "Group": "smoke-mount",
-      "Offset": 16849488,
+      "Offset": 17150100,
       "Length": 4
     },
     {
       "Group": "custom-kit",
-      "Offset": 11037644,
+      "Offset": 11053148,
       "Length": 4
     },
     {
       "Group": "fullscreen-native-error",
-      "Offset": 17427314,
+      "Offset": 17737074,
       "Length": 2
     },
     {
       "Group": "first-person-transition",
-      "Offset": 11031628,
+      "Offset": 11051800,
       "Length": 4
     }
   ],

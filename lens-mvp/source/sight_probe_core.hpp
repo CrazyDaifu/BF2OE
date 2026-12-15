@@ -63,6 +63,14 @@ inline void insertSegment(U* order, U& count, const Segment* segments, U index) 
     order[at] = index;
 }
 
+// A compact alternate LOD can contain a ring and a reticle in one alpha draw.
+// Do not admit generic flat overlays, large meshes, or a partial multi-draw LOD.
+inline bool singleCandidate(const Lod& mesh, U lod) noexcept {
+    if (!lod || mesh.n != 1) return false;
+    const auto& s = mesh.segments[0];
+    return s.alpha && s.faces > 2 && s.n <= CaptureBudget / 4 && s.faces <= CaptureBudget / 4 - s.n;
+}
+
 inline bool Capture(const Borrowed& source, U lod, Packet& out) noexcept {
     out.vertexCount = out.faceCount = out.segmentCount = out.maxPart = 0;
     if (!source.vb || !source.ib || source.stride != 48 ||
@@ -72,7 +80,7 @@ inline bool Capture(const Borrowed& source, U lod, Packet& out) noexcept {
         reinterpret_cast<uintptr_t>(source.ib) > UINTPTR_MAX - size_t(source.icount) * 2) return false;
 
     const auto& mesh = source.lod[lod];
-    if (mesh.n < 2 || mesh.n > MaxSegments) return false;
+    if (!mesh.n || mesh.n > MaxSegments || (mesh.n == 1 && !singleCandidate(mesh, lod))) return false;
     U order[MaxSegments], count = 0, budget = CaptureBudget;
     for (U i = 0; i < mesh.n; ++i) {
         const auto& segment = mesh.segments[i];
@@ -84,7 +92,7 @@ inline bool Capture(const Borrowed& source, U lod, Packet& out) noexcept {
         budget -= segment.n + segment.faces;
         insertSegment(order, count, mesh.segments, i);
     }
-    if (count < 2 || !mesh.segments[order[0]].alpha) return false;
+    if (!count || (count == 1 && mesh.n != 1) || !mesh.segments[order[0]].alpha) return false;
 
     for (U i = 0; i < count; ++i) {
         const auto& segment = mesh.segments[order[i]];
@@ -104,7 +112,7 @@ inline bool Capture(const Borrowed& source, U lod, Packet& out) noexcept {
         out.vertexCount += segment.n;
         out.faceCount += segment.faces;
     }
-    return out.segmentCount >= 2 && out.segments[0].alpha;
+    return out.segmentCount == count && (count > 1 || out.maxPart == 0);
 }
 
 inline Point project(const Vertex& point, const Matrix& matrix) noexcept {
@@ -136,10 +144,49 @@ inline bool bounds(const Point* points, U count, float x, float y) noexcept {
     return bits == 15;
 }
 
-// A positive receipt requires different draw segments for the corner ring
+// A single alpha segment needs a recessed reticle surrounded by open space.
+// This path is intentionally limited to one rigid part in front of the camera.
+inline bool recessed(const Packet& packet, const Sight& sight, const Matrix& m, Point* p) noexcept {
+    const float inner = sight.slopeY * .2f;
+    float inverseDepth[5] = {};
+    const float sx = sight.slopeX, sy = sight.slopeY;
+    const float xs[] = {-sx, sx, -sx, sx, -inner, inner, -inner, inner, 0};
+    const float ys[] = {-sy, -sy, sy, sy, -inner, -inner, inner, inner, 0};
+    for (U j=0; j<packet.vertexCount; ++j) {
+        const Point v = project(packet.vertices[j],m);
+        if (!(v.z > sight.nearZ && v.z < 100000 && std::fabs(v.x)<100000 && std::fabs(v.y)<100000)) return false;
+        const float q = 1.f/v.z;
+        p[j] = {v.x*q,v.y*q,q};
+    }
+    for (U i=0; i<packet.faceCount; ++i) {
+        const uint16_t* ids = packet.indices + 3*i;
+        const Point a=p[ids[0]], b=p[ids[1]], c=p[ids[2]];
+        const float dx=b.x-a.x, dy=b.y-a.y, ex=c.x-a.x, ey=c.y-a.y;
+        const float area=dx*ey-dy*ex;
+        if (std::fabs(area)<1e-12f) continue;
+        // Projected barycentric weights interpolate inverse depth.
+        for (U k=0; k<9; ++k) {
+            const float x = xs[k], y = ys[k];
+            const float u=(x-a.x)*ey-(y-a.y)*ex, v=dx*(y-a.y)-dy*(x-a.x), w=area-u-v;
+            if (!((u>=0 && v>=0 && w>=0)||(u<=0 && v<=0 && w<=0))) continue;
+            if (k>=4 && k<8) return false;
+            const float q=(w*a.z+u*b.z+v*c.z)/area;
+            float& nearest=inverseDepth[k==8?4:k];
+            if (q>nearest) nearest=q;
+        }
+    }
+    // All four nearest corner surfaces must be at least 25% closer than the center.
+    if (!inverseDepth[4]) return false;
+    for (U k=0; k<4; ++k) if (!(inverseDepth[k] * .75f > inverseDepth[4])) return false;
+    return true;
+}
+
+// Multi-material receipts require different draw segments for the corner ring
 // and for the alpha center. The loader's order prioritizes small alpha draws.
 inline int Decide(const Packet& packet, const Sight& sight, const Matrix* parts, U partCount, Point* scratch) noexcept {
     if (partCount > MaxParts || packet.maxPart >= partCount) return Unknown;
+    if (packet.segmentCount == 1)
+        return sight.lod && partCount == 1 && packet.segments[0].alpha && recessed(packet,sight,parts[0],scratch) ? Overlay : Normal;
     bool ring = false, center = false;
     for (U i = 0; i < packet.segmentCount; ++i) {
         const auto& segment = packet.segments[i];

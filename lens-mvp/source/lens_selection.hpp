@@ -8,6 +8,7 @@ struct MaskDrawRecord {
     // K1 is the existing accepted shader path. Material metadata only admits
     // additional variants and must not narrow that path.
     bool legacyK1 = false;
+    bool independentDepth = false, sampledTexture0 = false;
     uintptr_t vertexBuffer=0,indexBuffer=0,vertexShader=0,pixelShader=0;
     coverage::DrawArgs draw;
     DWORD blend = 0, alphaTest = 0, zwrite = 0, cull = 0;
