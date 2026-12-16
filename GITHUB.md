@@ -2,6 +2,8 @@
 
 从 [START_HERE.md](START_HERE.md) 接手开发。以下示例用 PowerShell、Git 和 GitHub CLI（`gh`）。仓库地址、分支、文件名和 PR 号都要按当前任务核实。可以改用 GitHub 网页或已连接的 GitHub 工具完成对应步骤。
 
+Windows 没有系统 Python 时，在工程根目录运行 `.\VERIFY.cmd`，再将以下命令中的 `python` 换成 `.\temp\build-python\python.exe`。保留原始 ZIP，便于核对本地修改。
+
 ## 先分清任务
 
 | 用户的目标 | 做到哪一步 |
@@ -171,5 +173,7 @@ gh pr view $Pr --repo $Repo --json url,state,mergedAt,mergeCommit
 未获批准、检查失败或提交已变化时停止合并并说明原因。进入合并队列时报告排队状态，只有确认 `MERGED` 后才报告合并完成。公开仓库与内部开发仓库历史独立，公开 PR 合并后仍需主会话单独同步内部分支。
 
 ## English quick route
+
+On Windows, run `VERIFY.cmd` first to use `.\temp\build-python\python.exe` instead of a system Python.
 
 For a ZIP download, keep the original, run `python -X utf8 -B build-tools/check_development.py plan --original-zip PATH` in the edited extraction and port only the intended changes to a fresh clone. Confirm the upstream repository, default branch, signed-in account and push destination. Use a personal fork if needed. Run the checks in section 4, push the topic branch and verify its remote SHA. Look for an existing PR from the same owner and branch before using `gh pr create`. Push follow-up commits to that branch. Opening a PR does not authorize merging it or publishing a release. Return the branch, commit, PR URL and check status.

@@ -10,6 +10,6 @@ if not "%~1"=="" goto failed
 call BUILD.cmd
 exit /b %errorlevel%
 :failed
-echo Setup failed. See HOTFIX.md.
+echo Setup failed. See docs/BUILD.md.
 if not "%BF2OE_NO_PAUSE%"=="1" pause
 exit /b 1

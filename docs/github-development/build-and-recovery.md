@@ -1,6 +1,6 @@
 # 构建与恢复
 
-按[独立构建指南](../../HOTFIX.md)准备 Windows C++ 工具链。双击 `SETUP_AND_BUILD.cmd` 即可。先用 `VERIFY.cmd` 可单独检查输入。默认解压随包 Python 到工程临时目录，不需要系统 Python、游戏目录或网络。若显式设置 `BF2OE_PYTHON`，会使用指定解释器并由使用者管理其依赖。
+按[独立构建指南](../BUILD.md)准备 Windows C++ 工具链。双击 `SETUP_AND_BUILD.cmd` 即可。先用 `VERIFY.cmd` 可单独检查输入。默认解压随包 Python 到工程临时目录，不需要系统 Python、游戏目录或网络。若显式设置 `BF2OE_PYTHON`，会使用指定解释器并由使用者管理其依赖。
 
 ## 维护者可选的输入重制
 

@@ -1,1 +1,8 @@
 blank_issues_enabled: true
+contact_links:
+  - name: 下载修改器或完整工程 / Downloads
+    url: https://github.com/CrazyDaifu/BF2OE/releases/latest
+    about: 玩家选择 EXE，开发者选择 _Source.zip。 / Choose the EXE to play or the project ZIP to develop.
+  - name: 常见问题 / Troubleshooting
+    url: https://github.com/CrazyDaifu/BF2OE/blob/main/docs/user/troubleshooting.md
+    about: 安装、模组兼容和日志位置。 / Installation, compatibility and logs.

@@ -14,9 +14,9 @@
 
 ## 排查顺序
 
-**只有源码，没有修改器。** 从 R168 起，在 Release 的 Assets 中选择 `BF2OE_R编号.exe`。开发者选择发布正文列出的完整工程 ZIP。GitHub 自动生成的 Source code 是标签快照。
+**只有源码，没有修改器。** 在 [最新 Release](https://github.com/CrazyDaifu/BF2OE/releases/latest) 的 Assets 中选择 `BF2OE_R编号.exe`。开发者选择发布正文列出的完整工程 ZIP。GitHub 自动生成的 Source code 是标签快照。
 
-**程序无法启动或系统显示未知发布者。** 核对附件来源、文件名及校验值。R166 交付的主程序未签名。无法确认来源时不要运行，也不要关闭安全软件。反馈时附提示原文和系统版本。
+**程序无法启动或系统显示未知发布者。** 核对附件来源、文件名及校验值。无法确认来源时不要运行，也不要关闭安全软件。反馈时附提示原文和系统版本。
 
 **找不到目标或显示不受支持。** 检查选择的是游戏目录的 `BF2.exe`，核对版本、基础资源和其他修改工具的使用情况。不要通过重命名其他版本的程序来强行应用。
 
@@ -30,4 +30,4 @@
 
 ## 提交反馈
 
-在 Issues 选择故障、兼容性或功能建议表单。贴出复现步骤、预期和实际表现。日志可能包含用户名、绝对路径和会话信息，先脱敏。不要公开提交完整转储、游戏文件、密钥或整个诊断包。敏感内容按[私下反馈说明](../../SECURITY.md)处理。
+选择[故障](https://github.com/CrazyDaifu/BF2OE/issues/new?template=bug-report.yml)、[兼容性](https://github.com/CrazyDaifu/BF2OE/issues/new?template=compatibility.yml)或[功能建议](https://github.com/CrazyDaifu/BF2OE/issues/new?template=feature.yml)表单。贴出复现步骤、预期和实际表现。日志可能包含用户名、绝对路径和会话信息，先脱敏。不要公开提交完整转储、游戏文件、密钥或整个诊断包。敏感内容按[私下反馈说明](../../SECURITY.md)处理。

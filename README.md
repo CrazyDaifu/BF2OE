@@ -1,42 +1,40 @@
 # BF2OE · 战地 2 原生引擎增强器
 
-[下载修改器与开发包](https://github.com/CrazyDaifu/BF2OE/releases/latest) · [English](README.en.md) · [玩家指南](docs/user/guide.md) · [兼容性与排错](docs/user/troubleshooting.md) · [更新记录](CHANGELOG.md)
+**[下载最新版](https://github.com/CrazyDaifu/BF2OE/releases/latest)** · [English](README.en.md) · [安装与恢复](docs/user/guide.md) · [模组适配](docs/modding.md) · [文档目录](docs/README.md) · [更新记录](CHANGELOG.md)
 
-BF2OE 为 **《战地 2》1.5 B420 x86 单人游戏**提供第一人称动作、移动、镜片、HUD、AI 和音频增强。通过 Windows 图形界面选择功能，应用后按平时的方式启动游戏。修改器内置中文和英文，首次启动默认中文，右上角切换后会记住选择。
+BF2OE 让你在原版或模组的单人地图里调整动作、镜片、兵种装备和 Bot 行为。可以只放大镜内画面、调整翻越与滑铲，或给不同模组设置烟雾遮蔽。可用效果取决于模组的资源和渲染方式。
 
-## 先看这里
+适用 **Windows · Battlefield 2 1.5 B420 x86 · 单人游戏**。同一程序内置中英文，首次启动默认中文，右上角切换后会记住选择。
 
-玩家下载 [Release](https://github.com/CrazyDaifu/BF2OE/releases/latest) 中的 EXE，按[玩家指南](docs/user/guide.md)核对并应用。开发者下载同轮的 `_Source.zip`，解压后运行 `SETUP_AND_BUILD.cmd`。工程内含 Python 和全部项目输入，只需准备 [Windows 编译工具链](HOTFIX.md)，构建无需安装游戏。
+## 我该下载哪个文件？
 
-在 Git 克隆目录运行以下命令，无需游戏文件：
-
-```console
-python -X utf8 -B build-tools/check_development.py source
-python -X utf8 -B build-tools/check_development.py ai
-```
-
-安装、升级和恢复步骤见[玩家指南](docs/user/guide.md)。应用会写入所选安装的 `BF2.exe` 及配套资源，工具不保存原有文件的备份。
-
-## 可以调整什么
-
-| 功能 | 从哪里开始 |
+| 目的 | 在 [Release](https://github.com/CrazyDaifu/BF2OE/releases/latest) 里选择 |
 | --- | --- |
-| 瞄准、换弹和主侧瞄切换 | 「武器动作」。特定动画和瞄具需要模组配套。 |
-| 滑铲、飞扑、翻越和游泳 | 「移动与操控」。滑铲和回枪均结束后才能再次开镜。 |
-| 镜内放大、热成像与宽屏适配 | 「HUD 与镜片」。宽屏适配默认关闭，热成像需要相应的武器配置。 |
-| Bot 行为和寻路 | 「AI增强」。异步寻路默认关闭，和 AI 运算分离互斥。 |
-| 自定义兵种、Python 运行环境、音频 | 「兵种与装备」及「资源与环境」。游戏 Python 版本需单独确认。 |
+| 玩游戏、调整设置 | **只下载 `.exe`**，需要已安装的 BF2 |
+| 修改或编译工程 | **只下载 `_Source.zip`**，已含 Python 和项目依赖。准备好 [Windows 编译工具链](docs/BUILD.md) 即可构建，无需安装游戏 |
 
-查看[完整功能与默认设置](docs/github-development/feature-overview.md)。模组、自定义 HUD 及第三方渲染组件的表现需分别验证。遇到问题先查[常见问题](docs/user/troubleshooting.md)，再通过 Issues 提交复现步骤。
+下载后可对照发布正文中的 SHA-256。页面底部的 *Source code* 是 GitHub 自动生成的标签快照。
 
-## 参与开发
+## 第一次使用
 
-**[下载后交给 AI：同步、上传与发起 PR](GITHUB.md)** · [可直接使用的任务示例](START_HERE.md#上传更新与发起-pr)
+1. 先确认原有游戏能进入单人地图，再退出游戏。BF2OE 会改写所选安装的 `BF2.exe` 和配套文件，**不会备份已有改动**。需要保留的自定义安装请先自行复制。
+2. 运行修改器，核对顶栏完整路径。有多份安装时，选择你要使用的那份。
+3. 先试一组功能。查看底栏的待应用项，包括默认开启的项目，确认应用后按平时的方式启动游戏。
 
-即使已在 ZIP 解压目录修改，也可以先比对原包，再把改动提交到自己的分支。
+| 想尝试什么 | 去哪里找 | 使用前留意 |
+| --- | --- | --- |
+| 调整换弹、主侧瞄切换和检视 | 武器动作 | 专用动作依赖模组的动画和配置 |
+| 飞扑、滑铲、翻越和游泳 | 移动与操控 | 滑铲与回枪结束后才能再次开镜 |
+| 镜内放大、热成像、宽屏适配 | HUD 与镜片 | 热成像需要配套配置，宽屏修复默认关闭 |
+| 自定义兵种和装备 | 兵种与装备 | 装备选择取决于模组资源 |
+| 调整 Bot 寻路和行为 | AI 增强 | 异步寻路与 AI 运算分离互斥 |
 
-- 先读 [START_HERE.md](START_HERE.md) 和[当前开发基线](docs/github-development/current-state.md)。主线可能包含上一次交付后的开发改动。
-- 开发快照选 `_Source.zip`。GitHub 的 Source code 是标签源码，长期开发建议克隆仓库。已有 Git 副本可用 [UPDATE.cmd](UPDATE.cmd) 预览上游差异。
-- [构建与恢复](docs/github-development/build-and-recovery.md) · [功能路线](docs/github-development/feature-routes.md) · [原生证据](docs/reverse/README.md) · [贡献指南](CONTRIBUTING.md) · [发布流程](docs/github-development/package-checklist.md)
+查看[全部功能与默认值](docs/github-development/feature-overview.md)。遇到问题先查[兼容性与排错](docs/user/troubleshooting.md)，再[提交反馈](https://github.com/CrazyDaifu/BF2OE/issues/new/choose)。请附 R 编号、模组版本、地图和复现步骤，隐去个人路径。
 
-[第三方组件](THIRD_PARTY_NOTICES.md)
+## 制作模组或参与开发
+
+- **模组作者** · 从[单个配置示例](docs/modding.md)开始，再看[空白模板](ProfileTemplates/weapon-template.ini)和[配套资源](ProfileTemplates/WeaponOverlay/README.md)。
+- **开发者** · [独立构建](docs/BUILD.md) · [代码与功能路线](docs/github-development/README.md) · [贡献指南](CONTRIBUTING.md)
+- **AI 接手** · [先读 START_HERE.md](START_HERE.md) · [已有 ZIP 修改、同步、上传与 PR](GITHUB.md)
+
+[安全反馈](SECURITY.md) · [第三方组件](THIRD_PARTY_NOTICES.md)

@@ -12,7 +12,7 @@ import release_metadata
 import source_inputs
 
 REQUIRED = (
-    'SETUP_AND_BUILD.cmd', 'build-tools/prepare_python.ps1', 'HOTFIX.md',
+    'SETUP_AND_BUILD.cmd', 'build-tools/prepare_python.ps1',
     'build-tools/test_default_projection.py', 'build-tools/verify_source_zip.py',
     'build-tools/generate_settings_map.py', 'START_HERE.md', 'AGENTS.md', 'BUILD.cmd', 'VERIFY.cmd', 'requirements-build.txt',
     'build-tools/select_python.cmd', 'build-tools/prepare_inputs.py', 'build-tools/verify_buildkit.py',
@@ -145,8 +145,11 @@ def check_contents(files, read):
         if len(body) != row['bytes'] or hashlib.sha256(body).hexdigest() != row['sha256']:
             raise ValueError('Input mismatch: ' + name)
     generate_settings_map.check(read)
+    # Older published projects used HOTFIX.md for the same instructions.
+    if not source_only and not any(n in files and read(n).strip() for n in ('docs/BUILD.md', 'HOTFIX.md')):
+        raise ValueError('Missing standalone build instructions')
     for name in REQUIRED:
-        if source_only and name in ('SETUP_AND_BUILD.cmd', 'build-tools/prepare_python.ps1', 'HOTFIX.md'):
+        if source_only and name in ('SETUP_AND_BUILD.cmd', 'build-tools/prepare_python.ps1'):
             continue
         if not (source_only and external_input(name)) and not read(name):
             raise ValueError('Empty input: ' + name)

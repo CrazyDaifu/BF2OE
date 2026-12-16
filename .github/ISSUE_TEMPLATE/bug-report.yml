@@ -9,7 +9,7 @@ body:
     attributes:
       label: 修改器版本 / BF2OE revision
       description: 请填写窗口标题中的 R 编号。
-      placeholder: "R166"
+      placeholder: "R172"
     validations:
       required: true
   - type: input
