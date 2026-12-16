@@ -4,6 +4,8 @@
 
 ## Install and verify
 
+[Current release](https://github.com/CrazyDaifu/BF2OE/releases/latest) · [Gameplay examples](../screenshots.md) · [Update and restore](#update-and-restore)
+
 Use a working Windows installation of Battlefield 2 1.5 B420 x86 for single-player. Verify that the game and your mod can load a map before making changes. Some companion components need 64-bit Windows.
 
 Download the player EXE from GitHub Releases. Compare its SHA-256 with the release notes using the exact file name. Download it again if the hash differs. The standalone project ZIP is for development.
@@ -26,6 +28,8 @@ Note your current R number and important settings. Run the newer EXE and select 
 If a write is interrupted, reopen the same target and keep the `BF2OE/.apply` folder intact until recovery completes.
 
 ## Troubleshooting
+
+For compilation errors, use the [build guide](../BUILD.md#english). For game issues, choose [bug report](https://github.com/CrazyDaifu/BF2OE/issues/new?template=bug-report.yml) or [mod compatibility](https://github.com/CrazyDaifu/BF2OE/issues/new?template=compatibility.yml).
 
 - For a missing executable, check that you downloaded the player EXE. GitHub's Source code archives are for developers.
 - For a blocked launch, check the origin and hash. Do not disable security software. Report the exact message.

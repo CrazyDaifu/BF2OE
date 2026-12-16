@@ -97,6 +97,7 @@ class ReleaseTests(unittest.TestCase):
                 body = (args.out/'RELEASE.md').read_text(encoding='utf8')
                 for asset in (args.exe, self.source):
                     self.assertEqual((uploads/asset.name).read_bytes(), asset.read_bytes())
+                    self.assertIn(f'/releases/download/{self.revision}/{asset.name})', body)
                     self.assertIn(gate.digest(asset) + '  ' + asset.name, body.splitlines())
                 args.exe.write_bytes(b'changed')
                 with self.assertRaisesRegex(ValueError, 'identity mismatch'):

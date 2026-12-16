@@ -20,6 +20,14 @@ Windows 没有系统 Python 时，在工程根目录运行 `.\VERIFY.cmd`，再�
 
 ## 1. 判断是 ZIP 还是 Git 克隆
 
+| 当前副本 | 可以直接做什么 | 如何取得新版 |
+| --- | --- | --- |
+| 玩家 EXE | 运行、设置、应用 | 从[发布页](https://github.com/CrazyDaifu/BF2OE/releases/latest)下载新版 EXE |
+| 解压的工程 ZIP | 编辑、预检、构建、与原包对比 | 新目录解压新版，或把自己的修改移入克隆 |
+| Git 克隆 | 比较分支、提交、上传、发起 PR | `UPDATE.cmd` 查看本地已知进度，`UPDATE.cmd --fetch` 拉取后预览，明确更新时才用 `UPDATE.cmd --apply` 快进当前分支 |
+
+ZIP 副本中运行 `UPDATE.cmd` 会提示如何继续。该命令不会把解压目录自动变成克隆。
+
 在含 `START_HERE.md` 的根目录运行 `Test-Path -LiteralPath .git`。有 `.git` 时再检查 `git rev-parse --show-toplevel`，结果应为当前工程根目录。工作树的 `.git` 也可能是文件。
 
 **只有下载的 ZIP 时**，可以先读代码。要贡献更新，优先先克隆原仓库，再在克隆里开发。不要对解压目录执行 `git init` 后整包上传，这会丢失共同历史。也不要借用父目录的 Git 仓库。

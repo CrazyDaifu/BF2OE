@@ -15,7 +15,7 @@
 | 从下载副本开始验证、构建和恢复开发 | [构建与恢复](build-and-recovery.md) |
 | 核对依赖的精确路径、版本和校验值 | [恢复输入清单](recovery-inputs.json) |
 | 区分固定输入、导入物和输出，选择测试 | [构建输入与输出](inputs-and-outputs.md) |
-| 查本版事务、设置、原生交接和资源的修改与实测范围 | [架构审阅记录](architecture-review-r158.md) |
+| 查 R158 时期的事务、设置、原生交接和资源记录 | [架构审阅记录](architecture-review-r158.md) |
 | 整理下一次 GitHub 开发包 | [打包与验收](package-checklist.md) |
 
 ## 现行结构

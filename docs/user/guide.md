@@ -4,6 +4,8 @@
 
 ## 下载与核对
 
+[下载当前版本](https://github.com/CrazyDaifu/BF2OE/releases/latest) · [游戏画面](../screenshots.md) · [升级和恢复](#升级和恢复)
+
 准备 Windows 和能正常启动的《战地 2》1.5 B420 x86。先确认原来的游戏与模组能进入单人地图。这里的 x86 指游戏程序。使用带 x64 辅助组件的功能需 64 位系统。
 
 | 下载项 | 用途 |

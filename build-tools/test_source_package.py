@@ -6,6 +6,8 @@ from pathlib import Path
 import tempfile
 import check_development as dev
 import json
+import posixpath
+import re
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -21,6 +23,26 @@ class SourcePackage(unittest.TestCase):
     def setUpClass(cls):
         cls.paths = package.paths()
         cls.project = json.loads(package.read(meta.PROJECT))
+
+    def test_public_navigation(self):
+        # Plain headings in the visitor guides. The archive check covers file paths.
+        for page in ('README.md', 'README.en.md', 'START_HERE.md', 'GITHUB.md',
+                     'docs/README.md', 'docs/BUILD.md', 'docs/modding.md',
+                     'docs/user/guide.md', 'docs/user/guide.en.md', 'docs/user/troubleshooting.md'):
+            content = package.read(page).decode('utf-8-sig')
+            for link in re.findall(r'\]\(([^)]+)\)', content):
+                path, _, fragment = link.partition('#')
+                if not fragment or '://' in path:
+                    continue
+                dest = posixpath.normpath(posixpath.join(posixpath.dirname(page), path)) if path else page
+                if dest.endswith('.md'):
+                    headings = re.findall(r'^#{1,6} (.+)$', package.read(dest).decode('utf-8-sig'), re.M)
+                    anchors = {re.sub(r'[^\w -]', '', h.lower()).replace(' ', '-') for h in headings}
+                    self.assertIn(fragment, anchors, f'{page} -> {link}')
+        for lang in ('README.md', 'README.en.md'):
+            text = package.read(lang).decode('utf-8-sig')
+            for target in ('docs/modding.md', 'docs/BUILD.md', 'START_HERE.md', 'releases/latest'):
+                self.assertIn(target, text, lang)
 
     def test_production_inputs(self):
         source_inputs.check(self.paths, package.read)

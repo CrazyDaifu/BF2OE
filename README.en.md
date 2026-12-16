@@ -15,6 +15,10 @@ BF2OE lets you tune movement, optics, kits and bots in Battlefield 2 single-play
 
 The release notes list both SHA-256 hashes. The *Source code* links at the bottom are automatic tag snapshots.
 
+![In-game optics showing enemy highlighting on the left and thermal imaging on the right](docs/images/optics.png)
+
+*Examples from modded gameplay. Both effects require compatible optics and settings.* [See loadouts and diving](docs/screenshots.md)
+
 ## First run
 
 1. Check that a single-player map loads, then close the game. Applying changes replaces `BF2.exe` and companion files. **BF2OE keeps no backup.** Copy any customized installation you want to preserve.

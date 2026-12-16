@@ -221,9 +221,10 @@ def prepare(args, revision, commit, notes):
         if not body.strip():
             raise ValueError('Missing current changelog section')
         if not rehearsal:
+            download = f'https://github.com/CrazyDaifu/BF2OE/releases/download/{revision}'
             body = (f'**Windows · BF2 1.5 B420 x86 · 单人游戏 / Single-player**\n\n'
-                    f'- 玩家 / Players · `{exe.name}`\n'
-                    f'- 完整工程 / Standalone project · `{args.source.name}`\n\n'
+                    f'- [玩家 / Players · {exe.name}]({download}/{exe.name})\n'
+                    f'- [完整工程 / Standalone project · {args.source.name}]({download}/{args.source.name})\n\n'
                     '首次启动默认中文。右上角切换语言，重启后沿用上次选择。\n\n'
                     'Select **English** in the upper-right corner on first launch. The app remembers your choice.\n\n'
                     '解压工程后运行 `SETUP_AND_BUILD.cmd`。构建只需 Windows C++ 工具链。\n\n'

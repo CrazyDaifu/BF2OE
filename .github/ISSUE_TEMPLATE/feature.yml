@@ -8,18 +8,18 @@ body:
     id: goal
     attributes:
       label: 使用场景 / Use case
-      description: 你希望完成什么，现在遇到了什么困难？
+      description: 你希望完成什么，现在遇到了什么困难？ / What are you trying to do and what gets in the way?
     validations:
       required: true
   - type: textarea
     id: change
     attributes:
       label: 建议改动 / Proposed behavior
-      description: 说明触发条件、默认行为及预期效果。
+      description: 说明触发条件、默认行为及预期效果。 / Describe triggers, defaults and intended behavior.
     validations:
       required: true
   - type: textarea
     id: example
     attributes:
       label: 验收示例 / Example
-      description: 举例说明如何判断改动达到了目的。
+      description: 举例说明如何判断改动达到了目的。 / Give an example of a successful outcome.

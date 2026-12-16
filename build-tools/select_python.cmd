@@ -5,7 +5,7 @@ set "BF2OE_PYTHON=%~dp0..\temp\build-python\python.exe"
 set "PYTHONNOUSERSITE=1"
 set "PYTHONPATH="
 set "PYTHONHOME="
-if exist "%~dp0..\temp\build-python\.ready-r168" if exist "%BF2OE_PYTHON%" exit /b 0
+rem prepare_python.ps1 verifies the cache against the current runtime and wheels.
 powershell.exe -NoProfile -NonInteractive -Command "& (Join-Path $env:BF2OE_TOOLS 'prepare_python.ps1')"
 if errorlevel 1 exit /b 1
 if not exist "%BF2OE_PYTHON%" exit /b 1

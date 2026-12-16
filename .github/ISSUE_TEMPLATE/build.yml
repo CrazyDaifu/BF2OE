@@ -1,0 +1,38 @@
+name: 工程构建失败 / Build failure
+description: 工程解压、离线依赖、预检或编译失败。 / A problem preparing or building the project.
+body:
+  - type: markdown
+    attributes:
+      value: "请先看[构建指南](https://github.com/CrazyDaifu/BF2OE/blob/main/docs/BUILD.md)。只贴脱敏片段。 / Check the guide first. Remove personal paths and secrets."
+  - type: input
+    id: source
+    attributes:
+      label: 工程来源 / Project source
+      description: 完整 ZIP 文件名或 Git 提交号。 / Archive name or commit ID.
+      placeholder: BF2OE_R172_Source.zip
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: 失败阶段 / Failing step
+      options:
+        - 下载或解压 / Download or extraction
+        - 内置 Python / Bundled Python
+        - VERIFY.cmd
+        - SETUP_AND_BUILD.cmd / BUILD.cmd
+        - 其他或不确定 / Other or unsure
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: 执行步骤和第一条报错 / Command and first error
+      description: 请附原始错误及前后几行，说明是否改过工程。 / Include a short excerpt and note any local changes.
+    validations:
+      required: true
+  - type: textarea
+    id: tools
+    attributes:
+      label: 构建环境 / Build environment
+      description: Windows、Visual Studio、SDK 版本，是否设置 BF2OE_PYTHON。 / OS, VS, SDK and Python override if known.

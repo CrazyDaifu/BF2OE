@@ -28,3 +28,20 @@ jobs:
         run: python -X utf8 -B build-tools/public_check.py
       - name: Compare a temporary ZIP with the checked-out commit
         run: python -X utf8 -B build-tools/source_package.py export --output-dir "$RUNNER_TEMP/bf2oe"
+      - name: Verify a clean Windows ZIP with the bundled Python
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:BF2OE_NO_PAUSE = '1'
+          Remove-Item Env:BF2OE_PYTHON -ErrorAction SilentlyContinue
+          $zip = @(Get-ChildItem "$env:RUNNER_TEMP/bf2oe" -Filter '*_Source.zip')
+          if ($zip.Count -ne 1) { throw 'Expected a single project ZIP' }
+          $folder = Join-Path $env:RUNNER_TEMP 'bf2oe-clean'
+          [IO.Compression.ZipFile]::ExtractToDirectory($zip[0].FullName, $folder)
+          $project = Join-Path $folder ($zip[0].BaseName -replace '_Source$', '')
+          Set-Location -LiteralPath $project
+          & .\SETUP_AND_BUILD.cmd --verify-only
+          if ($LASTEXITCODE) { throw 'First-run verification failed' }
+          & .\VERIFY.cmd
+          if ($LASTEXITCODE) { throw 'Cached verification failed' }

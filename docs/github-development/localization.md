@@ -2,8 +2,6 @@
 
 常规发布只有一个中英双语 EXE。对外更新说明、界面、提示和内置帮助同步维护中英文，定向检查受影响入口。内部技术文档使用简体中文。
 
-正式构建统一交付一份中英双语 EXE。GitHub 的玩家指南和当轮更新说明同步两种语言，内部开发文档使用中文。
-
 主界面右上用「中文」和 `English` 切换。首次启动默认中文，语言选择写入 `%LOCALAPPDATA%\BF2OE\language.txt`。[UiLanguage.cs](../../work/bf2-native/Host/Localization/UiLanguage.cs) 管理偏好和控件显示。切换时就地刷新，保留当前安装和待应用草稿。
 
 - 静态界面文案以中文原文为键，英文保存在 [EnglishText.cs](../../work/bf2-native/Host/Localization/EnglishText.cs)。修改正文时同步更新两种语言。列表与下拉框保留原值，在显示时翻译。

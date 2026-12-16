@@ -55,9 +55,9 @@ python -X utf8 -B build-tools/check_development.py ai-diff work/artifacts/archit
 | `build` | [报告](../../tests-495/test_build_release_report.py)与[检查分层](../../tests-495/test_build_validation_tiers.py)模拟测试 | Windows，无需游戏输入 |
 | `inputs` | [源码预检](../../build-tools/verify_buildkit.py)和[功能关系测试](../../build-tools/test_feature_relations.py) | Windows，使用[随包输入](build-and-recovery.md) |
 
-`plan` 的 `unmapped` 需另查[功能路线](feature-routes.md)。建议列表里的专项夹具可能编译 EXE，仅在获得授权后运行。GitHub 的[源码工作流](../../.github/workflows/source.yml)在 Ubuntu 和 Windows 上运行 `source`、`ai` 和临时归档比对。Windows 另运行 `build` 模拟测试。
+`plan` 的 `unmapped` 需另查[功能路线](feature-routes.md)。建议列表里的专项夹具可能编译 EXE，仅在获得授权后运行。GitHub 的[源码工作流](../../.github/workflows/source.yml)在 Ubuntu 和 Windows 上运行 `source`、`ai` 和临时归档比对。Windows 另运行 `build` 模拟测试，并在新目录解压导出的工程，用内置解释器验证首次初始化与缓存复用。
 
 - 不需要游戏或编译器。运行 `python -X utf8 -B build-tools/test_default_projection.py`，在临时副本里改一档默认值并核对 C#、ABI 和 C++。运行 `python -X utf8 -B tests-495/test_weapon_profile_registration.py` 检查注册表和当前 MCX 配套。Windows 会跳过 Unix 共享库夹具，缺少符号链接权限时另行报告。
-- 导入后运行 `python -X utf8 -B build-tools/test_feature_relations.py` 和 `python -X utf8 -B tests-495/test_lod_shared_dependency.py`。只查 R24 可运行 `python -X utf8 -B build-tools/verify_resource_pack.py`。旧 [迁移资料](../../build-tools/history/fire-migration/README.md) 只用于追溯。
+- 在完整工程中运行 `python -X utf8 -B build-tools/test_feature_relations.py` 和 `python -X utf8 -B tests-495/test_lod_shared_dependency.py`。只查 R24 可运行 `python -X utf8 -B build-tools/verify_resource_pack.py`。旧 [迁移资料](../../build-tools/history/fire-migration/README.md) 只用于追溯。
 - 在 Windows 上，[宿主行和回读](../../tests-495/test_host_row_policy.py)、[暂存事务](../../tests-495/test_transaction_stage_reads.py) 和 [音频宿主](../../tests-495/test_audio_host_fixture.py) 编译隔离 DLL。音频使用导入步骤生成的 AudioRedux ZIP。给事务夹具传 `--stock-exe <原版路径>` 可补测恢复与重复恢复。 [原生自动回切](../../tests-495/test_equipment_return_identity.py) 和 [启动选择](../../tests-495/test_native_selection.py) 使用 x86 DLL。
 - 组件配对、宿主资源、安装回读与实机效果需要后续分层复核。试用 CPU Sets 的固定映像限制属于运行条件，不能用作构建路径。
