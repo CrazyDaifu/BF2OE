@@ -8,6 +8,7 @@ class Packaging(unittest.TestCase):
   temporary=HERE.parents[1]/'temp/ai-binding-fixtures';temporary.mkdir(parents=True,exist_ok=True)
   self.temp=tempfile.TemporaryDirectory(dir=temporary);self.root=Path(self.temp.name)
   abi=json.loads((HERE.parent/'bf2-native/native-config-generated.json').read_text(encoding='utf-8-sig'))
+  self.flags=tuple(abi['Offsets'][k] for k in ('AiEnhancementEnabled','AiAsyncEnabled','AiAsyncDebugEnabled'))
   self.config_version=abi['ConfigVersion'];self.config_bytes=abi['ConfigBytes']
   b=bytearray(2048);b[:2]=b'MZ';struct.pack_into('<I',b,60,128);b[128:132]=b'PE\0\0';struct.pack_into('<HH',b,132,0x14c,2);struct.pack_into('<H',b,148,224)
   opt=152;struct.pack_into('<H',b,opt,0x10b);struct.pack_into('<I',b,opt+16,0x1000);struct.pack_into('<III',b,opt+28,0x400000,4096,512);struct.pack_into('<II',b,opt+56,0x3000,512);struct.pack_into('<I',b,136,0x12345678)
@@ -33,7 +34,7 @@ class Packaging(unittest.TestCase):
   module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
   return module
  def test_simulated_product_real_bridge_metadata(self):
-  m=self.produce();self.assertEqual(m['schema'],'BF2OE_AI_LIVE_BINDING_V4');self.assertEqual(tuple(m['config'][x] for x in ('version','bytes','parentOffset','childOffset','debugOffset')),(self.config_version,self.config_bytes,468,664,668));self.assertEqual(len(m['bridge']['windows']),54);self.assertIn('PackagedBinding',producer.header(m));self.assertEqual(m['bridge']['sha256'],hashlib.sha256((HERE.parent/'bf2-native/Assets/BF2OE.AIDLL.Async004E.dll').read_bytes()).hexdigest())
+  m=self.produce();self.assertEqual(m['schema'],'BF2OE_AI_LIVE_BINDING_V4');self.assertEqual(tuple(m['config'][x] for x in ('version','bytes','parentOffset','childOffset','debugOffset')),(self.config_version,self.config_bytes,*self.flags));self.assertEqual(len(m['bridge']['windows']),54);self.assertIn('PackagedBinding',producer.header(m));self.assertEqual(m['bridge']['sha256'],hashlib.sha256((HERE.parent/'bf2-native/Assets/BF2OE.AIDLL.Async004E.dll').read_bytes()).hexdigest())
   self.assertEqual(m['sessionApi'],dict(version=2,policy=2,snapshotBytes=96,queryRva=4096,anchorRva=0x241d0,bindRva=4160,snapshotRva=4224))
  def test_stale_provenance(self):
   m=copy.deepcopy(self.metadata);m['template_sha256']='0'*64
@@ -72,6 +73,28 @@ class Packaging(unittest.TestCase):
  def test_out_of_image_host_export_rejected(self):
   m=copy.deepcopy(self.metadata);m['exports']['BF2OEAiSessionSnapshot']=0x500000
   with self.assertRaisesRegex(ValueError,'export bounds'):self.produce(m)
+ def test_future_layout_bound_by_field_name(self):
+  header=self.root/'future.hpp'
+  header.write_text('struct Config { u32 magic, version, extra, AiAsyncDebugEnabled, AiAsyncEnabled, AiEnhancementEnabled; };\nRuntimeConfigVersion=9001;')
+  image=bytearray(self.raw);struct.pack_into('<I',image,1028,9001);self.template.write_bytes(image)
+  m=copy.deepcopy(self.metadata);m['aiSettingsQuery'].update(configVersion=9001,configBytes=24)
+  m['template_sha256']=hashlib.sha256(image).hexdigest()
+  path=self.root/'metadata.json';path.write_text(json.dumps(m))
+  assets=HERE.parent/'bf2-native/Assets'
+  def build():
+   return producer.produce(self.template,path,header,assets/'BF2OE.AIDLL.Async004E.dll',assets/'BF2OE.AIDLL.Async004E.ABI.json')
+  packaged=build()
+  raw=json.dumps(packaged).encode()
+  consumer=self.consumer()
+  cfg=consumer.validate_metadata(raw,hashlib.sha256(raw).hexdigest())['config']
+  self.assertEqual((cfg['parentOffset'],cfg['childOffset'],cfg['debugOffset']),(20,16,12))
+  self.assertTrue(consumer._validate_runtime_config(struct.pack('<6I',cfg['magic'],9001,0,1,1,1),cfg))
+  for key,bad in [('version',0),('bytes',23),('bytes',16),('childOffset',12),('parentOffset',24),('debugOffset',9)]:
+   wrong=copy.deepcopy(packaged);wrong['config'][key]=bad
+   raw=json.dumps(wrong).encode()
+   with self.assertRaises(ValueError):consumer.validate_metadata(raw,hashlib.sha256(raw).hexdigest())
+  header.write_text(header.read_text().replace('extra','AiAsyncEnabled'))
+  with self.assertRaisesRegex(ValueError,'field ABI'):build()
  def test_wrong_config_size(self):
   m=copy.deepcopy(self.metadata);m['aiSettingsQuery']['configBytes']=self.config_bytes-4
   with self.assertRaisesRegex(ValueError,'config ABI'):self.produce(m)
@@ -116,22 +139,22 @@ class Packaging(unittest.TestCase):
   self.template.write_bytes(b);m=copy.deepcopy(self.metadata);m['template_sha256']=hashlib.sha256(b).hexdigest()
   return m
  def test_query_config_child_relocation_preserved(self):
-  m=self.produce(self.with_query_relocations([8],0x402000+664))
+  m=self.produce(self.with_query_relocations([8],0x402000+self.flags[1]))
   window=m['product']['windows'][0]
   self.assertEqual(window['relocations'],[8])
-  self.assertEqual(struct.unpack_from('<I',bytes.fromhex(window['hex']),8)[0],0x402000+664)
+  self.assertEqual(struct.unpack_from('<I',bytes.fromhex(window['hex']),8)[0],0x402000+self.flags[1])
  def test_query_wrong_config_target_rejected(self):
   with self.assertRaisesRegex(ValueError,'unexpected query relocation target'):
    self.produce(self.with_query_relocations([8],0x402000+8))
  def test_query_partial_relocation_rejected(self):
   with self.assertRaisesRegex(ValueError,'partial relocation'):
-   self.produce(self.with_query_relocations([126],0x402000+664))
+   self.produce(self.with_query_relocations([126],0x402000+self.flags[1]))
  def test_query_overlapping_relocations_rejected(self):
   with self.assertRaisesRegex(ValueError,'overlapping query relocations'):
-   self.produce(self.with_query_relocations([8,10],0x402000+664))
+   self.produce(self.with_query_relocations([8,10],0x402000+self.flags[1]))
  def test_simulated_208_byte_six_relocation_producer_consumer_closure(self):
   # Real observed offsets/shape, SYNTHETIC bytes and memory only, no Windows API.
-  offsets=[89,101,113,119,125,159];targets=[0,4,468,664,668,0]
+  offsets=[89,101,113,119,125,159];targets=[0,4,*self.flags,0]
   m=self.with_query_relocations(offsets,0x402000)
   m['exports']['QueryEnd']=0x401000+208
   m['exports']['BF2OEAiSessionBindVerified']=0x401000+224

@@ -111,10 +111,14 @@ def produce(template, metadata, config_header, bridge, abi, link_map=None):
     fields=[f.strip() for f in fields]
     cv=int(re.search(r'RuntimeConfigVersion=(\d+)',source).group(1))
     config_bytes=len(fields)*4
-    if (cv,config_bytes) not in ((136,704),(137,708),(138,756),(139,760),(140,764),(141,768),(142,772)) or (q['configVersion'],q['configBytes'])!=(cv,config_bytes):raise ValueError('unsupported config ABI')
+    if (not 0<cv<=0xffffffff or not 20<=config_bytes<=65536 or
+            (q['configVersion'],q['configBytes'])!=(cv,config_bytes) or q['configRva']%4):
+        raise ValueError('unsupported config ABI')
+    flags=('AiEnhancementEnabled','AiAsyncEnabled','AiAsyncDebugEnabled')
+    if fields[:2]!=['magic','version'] or any(fields.count(name)!=1 for name in flags):
+        raise ValueError('unsupported config field ABI')
     config=dict(rva=q['configRva'],bytes=config_bytes,version=cv,magic=0x32434642,
-                parentOffset=fields.index('AiEnhancementEnabled')*4,childOffset=fields.index('AiAsyncEnabled')*4,debugOffset=fields.index('AiAsyncDebugEnabled')*4)
-    if (config['parentOffset'],config['childOffset'],config['debugOffset'])!=(468,664,668):raise ValueError('unsupported config field ABI')
+                parentOffset=fields.index(flags[0])*4,childOffset=fields.index(flags[1])*4,debugOffset=fields.index(flags[2])*4)
     if struct.unpack('<II',pe.read(config['rva'],8))!=(config['magic'],cv):raise ValueError('config bytes')
     pe.read(config['rva'],config['bytes'])
     session_meta=m['aiSessionApi']
@@ -232,7 +236,9 @@ def header(m):
         for i,w in enumerate(m[key]['windows']):out+=['{%d,%s_bytes_%d,sizeof(%s_bytes_%d),%s_reloc_%d,%d},'%(w['rva'],key,i,key,i,key,i,len(w['relocations']))]
         out+=['};']
     c=m['config']; s=m['sessionApi']; p=m['product']; b=m['bridge']
-    out+=['static const Binding PackagedBinding={3,{%s},{%d,%d,%d,%d,%d,%d,%d},{%d,%d,product_windows,sizeof(product_windows)/sizeof(Window),%d,%d,%d,%d,%d,%d},{%d,%d,bridge_windows,sizeof(bridge_windows)/sizeof(Window),%d,%d,%d,%d,%d,%d}};' % (','.join(str(c[k]) for k in ('rva','bytes','version','magic','parentOffset','childOffset','debugOffset')),s['version'],s['policy'],s['snapshotBytes'],s['queryRva'],s['anchorRva'],s['bindRva'],s['snapshotRva'],p['imageBytes'],p['preferredBase'],p['timestamp'],p['entryRva'],p['sectionCount'],p['headerBytes'],p['optionalHeaderBytes'],p['finalBuildRva'],b['imageBytes'],b['preferredBase'],b['timestamp'],b['entryRva'],b['sectionCount'],b['headerBytes'],b['optionalHeaderBytes'],b['finalBuildRva']),
+    out+=['static constexpr Binding PackagedBinding={3,{%s},{%d,%d,%d,%d,%d,%d,%d},{%d,%d,product_windows,sizeof(product_windows)/sizeof(Window),%d,%d,%d,%d,%d,%d},{%d,%d,bridge_windows,sizeof(bridge_windows)/sizeof(Window),%d,%d,%d,%d,%d,%d}};' % (','.join(str(c[k]) for k in ('rva','bytes','version','magic','parentOffset','childOffset','debugOffset')),s['version'],s['policy'],s['snapshotBytes'],s['queryRva'],s['anchorRva'],s['bindRva'],s['snapshotRva'],p['imageBytes'],p['preferredBase'],p['timestamp'],p['entryRva'],p['sectionCount'],p['headerBytes'],p['optionalHeaderBytes'],p['finalBuildRva'],b['imageBytes'],b['preferredBase'],b['timestamp'],b['entryRva'],b['sectionCount'],b['headerBytes'],b['optionalHeaderBytes'],b['finalBuildRva']),
+          'static_assert(supported_config_abi(PackagedBinding.config), "AI owner config ABI mismatch");',
+          'static_assert(supported_ai_offsets(PackagedBinding.config), "AI owner field offsets mismatch");',
           'static const char BridgeSha256[]="%s";'%b['sha256'],'static const uint64_t BridgeFileBytes=%d;'%b['fileBytes'],'}']
     return '\n'.join(out)+'\n'
 

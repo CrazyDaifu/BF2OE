@@ -124,14 +124,15 @@ static const BYTE* displayed_lod(const void* mesh,const bf2oe_ads_sight::Owner& 
 static void __cdecl after_view(void* mesh,const BYTE* viewProjection) {
     const auto signal=capture.load();
     if(!signal||!mesh||!viewProjection)return;
-    bf2oe_ads_sight::Owner owner{};
+    // The paired reader fills the entire owner only for a matching draw.
+    bf2oe_ads_sight::Owner owner;
     owner.size=sizeof(owner);
     const int mode=readOwner(&owner,reinterpret_cast<unsigned>(mesh));
     const bool checkOnly=mode==bf2oe_ads_sight::CheckProjection;
-    if((mode!=1&&!checkOnly)||owner.size!=sizeof(owner)||
+    if((mode!=bf2oe_ads_sight::IdleDraw&&!checkOnly)||owner.size!=sizeof(owner)||
        owner.renderer!=reinterpret_cast<unsigned>(mesh)||!owner.weapon)return;
     Projection projection{};
-    Matrix parts[16]{};
+    Matrix parts[16]; // Only [0,count) is consumed, and only on IdleDraw.
     unsigned count=0;
     __try {
         const auto* view=current_view();

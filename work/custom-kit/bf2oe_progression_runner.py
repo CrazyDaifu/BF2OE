@@ -119,8 +119,8 @@ def _safe_name(value):
 
 
 def _compile_source(source, rule_mode='unlock'):
-    if rule_mode not in ('unlock', 'traveler'):
-        raise ValueError('rule_mode must be unlock or traveler')
+    if rule_mode not in ('unlock', 'traveler', 'access'):
+        raise ValueError('unknown rule mode')
     if type(source) is _text_type:
         source = source.encode('utf-8')
     if type(source) is not _byte_type or len(source) > 8192:
@@ -716,13 +716,16 @@ class Runner:
                 return
             if not _integer(level, 0, 64) or level not in levels or level < old[1]:
                 raise ValueError('unlock_level must return an existing nondecreasing native level')
+            # Retail 2.3 has list.index but no tuple.index. Keep the callback's
+            # tuple immutable and finish the sparse-level mapping before publish.
+            step = max(prior[1], list(levels).index(level))
             seq = self.seq + 1
             if not self.bridge.publish(epoch, seq, team, class_index, slot, kills, level):
                 raise ValueError('native publish was not acknowledged')
             if serial != self.serial or epoch != self.epoch:
                 return
             self.seq = seq
-            self.progress[key] = (kills, max(prior[1], levels.index(level)))
+            self.progress[key] = (kills, step)
         except Exception:
             if serial == self.serial and epoch == self.epoch:
                 self._error('kill_callback')
@@ -894,7 +897,100 @@ class _RuleBridge:
         return getattr(self.manager.bridge, name)
 
 
+class LoadoutAccess(Runner):
+    """One round, independent of weapon progression and Traveler tickets."""
+
+    def __init__(self, host, bf2, bridge, config):
+        self.host, self.bf2, self.bridge = host, bf2, bridge
+        self.minutes, self.target = config['access_minutes'], config['access_kills']
+        self.timer, self.serial = None, 0
+        self.diagnostic_failures = 0
+        self.reset()
+        namespace = {}
+        eval(_compile_source(config['script'], 'access'), namespace, namespace)
+        self.allow = namespace['allow_loadout']
+
+    def stop(self):
+        self.serial += 1
+        timer, self.timer = self.timer, None
+        if timer is not None:
+            timer.destroy()
+
+    def reset(self):
+        self.stop()
+        self.elapsed, self.started, self.opened = 0.0, None, None
+        self.kills, self.victims, self.failed = 0, {}, False
+        self.bridge.loadout_access(0)
+
+    def seconds(self):
+        return self.elapsed + max(0.0, self.host.timer_getWallTime() - self.started)
+
+    def update(self, serial):
+        if serial != self.serial or self.started is None or self.failed:
+            return
+        try:
+            seconds = self.seconds()
+            if self.opened is not None:
+                if seconds - self.opened >= 4:
+                    self.bridge.loadout_access(1)
+                    self.stop()
+                return
+            allowed = self.allow({'seconds': int(seconds), 'minutes': self.minutes,
+                                  'kills': self.kills, 'kills_per_level': self.target})
+            if serial != self.serial:
+                return
+            if type(allowed) is not bool:
+                raise ValueError('allow_loadout must return bool')
+            if allowed:
+                self.opened = seconds
+                self.bridge.loadout_access(2)
+        except Exception:
+            self.failed = True
+            self.stop()
+            self._log_error('allow_loadout')
+
+    rule_mode = 'access'
+
+    def event(self, method, args):
+        if method == 'onGameStatusChanged':
+            status, states = args[0], self.bf2.GameStatus
+            if status == states.Playing:
+                if self.started is None and not self.failed and (self.opened is None or self.elapsed - self.opened < 4):
+                    self.started = self.host.timer_getWallTime()
+                    self.timer = self.bf2.Timer(self.update, 1.0, False, self.serial)
+                    self.timer.setRecurring(1.0)
+                    self.update(self.serial)
+            elif status == states.Paused:
+                if self.started is not None:
+                    self.elapsed = self.seconds()
+                    self.started = None
+                    self.stop()
+            else:
+                self.reset()
+        elif method == 'onReset':
+            self.reset()
+        elif method in ('onPlayerSpawn', 'onPlayerRevived', 'onPlayerConnect', 'onPlayerDisconnect'):
+            player = args[0]
+            if player is not None:
+                self.victims.pop(player.index, None)
+                if method == 'onPlayerDisconnect' and not player.isRemote() and not player.isAIPlayer():
+                    self.reset()
+        elif method == 'kill' and self.started is not None and self.opened is None:
+            context = args[0]
+            if context and context['victim_index'] not in self.victims:
+                self.victims[context['victim_index']] = True
+                self.kills += 1
+                self.update(self.serial)
+
+
 class Manager:
+    def access_event(self, method, args):
+        if self.access is not None:
+            try:
+                self.access.event(method, args)
+            except Exception:
+                self.access._log_error('access_event')
+
     def __init__(self, host_api, bf2_api, bridge, config, prepared=None):
         if prepared is None:
             prepared = prepare(config, bridge)
@@ -903,6 +999,16 @@ class Manager:
         self.runners = []
         self.serial, self.epoch, self.resetting = 0, 0, False
         self.capturing = False
+        self.access = None
+        if 'access_minutes' in config:
+            try:
+                self.access = LoadoutAccess(host_api, bf2_api, bridge, config)
+            except Exception:
+                import sys
+                try:
+                    host_api.log('BF2OE loadout access error: ' + repr(sys.exc_info()[1]))
+                except Exception:
+                    pass
         if not self.enabled:
             return
         self._native_reset('install')
@@ -956,6 +1062,9 @@ class Manager:
     def deactivate(self):
         self.enabled = False
         self.serial += 1
+        if self.access is not None:
+            self.access.stop()
+            self.access = None
         for runner in self.runners:
             runner.deactivate()
 
@@ -1005,6 +1114,11 @@ class Manager:
 
     def onPlayerKilled(self, victim, attacker, weapon, assists, object):
         if not self.enabled:
+            if self.access is not None:
+                try:
+                    self.access_event('kill', (_capture_kill(victim, attacker, None, False, False),))
+                except Exception:
+                    self.access._log_error('access_kill')
             return
         try:
             self._sync_epoch()
@@ -1018,7 +1132,7 @@ class Manager:
                 return
             modes = [r.rule_mode for r in self.runners
                      if r.enabled and r.playing and not r.busy]
-            if not modes:
+            if not modes and self.access is None:
                 return
             self.capturing = True
             try:
@@ -1028,6 +1142,7 @@ class Manager:
                 self.capturing = False
             self._sync_epoch()
             if serial == self.serial and epoch == self.epoch and self.enabled:
+                self.access_event('kill', (context,))
                 self._forward('_on_kill_snapshot', (context,))
         except Exception:
             for runner in self.runners:
@@ -1040,6 +1155,8 @@ _registered_host = None
 
 def _dispatch(method, args):
     if _runner is not None:
+        if isinstance(_runner, Manager) and method != 'onPlayerKilled':
+            _runner.access_event(method, args)
         return getattr(_runner, method)(*args)
 
 
@@ -1101,7 +1218,7 @@ def install(config, bridge, host_api=None, bf2_api=None, prepared=None):
                          mode, (code, error))
     else:
         _runner = Runner(host_api, bf2_api, bridge, False)
-    if _runner.enabled and _registered_host is None:
+    if (_runner.enabled or getattr(_runner, 'access', None) is not None) and _registered_host is None:
         # Register once. always_call=1 is for life/reset events outside Playing;
         # it is not a persistence or ownership flag.
         host_api.registerGameStatusHandler(_status)

@@ -2179,47 +2179,47 @@
   "AppendToggleSites": [
     {
       "Group": "aim-mode-hud",
-      "Offset": 14800266,
+      "Offset": 14799754,
       "Length": 2
     },
     {
       "Group": "ads",
-      "Offset": 14800256,
+      "Offset": 14799744,
       "Length": 2
     },
     {
       "Group": "ads",
-      "Offset": 14800128,
+      "Offset": 14799616,
       "Length": 2
     },
     {
       "Group": "ads",
-      "Offset": 14800892,
+      "Offset": 14800380,
       "Length": 2
     },
     {
       "Group": "jetpack-skydive",
-      "Offset": 14800836,
+      "Offset": 14800324,
       "Length": 2
     },
     {
       "Group": "smoke-mount",
-      "Offset": 17150100,
+      "Offset": 17150612,
       "Length": 4
     },
     {
       "Group": "custom-kit",
-      "Offset": 11053148,
+      "Offset": 11067108,
       "Length": 4
     },
     {
       "Group": "fullscreen-native-error",
-      "Offset": 17737074,
+      "Offset": 17737586,
       "Length": 2
     },
     {
       "Group": "first-person-transition",
-      "Offset": 11051800,
+      "Offset": 11060900,
       "Length": 4
     }
   ],

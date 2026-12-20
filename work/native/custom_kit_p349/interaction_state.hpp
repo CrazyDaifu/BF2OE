@@ -12,7 +12,7 @@ static const char* slotCaption(U);
 static int compareEquipmentNames(const char*,const char*);
 static void readableName(TextBuffer*,const char*,U=42);
 static void equipmentDisplayName(TextBuffer*,DirectoryRow*,U);
-static void renderInteraction();
+static void renderInteraction(bool updateSidebar);
 static void RenderUiRules(bool);
 static bool renderRowInteraction(U,DirectoryRow*,bool);
 static void showEditor(U);

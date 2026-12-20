@@ -99,6 +99,27 @@ def queue_reply(pool,worker,batch,generation):
     return envelope
 
 
+class ClusterEncodingTests(unittest.TestCase):
+    def test_frame_and_pending_copy_share_one_validated_input(self):
+        first,second=job('cluster',1),job('cluster',2)
+        expected=pool_module.CLUSTER.encode(9,4,[first,second],3)
+        copies,frame=pool_module.CLUSTER.encode_batch(9,4,[first,second],3)
+        self.assertEqual(frame,expected)
+        first['enabled_overlay'][0]=0
+        second['xyz_bits'][0]=123
+        self.assertEqual(copies,[job('cluster',1),job('cluster',2)])
+        self.assertEqual(pool_module.CLUSTER.encode(9,4,copies,3),frame)
+
+    def test_overlay_shape_and_revision_are_not_coerced(self):
+        for key,value in [('input_revision',0),('input_revision',True),('input_revision',2**32),
+                ('enabled_overlay',[1,0]),('enabled_overlay',[1,True,0]),
+                ('enabled_overlay',[1,2,0]),('enabled_overlay',bytes([1,1,0]))]:
+            with self.subTest(key=key,value=value),self.assertRaises(ValueError):
+                bad=job('cluster',2)
+                bad[key]=value
+                pool_module.CLUSTER.encode_batch(9,4,[job('cluster',1),bad],3)
+
+
 class DrainServicesTests(unittest.TestCase):
     def test_each_shared_pool_is_polled_once_and_all_context_replies_survive(self):
         first=drain_fixture((1,2,3))

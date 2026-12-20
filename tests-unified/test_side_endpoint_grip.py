@@ -77,6 +77,15 @@ static bool DisplayLocalsPublish(void* skeleton,u8* pose,void* defs,u32 hash,u32
  written=count;std::memcpy(published,out,count*sizeof(PoseMatrix)); ++publications; return true;
 }
 
+static int movedBone=-1;
+static bool RootReadAssetFrame(void*,u32 bone,u32 frame,PoseMatrix* out){
+ *out=PoseIdentity();
+ // Both hands follow gun recoil. Optional offhand motion at the quarter
+ // frame must not be mistaken for a rigid raised firing stance.
+ if(bone==54||bone==2||bone==28)out->a[14]=.01f*frame;
+ if(frame==3&&bone==(u32)movedBone)out->a[12]=.04f;
+ return true;
+}
 @@PRODUCTION@@
 
 static PoseMatrix sample(u32 bone,float k){
@@ -115,6 +124,28 @@ extern "C" __declspec(dllexport) int __cdecl verify_side_endpoint_grip(){
   {.50f,1.f,1.f,.98f,false}, {.66f,.71f,.7f,.55f,false},
  };
  u32 checks=0;
+ {
+  // Only a sustained alternate firing stance should change its baseline.
+  PoseMatrix idle=PoseIdentity(),raised=PoseFromQuat(PoseUnit({0,.4f,0,1}));
+  raised.a[12]=.18f;
+  PoseMatrix kick=raised;kick.a[14]=-.028f;
+  if(!SideFirePose::raised(idle,raised,kick))return 90;
+  if(SideFirePose::raised(idle,raised,idle))return 91;
+  kick.a[12]=-.18f;if(SideFirePose::raised(idle,raised,kick))return 92;
+  kick=raised;kick.a[14]=.15f;if(SideFirePose::raised(idle,raised,kick))return 93;
+  kick=idle;kick.a[12]=.18f;if(SideFirePose::raised(idle,kick,kick))return 94;
+  raised.a[12]=.04f;if(SideFirePose::raised(idle,raised,raised))return 95;
+  checks+=6;
+  const u32 full=FirstPersonRig::FullArm,direct=FirstPersonRig::DirectArm;
+  if(!SideFirePose::fixedGrips(actorBytes,13,full,full))return 96;
+  movedBone=7;if(SideFirePose::fixedGrips(actorBytes,13,full,full))return 97;
+  movedBone=33;if(SideFirePose::fixedGrips(actorBytes,13,full,direct))return 98;
+  movedBone=31;if(!SideFirePose::fixedGrips(actorBytes,13,full,direct))return 99;
+  movedBone=-1;if(SideFirePose::fixedGrips(actorBytes,13,0,full))return 100;
+  kick=PoseFromQuat(PoseUnit({0,.3f,0,1}));
+  if(SideFirePose::gripClose(idle,kick))return 101;
+  checks+=6;
+ }
  {
   // Synthetic two-link arm. Cross the old 180 mm cut-off and align the
   // requested wrist with the upper arm without losing the palm orientation.
@@ -392,6 +423,9 @@ def run(presentation):
     production += '\nnamespace vault_test {\n' + function(vault, 'transition') + '\n'
     production += vault[vault.index('struct ArmSample'):vault.index('static ArmSample armSample(')]
     production += vault[vault.index('struct WristPoint'):vault.index('static bool armPose(')] + '\n}\n'
+    fire = (CORE / 'DefaultSideFirePose.h').read_text(encoding='utf-8')
+    production += '\nnamespace SideFirePose {\n' + function(fire, 'alignment') + '\n' + function(fire, 'raised') + '\n'
+    production += function(fire, 'gripClose') + '\n' + function(fire, 'fixedGrips') + '\n}\n'
     production += '\n' + function(side, 'DefaultSideRepeatedClip')
     production += '\n' + function(side, 'DefaultSideEndpointDurations')
     production += '\n' + function(side, 'DefaultSideDuration')

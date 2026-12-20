@@ -15,7 +15,7 @@
   "configuration": "Unified EXE config; startup memory only; default300/followON; exact V022 windows before engine initDll",
   "asyncComponentName": "AIDLL.dll",
   "asyncComponentRelativePath": "BF2OE/bin/ai-async/AIDLL.dll",
-  "asyncComponentSha256": "85c246dd0e25b1b2308f0548f3c6a6cad126614bd22a6512ffb72d354bc13a25",
+  "asyncComponentSha256": "ad54c2048cb6f0f56c5e2095632012c746f2a0bf94a20bee63c0e9d042117869",
   "asyncComponentBytes": 1650688,
   "asyncComponentSource": "Assets/BF2OE.AIDLL.Async004E.dll",
   "asyncAbiSource": "Assets/BF2OE.AIDLL.Async004E.ABI.json",

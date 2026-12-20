@@ -109,7 +109,7 @@ _bf2oe_mod = sys.modules.get('bf2oe_progression_runtime')
 if (_bf2oe_mod is not None and getattr(_bf2oe_mod, '_bf2oe_source', None) !=
         _bf2oe_files['BF2OECKXP/rules/progression_runner.py']):
     raise ValueError('owned rule runner changed; restart the game before applying rules')
-if _bf2oe_cfg['enabled']:
+if _bf2oe_cfg['enabled'] or 'access_minutes' in _bf2oe_cfg:
     _bf2oe_cfg['script'] = _bf2oe_files['BF2OECKXP/rules/progression_custom.py']
     if _bf2oe_mod is None:
         _bf2oe_mod = imp.new_module('bf2oe_progression_runtime')

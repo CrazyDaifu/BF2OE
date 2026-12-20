@@ -63,8 +63,14 @@ static U kit(){U k=next;next+=0x400;dead.erase(k);cell(k,0x10)=k+1;cell(k,0x14)=
 code=head+'\n'+decl(I,'NativeIdentityCell')+'\n'
 for n in ['NativeIdentityRelease','NativeIdentityClear','NativeIdentityLive','NativeIdentityCapture']:
  code+=fn(I,n).replace('--((u32*)proxy)[0]','--cell((U)proxy,0)')+'\n'
-code+='namespace Kit {\n'+decl(S,'Extra')+'\nstatic Extra Extras[256]={};static U ExtraCount=0;\n'
-code+='static struct {U dropped,erased;} CustomKitP349LifecycleTrace={}; static struct {U capacity,extrasMade,resets,generation,team,position,view,page;} CustomKitP349EditorTrace={}; static struct {U generation;} CustomKitP349ExternalTrace={1};\n'
+code+='namespace Kit {\n'+decl(S,'Extra')+'\nstatic U ExtraCount=0;\n'
+code+='static struct {U dropped,erased;} CustomKitP349LifecycleTrace={}; static struct {U capacity,extrasMade,resets,generation,team,position,view,page,filtered;} CustomKitP349EditorTrace={}; static struct {U generation;} CustomKitP349ExternalTrace={1};\n'
+code+=r'''
+static bool failAllocation=false;
+static void* kitReallocate(void* p,U bytes){return failAllocation?nullptr:std::realloc(p,bytes);}
+static void kitFree(void* p){std::free(p);}
+'''
+code+=S[S.index('static Extra* Extras='):S.index('static void ExtraDiagnosticEvent(')]
 for n in ['eraseExtraRecord','pruneDestroyedExtras','CustomKitP349OnKitDestruct']:code+=fn(S,n)+'\n'
 code+=decl(S,'ExtraOwnerLease')+'\n'
 code+='static U SavedContexts[14][9]={},SavedContextGeneration=0,ActiveKit=0,SelectedItems[9]={};static bool ActiveBotRandomPolicy=false;static U ProbeResetEditor=1;static void ResetInteraction(U){}static void ClearWorkingChoices(){}\n'
@@ -119,10 +125,10 @@ for n in ['collectRetirementChildren','retireRecordedExtras']:
  part=part.replace('__stdcall','')
  code+=part+'\n'
 code+=r"""
-static U retirementBatch(){
+static U retirementBatch(U count=3){
  U k=kit();cell(k,0)=0x8e5fb0;cell(0x8e5fb0,0xec)=0x6cfb80;cell(0x8e5fb0,0xf4)=0x71da00;
  U previous=0;
- for(U n=0;n<3;++n){U item=makeExtra(k,77,800+n,8);ck(item!=0,"prepare retirement fixture");
+ for(U n=0;n<count;++n){U item=makeExtra(k,77,800+n,8);ck(item!=0,"prepare retirement fixture");
   Extra& e=Extras[ExtraCount-1];cell(e.node,0xc)=item;cell(e.node,0x10)=0;
   cell(item,0x28)=k;cell(item,0x2c)=0;if(previous)cell(previous,0x2c)=item;else cell(k,0x30)=item;previous=item;
  }
@@ -131,8 +137,64 @@ static U retirementBatch(){
 }
 """
 
+K=ROOT/'work/native/custom_kit_p349'
+ui=(K/'interaction.hpp').read_text()
+atlas=(K/'atlas_icons.hpp').read_text()
+code+='namespace Kit {\n'+decl((K/'directory.hpp').read_text(),'DirectoryRow')+'\n'
 code+=r'''
+static U* Filtered=nullptr;static U FilteredCapacity=0,admissions=0;
+static struct {U count,overflow;DirectoryRow* rows;} CustomKitP349DirectoryTrace={};
+static bool visibleRow(DirectoryRow* r,U slot){return r->slot==slot;}
+static bool allowedRow(DirectoryRow* r,U){++admissions;return !r->level;}
+static void copyBytes(void* d,const void* s,U n){std::memcpy(d,s,n);}
+'''
+for source,n in [(atlas,'atlasFold'),(atlas,'atlasHash'),((K/'RuntimeBody.hpp').read_text(),'equals'),(ui,'displayNameStart'),(ui,'nameSortChar'),(ui,'compareEquipmentNames'),(S,'reserveFiltered'),(S,'filterEditorRows')]:
+ code+=fn(source,n)+'\n'
+code+=r'''
+static void checkList(){
+ static DirectoryRow rows[2049]={};
+ CustomKitP349DirectoryTrace.rows=rows;CustomKitP349DirectoryTrace.count=2049;
+ for(U i=0;i<2048;++i){
+  rows[i].slot=3;rows[i].level=i<1024;
+  sprintf(rows[i].name,i<1024?"Gun%u":"GUN%u",1024-(unsigned)(i%1024));
+ }
+ rows[2048].slot=2;filterEditorRows(3);
+ ck(CustomKitP349EditorTrace.filtered==1024&&admissions==2048,"one admission per candidate");
+ for(U i=0;i<1024;++i)ck(Filtered[i]==2047-i,"natural sort with later eligible duplicates");
+ CustomKitP349DirectoryTrace.count=5;
+ const char* names[]={"Gun9","Gun3","Gun02","Gun2","gun9"};
+ for(U i=0;i<5;++i){strcpy(rows[i].name,names[i]);rows[i].level=i==1||i==0;}
+ filterEditorRows(3);
+ ck(CustomKitP349EditorTrace.filtered==4&&Filtered[0]==2&&Filtered[1]==3&&Filtered[2]==4&&Filtered[3]==1,"stable ties and locked last");
+ kitFree(Filtered);Filtered=nullptr;FilteredCapacity=0;
+}
+}
+'''
+code+=r'''
+namespace Kit {
+'''+decl(S,'EditorListKey')+'\n'+decl(S,'DeploymentStatus')+'\n'+decl(S,'LocalDeployment')+r'''
+static DeploymentStatus Deployments[14]={};static EditorListKey FilterKey={};
+'''+fn(S,'finishLocalDeployment')+r'''
+static void checkDeployment(){
+ EditorListKey key={1,2,1,3,4,5};
+ ck(key.matches(key),"same list can scroll");
+ for(U EditorListKey::* member:{&EditorListKey::generation,&EditorListKey::builds,&EditorListKey::team,&EditorListKey::position,&EditorListKey::slot,&EditorListKey::ticket}){
+  EditorListKey other=key;++(other.*member);ck(!key.matches(other),"changed list key invalidates cache");
+ }
+ key.ticket=0;ck(!key.matches(key),"unstable policy cannot cache");
+ U actor=kit(),k=kit(),item=kit(),rows=kit();ActiveKit=k;SavedContextGeneration=1;
+ cell(actor,0x1f0)=k;cell(actor,0x1fc)=rows;cell(actor,0x200)=rows+36;
+ LocalDeployment d={1,4,0,field(actor,0x10),field(k,0x10),12,{}};
+ SelectedItems[3]=cell(rows,12)=item;d.itemIds[3]=field(item,0x10);
+ finishLocalDeployment(d,actor,k,1);ck(Deployments[4].failed==4,"partial apply is per slot");
+ ++cell(item,0x10);finishLocalDeployment(d,actor,k,1);ck(Deployments[4].failed==12,"reused item address rejected");
+ --cell(item,0x10);d.requested=8;finishLocalDeployment(d,actor,k,1);ck(!Deployments[4].failed,"retry clears failure");
+ ++Deployments[4].revision;finishLocalDeployment(d,actor,k,0);ck(!Deployments[4].failed,"old receipt cannot replace a new selection");
+ SelectedItems[3]=ActiveKit=SavedContextGeneration=0;
+}
+}
 int main(){using namespace Kit;
+ checkDeployment();checkList();
  // Consecutive rounds, same process and no setKit reset; old native Kit owners die.
  for(U round=0;round<13;++round){
   U owners[80];for(U i=0;i<80;++i){owners[i]=kit();ck(makeExtra(owners[i],77,200+i,8)!=0,"new round equipment remains selectable");}
@@ -155,11 +217,23 @@ int main(){using namespace Kit;
  destroy(k);pruneDestroyedExtras();ck(ExtraCount==0,"disconnect destruction cleaned");
  // True live capacity still fails closed, existing direct item still works.
  U owners[256];for(U i=0;i<256;++i){owners[i]=kit();ck(makeExtra(owners[i],77,400+i,8)!=0,"fill live ledger");}
- U extra=kit();ck(!makeExtra(extra,77,999,8),"no live record eviction at capacity");
+ U extra=kit();failAllocation=true;U beforeCreate=created;
+ ck(!makeExtra(extra,77,999,8)&&ExtraCount==256&&created==beforeCreate,"failed growth leaves all owners intact");
  ck(makeExtra(owners[0],77,400,8)!=0,"existing inventory allowed at capacity");
- for(U i=0;i<256;++i)destroy(owners[i]);pruneDestroyedExtras();ck(!ExtraCount,"full ledger releases all refs");destroy(extra);
+ failAllocation=false;
+ ck(makeExtra(extra,77,999,8)&&ExtraCount==257,"grow beyond the legacy global limit");
+ for(U i=0;i<256;++i)ck(knownExtra(owners[i],inventory[{owners[i],400+i}]),"growth preserves every owner");
+ for(U i=0;i<256;++i)destroy(owners[i]);
+ destroy(extra);pruneDestroyedExtras();ck(!ExtraCount&&!ExtraPending,"grown ledger releases all refs");
  // Mid-batch native failure retains unprocessed metadata and supports safe retry.
- inventory.clear();U batch=retirementBatch();failDetach=2;
+ inventory.clear();U batch=retirementBatch(257);
+ failAllocation=true;
+ ck(retireRecordedExtras(batch,field(batch,0x10),77,0)==ExtraRetireInvalidKit&&!eraseCalls&&ExtraCount==257,"plan allocation failure leaves batch untouched");
+ failAllocation=false;
+ // Model children still attached after native code removed their tree nodes.
+ cell(field(batch,0x170),4)=field(batch,0x170);
+ ck(retireRecordedExtras(batch,field(batch,0x10),77,0)==ExtraRetireOkay&&retireCalls==257&&!ExtraCount,"retire more than 256 live children on one Kit");
+ destroy(batch);inventory.clear();batch=retirementBatch();failDetach=2;
  ck(retireRecordedExtras(batch,field(batch,0x10),77,0)==ExtraRetireDetachFailed,"second detach fails");
  ck(ExtraCount==2&&eraseCalls==3&&retireCalls==1,"later records survive partial retirement");
  failDetach=0;ck(retireRecordedExtras(batch,field(batch,0x10),77,0)==ExtraRetireOkay,"retry remaining live children");

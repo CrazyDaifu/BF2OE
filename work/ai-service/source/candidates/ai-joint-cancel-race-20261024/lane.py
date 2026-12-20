@@ -163,6 +163,7 @@ def main():
         lane_identity=current_identity()
         os.environ['BF2OE_AIL2_LANE_PID']=str(lane_identity['pid'])
         os.environ['BF2OE_AIL2_LANE_CREATION']=str(lane_identity['creation_ticks'])
+        os.environ['BF2OE_AIL2_STOP_PATH']=str(session/'STOP')
     run.EXECUTION_IDENTITY = config['identity']
     out = session/args.lane
     out.mkdir(exist_ok=True)

@@ -6,12 +6,17 @@ namespace bf2oe_ads_sight {
 struct Owner {
  unsigned size,actor,actorEpoch,weapon,weaponId,context,renderer,meshTemplate,lod;
  unsigned branch,zoom,level,fovBits,aimEpoch;
+ unsigned weaponEpoch,stance,idleBundle;
+ // Immutable, camera-relative mesh1 from the mounted ADS idle clip.
+ // Only an alternate one-part LOD may use this in place of rendered bones.
+ float idleBasis[4][3];
  unsigned verifiedParts; // Lookup output only. Always zero during identity checks.
 };
-static_assert(sizeof(Owner)==60,"ADS sight owner ABI");
+static_assert(sizeof(Owner)==120,"ADS sight owner ABI");
 
-// Only result 1 permits a pose capture from stable ADS. CheckProjection
-// verifies a resumed view without sampling the moving reload bones.
+// Both modes attest the displayed model and projection. Only IdleDraw
+// may read live matrices. CheckProjection never learns an action pose.
+constexpr int IdleDraw=1;
 using Read= int (__cdecl*)(Owner*,unsigned drawnRenderer);
 // A zoom edge during a live reload may request a new token for the same
 // previously confirmed scope. The next draw checks the projection only.

@@ -176,8 +176,42 @@ struct Operation {
   if(!mutex.h)fail("CreateMutex");const DWORD result=WaitForSingleObject(mutex.h,5000);
   if(result!=WAIT_OBJECT_0&&result!=WAIT_ABANDONED)throw std::runtime_error("allocation operation lock timeout");held=true;
  }
+ void unlock(){
+  if(held&&!ReleaseMutex(mutex.h))fail("release allocation lock");
+  held=false;
+ }
  ~Operation(){if(held)ReleaseMutex(mutex.h);}
 };
+#if defined(BF2OE_AI_BINDING_HEADER)
+// Only the authenticated supervisor can close admission. The marker asks
+// it to do so; the marker alone is never evidence of a stopped session.
+static void signalAllocationFailure(){
+ const wchar_t* key=L"BF2OE_AIL2_STOP_PATH";
+ const DWORD length=GetEnvironmentVariableW(key,nullptr,0);
+ if(!length||length>32768)throw std::runtime_error("missing session STOP path");
+ std::wstring path(length,L'\0');
+ if(GetEnvironmentVariableW(key,path.data(),length)!=length-1)throw std::runtime_error("changed session STOP path");
+ Handle marker(CreateFileW(path.c_str(),GENERIC_WRITE,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,
+                           nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr));
+ if(marker.h==INVALID_HANDLE_VALUE&&GetLastError()!=ERROR_FILE_EXISTS)fail("request session STOP");
+}
+static bf2oe_owner_snapshot::Authority awaitAllocationStop(HANDLE target,
+ const bf2oe_owner_snapshot::Expected& expected,uintptr_t module){
+ auto authority=bf2oe_owner_snapshot::snapshot(target,expected,module,false);
+ if(authority.snapshot.w[7]==4&&!authority.snapshot.w[14]){
+  signalAllocationFailure();
+  const ULONGLONG deadline=GetTickCount64()+10000;
+  do{
+   Sleep(20);
+   authority=bf2oe_owner_snapshot::snapshot(target,expected,module,false);
+  }while(authority.snapshot.w[7]==4&&!authority.snapshot.w[14]&&GetTickCount64()<deadline);
+ }
+ const auto& s=authority.snapshot;
+ if(s.w[7]!=5||s.w[14]!=1||!(s.w[22]||s.w[23]))
+  throw std::runtime_error("allocation failure: native STOP unconfirmed");
+ return authority;
+}
+#endif
 constexpr size_t ALLOC_SIZE=BF2OE_MAILBOX_ALLOC_SIZE,SLOTS=0x410000,MAILSIZE=BF2OE_MAILBOX_SLOT_STRIDE,SLOTCOUNT=8;
 static_assert(SLOTS+MAILSIZE*SLOTCOUNT==ALLOC_SIZE,"publisher allocation geometry");
 constexpr uintptr_t INSTALL=0x44,PIN=0x48,STOP=0x4c,LOGGER_QUIESCENT=0x50;
@@ -259,19 +293,20 @@ int main(int argc,char**argv){try{
   try{createShared(h.h,pid,ticks,module,&createInvoked);}
   catch(const std::exception& original){
 #if defined(BF2OE_AI_BINDING_HEADER)
-   // This command has not called CREATE_MAPPING. Under the same operation
-   // mutex, authenticate the stopped claimed lane without the admission gate.
-   // A STOP is sticky for this session; all future creates require admission.
+   // Never wait for STOP while holding the cross-lane operation mutex.
    // A failed/unknown cold call or any existing reservation stays unresolved.
    if(!createInvoked&&!sharedSession.view){
     try{
      const auto expected=bf2oe_owner_snapshot::expected(pid,ticks,local?0u:1u);
+     operation.unlock();
+     const auto stopped=awaitAllocationStop(h.h,expected,module);
+     Operation recheck(pid,ticks,0);
      const auto authority=bf2oe_owner_snapshot::snapshot(h.h,expected,module,false);
      const auto current=bridgeControl(h.h,module);
      checkPermanentWindows(h.h,module);
-     if(authority.snapshot.w[7]!=5||!authority.snapshot.w[14]||
-        !(authority.snapshot.w[22]||authority.snapshot.w[23])||(local?current.local_base:current.cluster_base)||
-        (local?current.active_local:current.active_cluster)||!laneInactive(current))
+     if(authority.snapshot.w[7]!=5||authority.snapshot.w[14]!=1||
+        authority.snapshot.w[22]!=stopped.snapshot.w[22]||authority.snapshot.w[23]!=stopped.snapshot.w[23]||
+        (local?current.local_base:current.cluster_base)||(local?current.active_local:current.active_cluster)||!laneInactive(current))
       throw std::runtime_error("cancelled allocation still has admission or lane references");
      std::ostringstream receipt;
      receipt<<"{\"scope\":\"NATIVE_AIDLL_ALLOCATION_CANCELLED\",\"schemaVersion\":1,\"state\":\"stopped_before_create\",\"pid\":"<<pid<<",\"creation_ticks\":"<<ticks

@@ -68,7 +68,7 @@
 | AI | 启用时选择普通 V022 或异步桥的 BF2OE 子目录 DLL。[AiServiceResources](../../work/bf2-native/Host/Resources/AiServiceResources.cs) 部署并校验异步服务树 `BF2OE/AIService`。根目录原有 `AIDLL.dll` 继续由游戏安装管理。 |
 | 烟雾 | [SmokeIndependent.cs](../../work/native/smoke_occlusion/host/SmokeIndependent.cs) 从内嵌资源提取 `BF2OE/resources/Smoke.zip`，独立配置写入 `BF2OE/resources/smoke-v1/settings.bin`。关闭时移除烟雾回调入口，保留公共资源和旧散文件。资源准备失败后可按保存的设置重试。 |
 
-自定义兵种配装的 [参数入口](../../work/bf2-native/CustomKitParameterDialog.cs) 管理装备池、名称显示及两种互斥的 Bot 配装方案，并打开界面布局、装备条件和 Python 规则三个编辑入口。同类规则按列表内首条启用规则生效。随包示例有杀敌逐级解锁和旅行者换装，两类可分别启用。规则编辑器的基础检查覆盖文本、长度和回调声明，语法、回调结果与实际游戏效果由对应解释器和对局确认。 [逐级解锁与规则接口](../../work/custom-kit/PYTHON_RULES_API.md)
+自定义兵种配装的 [参数入口](../../work/bf2-native/CustomKitParameterDialog.cs) 管理装备池、名称显示及两种互斥的 Bot 配装方案，并打开界面布局、装备条件和 Python 规则三个编辑入口。同类规则按列表内首条启用规则生效。随包预设有配装界面启用条件、杀敌逐级解锁和旅行者换装，三类默认关闭，可分别启用并同时生效。配装界面条件的预设为对局满 3 分钟或本地击杀满 50 名敌人，两项可调；暂停不计时，换兵种、死亡或换队保留本局进度，新局重置。规则编辑器的基础检查覆盖文本、长度和回调声明，语法、回调结果与实际游戏效果由对应解释器和对局确认。 [逐级解锁与规则接口](../../work/custom-kit/PYTHON_RULES_API.md)
 
 「资源与环境」的游戏 Python 版本默认显示原版 Python 2.3.4，可独立确认切换私有 Python 2.7。 [PythonRuntimeUpgradeService](../../work/bf2-native/Host/Application/PythonRuntimeUpgradeService.cs) 核对原安装和实际载入路由，[PythonRuntimeRouting](../../work/bf2-native/Host/Application/PythonRuntimeRouting.cs) 生成私有组件和激活清单。常规应用会把已确认路由纳入映像重建验证。切回原版环境时保留私有缓存及外部清单内容；仅有 Python 2.3 编译文件的模组需要源码或配套的 2.7 编译文件。私有运行时不提供 `multiprocessing`，原生 `.pyd` 扩展需匹配此分支的 x86 ABI 和依赖。这个选择作用于同一 `BF2.exe` 进程的各个模组。AI 服务在另一进程使用自己的 Python。
 

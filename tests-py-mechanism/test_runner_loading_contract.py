@@ -165,6 +165,77 @@ class Installation(unittest.TestCase):
         self.assertEqual((traveler.traveler_kills,traveler.seq),(kills,sequence))
         self.assertEqual(self.b.epoch,epoch)
         self.assertEqual(sum(c[0]=='reset' for c in self.b.calls),resets)
+    def test_loadout_access_without_weapon_progression(self):
+        now=[0]
+        states=[]
+        class Timer(base.Timer):
+            def setRecurring(self, interval):self.interval=interval
+        class Game(base.BF2):pass
+        Game.Timer=Timer
+        self.h.timer_getWallTime=lambda:now[0]
+        self.b.loadout_access=states.append
+        host=(ROOT/'work/bf2-native/Host/Resources/CustomKitUnlockDocument.cs').read_text(encoding='utf-8-sig')
+        script=json.loads(re.search(r'internal const string AccessScript=(".*?");',host).group(1))
+        config=dict(enabled=False,effective_rules=[],access_minutes=3,access_kills=50,script=script)
+        manager=self.m.install(config,self.b,self.h,Game)
+        self.assertFalse(manager.enabled)
+        self.m._status(base.States.Playing)
+        old=manager.access.timer
+        now[0]=90
+        self.m._status(base.States.Paused)
+        now[0]=300
+        self.m._status(base.States.Playing)
+        old.callback(old.data)
+        now[0]=389
+        current=manager.access.timer
+        current.callback(current.data)
+        self.assertEqual(states,[0])
+        now[0]=390
+        current.callback(current.data)
+        self.assertEqual(states,[0,2])
+        now[0]=394
+        current.callback(current.data)
+        self.assertEqual(states,[0,2,1])
+        self.m._reset(None)
+        self.m._status(base.States.Playing)
+        actor,victim=base.Player(),base.Player(2,2)
+        for _ in range(49):
+            self.m._spawn(victim,None)
+            self.m._killed(victim,actor,None,None,None)
+            self.m._killed(victim,actor,None,None,None)
+        self.m._killed(actor,actor,None,None,None)
+        self.m._killed(base.Player(3,1),actor,None,None,None)
+        self.assertEqual(manager.access.kills,49)
+        self.assertEqual(states[-1],0)
+        self.m._revive(victim,None)
+        self.m._killed(victim,actor,None,None,None)
+        self.assertEqual(states[-1],2)
+        self.assertFalse(self.b.published)
+        self.m._status(base.States.EndGame)
+        self.assertEqual(states[-1],0)
+        self.assertEqual(manager.access.kills,0)
+
+    def test_retail_tuple_without_index_keeps_sparse_progress(self):
+        # Simulate the missing tuple API even on a modern test interpreter.
+        class RetailTuple(tuple):
+            @property
+            def index(self):
+                raise AttributeError("retail Python 2.3 has no tuple.index")
+        self.m.tuple=RetailTuple
+        self.b.match=lambda epoch,*args:dict(epoch=epoch,class_index=2,slot=3,
+                                             is_primary=True,levels=[0,2,5])
+        custom=("def accept_kill(event):\n    return True\n"
+                "def unlock_level(progress):\n"
+                "    levels = progress['levels']\n"
+                "    return levels[min(progress['kills'] // 2, 2)]\n")
+        manager=self.install(self.config(unlock=custom))
+        for kills,level in enumerate((0,2,2,5,5),1):
+            self.kill(manager)
+            self.assertFalse(manager.runners[0].failed,self.h.logs)
+            self.assertEqual(self.b.published[-1][-2:],(kills,level))
+            self.assertEqual(manager.runners[0].progress[(1,3)],(kills,min(kills//2,2)))
+        self.assertEqual(len(self.b.published),5)
+
     def test_disabled_sources_are_never_evaluated(self):
         cfg=self.config(unlock="raise RuntimeError('must not evaluate')",traveler="raise RuntimeError('must not evaluate')")
         cfg['enabled']=False;cfg['effective_rules']=[]
@@ -241,12 +312,11 @@ class StaticParity(unittest.TestCase):
         self.assertEqual(constants['DefaultScript'],m.DEFAULT_SCRIPT)
         self.assertEqual(constants['TravelerScript'],m.DEFAULT_TRAVELER_SCRIPT)
         source=LOADER.read_text(encoding='ascii')
-        # Match the generator reserve and C++ sizeof(array), including its NUL.
+        # The native loader escapes each UTF-16 code unit as six ASCII bytes.
         bootstrap=(ROOT/'work/native/custom_kit_p349/python_bootstrap.hpp').read_text()
-        capacity=int(re.search(r'ProgressionBootstrapSource\[(\d+)\]',bootstrap).group(1))
-        reserves=re.search(r'sizeof\(ProgressionPythonLoaderSource\)\+(\d+)\+(\d+)<=sizeof\(ProgressionBootstrapSource\)',bootstrap)
-        self.assertIsNotNone(reserves)
-        self.assertLessEqual(len(source.encode('ascii'))+1+int(reserves.group(1))+int(reserves.group(2)),capacity)
+        self.assertIn('ProgressionBootstrapSource[sizeof(ProgressionPythonLoaderSource)+6*OwnedResourcePath::WideCapacity+32]',bootstrap)
+        prefix=re.search(r'const char\* prefix="([^"]*)"',bootstrap).group(1)
+        self.assertLessEqual(len(prefix.encode('ascii'))+2,32)  # closing quote and newline
         expected='// Generated from custom-kit/bf2oe_progression_loader.py.\nstatic const char ProgressionPythonLoaderSource[]='+json.dumps(source)+';\n'
         self.assertEqual((ROOT/'work/native/custom_kit_p349/python_loader_source.h').read_text(encoding='ascii'),expected)
     def test_embedded_api_help_matches_markdown(self):

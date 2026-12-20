@@ -91,6 +91,12 @@ class IndependentPreparationTests(unittest.TestCase):
         self.assertFalse(self.commands)
 
     def test_stop_with_one_formal_lane_and_one_observer_keeps_cooperative_retirement(self):
+        self.exercise_stop(wait_for_native=False)
+
+    def test_rejected_allocation_gets_native_stop_before_lane_exit(self):
+        self.exercise_stop(wait_for_native=True)
+
+    def exercise_stop(self,wait_for_native):
         import ail2_command_pipe
         events=[]
         owner=self
@@ -101,6 +107,8 @@ class IndependentPreparationTests(unittest.TestCase):
                 self.lane=command[command.index('--session')-1]
             def poll(self):
                 if (owner.root/'STOP').exists() and self.returncode is None:
+                    if wait_for_native and not events:
+                        return None
                     self.returncode=0
                     folder=(owner.root/self.lane/'preparation' if self.lane=='local' else
                         run.capture_path(owner.root,self.lane))
@@ -120,11 +128,14 @@ class IndependentPreparationTests(unittest.TestCase):
         host=SimpleNamespace(identity=lambda:dict(pid=1,creation_ticks=2),alive=lambda:True)
         adapter=SimpleNamespace(reconcile_previous=lambda *a:None,check_live=lambda *a,**k:dict(debug=False),
             check_runtime_liveness=lambda *a:dict(stopRequested=False),confirm_native_retired=lambda *a:None)
+        def request_stop(**kwargs):
+            lifecycle.stop_token=(7,8)
+            events.append(('stop',kwargs))
         lifecycle=SimpleNamespace(preflight_open=True,owners={'local':1,'cluster':2},released=False,
-            target_exit_confirmed=False,session=(1,2,3,4),lease=(5,6),stop_token=(7,8),
+            target_exit_confirmed=False,session=(1,2,3,4),lease=(5,6),stop_token=None if wait_for_native else (7,8),
             transport=SimpleNamespace(target_exited=lambda:False),lane_environment=lambda lane:None,
             claim_lane=lambda *a:None,end_preflight=lambda:None,
-            request_stop=lambda **kwargs:events.append(('stop',kwargs)),
+            request_stop=request_stop,
             retire_lane=lambda lane,receipt:events.append(('retire',lane)),
             release=lambda:events.append(('release',None)))
         def sleep(_):
@@ -143,6 +154,8 @@ class IndependentPreparationTests(unittest.TestCase):
              patch.object(run.subprocess,'Popen',Child), \
              patch.object(ail2_command_pipe,'verified_phase_retirement',return_value='exact synthetic receipt'):
             run.execute(self.root,config,product_adapter=adapter,host_guard=host,native_lifecycle=lifecycle)
+        if wait_for_native:
+            self.assertEqual(events[0][1]['source'],'run.execute.cooperative_stop')
         self.assertEqual([row[0] for row in events],['stop','retire','retire','release'])
         self.assertEqual({row[1] for row in events if row[0]=='retire'},{'local','cluster'})
         self.assertTrue((self.root/'cluster/FORMAL_START').exists())

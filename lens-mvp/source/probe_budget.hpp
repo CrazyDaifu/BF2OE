@@ -112,7 +112,8 @@ struct Budget {
     // strictRangeVariant and layerRetry are supplied only after draw-domain checks.
     Decision begin(const Key& key,std::uint32_t now,bool strictRangeVariant=false,bool currentRecognized=false,
                    bool verifiedThermalSort=false,bool verifiedColorTarget=false,
-                   bool ordinaryLens=false,bool layerRetry=false,bool hudRecheck=false){
+                   bool ordinaryLens=false,bool layerRetry=false,bool hudRecheck=false,
+                   bool sceneLod=false,bool earlyLod=false){
         if(!started)start_ads(now);
         std::array<std::uint32_t,4> current{{key[4],key[5],key[6],key[7]}};
         if(haveOwner&&current!=owner)restart_view(now);
@@ -170,7 +171,8 @@ struct Budget {
             std::uint32_t(now-m.began)<BackoffMs;
         // The live scene receipt and an otherwise identical pinned draw have
         // already identified this lens. Give its fresh proof the frame slot.
-        const bool targetRetry=verifiedColorTarget&&ordinaryReady(m,now);
+        const bool targetRetry=((verifiedColorTarget||sceneLod)&&ordinaryReady(m,now))||
+            (sceneLod&&earlyLod&&m.failure==Failure::SeedEmpty);
         if(layerRetry&&(!ordinaryLens||!layerWindow(now,currentRecognized)||!m.attempted||
             (m.failure!=Failure::SeedEmpty&&m.failure!=Failure::LayerPose)))
             return result(Decision::RetryCooldown,m,now);

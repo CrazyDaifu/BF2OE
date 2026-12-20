@@ -11,7 +11,7 @@ static void* idleClip(void* idle,void* context,u32& kind){
  kind=clip?Repeated:None;
  return clip;
 }
-static void* genericClip(void* context,bool side,void* overrideIdle,u32& kind){
+static void* genericClip(void* context,bool side,void* overrideIdle,u32& kind,void** mounted=nullptr){
  void* idle=0;
  kind=None;
  if(!RootAuthoredAdsIdle(context,side,overrideIdle,idle)){
@@ -19,6 +19,7 @@ static void* genericClip(void* context,bool side,void* overrideIdle,u32& kind){
   idle=RootMountedAdsIdle(context,&detached);
   if(detached)kind=Detached;
  }
+ if(mounted)*mounted=idle;
  return idleClip(idle,context,kind);
 }
 static u32 sample(void* clip,u32 frame,PoseMatrix& camera,PoseMatrix& root,PoseMatrix& mesh){

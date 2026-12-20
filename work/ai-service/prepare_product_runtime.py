@@ -190,11 +190,15 @@ def prepare(branch,cl32,environment=None):
     if (abi['ConfigVersion'],abi['ConfigBytes'])!=(query['configVersion'],query['configBytes']) or \
             abi['ConfigWords']!=len(abi['Defaults']) or abi['ConfigBytes']!=abi['ConfigWords']*4:
         raise ValueError('AI config ABI differs between the generated schema and native query')
-    if abi['Defaults'][166:168]!=[0,0]:raise ValueError('async/debug must remain OFF in the default template')
     assets=branch/'work/bf2-native/Assets'
     binding=producer.produce(artifacts/'runtime-template.exe',artifacts/'runtime.json',
         branch/'work/native/runtime_config.generated.hpp',assets/'BF2OE.AIDLL.Async004E.dll',assets/'BF2OE.AIDLL.Async004E.ABI.json',
         link_map=artifacts/'payload.map')
+    fields={'parentOffset':'AiEnhancementEnabled','childOffset':'AiAsyncEnabled','debugOffset':'AiAsyncDebugEnabled'}
+    if any(binding['config'][offset]!=abi['Offsets'][field] for offset,field in fields.items()):
+        raise ValueError('AI flag offsets differ between native header and generated settings')
+    if any(abi['Defaults'][binding['config'][key]//4]!=0 for key in ('childOffset','debugOffset')):
+        raise ValueError('async/debug must remain OFF in the default template')
     binding_raw=encoded(binding);binding_sha=digest(binding_raw)
     candidates=service/'source/candidates';joint=candidates/'ai-joint-cancel-race-20261024'
     owner=candidates/'ai-resident-owner-20261024'

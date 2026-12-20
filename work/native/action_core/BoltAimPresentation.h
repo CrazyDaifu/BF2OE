@@ -9,7 +9,8 @@ struct BoltAimPlayback {
  void *instance,*trigger,*bundle,*asset;
  float elapsed,seconds,rate,assetScale,assetOffset,fadeIn,fadeOut;
  u32 thread,cycle;
- bool valid,carrying;
+ bool valid,carrying,scopeOrigin;
+ u32 sightProof,sightSerial,sightSince;int sightEntry,sightStatus;bool sightPending;
  PresentationTime::State clock;
 };
 static BoltAimPlayback bolt_aim={};
@@ -124,7 +125,8 @@ static void BoltAimAfterPlay(void* context,void* trigger,void* bundle,void* inst
     !BoltAimSampleBone(asset,54,restTime,sample)){BoltAimClear(candidate);return;}
  BoltAimClear(s);s=candidate;
 }
-static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel){
+static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
+                         bool (*holdScope)(BoltAimPlayback&,float)=nullptr){
  auto& s=bolt_aim;
  if(!s.valid||s.thread!=DisplayPoseThread()||!DisplayPoseCanEvaluate()||display_scope.skeleton!=skeleton||
     caller!=(u32)RootHierarchyReturnAddress||actor!=local_actor())return false;
@@ -140,16 +142,19 @@ static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel){
  if(!BoltAimRefreshCursor(s))s.elapsed+=dt*s.rate;
  if(s.elapsed>=s.seconds){BoltAimClear(s);return false;}
  const bool graph=DefaultSideGraphCurrent()&&default_side.contract.context==s.context&&DefaultSideVisualZoomReady();
- fullModel=graph&&SideZoomLodHasSeparateScope();
+ // Continue the native cursor above even when this draw holds an optic.
+ // A previously confirmed scope must first be allowed to return to its LOD.
+ float weight=1;
+ if(s.fadeIn>0.001f&&s.fadeIn<=s.seconds)weight=RootSmooth(s.elapsed/s.fadeIn);
+ if(s.fadeOut>0.001f&&s.fadeOut<=s.seconds){float tail=RootSmooth((s.seconds-s.elapsed)/s.fadeOut);if(tail<weight)weight=tail;}
+ if((s.sightProof||s.sightPending)&&holdScope&&holdScope(s,weight)){fullModel=false;return true;}
+ fullModel=graph&&SideZoomLodHasSeparateScope()&&!(s.scopeOrigin&&s.sightPending&&!default_side.owns);
  // A surviving instance is already present in the native raw locals. Use
  // the active authored reference for these bones instead of adding twice.
  const bool reference=graph&&(fullModel||default_side.owns||s.instance!=0);
  if(!reference&&s.instance)return false;
  const float phase=DefaultSidePresentationPhase();
  const float time=BoltAimAssetTime(s,s.elapsed),restTime=BoltAimAssetTime(s,0);
- float weight=1;
- if(s.fadeIn>0.001f&&s.fadeIn<=s.seconds)weight=RootSmooth(s.elapsed/s.fadeIn);
- if(s.fadeOut>0.001f&&s.fadeOut<=s.seconds){float tail=RootSmooth((s.seconds-s.elapsed)/s.fadeOut);if(tail<weight)weight=tail;}
  u8* pose=(u8*)s.pose;
  if(!pose||!s.definition||field<void*>(skeleton,4)!=pose||field<void*>(skeleton,8)!=s.definition||
     field<u32>(skeleton,0x14)!=70)return false;

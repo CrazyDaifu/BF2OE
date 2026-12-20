@@ -48,6 +48,10 @@ static bool equals(const char* a,const char* b){for(U i=0;i<192;i++){char x=a[i]
 #include "ui_rules.hpp"
 #include "unlock_policy.hpp"
 #include "progression.hpp"
+static bool AccessRequired=false;
+static long AccessDrawn=-1;
+static bool accessLocked(){return AccessRequired&&LoadoutAccessState==0;}
+static void renderAccess();
 static bool hudMain(const char* p){U n=0;while(p[n]&&n<191)n++;U at=n;while(at&&p[at-1]!='/'&&p[at-1]!='\\')at--;return equals(p+at,"HudSetupMain.con");}
 // Editor-pack integrity helpers begin. The original pack keeps its exact identity.
 struct PackDigest {U total,read,hash,editorHash;B tail[86];};
@@ -129,6 +133,7 @@ extern "C" __declspec(dllexport) void __cdecl CustomKitP349ObserveMount(void* fs
 }
 static void bootstrap(void* console){
  ResetIconResourceCache();
+ AccessRequired=false;AccessDrawn=-1;
  BeginUiRulesHud();
  BeginUnlockPolicyHud();
  BeginProgressionHud();
@@ -146,7 +151,7 @@ static void bootstrap(void* console){
  (*(Dtor*)0x87f228)(&output);for(U i=0;i<8;i++)(*(Dtor*)0x87f228)(&args[i]);(*(Dtor*)0x87f228)(&filename);
  EndUiRulesHud();
  EndUnlockPolicyHud();
- CustomKitP349ApplyLauncherLayout();
+ CustomKitP349ApplyLauncherLayout();renderAccess();
 }
 extern "C" __declspec(dllexport) U __fastcall CustomKitP349LoadHook(void* console,void*,U a,U b,U c,U d,U e,U f,U g,U h,U i,U j){
  char path[192];bool hasPath=copyString((Str*)a,path,192),matched=hasPath&&hudMain(path);
@@ -185,6 +190,7 @@ extern "C" U __cdecl CustomKitP349PrivateCommand(U cmd){
  if(field(cmd,0x20)!=1){if(UnlockPolicyBuilding)UnlockPolicyFailed=true;return 0;}
  char text[192];if(!copyString((Str*)field(cmd,0x24),text,192)){if(UnlockPolicyBuilding)UnlockPolicyFailed=true;return 0;}
  if(equals(text,"__ckxp_ready")){SealUiRulesHud();SealProgressionHud();SealUnlockNoticeHud();SealUnlockPolicyHud();++CustomKitP349ExternalTrace.ready;ResetPanelLayout();}
+ else if(equals(text,"__ckxp_access")){if(UnlockPolicyBuilding)AccessRequired=true;}
  else if(HandleProgressionCommand(text)){}
  else if(HandleUnlockNoticeCommand(text)){}
  else if(HandleUnlockPolicyCommand(text)){}

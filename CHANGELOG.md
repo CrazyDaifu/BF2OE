@@ -1,5 +1,34 @@
 # 更新记录
 
+## R173
+
+- 改善部分机枪在通用侧瞄下开火时枪身突然横移、停火后弹回的问题。保留原生射击节奏、后坐和弹链运动。
+  Reduced sudden sideways movement when starting and stopping fire in generic side aim on some machine guns. Native firing cadence, recoil and belt motion are preserved.
+
+- 全屏瞄具在移动、射击和拉栓时保留已确认的识别结果。改善拉栓或换弹途中退镜再开镜时的手臂遮挡，并减少同一瞄具的重复识别。
+  Full-screen sights retain their verified classification during movement, firing and bolt cycling. This reduces repeated checks and helps keep arms out of view when aiming again during a bolt cycle or reload.
+
+- 缩短部分瞄具切换后的镜内放大等待。当前帧确认是同一场景中的新镜片绘制后，K1 和普通材质可提前重新识别镜口。证据不足时沿用原保护期。
+  Reduced the wait for in-lens magnification after some sight switches. Both K1 and standard material paths can verify the new aperture early when the current frame confirms a new lens draw in the same scene. Otherwise, the existing protection window applies.
+
+- 改善大装备列表的滚动，并解除额外装备记录的固定 256 项限制。出生后逐栏核对实际装备。侧栏的 [X] 表示当前不可用，[!] 表示上次部署未确认装上，保留选择以便重试。
+  Improved scrolling in large loadout lists and removed the fixed 256-record limit for extra equipment. Each slot is checked after deployment. [X] means unavailable, and [!] means the equipment was not confirmed on the last deployment. Your selection is retained for another attempt.
+
+- 修复原版 Python 2.3.4 下逐级解锁在首次有效击杀后可能停止的问题，内置和自定义逐级规则均受益。
+  Fixed a Python 2.3.4 issue that could stop progressive unlocks after the first qualifying enemy kill. This applies to built-in and custom progressive rules.
+
+- 新增默认关闭的「配装界面启用条件」。启用预设后，本局进行满 3 分钟或本地击杀 50 名敌人即可开放配装界面，两项可调。暂停不计时，进度在新局重置。
+  The new Loadout access preset is off by default. When enabled, it opens the editor after three minutes of round play or 50 local enemy kills. Both thresholds are adjustable. Paused time is excluded, and progress resets on a new round.
+
+- 修复异步寻路助手初始化失败后，退出对局可能卡在「正在中断连接」的问题。资源映射创建前发生失败时，助手会在确认本局已停止且未创建映射后完成清理。寻路助手按生成的字段偏移读取配置，并继续核对配套版本与结构。
+  Fixed a case where leaving a match could get stuck on Disconnecting after an asynchronous pathfinding helper failed to initialize. If the failure occurs before mapping allocation, the helper cleans up after verifying that the session has stopped and no mapping was created. The helpers use generated field offsets and still check configuration layout and component pairing.
+
+- 游戏 Python 版本详情和安装确认窗口会说明升级到 Python 2.7 的兼容风险，以及切回原版 2.3.4 的入口。
+  The game Python details and installation dialog now explain the compatibility risks of Python 2.7 and where to switch back to stock Python 2.3.4.
+
+- 更新 MCX 和 MK47 的配套 INI，恢复主瞄与侧瞄切换时的倍率差。
+  Updated the supplied MCX and MK47 INI files to restore the magnification change between main and side aim.
+
 ## R172
 
 - 世界深度清除失败时，镜片会丢弃当帧的热源遮罩和场景底图，避免随后的绘制继续使用未确认的数据。F6 也会清除该帧的热源遮罩就绪标记。

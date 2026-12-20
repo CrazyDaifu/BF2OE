@@ -50,12 +50,20 @@ static Settings checked(Fake&f,bool admission=true){return inspect(f,f,binding,7
 static void rejects(std::function<void(Fake&)> change){Fake f;change(f);bool caught=false;try{checked(f);}catch(const std::runtime_error&){caught=true;}assert(caught);}
 int main(){
  Fake good;auto s=checked(good);assert(s.parent==1&&s.child==1&&s.debug==0&&good.identities==2&&good.policies==1&&good.snapshotCalls==1);checked(good);assert(good.policies==2&&good.snapshotCalls==2);
- Binding appended=binding;appended.config.version=137;appended.config.bytes=708;
- Fake newConfig;Fake::set(newConfig.p,0x2004,137);Fake::set(newConfig.p,0x2000+704,150);
- const auto still=inspect(newConfig,newConfig,appended,7,9,0x11000000,expected,true);
- assert(still.parent==1&&still.child==1&&still.debug==0);
- appended.config.bytes=704;
- bool mixed=false;try{validate(appended);}catch(const std::runtime_error&){mixed=true;}assert(mixed);
+ // Unknown version and moved fields from a matching generated binding.
+ Binding future=binding;future.config={0x2000,800,9001,0x32434642,712,780,796};
+ Fake moved;Fake::set(moved.p,0x2004,9001);
+ Fake::set(moved.p,0x2000+712,1);Fake::set(moved.p,0x2000+780,1);Fake::set(moved.p,0x2000+796,1);
+ const auto still=inspect(moved,moved,future,7,9,0x11000000,expected,true);
+ assert(still.parent==1&&still.child==1&&still.debug==1);
+ for(uint32_t offset:{0u,4u,713u,780u,796u,800u,0xfffffffcu}){
+  Binding invalid=future;invalid.config.parentOffset=offset;
+  assert(!supported_ai_offsets(invalid.config));
+ }
+ for(uint32_t size:{0u,16u,799u,65540u}){
+  Binding invalid=future;invalid.config.bytes=size;
+  assert(!supported_config_abi(invalid.config));
+ }
  rejects([](Fake&f){f.dead=true;});rejects([](Fake&f){f.reused=true;});rejects([](Fake&f){f.shortRead=true;});rejects([](Fake&f){f.unmapped=true;});rejects([](Fake&f){f.depFail=true;});rejects([](Fake&f){f.wowFail=true;});rejects([](Fake&f){f.dep=1;});rejects([](Fake&f){f.dep=2;});rejects([](Fake&f){f.changed=true;});rejects([](Fake&f){f.mutate=true;});rejects([](Fake&f){f.wrongFile=true;});
  rejects([](Fake&f){f.p[0x1000]^=1;});rejects([](Fake&f){f.b[0x1000]^=1;});rejects([](Fake&f){Fake::set(f.p,0x2000,0);});rejects([](Fake&f){Fake::set(f.p,0x2004,131);});
  rejects([](Fake&f){Fake::set(f.p,0x2004,132);});rejects([](Fake&f){Fake::set(f.p,0x2004,133);});

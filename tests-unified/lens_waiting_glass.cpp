@@ -60,6 +60,40 @@ int main(){
         code[3]++;CHECK(!resolve(code,9).supports_aperture());
         CHECK(!resolve(code,8).supports_aperture());
     }
+    {
+        // CND Force capture. Both the geometry range and the color target
+        // change. The new draw must still run its own aperture proof.
+        Key a={1,2,3,4,5,6,7,8,4,48648,0,28,165198,42,0,0,1600,900,0,1065353216,
+               11,12,1600,900,21,0,0,3,1,1,0,0,0,0,0,13,0};
+        auto b=a;b[9]=31735;b[11]=44;b[12]=107316;b[13]=40;b[20]=14;
+        CHECK(!bf2oe_ads_lock::color_target_reproof_matches(a,b));
+        auto offer=[](const Key& oldKey,const Key& next){
+            bf2oe_ads_lock::State state;
+            state.acquire(oldKey);state.presented(1,.6f,.6f);state.end_frame();
+            return state.may_reprove_lod(next,1,.6f);
+        };
+        CHECK(offer(a,b)&&offer(b,a));
+        for(unsigned i:{0u,1u,2u,3u,4u,5u,6u,7u,8u,10u,16u,21u,24u,28u,35u,36u}){
+            auto other=b;++other[i];CHECK(!offer(a,other));
+        }
+        auto overlap=b;overlap[12]=a[12]-3;CHECK(!offer(a,overlap));
+        overlap=b;overlap[9]=a[9]-1;CHECK(!offer(a,overlap));
+        b[20]=a[20];CHECK(!offer(a,b));
+        bf2oe_ads_lock::State state;
+        state.acquire(a);state.presented(1,.6f,.6f);
+        CHECK(!state.may_reprove_lod(b,2,.9f)); // original still present
+        state.end_frame();
+        CHECK(state.may_reprove_lod(b,2,.6f));
+        CHECK(!state.may_reprove_lod(b,1,.9f)); // wait one missing interval
+        state.end_frame();
+        CHECK(state.may_reprove_lod(b,1,.9f));
+        CHECK(!state.may_reprove_lod(b,1,.6f));
+        CHECK(!state.may_reprove_lod(b,1,.60001f));
+        state.presented(1,.72f,.6f);
+        CHECK(!state.may_reprove_lod(b,1,.9f));
+        CHECK(state.match(a)); // a rejected proof never consumed the lock
+        state.clear();CHECK(!state.may_reprove_lod(b,2,.9f));
+    }
     Key glass{},zoom{};
     glass[0]=1;glass[4]=2;glass[5]=3;glass[20]=4;glass[21]=5;
     glass[9]=100;glass[11]=52;glass[13]=48;

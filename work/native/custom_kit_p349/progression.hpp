@@ -23,6 +23,9 @@ static volatile long ProgressionLock=0;
 static bool ProgressionHudHeader=false;
 static bool ProgressionConfiguredEnabled=false;
 // Script mode is owned by the editor pack, not a native settings DWORD.
+// The launcher gate is independent of the unlock/Traveler progression mode.
+// Published by the simulation thread, rendered on the HUD thread.
+static volatile long LoadoutAccessState=0; // 0 locked, 1 open, 2 open with notice
 static U ProgressionRuleKind=0; // 0: cross-class local/team/slot unlock, 1: Traveler, 2: both
 static U ProgressionRuleErrors=0,TravelerKillsPerTrigger=2;
 static void ResetTravelerTickets();

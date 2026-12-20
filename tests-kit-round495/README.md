@@ -28,9 +28,8 @@ retirement provenance. An editor/resource generation is not object destruction.
   already-detached item is quarantined (reason 36), never blindly retried or
   dereferenced again, and reclaimed only after owner destruction.
 - Record deletion releases the proxy reference, including batch retirement;
-  failed preparation releases its temporary lease. The 256 live-record ceiling
-  is retained; no eviction of live records, every-frame purge, resource reload,
-  new engine hook, Python dependency, or shared weapon/ammo change was added.
+  failed preparation releases its temporary lease. 当前版本按需扩容，分配失败保留已有记录。
+  回归覆盖 257 个存活 Kit、单 Kit 257 项清理、配装列表去重排序与部署结果核对。
 - Editor reset retains still-live provenance. `knownExtra` requires exact
   canonical owner, object ID/template/tree, and item ID/template. Current
   selected-item and policy admission checks remain unchanged.

@@ -224,10 +224,9 @@ def validate_metadata(raw, trusted_digest):
     cfg = m['config']
     if set(cfg) != {'rva','bytes','version','magic','parentOffset','childOffset','debugOffset'}:
         raise ValueError('unsupported config metadata')
-    _integer(cfg['bytes'], 12, 65536, 'config bytes')
-    if ((cfg['version'],cfg['bytes']) not in ((136,704),(137,708),(138,756),(139,760),(140,764),(141,768),(142,772)) or
-            (cfg['parentOffset'],cfg['childOffset'],cfg['debugOffset']) != (468,664,668)):
-        raise ValueError('unsupported config ABI; regenerate consumer for new version')
+    _integer(cfg['version'], 1, 0xffffffff, 'config version')
+    _integer(cfg['bytes'], 20, 65536, 'config bytes')
+    if cfg['bytes'] % 4: raise ValueError('unaligned config size')
     if cfg['magic'] != 0x32434642: raise ValueError('wrong config magic')
     offsets = [cfg[x] for x in ('parentOffset','childOffset','debugOffset')]
     for offset in offsets:

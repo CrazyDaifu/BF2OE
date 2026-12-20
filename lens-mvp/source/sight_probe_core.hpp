@@ -144,10 +144,15 @@ inline bool bounds(const Point* points, U count, float x, float y) noexcept {
     return bits == 15;
 }
 
-// A single alpha segment needs a recessed reticle surrounded by open space.
+// A compact scope may split its recessed reticle and opaque rim into two draws.
 // This path is intentionally limited to one rigid part in front of the camera.
 inline bool recessed(const Packet& packet, const Sight& sight, const Matrix& m, Point* p) noexcept {
+    if (packet.vertexCount > MaxSegmentItems) return false;
     const float inner = sight.slopeY * .2f;
+    // A fine reticle can leave a small clear gap at the optical axis.
+    const bool split = packet.segmentCount == 2;
+    const float gap = sight.slopeY * .005f;
+    float nearby = 0;
     float inverseDepth[5] = {};
     const float sx = sight.slopeX, sy = sight.slopeY;
     const float xs[] = {-sx, sx, -sx, sx, -inner, inner, -inner, inner, 0};
@@ -159,8 +164,10 @@ inline bool recessed(const Packet& packet, const Sight& sight, const Matrix& m, 
         p[j] = {v.x*q,v.y*q,q};
     }
     for (U i=0; i<packet.faceCount; ++i) {
+        const bool rim=split && i>=packet.segments[0].faces;
+        const Point* points=p+(rim?packet.segments[1].first:0);
         const uint16_t* ids = packet.indices + 3*i;
-        const Point a=p[ids[0]], b=p[ids[1]], c=p[ids[2]];
+        const Point a=points[ids[0]], b=points[ids[1]], c=points[ids[2]];
         const float dx=b.x-a.x, dy=b.y-a.y, ex=c.x-a.x, ey=c.y-a.y;
         const float area=dx*ey-dy*ex;
         if (std::fabs(area)<1e-12f) continue;
@@ -170,12 +177,30 @@ inline bool recessed(const Packet& packet, const Sight& sight, const Matrix& m, 
             const float u=(x-a.x)*ey-(y-a.y)*ex, v=dx*(y-a.y)-dy*(x-a.x), w=area-u-v;
             if (!((u>=0 && v>=0 && w>=0)||(u<=0 && v<=0 && w<=0))) continue;
             if (k>=4 && k<8) return false;
+            if(rim && k==8)return false;
+            if(split && !rim && k<4)return false;
             const float q=(w*a.z+u*b.z+v*c.z)/area;
             float& nearest=inverseDepth[k==8?4:k];
             if (q>nearest) nearest=q;
         }
+        if (!split || rim || inverseDepth[4] ||
+            (a.x>gap && b.x>gap && c.x>gap) || (a.x<-gap && b.x<-gap && c.x<-gap) ||
+            (a.y>gap && b.y>gap && c.y>gap) || (a.y<-gap && b.y<-gap && c.y<-gap)) continue;
+        // The center may fall between fine reticle strokes. Measure the
+        // closest point on actual projected edges, not the triangle bounds.
+        const Point edges[]={a,b,c,a};
+        for (U j=0;j<3;++j) {
+            const Point& u=edges[j]; const Point& v=edges[j+1];
+            const float x=v.x-u.x,y=v.y-u.y,len=x*x+y*y;
+            if (!(len>0)) continue;
+            const float t=-(u.x*x+u.y*y)/len;
+            const float f=t<0?0:(t>1?1:t);
+            const float px=u.x+f*x,py=u.y+f*y,q=u.z+f*(v.z-u.z);
+            if (px*px+py*py<=gap*gap && q>nearby) nearby=q;
+        }
     }
     // All four nearest corner surfaces must be at least 25% closer than the center.
+    if (!inverseDepth[4]) inverseDepth[4]=nearby;
     if (!inverseDepth[4]) return false;
     for (U k=0; k<4; ++k) if (!(inverseDepth[k] * .75f > inverseDepth[4])) return false;
     return true;
@@ -221,6 +246,11 @@ inline int Decide(const Packet& packet, const Sight& sight, const Matrix* parts,
         if (!middle && corners == 15) ring = true;
         if (ring && center) return Overlay;
     }
+    // Only complete one-part alternate LODs with a separate opaque rim
+    // may use the depth and open-aperture test after a center-ray miss.
+    if (!center && sight.lod && partCount==1 && packet.segmentCount==2 &&
+        packet.segments[0].alpha && !packet.segments[1].alpha &&
+        recessed(packet,sight,parts[0],scratch))return Overlay;
     return Normal;
 }
 }

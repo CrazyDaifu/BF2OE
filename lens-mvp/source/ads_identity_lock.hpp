@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <cmath>
 namespace bf2oe_ads_lock {
 // A different sort range can request a fresh proof. Never reuse its sibling mask.
 inline bool only_first_index_differs(const std::array<std::uint32_t,37>& a,const std::array<std::uint32_t,37>& b){
@@ -38,12 +39,45 @@ inline bool color_target_reproof_matches(const std::array<std::uint32_t,37>& cur
     updated[20]=current[20];
     return current==updated||only_draw_range_differs(current,updated);
 }
+// A sight/LOD change may replace the scene target and both draw spans
+// together. Only schedule a centered proof on a confirmed scene surface.
+inline bool disjoint_lod_ranges(const std::array<std::uint32_t,37>& current,
+                             const std::array<std::uint32_t,37>& locked){
+    if(!current[20]||!locked[20]||!current[21]||
+       current[8]!=4||!current[4]||!current[5]||!current[6]||!current[7]||!current[35]||
+       !current[11]||!locked[11]||!current[13]||!locked[13]||
+       (current[11]==locked[11]&&current[13]==locked[13]))return false;
+    for(unsigned i=0;i<37;++i)
+        if(i!=9&&i!=11&&i!=12&&i!=13&&i!=20&&current[i]!=locked[i])return false;
+    const auto before=[](const auto& a,const auto& b){
+        return std::int64_t(std::int32_t(a[9]))+a[11]<=std::int64_t(std::int32_t(b[9]))&&
+               std::uint64_t(a[12])+3ull*a[13]<=b[12];
+    };
+    return before(current,locked)||before(locked,current);
+}
 struct State {
     using Key=std::array<std::uint32_t,37>;
     Key key{};bool active=false,seen=false;unsigned missing=0;
+    // Only successful composites set the reference. A target still in
+    // motion must not become a reference for a different view.
+    unsigned level=0;
+    float settledTarget=0;
     static constexpr unsigned MissingLimit=8;
-    void clear(){key={};active=seen=false;missing=0;}
-    void acquire(const Key& value){key=value;active=seen=true;missing=0;}
+    void presented(unsigned currentLevel,float current,float target){
+        level=currentLevel;
+        settledTarget=current==target&&target>0.f&&std::isfinite(target)?target:0.f;
+    }
+    bool may_reprove_lod(const Key& incoming,unsigned currentLevel,float target) const {
+        if(!active||seen||!level||!currentLevel)return false;
+        // Without a surface/level switch, require both a missing original
+        // draw and a new camera goal. A neighboring pane alone is insufficient.
+        if(incoming[20]==key[20]&&level==currentLevel&&
+           !(missing&&settledTarget>0.f&&target>0.f&&std::isfinite(target)&&
+             (target<settledTarget*.99f||target>settledTarget*1.01f)))return false;
+        return disjoint_lod_ranges(incoming,key);
+    }
+    void clear(){key={};active=seen=false;missing=level=0;settledTarget=0;}
+    void acquire(const Key& value){key=value;active=seen=true;missing=level=0;settledTarget=0;}
     bool same_owner_domain(const Key& other)const{
         for(unsigned i=0;i<4;++i)if(key[i]!=other[i])return false;
         for(unsigned i=14;i<=26;++i)if(key[i]!=other[i])return false;

@@ -130,6 +130,21 @@ class AllocationStopRetirementTests(unittest.TestCase):
             self.assertFalse((journal.root/'TARGET_EXITED.json').exists())
             self.assertFalse(json.loads((journal.root/'ERROR.json').read_text())['passed'])
 
+    def test_preparation_failure_before_create_no_workers(self):
+        lane='cluster'
+        owner=dict(zip(('pid','creation_ticks'),self.owners[lane]))
+        journal=LaneRetirementJournal(self.root,lane,self.config,owner)
+        folder=journal.root/'preparation'
+        folder.mkdir(parents=True)
+        native=SimpleNamespace(invoke=lambda *args:dict(self.cancellation(lane),error='config ABI'))
+        with self.assertRaisesRegex(RuntimeError,'before CREATE_MAPPING'):
+            with journal.native_call(folder):
+                bridge_support.allocate_with_receipt(native,self.pid,self.ticks,10944512,self.module,folder,save)
+        save(journal.root/'WORKER_EXIT.json',dict(pids=[],exit_codes=[],errors=[],transport=[]))
+        journal.finish(watcher_joined=True,cleanup_errors=[])
+        self.assertEqual(self.verify(journal).flags,359)
+        self.assertFalse((journal.root/'TARGET_EXITED.json').exists())
+
     def test_missing_allocation_still_requires_native_cancellation(self):
         journal,folder,_=self.lane('local');self.returned(journal,folder)
         with self.assertRaises(FileNotFoundError):self.cleanup(journal)

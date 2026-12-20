@@ -285,6 +285,15 @@ extern "C" void __cdecl MotionObserveBoundary(u32 event,void* skeleton,void* act
     if(ScheduleLocalPose(in,a.after))a.stages|=2u;
     if(a.reloadInstance&&a.reloadInstance==(u32)root_reload.instance&&root_reload.actor==in.actor&&
        root_reload.weapon==in.weapon&&root_reload.context==in.context)a.sightStatus=root_reload.sightStatus;
+    const auto& bolt=bolt_fallback_receipt;
+    if(!a.reloadInstance&&bolt.valid&&bolt.sightSerial&&bolt.sightSerial==display_scope.serial&&
+       bolt.actor==in.actor&&bolt.weapon==in.weapon&&bolt.context==in.context){
+     a.sightEntry=bolt.sightEntry;a.sightStatus=bolt.sightStatus;
+    }else if(!a.reloadInstance&&bolt_aim.valid&&bolt_aim.carrying&&bolt_aim.sightSerial&&
+             bolt_aim.sightSerial==display_scope.serial&&bolt_aim.actor==in.actor&&
+             bolt_aim.weapon==in.weapon&&bolt_aim.context==in.context){
+     a.sightEntry=bolt_aim.sightEntry;a.sightStatus=bolt_aim.sightStatus;
+    }
    }
   }
   if(event==3&&s->bridge.state.frame.open){

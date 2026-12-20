@@ -414,6 +414,7 @@ static void DefaultSideSampleNative(void* instance,void* output){
     field<float>(instance,0x28)*field<float>(instance,0x24)*field<float>(instance,0x20)>0)default_side_pass.failed=1;
  ++DefaultSideDebug.bypassed;typedef void (__thiscall* Original)(void*,void*);engine<Original>(0x7fe200)(instance,output);
 }
+namespace SideFirePose {static bool apply(void*,void*);}
 extern "C" void __fastcall DefaultSideInstanceApply(void* instance,void*,void* output){
  bool applied=false;
  if(!_InterlockedCompareExchange(&default_side_sample_lock,1,0)){
@@ -423,6 +424,7 @@ extern "C" void __fastcall DefaultSideInstanceApply(void* instance,void*,void* o
   if(!applied)applied=McxOpticApplyOwned(instance,output);
   if(!applied)applied=WeaponFireApplyOwned(instance,output);
   if(!applied)applied=WeaponSteadyApplyOwned(instance,output);
+  if(!applied)applied=SideFirePose::apply(instance,output);
   if(!applied)applied=DefaultSideApplyOwned(instance,output);
   if(patch){
    if(!applied){DefaultSideSampleNative(instance,output);applied=true;}
@@ -509,6 +511,7 @@ static bool DefaultSideBasis(){
  if(!b.hipBone[0]||!b.hipBone[1]||!b.hipBone[54]||!b.aimBone[0]||!b.aimBone[1]||!b.aimBone[54])return false;
  return true;
 }
+#include "DefaultSideFirePose.h"
 static bool DefaultSideHipReference(void* context,PoseMatrix* output){
  if(!output||!DefaultSideLive()||context!=default_side.contract.context||!DefaultSideBasis())return false;
  PoseMatrix camera=DefaultSideHipBone(0),root=DefaultSideHipBone(1),gun=DefaultSideHipBone(54);

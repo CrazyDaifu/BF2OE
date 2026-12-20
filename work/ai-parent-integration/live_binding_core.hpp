@@ -27,11 +27,23 @@ inline bool in_section(const std::vector<MappedSection>& sections,uint32_t rva,u
   if(found)return false;found=&s;}
  return found&&(found->flags&0x40000000u)&&( !executable || (found->flags&0x20000000u));
 }
+// The trusted binding identifies this build. Unrelated settings can grow or move.
+constexpr bool supported_config_abi(const Config& c) {
+ return c.magic==0x32434642u && c.version!=0 && c.bytes>=20 && c.bytes<=65536 &&
+        c.bytes%4==0 && c.rva%4==0;
+}
+constexpr bool flag_in_config(uint32_t offset,uint32_t bytes) {
+ return offset>=8 && offset%4==0 && bytes>=4 && offset<=bytes-4;
+}
+constexpr bool supported_ai_offsets(const Config& c) {
+ return flag_in_config(c.parentOffset,c.bytes) && flag_in_config(c.childOffset,c.bytes) &&
+        flag_in_config(c.debugOffset,c.bytes) && c.parentOffset!=c.childOffset &&
+        c.parentOffset!=c.debugOffset && c.childOffset!=c.debugOffset;
+}
 inline void validate(const Binding& b){
  require(b.version==3,"live binding version");const Config& c=b.config;const SessionApi& a=b.sessionApi;
- require(c.magic==0x32434642u&&((c.version==136&&c.bytes==704)||(c.version==137&&c.bytes==708)||
-        (c.version==138&&c.bytes==756)||(c.version==139&&c.bytes==760)||(c.version==140&&c.bytes==764)),"config ABI");
- require(c.parentOffset==468&&c.childOffset==664&&c.debugOffset==668,"config field ABI");
+ require(supported_config_abi(c),"config ABI");
+ require(supported_ai_offsets(c),"config field ABI");
  require(bounded(c.rva,c.bytes,b.product.bytes),"config range");
  require(a.version==2&&a.policy==2&&a.snapshotBytes==96,"AIL2 session API ABI");
  require(b.product.preferredBase<=UINT32_MAX-b.product.bytes,"product preferred image range");

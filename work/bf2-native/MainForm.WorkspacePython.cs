@@ -91,7 +91,7 @@ namespace BF2Patcher {
                 choice==WorkspacePythonPrivate?WorkspaceStatusEnabled:WorkspaceStatusDisabled,resultColor);
             const string paragraph="\r\n\r\n";
             string explanation=UiLanguage.Translate("默认使用游戏自带的 Python 2.3.4。选择版本后，修改器会核对当前安装并单独确认。普通设置草稿可继续保留。")+paragraph+
-                UiLanguage.Translate("私有 Python 2.7 启用后，同一 BF2.exe 进程内的模组会共用它。只有 Python 2.3 编译文件而没有源码的模组需要对应的 2.7 文件。")+paragraph+
+                UiLanguage.Translate(PythonRuntimeUpgradeDialog.CompatibilityWarning)+paragraph+
                 UiLanguage.Translate("切回游戏自带版本时，保留私有 2.7 缓存。");
             if(IsCurrentWorkspacePythonRead(read)&&!read.Busy){
                 if(read.Error!=null)explanation+=paragraph+UiLanguage.Translate("磁盘状态待核对：")+UiLanguage.TranslateError(read.Error);

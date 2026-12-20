@@ -174,7 +174,13 @@ static ProgressionPyObject* TravelerPyStatus(ProgressionPyObject*,ProgressionPyO
   "cancelled",(int)s.cancelled,"no_pool",(int)s.noPool,"failed",(int)s.failed,"capture_rejected",(int)s.captureRejected,
   "reason",TravelerReasonText(s.lastReason),"capture_reason",TravelerReasonText(s.lastCaptureReason),"selection_reason",TravelerReasonText(s.selectionReason),"epoch",(int)Progression.epoch);
 }
-static ProgressionPyMethod ProgressionPythonMethods[13]={};
+static ProgressionPyObject* LoadoutAccessPy(ProgressionPyObject*,ProgressionPyObject* args){
+ int state=0;if(!ProgressionPython.parse(args,"i",&state))return 0;
+ if(state<0||state>2)return ProgressionPyError("invalid loadout access state");
+ if(_InterlockedExchange(&LoadoutAccessState,state)!=state)NotifyProgressionUi();
+ return ProgressionPython.boolean(1);
+}
+static ProgressionPyMethod ProgressionPythonMethods[14]={};
 extern "C" __declspec(dllexport) U __cdecl CustomKitP349InitPythonBridge(void* module,void* resolver){
  if(!module||!resolver)return 0;
  typedef void* (__stdcall* Resolve)(void*,const char*);
@@ -215,7 +221,8 @@ extern "C" __declspec(dllexport) U __cdecl CustomKitP349InitPythonBridge(void* m
  ProgressionPythonMethods[9]={"traveler_cancel",TravelerPyCancel,1,"Cancel one queued ticket without changing equipment or kill counts."};
  ProgressionPythonMethods[10]={"traveler_status",TravelerPyStatus,1,"Read Traveler counters and rejection reasons; no game pointers or mutation."};
  ProgressionPythonMethods[11]={"selection_history_reset",SelectionHistoryPyReset,1,"Clear successful draw histories on connection/round boundary."};
- ProgressionPythonMethods[12]={0,0,0,0};
+ ProgressionPythonMethods[12]={"loadout_access",LoadoutAccessPy,1,"Set the round loadout launcher state."};
+ ProgressionPythonMethods[13]={0,0,0,0};
  // This call-site marker lets targeted release checks distinguish a rebuilt
  // fork-capable bridge from an older 2.3-only template. Source checks alone
  // cannot establish which bridge is present in a deployed BF2.exe.

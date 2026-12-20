@@ -157,27 +157,44 @@ namespace BF2Patcher {
             }
             var doc = new CustomKitUnlockDocument();
             doc.EnsurePythonRules();
-            doc.PythonRules[0].Name = name;
-            doc.PythonRules[0].Description = description;
-            doc.PythonRules[0].Script = script;
-            doc.PythonRules[1].Description = "开启";
+            Check(doc.PythonRules[0].Kind=="access" && !doc.PythonRules[0].Enabled &&
+                  doc.PythonRules[0].Minutes==3 && doc.PythonRules[0].KillsPerLevel==50,
+                  locale+" loadout access preset is first and opt-in");
+            using(var editor=new CustomKitProgressionDialog(doc.PythonRules[0].ToProgression())){
+                editor.LockRuleType();
+                UiLanguage.Bind(editor);
+                editor.Show();Application.DoEvents();
+                var minutes=DialogField<NumericUpDown>(editor,"minutes");
+                var kills=DialogField<NumericUpDown>(editor,"kills");
+                Check(minutes.Visible&&minutes.Value==3&&kills.Value==50,locale+" access targets visible");
+                minutes.Value=4;kills.Value=12;
+                editor.Controls.Find("savePythonRule",true).OfType<Button>().Single().PerformClick();
+                Check(editor.Result.Mode=="access"&&editor.Result.Minutes==4&&editor.Result.KillsPerLevel==12&&
+                      editor.Result.Script==CustomKitProgression.AccessScript,locale+" access targets saved");
+                doc.PythonRules[0].Apply(editor.Result);
+            }
+            doc.PythonRules[1].Name = name;
+            doc.PythonRules[1].Description = description;
+            doc.PythonRules[1].Script = script;
+            doc.PythonRules[2].Description = "开启";
             using (var dialog = new CustomKitPythonRulesDialog(doc)) {
                 UiLanguage.Bind(dialog);
                 dialog.Show();
                 Application.DoEvents();
                 var list = DialogField<DataGridView>(dialog, "list");
-                Check((string)list.Rows[0].Cells[1].Value == name && !(bool)list.Rows[0].Cells[0].Value,
+                Check((string)list.Rows[1].Cells[1].Value == name && !(bool)list.Rows[1].Cells[0].Value,
                     locale + " rules list retains Unicode name and initial checkbox");
-                list.CurrentCell=list.Rows[1].Cells[1];
+                list.CurrentCell=list.Rows[2].Cells[1];
                 Check(DialogField<TextBox>(dialog,"intro").Text=="开启",
                     locale + " rule description remains literal even when it matches a UI string");
-                list.CurrentCell=list.Rows[0].Cells[1];
-                list.Rows[0].Cells[0].Value = true;
+                list.CurrentCell=list.Rows[1].Cells[1];
+                list.Rows[1].Cells[0].Value = true;
                 dialog.SaveRules();
                 var saved = CustomKitUnlockDocument.Read(dialog.Result.Write());
-                Check(saved.PythonRules[0].Enabled && saved.PythonRules[0].Name == name &&
-                    saved.PythonRules[0].Description == description && saved.PythonRules[0].Script == script &&
-                    saved.PythonRules[0].Kind == "unlock" && saved.PythonRules[1].Kind == "traveler",
+                Check(saved.PythonRules[0].Minutes==4 && saved.PythonRules[0].KillsPerLevel==12 &&
+                    saved.PythonRules[1].Enabled && saved.PythonRules[1].Name == name &&
+                    saved.PythonRules[1].Description == description && saved.PythonRules[1].Script == script &&
+                    saved.PythonRules[1].Kind == "unlock" && saved.PythonRules[2].Kind == "traveler",
                     locale + " rules list saves checkbox and round trips Unicode and type order");
                 dialog.Close();
             }
@@ -315,7 +332,28 @@ namespace BF2Patcher {
                     "Python version choices and details are English");
                 Check((string)pythonCell.Items[0].GetType().GetProperty("Value").GetValue(pythonCell.Items[0],null)=="游戏自带 Python 2.3.4",
                     "Python version choice retains its original value");
-                chinese.PerformClick();
+                var upgradeWarning=UiLanguage.Translate(PythonRuntimeUpgradeDialog.CompatibilityWarning);
+                Check(!HasChinese(upgradeWarning)&&upgradeWarning.Contains(".pyo")&&upgradeWarning.Contains("x86 ABI")&&
+                    upgradeWarning.Contains("changing maps")&&upgradeWarning.Contains("_ssl")&&details.Text.Contains(upgradeWarning),
+                    "Python workspace displays the English compatibility warning");
+                using(var dialog=new PythonRuntimeUpgradeDialog(path,installChoice:true)){
+                    UiLanguage.Bind(dialog);
+                    dialog.Show(form);
+                    Application.DoEvents();
+                    var warning=(Label)dialog.Controls.Find("pythonCompatibilityWarning",true).Single();
+                    var installButton=(Button)dialog.Controls.Find("pythonInstall",true).Single();
+                    Check(warning.Visible&&warning.Text==upgradeWarning&&warning.Bottom<installButton.Parent.Top&&
+                        installButton.Text=="Confirm Python 2.7 installation",
+                        "Python installation shows the full English warning before the confirmation button");
+                    chinese.PerformClick();
+                    UiLanguage.Refresh(dialog);
+                    Application.DoEvents();
+                    Check(warning.Text==PythonRuntimeUpgradeDialog.CompatibilityWarning&&
+                        warning.Bottom<installButton.Parent.Top&&details.Text.Contains(warning.Text)&&
+                        installButton.Text=="确认安装 Python 2.7",
+                        "Python workspace and installation show the full Chinese warning after switching");
+                    dialog.Close();
+                }
                 Check(((DataGridViewComboBoxCell)pythonRow.Cells[2]).Items[0].ToString()=="游戏自带 Python 2.3.4",
                     "Python choice cell reloads the Chinese display immediately");
                 var owner=typeof(MainForm);

@@ -205,7 +205,7 @@ class Service:
 
     def __init__(self, exe, graph, threads, graph_generation, clock):
         self.clock, self.graph_generation, self.threads = clock, graph_generation, threads
-        self.inputs, self.outputs, self.errors = queue.Queue(maxsize=32), queue.Queue(), queue.Queue()
+        self.inputs, self.outputs, self.errors = queue.Queue(maxsize=32), queue.SimpleQueue(), queue.SimpleQueue()
         self.ready, self.ready_value = threading.Event(), None
         self.closed, self.finishing, self.acknowledged = False, False, False
         self.sent = self.completed = self.dropped = 0

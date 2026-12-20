@@ -6,6 +6,8 @@ extern "C" __declspec(dllexport) ProgressionBootstrapTrace CustomKitP349PythonTr
 static char ProgressionBootstrapSource[sizeof(ProgressionPythonLoaderSource)+6*OwnedResourcePath::WideCapacity+32];
 static void CustomKitP349PythonBootstrap(){
  if(!CustomKitP349Enabled)return;
+ // Never inherit a preceding interpreter's open launcher on failed init.
+ if(_InterlockedExchange(&LoadoutAccessState,0))NotifyProgressionUi();
  ++CustomKitP349PythonTrace.calls;
  OwnedResourcePath::Wide path[OwnedResourcePath::WideCapacity];
  if(!ownPack(path)){++CustomKitP349PythonTrace.packRejected;FailProgression(Progression.epoch);NotifyProgressionUi();return;}

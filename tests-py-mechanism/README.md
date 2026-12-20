@@ -23,7 +23,7 @@ python -B tests-py-mechanism/test_runner_loading_contract.py --output /path/to/t
 
 其中4项会让旧 Runner 在 native 已接受/已commit后因 status/log 异常把业务结果推翻；1项复现先执行的规则改变底层对象后，后规则读到了另一个时点的事实。新代码必须全部严格通过。另2项保证缺事件武器时，Traveler 的 Kit读取错误不清除 unlock 已挣等级。
 
-`test_runner_loading_contract.py`：27项。覆盖 prepare 只验证/compile、不eval或改native；能力/API检查；逐类compile/eval失败隔离；语法行号；旧runner/票据清理；7项注册唯一性；缺来源/重入/ACK三态；loader源码一致性预检；Host模板、生成loader头、Markdown与内置帮助的精确一致性。
+`test_runner_loading_contract.py`：29项。单独启用配装界面条件时检查暂停、击杀去重、提醒与回合重置。模拟原版 Python 2.3 缺少 tuple.index 的环境，检查自定义规则连续击杀时的等级映射与原生发布结果。覆盖 prepare 只验证/compile、不eval或改native；能力/API检查；逐类compile/eval失败隔离；语法行号；旧runner/票据清理；7项注册唯一性；缺来源/重入/ACK三态；loader源码一致性预检；Host模板、生成loader头、Markdown与内置帮助的精确一致性。
 
 ## 证据边界
 

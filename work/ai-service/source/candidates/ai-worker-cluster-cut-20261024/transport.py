@@ -15,10 +15,22 @@ def echo(job):
  out=legacy.echo(job,2)
  revision=job['input_revision'];overlay=job['enabled_overlay']
  if type(revision) is not int or not 1<=revision<=0xFFFFFFFF:raise ValueError('input_revision must be nonzero uint32')
- if type(overlay) is not list or any(type(v) is not int or v not in (0,1) for v in overlay):raise ValueError('enabled_overlay must be a list of integer 0/1')
- out.update(input_revision=revision,enabled_overlay=list(overlay));return out
+ if type(overlay) is not list:raise ValueError('enabled_overlay must be a list of integer 0/1')
+ overlay=overlay.copy()
+ for value in overlay:
+  if type(value) is not int or value not in (0,1):raise ValueError('enabled_overlay must be a list of integer 0/1')
+ out.update(input_revision=revision,enabled_overlay=overlay);return out
 
 def encode(batch_id,generation,jobs,cluster_count):
+ return _encode(batch_id,generation,jobs,cluster_count,None)
+
+def encode_batch(batch_id,generation,jobs,cluster_count):
+ # Keep the same validated snapshot for wire encoding and response identity checks.
+ copies=[]
+ payload=_encode(batch_id,generation,jobs,cluster_count,copies)
+ return copies,payload
+
+def _encode(batch_id,generation,jobs,cluster_count,copies):
  if type(batch_id) is not int or not 0<batch_id<=0xFFFFFFFFFFFFFFFF or type(generation) is not int or not 0<generation<=0xFFFFFFFFFFFFFFFF or len(jobs)>100000:raise ValueError('batch identity/count')
  if type(cluster_count) is not int or not 1<=cluster_count<=65535:raise ValueError('cluster count')
  size=24+(68+cluster_count)*len(jobs)
@@ -26,6 +38,7 @@ def encode(batch_id,generation,jobs,cluster_count):
  payload=bytearray(struct.pack('<4sQQI',b'CLJ2',batch_id,generation,len(jobs)))
  for job in jobs:
   j=echo(job)
+  if copies is not None:copies.append(j)
   if len(j['enabled_overlay'])!=cluster_count:raise ValueError('enabled_overlay length must equal graph clusters')
   if any(type(j[k]) is not int or not 0<j[k]<=0xFFFFFFFFFFFFFFFF for k in ('request_id','generation')):raise ValueError('request identity')
   payload+=struct.pack('<QQII6I5I',j['request_id'],j['generation'],j['start'],j['goal'],*j['xyz_bits'],j['selector'],j['max_iterations'],j['max_depth'],j['input_revision'],cluster_count)

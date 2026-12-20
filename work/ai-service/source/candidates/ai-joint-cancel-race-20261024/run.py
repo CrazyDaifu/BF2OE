@@ -315,6 +315,7 @@ def execute(out, config, case='normal', *, product_adapter=None, host_guard=None
         validation_mode=config.get('effective_validation_mode','qualified-full'),
         source_kind='product-live' if service_mode else 'reference-live')
     telemetry.transition('preparing',reason='independent_lane_preparation' if service_mode and not capture_only else 'serial_map_preparation')
+    early_stop_confirmed=False
     try:
         if service_mode and out.with_name(out.name+'.stop-request').exists():
             raise RuntimeError('pending explicit start cancelled before lane spawn')
@@ -464,7 +465,14 @@ def execute(out, config, case='normal', *, product_adapter=None, host_guard=None
                         requested_seconds=config['seconds']))
                     (out/'STOP').touch()
                 if (out/'STOP').exists():
-                    if stop_observed is None:stop_observed=time.monotonic()
+                    if stop_observed is None:
+                        stop_observed=time.monotonic()
+                        # A rejected allocation may still be waiting for the supervisor
+                        # to close admission. Do not wait for that lane to exit first.
+                        if service_mode and native_lifecycle.stop_token is None:
+                            native_lifecycle.request_stop(source='run.execute.cooperative_stop',
+                                reason='STOP marker while lanes are running')
+                            early_stop_confirmed=True
                     elif time.monotonic()-stop_observed>35:
                         raise TimeoutError('explicit STOP did not finish cooperative lane retirement')
                 if config['seconds']>0 and time.monotonic()-began > config['seconds']+35:
@@ -506,7 +514,9 @@ def execute(out, config, case='normal', *, product_adapter=None, host_guard=None
                 stop_reason=('planned explicit stop' if (out/'PLANNED_STOP.json').is_file() else
                     'cooperative STOP marker observed' if (out/'STOP').is_file() else
                     'service execution completed; cooperative cleanup')
-            try:native_lifecycle.request_stop(source=stop_source,reason=stop_reason)
+            try:
+                if not early_stop_confirmed:
+                    native_lifecycle.request_stop(source=stop_source,reason=stop_reason)
             except Exception as exc:errors.append('native STOP unconfirmed: '+str(exc)+'\n'+traceback.format_exc())
         telemetry.transition('stopping',reason='cooperative_drain_and_worker_exit')
         # Never terminate native owners: cooperative STOP keeps release hooks

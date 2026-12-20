@@ -1,5 +1,12 @@
 #pragma once
 
+static void RootBoltSightZoom(void* actor,void* weapon,u32 level){
+ auto& carry=bolt_aim;
+ if(carry.valid&&carry.actor==actor&&carry.weapon==weapon)RootSightEdge(carry,level);
+ auto& bolt=bolt_fallback_receipt;
+ if(bolt.valid&&bolt.actor==actor&&bolt.weapon==weapon&&bolt.instance)RootSightEdge(bolt,level);
+}
+
 namespace ScopedReloadPresentation {
 constexpr u32 MeshRoot=54,LastBone=69;
 struct Reference {
@@ -7,7 +14,7 @@ struct Reference {
  u32 start;
  bool usable;
  PoseMatrix locals[LastBone+1];
- bool present[LastBone+1];
+ u8 present[LastBone+1];
 };
 static Reference reference={};
 static PoseMatrix output[LastBone];
@@ -24,15 +31,15 @@ static void* mainIdle(void* context){
  u32 kind=0;return AdsPoseReference::idleClip(idle,context,kind);
 }
 
-static bool prepare(void* actor,void* weapon,void* skeleton,void* definition,void* animation){
+static bool prepare(void* actor,void* weapon,void* skeleton,void* definition,void* animation,void* instance,u32 start){
  if(!animation||!field<u8>(animation,0))return false;
  void* storage=field<void*>(animation,0x40);
  if(reference.actor==actor&&reference.weapon==weapon&&reference.skeleton==skeleton&&
     reference.definition==definition&&reference.animation==animation&&reference.storage==storage&&
-    reference.instance==root_reload.instance&&reference.start==root_reload.start)return reference.usable;
+    reference.instance==instance&&reference.start==start)return reference.usable;
  reference.actor=actor;reference.weapon=weapon;reference.skeleton=skeleton;
  reference.definition=definition;reference.animation=animation;reference.storage=storage;
- reference.instance=root_reload.instance;reference.start=root_reload.start;
+ reference.instance=instance;reference.start=start;
  for(u32 bone=0;bone<=LastBone;++bone)
   reference.present[bone]=RootReadAssetPose(animation,bone,&reference.locals[bone]);
  reference.usable=reference.present[0]&&reference.present[1]&&reference.present[MeshRoot];
@@ -50,19 +57,96 @@ static PoseMatrix feedback(PoseMatrix idle,float phase,float weight){
  return PoseMul(idle,tilt);
 }
 
-static bool verify(void* actor,void* weapon,u32& parts){
- if(!root_reload.sightProof)return false;
- const bool resuming=root_reload.sightProof==bf2oe_ads_sight::ResumeRequest;
- if(RootAdsSightProof(actor,weapon,root_reload.sightProof,root_reload.sightStatus,&parts)){
-  if(resuming)root_reload.checkSightDraw=true;
-  return true;
+// Only the verified LOD's consecutive mesh tracks belong to this view.
+static bool build(u8* pose,const PoseMatrix& camera,const PoseMatrix* locals,const u8* present,
+                  u32 last,float phase,float weight){
+ if(last<MeshRoot||last>LastBone)return false;
+ const PoseMatrix idle=PoseMul(PoseMul(locals[MeshRoot],locals[1]),PoseInv(locals[0]));
+ const PoseMatrix shown=feedback(idle,phase,MovementMath::clamp01(weight));
+ output[0]=PoseMul(PoseInv(locals[MeshRoot]),PoseMul(shown,camera));
+ for(u32 bone=2;bone<=last;++bone){
+  if(present[bone])output[bone-1]=locals[bone];
+  else for(u32 j=0;j<16;++j)output[bone-1].a[j]=field<float>(pose,bone*72+j*4);
  }
- // The zoom setter runs before the renderer switches to its ADS model.
- if(resuming&&(root_reload.sightStatus==bf2oe_ads_sight::InvalidOwner||
-               root_reload.sightStatus==bf2oe_ads_sight::ChangedView))return false;
- // A transient display veto may retry the same proof. Never reacquire a lost view.
- if(root_reload.sightStatus!=bf2oe_ads_sight::Busy)root_reload.sightProof=0;
- return false;
+ return PoseRigid(output[0]);
+}
+
+// Retry only at action entry or after an explicit new ADS edge. Once a
+// confirmed view is lost, a different weapon/LOD cannot inherit its hold.
+template<class Action> static bool verify(Action& action,u32& parts){
+ using namespace bf2oe_ads_sight;
+ if(!action.sightProof&&!action.sightPending)return false;
+ const bool resume=action.sightProof==ResumeRequest;
+ const bool waiting=action.sightPending;
+ // Do not replace a visible action long after its entrance.
+ if(waiting&&clock_ms()-action.sightSince>(resume?250u:120u)){
+  action.sightPending=false;action.sightProof=0;return false;
+ }
+ u32 proof=action.sightProof;
+ int& status=action.sightStatus;
+ const bool ready=RootAdsSightProof(action.actor,action.weapon,proof,status,&parts);
+ if(action.sightEntry==NotChecked)action.sightEntry=status;
+ if(ready){
+  action.sightProof=proof;action.sightPending=false;return true;
+ }
+ if(status==Busy||(waiting&&RootSightRetryable(status)))return false;
+ action.sightProof=0;action.sightPending=false;return false;
+}
+
+// A missing zoom-shift route can play a normal shift under the scope.
+// Hold the verified ADS locals without changing the native playback member.
+static bool applyBolt(void* skeleton,void* actor,u32 caller){
+ auto& r=bolt_fallback_receipt;
+ auto& c=bolt_fallback_cache;
+ if(!r.valid||(!r.sightPending&&!r.sightProof)||!actor||actor!=r.actor||skeleton!=r.skeleton||
+    caller!=(u32)RootHierarchyReturnAddress||!DisplayPoseCanEvaluate()||display_scope.skeleton!=skeleton||
+    !c.valid||c.actor!=actor||c.weapon!=r.weapon||c.context!=r.context||c.skeleton!=skeleton||
+    c.pose!=r.pose||c.defs!=r.defs||c.bundle!=r.bundle||c.trigger!=r.trigger||
+    GestureOwnsPresentation()||GenericHolsterDisplayOwns(actor,r.weapon)||DefaultSidePresentationOwns())return false;
+ float weight=0;
+ if(!BoltFallbackCacheLive()||!BoltFallbackContributes(r.context,&weight))return false;
+ r.sightSerial=display_scope.serial;
+ int& status=r.sightStatus;
+ u32 parts=0,confirmed=0;
+ if(!verify(r,parts))return false;
+ status=bf2oe_ads_sight::InvalidPose;
+ const float seconds=field<float>(r.bundle,0x1c);
+ if(!(seconds>0&&seconds<=60))return false;
+ auto* pose=static_cast<u8*>(r.pose);
+ const u32 hash=RootBytesHash(pose,70*72);
+ const PoseMatrix camera=field<PoseMatrix>(pose,0);
+ const u32 last=MeshRoot+parts-1;
+ if(!PoseRigid(camera)||!build(pose,camera,c.aim,c.bones,last,MovementMath::clamp01(r.elapsed/seconds),weight)||
+    !BoltFallbackCacheLive()||!BoltFallbackContributes(r.context)||
+    !verify(r,confirmed)||parts!=confirmed)return false;
+ const bool written=DisplayLocalsPublish(skeleton,pose,r.defs,hash,1,last,output,true);
+ status=written?bf2oe_ads_sight::Published:bf2oe_ads_sight::PublishFailed;
+ if(written&&bolt_aim.valid&&bolt_aim.actor==actor&&bolt_aim.weapon==r.weapon&&
+    bolt_aim.context==r.context&&bolt_aim.instance==r.instance&&bolt_aim.bundle==r.bundle)
+  bolt_aim.scopeOrigin=true;
+ return written;
+}
+
+// A real sight switch can retire the shift member. Use the independently
+// validated carry receipt and its own clock; never read the retired member.
+static bool applyCarry(BoltAimPlayback& s,float weight){
+ if(!s.carrying||DefaultSidePresentationOwns()||!s.pose||!s.definition||!(s.seconds>0))return false;
+ s.sightSerial=display_scope.serial;
+ u32 parts=0,confirmed=0;
+ if(!verify(s,parts))return false;
+ s.sightStatus=bf2oe_ads_sight::MissingIdle;
+ if(!prepare(s.actor,s.weapon,s.skeleton,s.definition,mainIdle(s.context),s.asset,s.cycle))return false;
+ s.sightStatus=bf2oe_ads_sight::InvalidPose;
+ auto* pose=static_cast<u8*>(s.pose);
+ if(field<u32>(s.skeleton,0x14)!=70)return false;
+ const u32 hash=RootBytesHash(pose,70*72),last=MeshRoot+parts-1;
+ const PoseMatrix camera=field<PoseMatrix>(pose,0);
+ if(!PoseRigid(camera)||!build(pose,camera,reference.locals,reference.present,last,MovementMath::clamp01(s.elapsed/s.seconds),weight)||
+    !BoltAimOwner(s)||!s.carrying||!verify(s,confirmed)||confirmed!=parts)return false;
+ const bool written=DisplayLocalsPublish(s.skeleton,pose,s.definition,hash,1,last,output,true);
+ if(written)s.scopeOrigin=true;
+ s.sightStatus=written?bf2oe_ads_sight::Published:bf2oe_ads_sight::PublishFailed;
+ return written;
 }
 
 static bool publish(void* skeleton,void* actor){
@@ -70,18 +154,17 @@ static bool publish(void* skeleton,void* actor){
  void* context=root_reload.context;
  u32 parts=0,confirmed=0;
  if(!RootMechanicalOwnerReady(actor,weapon,context)||!RootMechanicalContributes(context)||
-    !root_reload.instance||!verify(actor,weapon,parts))return false;
+    !root_reload.instance||!verify(root_reload,parts))return false;
  auto* pose=field<u8*>(skeleton,4);
  void* definition=field<void*>(skeleton,8);
  root_reload.sightStatus=bf2oe_ads_sight::MissingIdle;
- if(!prepare(actor,weapon,skeleton,definition,mainIdle(context))){
+ if(!prepare(actor,weapon,skeleton,definition,mainIdle(context),root_reload.instance,root_reload.start)){
   root_reload.sightProof=0;return false;
  }
  root_reload.sightStatus=bf2oe_ads_sight::InvalidPose;
  if(!pose||!definition||field<void*>(skeleton,4)!=pose||field<void*>(skeleton,8)!=definition||
     field<u32>(skeleton,0x14)!=70)return false;
  const u32 rawHash=RootBytesHash(pose,70*72);
- const auto& locals=reference.locals;
  PoseMatrix camera;for(u32 j=0;j<16;++j)camera.a[j]=field<float>(pose,j*4);
  if(!PoseRigid(camera))return false;
  const float seconds=field<float>(root_reload.bundle,0x1c);
@@ -94,25 +177,18 @@ static bool publish(void* skeleton,void* actor){
   phase=elapsed<w.begin?.5f*elapsed/w.begin:
         elapsed<=w.end?.5f:.5f+.5f*MovementMath::clamp01((elapsed-w.end)/(seconds-w.end));
  }
- const PoseMatrix idle=PoseMul(PoseMul(locals[MeshRoot],locals[1]),PoseInv(locals[0]));
- const PoseMatrix shown=feedback(idle,phase,MovementMath::clamp01(weight));
- output[0]=PoseMul(PoseInv(locals[MeshRoot]),PoseMul(shown,camera));
- // Only the verified LOD's consecutive mesh tracks belong to this view.
  const u32 last=MeshRoot+parts-1;
- for(u32 bone=2;bone<=last;++bone){
-  if(reference.present[bone])output[bone-1]=locals[bone];
-  else for(u32 j=0;j<16;++j)output[bone-1].a[j]=field<float>(pose,bone*72+j*4);
- }
- if(!PoseRigid(output[0])||!RootMechanicalOwnerReady(actor,weapon,context)||
+ if(!build(pose,camera,reference.locals,reference.present,last,phase,weight)||
+    !RootMechanicalOwnerReady(actor,weapon,context)||
     !RootMechanicalContributes(context)||reference.instance!=root_reload.instance||
-    !verify(actor,weapon,confirmed)||parts!=confirmed)return false;
+    !verify(root_reload,confirmed)||parts!=confirmed)return false;
  const bool written=DisplayLocalsPublish(skeleton,pose,definition,rawHash,1,last,output,true);
  root_reload.sightStatus=written?bf2oe_ads_sight::Published:bf2oe_ads_sight::PublishFailed;
  return written;
 }
 
 static bool apply(void* skeleton,void* actor,u32 caller){
- if(!root_reload.sightProof||!actor||actor!=root_reload.actor)return false;
+ if((!root_reload.sightProof&&!root_reload.sightPending)||!actor||actor!=root_reload.actor)return false;
  root_reload.sightStatus=bf2oe_ads_sight::PresentationBlocked;
  if(root_reload.exiting||caller!=(u32)RootHierarchyReturnAddress||!DisplayPoseCanEvaluate()||display_scope.skeleton!=skeleton||
     field<void*>(actor,0x288)!=skeleton)return false;

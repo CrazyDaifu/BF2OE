@@ -1412,11 +1412,12 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
        (freshMaskKey!=adsLock.key&&(applyZoom||wantsPost))))clear_active_lock();
     // A native post effect can move the same view to another color surface.
     // This receipt identifies the live scene; it grants a new proof only.
-    const bool matchingSceneSwitch=!physicalPane&&!exitingTail&&auxiliaryNative&&
+    const bool currentScene=!physicalPane&&!exitingTail&&auxiliaryNative&&
         adsLock.active&&!adsPending&&record.legacyK1!=adsLockNew&&
         (!adsLockNew||same_material(material,adsMaterial))&&
         target.p==sceneColor.p&&record.viewport.X==sceneViewport.X&&record.viewport.Y==sceneViewport.Y&&
-        record.viewport.Width==sceneViewport.Width&&record.viewport.Height==sceneViewport.Height&&
+        record.viewport.Width==sceneViewport.Width&&record.viewport.Height==sceneViewport.Height;
+    const bool matchingSceneSwitch=currentScene&&
         bf2oe_ads_lock::color_target_reproof_matches(freshMaskKey,adsLock.key);
     int provenMarkerIndex=provenIdentities.find(freshMaskKey);
     if(provenMarkerIndex>=0&&provenDraws[provenMarkerIndex].level!=probe.level){
@@ -1545,7 +1546,11 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
     const bool layerRetry=ordinaryLens&&!follow&&adsLock.active&&adsLockNew&&!adsPending&&!adsProofRequiresMarker&&
         !liveFollowBlocked&&newProbeBudget.layerWindow(layerNow,historicalMatch)&&newProbeBudget.layers.due(freshMaskKey,adsLock.key,layerNow)&&
         same_material(material,adsMaterial);
-    const bool replacementCandidate=returnToMain||rangeReplacement||markerReplacement||colorTargetReplacement||layerRetry;
+    // Never import the other sight's footprint, camera permission or mask.
+    const bool sceneLodReplacement=currentScene&&!follow&&!adsClipOnly&&!timeoutRecovery&&!scopedMcx&&!scarSight&&!markedCandidate&&
+        !adsProofRequiresMarker&&opticState==bf2oe_mcx_optic::Unknown&&
+        adsLock.may_reprove_lod(freshMaskKey,probe.level,probe.nativeTarget);
+    const bool replacementCandidate=returnToMain||rangeReplacement||markerReplacement||colorTargetReplacement||layerRetry||sceneLodReplacement;
     if(!physicalPane&&adsLock.active&&!adsClipOnly&&!follow&&!replacementCandidate){candidate.outcome="waiting_for_locked_candidate";++performance.frame().count[bf2oe_perf::SelectedCandidateDeferred];return S_FALSE;}
     bool sameDomain=true;
     for(unsigned i=14;i<=26;++i)if(freshMaskKey[i]!=cacheKey[i])sameDomain=false;
@@ -1574,7 +1579,7 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
     const auto k1Search=record.legacyK1?bf2oe_region::tracking_window(k1Footprint,
         {record.viewport.X,record.viewport.Y,record.viewport.X+record.viewport.Width,
          record.viewport.Y+record.viewport.Height}):bf2oe_region::Bounds{};
-    const auto* searchWindow=k1Search.x0<k1Search.x1?&k1Search:nullptr;
+    const auto* searchWindow=!sceneLodReplacement&&k1Search.x0<k1Search.x1?&k1Search:nullptr;
     // A delayed zoom LOD can expose glass before the native FOV changes.
     // Prior mesh data narrows the search; only the current proof supplies pixels.
     bool waitingMesh=false,coldGlass=false;
@@ -1603,22 +1608,26 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
         }
     }
     const bool recoverGlass=waitingHint&&waitingDrawFrame&&frameSerial-waitingDrawFrame<=3;
-    if(!physicalPane&&record.legacyK1&&legacyFailures.cooling(freshMaskKey,frameSerial,(searchWindow||recoverGlass)?1u:3u)){
+    // During a target change the new pane may still be moving into view.
+    // Retain the per-frame proof limit and bound early retries to two frames.
+    const bool switchingView=sceneLodReplacement&&adsLock.missing<=2;
+    if(!physicalPane&&record.legacyK1&&legacyFailures.cooling(freshMaskKey,frameSerial,(searchWindow||recoverGlass||switchingView)?1u:3u)){
         candidate.outcome="legacy_failed_candidate_short_backoff";++gates[candidate.outcome];
         ++performance.frame().count[bf2oe_perf::RetrySkipped];return S_FALSE;
     }
+    const auto beginReplacement=[&](){
+        replacementValidationUsed=true;
+        ++gates[returnToMain?"zoom_return_current_validation":layerRetry?"earlier_layer_current_validation":
+            sceneLodReplacement?"lens_scene_lod_validation":
+            colorTargetReplacement?"lens_color_target_current_validation":"legacy_range_replacement_current_validation"];
+    };
     if(replacementCandidate&&!physicalPane){
         // The new-route budget also records later main layers for fair
         // scheduling next frame, even when its one probe was already spent.
         if(replacementValidationUsed&&!(returnToMain&&newProbeBudget.frameUsed)){
             candidate.outcome="legacy_replacement_frame_budget";++gates[candidate.outcome];return S_FALSE;
         }
-        // A cooling main layer must leave the slot for a later valid layer.
-        if(!returnToMain){
-            replacementValidationUsed=true;
-            ++gates[layerRetry?"earlier_layer_current_validation":
-                colorTargetReplacement?"lens_color_target_current_validation":"legacy_range_replacement_current_validation"];
-        }
+        if(record.legacyK1)beginReplacement();
     }
     const bool lease=cacheValid&&bool(cachedMask)&&frameSerial>=cacheFrame&&
         frameSerial-cacheFrame<configuredMaskRefreshFrames;
@@ -1655,7 +1664,7 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
             reticleClip.frame+1==frameSerial&&reticleClip.key==freshMaskKey&&
             reticleClip.sight==clipSight&&reticleClip.level==probe.level;
         const auto decision=newProbeBudget.begin(probeKey,GetTickCount(),strictRangeVariant,currentRecognized,xm4Alternate,colorTargetReplacement,
-            ordinaryLens,layerRetry,hudRecheck);
+            ordinaryLens,layerRetry,hudRecheck,sceneLodReplacement,switchingView);
         const auto& budgetDiag=newProbeBudget.last;
         if(ordinaryLens&&!acceptedEver&&!historicalMatch)newProbeBudget.cold.observe(freshMaskKey,probe.level);
         diag.probeDecision=bf2oe_probe_budget::decision_name(budgetDiag.decision);
@@ -1706,10 +1715,9 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
             candidate.outcome=candidate.probe;++gates[candidate.outcome];
             return S_FALSE;
         }
-        if(returnToMain){
-            replacementValidationUsed=true;
-            ++gates["zoom_return_current_validation"];
-        }
+        // A draw still in cooldown did not perform a proof. Leave the
+        // replacement opportunity available until a probe actually begins.
+        if(replacementCandidate)beginReplacement();
         originalClipDepth=geometryOnly&&!locked?record.independentDepth:staticFacts.current_uses_clip_depth(auxiliary);
         }
         if(!originalClipDepth){
@@ -1867,7 +1875,7 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
         mask.begin_frame();replacing=true;
         const auto captured=[&](){bf2oe_perf::Timer timing(performance.frame(),bf2oe_perf::LegacyRaster);
             if(auxiliaryNative){const auto live=live_mask_capture::capture(auxiliary,liveCapture,draw,true,target.p,depth.p);
-                if(!live.restored||live.captured||colorTargetReplacement){liveCaptured=live.captured;return live;}}
+                if(!live.restored||live.captured||colorTargetReplacement||sceneLodReplacement){liveCaptured=live.captured;return live;}}
             return coverage::capture(auxiliary,mask,draw,1);}();replacing=false;
         if(!captured.restored){captureDisabled=true;mode=LensMode::Off;clear_effect();clear_gpu();gate("coverage_restore_failed",captured.hr);return captured.hr;}
         if(FAILED(captured.hr)||!captured.captured){clear_effect();gate(captured.stage,FAILED(captured.hr)?captured.hr:E_FAIL);return FAILED(captured.hr)?captured.hr:E_FAIL;}
@@ -1986,6 +1994,10 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
                 !timeoutRecovery&&!searchWindow&&!physicalPane&&!replacementCandidate;
             legacyFailures.rejected(freshMaskKey,frameSerial,entering);++performance.frame().count[bf2oe_perf::LegacyRejected];
             ++gates["legacy_proven_empty_skipped_full_readback"];gate("seed_empty");return S_FALSE;
+        }
+        else if(sceneLodReplacement){
+            legacyFailures.rejected(freshMaskKey,frameSerial);
+            gate("scene_lod_no_compact_proof");return S_FALSE;
         }
         else if(fast.fallbackCrop.x0<fast.fallbackCrop.x1&&[&](){
             bf2oe_perf::Timer timing(performance.frame(),bf2oe_perf::LegacyCropReadback);
@@ -2155,8 +2167,8 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
             }else {initialGpuBlocked=true;diag.initialGpuReason=seedResult.stage;}
         }
         if(gapDraw&&!initialResult.guardedBounds){gate("seed_cooldown_gpu_unavailable");return S_FALSE;}
-        if(geometryOnly&&!currentRowsCertified&&!gapDraw){
-            gate("independent_no_compact_proof");return S_FALSE;
+        if((geometryOnly||sceneLodReplacement)&&!currentRowsCertified&&!gapDraw){
+            gate(sceneLodReplacement?"scene_lod_no_compact_proof":"independent_no_compact_proof");return S_FALSE;
         }
         if(!currentRowsCertified&&!gapDraw){
             // A speculative return to the earlier layer must not force a full
@@ -2607,6 +2619,7 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
         newProbeBudget.layers={};
         ++gates["earlier_layer_current_composite"];
     }
+    if(sceneLodReplacement&&++gates["lens_scene_lod_reproved"]==1)report_mode("lens_scene_lod_reproved");
     if(wholeLegacy||legacyRows){cachedMask.clear();cacheValid=false;}
     if(replacementCandidate||(adsPending&&!adsPendingRows))clear_active_lock();
     if(follow){++performance.frame().diagnostic.liveComposites;if(seedFollow)++diag.seedCompositeSubmissions;}
@@ -2622,7 +2635,10 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
     if(scopedMcx){diag.mcxSelectedRole=unsigned(mcxRole);diag.mcxSelectionReason="role_current_proof_composited";}
     if((scopedMcx||wholeMainGlass)&&!follow)mcxCoverageCadence.mark(frameSerial); // Successful full current proof, not a cached-mask lease.
     adsClipOnly=false;adsPending=false;adsPendingRows=false;acceptedEver=true;searchTimedOut=false;
-    if(adsLock.active&&adsLock.key==freshMaskKey)remember_proven_identity(legacyRows);
+    if(adsLock.active&&adsLock.key==freshMaskKey){
+        adsLock.presented(probe.level,probe.nativeCurrent,probe.nativeTarget);
+        remember_proven_identity(legacyRows);
+    }
     // Keep the recovered, historically successful layer. A prior edge miss
     // must not promote its unproven neighbour after the camera has settled.
     if(ordinaryLens&&!follow&&!reuseMask&&historicalMatch&&newProbeBudget.last.poseRetry)

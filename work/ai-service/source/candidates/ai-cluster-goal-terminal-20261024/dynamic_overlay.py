@@ -45,7 +45,7 @@ def read(reader, base, request):
                       for offset in range(0, count, 4096))
     if _read(reader, pointer, HEADER) != first:
         raise ValueError('owned enabled overlay changed while reading')
-    if any(value > 1 for value in values):
+    if values.count(0) + values.count(1) != count:
         raise ValueError('owned enabled overlay is not normalized')
     identity = dict(ready_sequence=h[0], resource=h[2], tid=h[3], owner=h[4], manager=h[5],
                     graph=h[6], cluster_pointer=h[7], cluster_count=count, selector=h[9],

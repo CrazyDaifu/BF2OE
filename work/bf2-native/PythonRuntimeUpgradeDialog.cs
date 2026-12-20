@@ -4,6 +4,13 @@ using System.Drawing;
 using System.Windows.Forms;
 namespace BF2Patcher {
     internal sealed class PythonRuntimeUpgradeDialog : Form {
+        internal const string CompatibilityWarning =
+            "升级兼容风险\r\n"+
+            "同一 BF2.exe 启动的所有模组都会使用 Python 2.7。旧模组可能在进图、换图或触发游戏事件时遇到脚本错误。\r\n"+
+            "只有 Python 2.3 字节码（.pyc 或 .pyo）的模组需要源码或重新编译的 2.7 文件。原生 .pyd 需匹配 BF2-CPython 的 x86 接口，随包运行时缺少 _multiprocessing、_ssl 等扩展。\r\n"+
+            "建议仅在模组明确需要 2.7 时启用。遇到兼容问题可在此切回游戏自带的 Python 2.3.4。";
+        internal const string InstallExplanation =
+            "请先正常退出游戏。运行时安装在 BF2OE.CPython27 目录，游戏根目录的运行时文件保留。";
         readonly string executable;
         string physicalExecutable;
         readonly Func<byte[],byte[]> rebuildWithoutPython;
@@ -37,17 +44,20 @@ namespace BF2Patcher {
                 install.Text="确认安装 Python 2.7";restore.Text="确认切回 Python 2.3.4";
                 refresh.Text="重新检查";cancel.Text="取消检查";
                 explanation=requestedInstall.Value
-                    ?"请先正常退出游戏。安装后，同一 BF2.exe 进程及其模组会共用 Python 2.7。运行时放在 BF2OE.CPython27 目录，游戏根目录的运行时文件保留。仅有 Python 2.3 字节码的模组需要适用的 2.7 文件或源码。"
+                    ?InstallExplanation
                     :"请先正常退出游戏。BF2.exe 将按当前设置重建。清单中识别到的 BF2OE 2.7 依赖将停用，其他内容保留。私有 2.7 缓存和游戏根目录的运行时文件保留。";
             }
-            var layout=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(18),ColumnCount=1,RowCount=5,AutoSize=false};
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            var layout=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(18),ColumnCount=1,RowCount=6,AutoSize=false};
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));layout.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             layout.Controls.Add(new Label{Text=heading,AutoSize=true,Font=new Font(Font,FontStyle.Bold)},0,0);
             layout.Controls.Add(root,0,1);
             var statusPanel=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BorderStyle=BorderStyle.FixedSingle,Padding=new Padding(10)};
             status.Dock=DockStyle.Top;statusPanel.Controls.Add(status);layout.Controls.Add(statusPanel,0,2);
-            var warning=new Label{AutoSize=true,MaximumSize=new Size(720,0),ForeColor=Color.DarkRed,Text=explanation};layout.Controls.Add(warning,0,3);
-            var buttons=new FlowLayoutPanel{AutoSize=true,FlowDirection=FlowDirection.LeftToRight,WrapContents=true};buttons.Controls.Add(install);buttons.Controls.Add(restore);buttons.Controls.Add(refresh);buttons.Controls.Add(cancel);layout.Controls.Add(buttons,0,4);Controls.Add(layout);
+            layout.Controls.Add(new Label{AutoSize=true,MaximumSize=new Size(720,0),Text=explanation},0,3);
+            if(requestedInstall!=false)
+                layout.Controls.Add(new Label{Name="pythonCompatibilityWarning",AutoSize=true,MaximumSize=new Size(720,0),
+                    ForeColor=Color.DarkRed,Text=CompatibilityWarning,Margin=new Padding(3,8,3,6)},0,4);
+            var buttons=new FlowLayoutPanel{AutoSize=true,FlowDirection=FlowDirection.LeftToRight,WrapContents=true};buttons.Controls.Add(install);buttons.Controls.Add(restore);buttons.Controls.Add(refresh);buttons.Controls.Add(cancel);layout.Controls.Add(buttons,0,5);Controls.Add(layout);
             install.Click+=(s,e)=>InstallRuntime();restore.Click+=(s,e)=>RestoreRuntime();refresh.Click+=(s,e)=>RefreshStatus();cancel.Click+=(s,e)=>CancelInspection();
             statusTimer.Tick+=(s,e)=>RefreshElapsedStatus();statusTimer.Start();
             RefreshStatus();
@@ -99,9 +109,9 @@ namespace BF2Patcher {
             if(inspectionBusy||changeBusy||current==null||!current.CanInstall||current.IsInstalled||rebuildWithPython==null)return;
             string physicalPath=physicalExecutable;
             string expectedHash=current.ExecutableSha256;
-            string warning="Install the optional private CPython 2.7 runtime in the BF2OE.CPython27 SxS assembly folder and add its dependency to BF2.exe.manifest. Other manifest entries are preserved. The EXE sys.path source receives a path shim based on the loaded private dice_py.dll. BF2.exe and all mods inside that process will use CPython 2.7. The game-root dice_py.dll and sqlite3.dll remain unchanged."+Environment.NewLine+Environment.NewLine+PythonRuntimeUpgradeService.CompatibilityDetails+Environment.NewLine+Environment.NewLine+
-                "Target: "+physicalPath+Environment.NewLine+Environment.NewLine+"Continue with the recoverable file transaction?";
-            if(!requestedInstall.HasValue&&UiLanguage.MessageBox(this,warning,"Confirm private game Python upgrade",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            string warning=UiLanguage.Translate(InstallExplanation)+Environment.NewLine+Environment.NewLine+
+                UiLanguage.Translate(CompatibilityWarning)+Environment.NewLine+Environment.NewLine+physicalPath;
+            if(!requestedInstall.HasValue&&UiLanguage.MessageBox(this,warning,"确认安装 Python 2.7",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
             StartRuntimeChange("python-install","Installing the private Python runtime…","CPython 2.7","CPython upgrade not completed",
                 ()=>PythonRuntimeUpgradeService.Install(physicalPath,true,expectedHash,rebuildWithPython));
         }

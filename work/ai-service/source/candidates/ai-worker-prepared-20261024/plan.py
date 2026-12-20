@@ -221,26 +221,38 @@ def build_plan(request,answer,geometry,nodes_base,graph_generation,*,compact=Fal
     if (descriptor['tree'],descriptor['cost_object'])!=(echo['tree'],echo['cost_object']):
         raise ValueError('geometry identity differs')
     cost_bits=state.cost_bits;costs=state.costs
-    context_ids=list(dict.fromkeys(path+[echo['goal']]))
-    contexts={p:state.context(geometry,p) for p in context_ids}
-    for c in contexts.values():
+    # The path is already simple. An alternate terminal can leave the original
+    # goal outside the path, but its material and ready row still need validation.
+    goal=echo['goal']
+    context_ids=path
+    if path[-1]==goal:
+        goal_index=len(path)-1
+    elif goal in path:
+        goal_index=path.index(goal)
+    else:
+        goal_index=len(path)
+        context_ids=path+[goal]
+    contexts=[state.context(geometry,p) for p in context_ids]
+    for c in contexts:
         if c['material']>=len(costs):raise ValueError('material exceeds cost table')
-    if any(costs[contexts[p]['material']]<0 for p in path[1:]):raise ValueError('blocked candidate material')
-    if echo['config30'] and any(contexts[p]['region'] not in echo['allowed_regions'] for p in path[1:]):raise ValueError('candidate region not allowed')
+    if any(costs[c['material']]<0 for c in contexts[1:len(path)]):raise ValueError('blocked candidate material')
+    if echo['config30'] and any(c['region'] not in echo['allowed_regions'] for c in contexts[1:len(path)]):raise ValueError('candidate region not allowed')
     ready=request.get('ready_event')
     if ready is None:raise ValueError('original request ready event missing')
     if [ready[f'w{i}'] for i in range(7)]!=[echo['resource'],echo['tree'],descriptor['counts']['polygons'],
             descriptor['pointers']['polygons'],descriptor['pointers']['neighbors'],echo['start'],echo['goal']]:
         raise ValueError('ready map/request descriptor differs')
-    for polygon,word in ((echo['start'],7),(echo['goal'],9)):
-        c=contexts[polygon];row=c['degree']|c['material']<<8|c['region']<<16
+    for c,word in ((contexts[0],7),(contexts[goal_index],9)):
+        row=c['degree']|c['material']<<8|c['region']<<16
         if (ready[f'w{word}'],ready[f'w{word+1}'])!=(row,c['first']):raise ValueError('ready endpoint row differs')
-    if ready['w11']!=cost_bits[contexts[echo['start']]['material']] or ready['w12']!=cost_bits[contexts[echo['goal']]['material']] or ready['w13']!=echo['cost_object']:
+    if ready['w11']!=cost_bits[contexts[0]['material']] or ready['w12']!=cost_bits[contexts[goal_index]['material']] or ready['w13']!=echo['cost_object']:
         raise ValueError('ready cost selection differs')
     for i,step in enumerate(steps):
-        current=contexts[path[i]]
+        current=contexts[i]
         if not isinstance(step['ordinal'],int) or not 0<=step['ordinal']<current['degree']:raise ValueError('portal ordinal out of range')
-        if step!={'polygon':path[i],'ordinal':step['ordinal'],'destination':path[i+1]} or current['neighbors'][step['ordinal']]!=path[i+1]:raise ValueError('portal topology mismatch')
+        if (len(step)!=3 or step.get('polygon')!=path[i] or step.get('destination')!=path[i+1]
+                or current['neighbors'][step['ordinal']]!=path[i+1]):
+            raise ValueError('portal topology mismatch')
     if compact:
         images,numeric=_prepare_compact(answer,path)
         final_bits=struct.unpack_from('<I',images,(len(path)-1)*(20 if numeric else STRIDE)+(4 if numeric else 24))[0]
@@ -253,9 +265,9 @@ def build_plan(request,answer,geometry,nodes_base,graph_generation,*,compact=Fal
                 counts=dict(descriptor['counts']),pointers=dict(descriptor['pointers'])),
                 node_stride=STRIDE,node_count=len(path),nodes_base=nodes_base,result_node=nodes_base+(len(path)-1)*STRIDE,
                 nodes=nodes,polygon_path=list(path),portal_steps=steps,
-                full_cost_bits=list(cost_bits),path_contexts=([contexts[p] for p in context_ids] if compact else
-                    [dict(contexts[p],vertex_ids=list(contexts[p]['vertex_ids']),neighbors=list(contexts[p]['neighbors']),
-                        corners=[dict(c) for c in contexts[p]['corners']]) for p in context_ids]),
+                full_cost_bits=list(cost_bits),path_contexts=(contexts if compact else
+                    [dict(c,vertex_ids=list(c['vertex_ids']),neighbors=list(c['neighbors']),
+                        corners=[dict(corner) for corner in c['corners']]) for c in contexts]),
                 reconstructed_final_cost=final_cost,worker_final_cost=answer['cost'],cost_delta=abs(final_cost-answer['cost']),
                 scope='WORKER_PREPARED_SIMPLE_CHAIN_D9740_INPUT_PLAN_NO_LIVE_ADOPTION',
                 limitations=['Numeric preparation executes in the worker; the host relocates integer pointers only.',

@@ -61,7 +61,23 @@ static void showUi(const char* name,bool visible){if(activeUi(name))uiLine(visib
 static void uiText(const char* name,const char* value){if(!activeUi(name))return;TextBuffer line;line.add("hudBuilder.setTextNodeString \"");line.add(value[0]?value:"-");line.add("\"");if(line.ok)uiLine(line.b);}
 #include "ui_rules_render.hpp"
 static void RenderUiRules(bool valid){UiRuleView view={valid,CustomKitP349EditorTrace.view,CustomKitP349EditorTrace.filtered,CustomKitP349InteractionTrace.visibleStart,CustomKitP349InteractionTrace.visibleEnd,CustomKitP349EditorTrace.team,CustomKitP349EditorTrace.position};RenderUiRulesForView(view);}
-static void updateToggle(){if(!CustomKitP349ExternalTrace.ready)return;uiLine("hudBuilder.setActiveObject TopLayerHud CKXPLabelTextNode");uiLine(EditorOpen?"hudBuilder.setTextNodeString \"Done\"":"hudBuilder.setTextNodeString \"LOADOUT\"");}
+static void updateToggle(){
+ if(!CustomKitP349ExternalTrace.ready||!uiLine("hudBuilder.setActiveObject TopLayerHud CKXPLabelTextNode"))return;
+ if(accessLocked())uiLine("hudBuilder.setTextNodeString \"LOADOUT [X]\"");
+ else if(EditorOpen)uiLine("hudBuilder.setTextNodeString \"Done\"");
+ else if(AccessRequired&&LoadoutAccessState==2)uiLine("hudBuilder.setTextNodeString \"LOADOUT [OK]\"");
+ else uiLine("hudBuilder.setTextNodeString \"LOADOUT\"");
+}
+static void renderAccess(){
+ if(!AccessRequired||UnlockPolicyBuilding||!CustomKitP349ExternalTrace.ready||!CustomKitP349Enabled||InteractionBusy)return;
+ long state=LoadoutAccessState;
+ if(state==AccessDrawn)return;
+ AccessDrawn=state;
+ if(!state&&EditorOpen)uiLine("run /Menu/BF2OECKXP/ui/actions/close.con");
+ updateToggle();
+ if(uiLine("hudBuilder.setActiveObject TopLayerHud CKXPAccessNotice"))
+  uiLine(state==2?"hudBuilder.setNodePos 0 0":"hudBuilder.setNodePos 1600 1200");
+}
 static void sidebarIcon(U slot,DirectoryRow* row){
  TextBuffer node;node.add("CKXPSlotIcon");node.number(slot);showUi(node.b,false);if(!row)return;
  U target=lookupTemplate(row->name);char path[192];if(!target||!templateName(target,row->name)||field(target,0x270)!=row->slot||CustomKitP349QueryAvailableEquipmentIcon(target,CustomKitP349ExternalTrace.generation,path,192))return;
@@ -69,18 +85,20 @@ static void sidebarIcon(U slot,DirectoryRow* row){
  node=TextBuffer();node.add("CKXPSlotIcon");node.number(slot);showUi(node.b,true);
 }
 static U thumbHeight(){return 36;} // Fixed native creation size; PictureNode rejects generic setNodeSize.
-static void renderInteraction(){
+static void renderInteraction(bool updateSidebar){
  CustomKitP349InteractionTrace.opened=EditorOpen;CustomKitP349InteractionTrace.offset=EditorOffset;CustomKitP349InteractionTrace.count=CustomKitP349EditorTrace.filtered;
  CustomKitP349InteractionTrace.visibleStart=CustomKitP349EditorTrace.filtered?EditorOffset+1:0;CustomKitP349InteractionTrace.visibleEnd=EditorOffset+8<CustomKitP349EditorTrace.filtered?EditorOffset+8:CustomKitP349EditorTrace.filtered;
- for(U slot=1;slot<=8;slot++){
+ if(updateSidebar)for(U slot=1;slot<=8;slot++){
   TextBuffer node;node.add("CKXPSlotSelected");node.number(slot);showUi(node.b,CustomKitP349EditorTrace.view==slot);
-  DirectoryRow* chosen=0;
-  for(U i=0;i<CustomKitP349DirectoryTrace.count;i++){DirectoryRow* row=&CustomKitP349DirectoryTrace.rows[i];if(row->slot!=slot||row->type!=*(U*)0x91c250)continue;
-   if(Saved[slot].name[0]){if(row->team==Saved[slot].team&&row->kit==Saved[slot].position&&row->level==Saved[slot].level&&equals(row->name,Saved[slot].name)){chosen=row;break;}}
-   else if(row->slot==slot&&row->team==CustomKitP349EditorTrace.team&&row->kit==CustomKitP349EditorTrace.position&&!row->level){chosen=row;break;}
-  }
+  U index=SidebarRows[slot];
+  DirectoryRow* chosen=index&&index<=CustomKitP349DirectoryTrace.count?&CustomKitP349DirectoryTrace.rows[index-1]:0;
+  if(chosen&&Saved[slot].name[0]&&!allowedRow(chosen,slot))chosen=0;
   sidebarIcon(slot,chosen);node=TextBuffer();node.add("CKXPSlotValue");node.number(slot);node.add("TextNode");TextBuffer value;
-  if(chosen)equipmentDisplayName(&value,chosen,24);else if(Saved[slot].name[0])value.add("Unavailable");else value.add("No item");uiText(node.b,value.b);
+  // HUD keys must stand alone. Use the readable equipment code for marked slots.
+  if(Saved[slot].name[0]&&(!chosen||failedSlot(slot))){
+   value.add(chosen?"[!] ":"[X] ");readableName(&value,Saved[slot].name,20);
+  }else if(chosen)equipmentDisplayName(&value,chosen,24);else value.add("No item");
+  uiText(node.b,value.b);
  }
  TextBuffer status;status.number(CustomKitP349InteractionTrace.visibleStart);status.add("-");status.number(CustomKitP349InteractionTrace.visibleEnd);status.add(" / ");status.number(CustomKitP349EditorTrace.filtered);status.add(RuntimeConfig.customKitIncludeEnemyEquipment?" choices | both teams":" choices | own team");if(RuntimeConfig.customKitRestrictClass)status.add(" | current class");uiText("CKXPStatusTextNode",status.b);
  TextBuffer title;title.add(slotCaption(CustomKitP349EditorTrace.view));uiText("CKXPMessageTextNode",title.b);
@@ -92,7 +110,7 @@ static void renderInteraction(){
  RenderUiRules(true);
 }
 static bool renderRowInteraction(U i,DirectoryRow* row,bool selectable){
- bool locked=row&&!selectable;TextBuffer selected;selected.add("CKXPSelected");selected.number(i);bool chosen=row&&selectable&&Saved[CustomKitP349EditorTrace.view].name[0]&&equals(row->name,Saved[CustomKitP349EditorTrace.view].name);
+ bool locked=row&&!selectable;TextBuffer selected;selected.add("CKXPSelected");selected.number(i);bool chosen=row&&selectable&&!failedSlot(CustomKitP349EditorTrace.view)&&Saved[CustomKitP349EditorTrace.view].name[0]&&equals(row->name,Saved[CustomKitP349EditorTrace.view].name);
  // Reuse the owned row background for a quiet locked card. Restore tint on
  // reuse, so scrolling an unlocked item into this row retains its own art.
  themeColor("CKXPPanel",selected.b,locked?0x303840u:0xffffffu,locked?200:255);showUi(selected.b,chosen||locked);
@@ -188,10 +206,11 @@ extern "C" __declspec(dllexport) U __cdecl CustomKitP349ScrollbarEvent(U,U,U,U){
 static void RefreshEditorUnlockRows(U msg,U epoch,U generation){
  // Reuse directory membership, but recheck row permissions on the UI wake.
  if(msg!=UnlockNoticeMessage||epoch!=Progression.epoch||generation!=CustomKitP349ExternalTrace.generation||!CustomKitP349Enabled||!EditorOpen||InteractionBusy||DirectoryBusy||DirectoryBorrowDepth||DirectoryResetPending)return;
- bool priorWheel=WheelRendering;InteractionBusy=true;WheelRendering=true;showEditor(0);WheelRendering=priorWheel;InteractionBusy=false;
+ FilterKey.ticket=0;bool priorWheel=WheelRendering;InteractionBusy=true;WheelRendering=true;showEditor(0);WheelRendering=priorWheel;InteractionBusy=false;
 }
 static U WindowInteraction(U hwnd,U msg,U wp,U lp){
  ++CustomKitP349InteractionTrace.calls;CustomKitP349InteractionTrace.lastMessage=msg;GameWindow=hwnd;
+ if(AccessRequired&&AccessDrawn!=LoadoutAccessState&&msg!=0x82&&!UnlockNoticeBusy)renderAccess();
  if(DispatchUnlockNoticeWindow(hwnd,msg,wp,lp)){
   // Repaint the visible pool on the same UI-thread wake that presents an
   // unlock notice. Existing directory membership is safe to reuse; each row

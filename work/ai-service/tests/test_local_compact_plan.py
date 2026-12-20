@@ -162,6 +162,27 @@ class CompactPlan(unittest.TestCase):
             r['config30']=a['config30']=0x260000;r['allowed_regions']=a['allowed_regions']=[3];r['input_event']['w14']=0x260000
         self.reject_both(regions)
 
+    def test_alternate_terminal_still_validates_original_goal(self):
+        for compact in (False,True):
+            r,a,g=fixture(3)
+            r['config2c']=a['config2c']=r['input_event']['w13']=0x260000
+            r['alternate_goals']=a['alternate_goals']=[1]
+            a.update(polygon_path=[0,1],portal_steps=a['portal_steps'][:1],terminal_polygon=1,
+                prepared_node_count=2,prepared_node_bytes_hex=a['prepared_node_bytes_hex'][:176],cost=1.)
+            result=build((r,a,g),compact)
+            self.assertEqual([c['polygon'] for c in result['path_contexts']],[0,1,2])
+            r['ready_event']['w10']+=1
+            with self.assertRaisesRegex(ValueError,'endpoint_row_changed'):
+                build((r,a,g),compact)
+
+    def test_portal_must_have_exact_fields_and_endpoints(self):
+        for patch in ({'destination':0},{'polygon':1},{'extra':0}):
+            for compact in (False,True):
+                r,a,g=fixture()
+                a['portal_steps'][0].update(patch)
+                with self.assertRaisesRegex(ValueError,'portal topology'):
+                    build((r,a,g),compact)
+
     def test_address_overflow(self):
         for compact in (False,True):
             r,a,g=fixture()

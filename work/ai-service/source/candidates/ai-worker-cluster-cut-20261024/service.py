@@ -8,6 +8,8 @@ _transport_spec=importlib.util.spec_from_file_location('_cluster_cut_transport',
 _transport=importlib.util.module_from_spec(_transport_spec);_transport_spec.loader.exec_module(_transport)
 Clock,MAX_FRAME,legacy,echo,encode,decode_result=(_transport.Clock,_transport.MAX_FRAME,_transport.legacy,_transport.echo,_transport.encode,_transport.decode_result)
 
+encode_batch=_transport.encode_batch
+
 class Service(legacy.Service):
  def __init__(self,exe,graph,threads,graph_generation,clock):
   if type(threads) is not int or not 1<=threads<=4:raise ValueError('compute thread cap 1..4')
@@ -43,7 +45,7 @@ class Service(legacy.Service):
  def submit(self,batch_id,jobs):
   self.check()
   if self.closed or self.finishing:raise RuntimeError('binary service no longer accepts requests')
-  start=time.perf_counter_ns();copies=[echo(j) for j in jobs];payload=encode(batch_id,self.graph_generation,copies,self.cluster_count);self.encode_ns+=time.perf_counter_ns()-start
+  start=time.perf_counter_ns();copies,payload=encode_batch(batch_id,self.graph_generation,jobs,self.cluster_count);self.encode_ns+=time.perf_counter_ns()-start
   with self._lock:
    if batch_id in self._pending:raise ValueError('duplicate in-flight batch identity')
    if len(self._pending)>=64:self.dropped+=len(jobs);return False

@@ -134,7 +134,7 @@ class Endpoint:
             self.cluster_count = struct.unpack_from('<I', header, 8)[0]
             if not 1 <= self.cluster_count <= 65535:
                 raise ValueError('shared cluster owned graph count')
-        self.outputs = queue.Queue()
+        self.outputs = queue.SimpleQueue()
         self.sent = self.completed = self.dropped = 0
         self.ready_value = dict(ready=True, graph_generation=generation, actual_threads=0,
             compute_slots=2, shared_pool=True)
@@ -144,8 +144,7 @@ class Endpoint:
             jobs = [LOCAL.legacy.echo(dict(j, material_overrides=self.contract._patches(j)), 1) for j in jobs]
             payload = LOCAL.legacy.encode(batch, self.graph_generation, jobs, 1)
         else:
-            jobs = [CLUSTER.echo(j) for j in jobs]
-            payload = CLUSTER.encode(batch, self.graph_generation, jobs, self.cluster_count)
+            jobs, payload = CLUSTER.encode_batch(batch, self.graph_generation, jobs, self.cluster_count)
         return jobs, payload
 
     def decode(self, raw, pending):

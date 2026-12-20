@@ -38,6 +38,18 @@ int main(){
         b.next_frame();
         CHECK(hud(434)==Decision::RetryCooldown);
     }
+    {
+        Budget b;Key k{};k[4]=1;b.start_ads(0);
+        auto attempt=[&](unsigned t,bool early){
+            return b.begin(k,t,false,false,false,false,true,false,false,true,early);
+        };
+        CHECK(attempt(500,true)==Decision::Probe);
+        b.rejected(k,Failure::SeedEmpty);
+        CHECK(attempt(501,true)==Decision::FrameBudget);
+        b.next_frame();CHECK(attempt(510,true)==Decision::Probe);
+        b.rejected(k,Failure::Permanent);
+        b.next_frame();CHECK(attempt(520,true)==Decision::RetryCooldown);
+    }
     for(unsigned delay:{0u,299u,399u,750u}){
         for(unsigned phase=0;phase<4;++phase){
             Budget b;

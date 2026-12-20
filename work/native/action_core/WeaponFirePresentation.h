@@ -23,6 +23,13 @@ static bool WeaponFireRead(void* asset,u32 bone,float time,PoseMatrix& out){
  float norm=q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w;if(!(norm>.98f&&norm<1.02f))return false;
  out=PoseFromQuat(PoseUnit(q));for(u32 j=0;j<3;j++)out.a[12+j]=position[j];return PoseRigid(out);
 }
+static void WeaponFireFinishView(WeaponFirePose::View& view,void* source,u32 tracks,u32 precision){
+ for(u32 n=0;n<20;n++)view.asset[n]=0;
+ *(u8*)view.asset=1;((float*)view.asset)[2]=1.0f;((float*)view.asset)[3]=1.0f;((float*)view.asset)[5]=-2.0f;
+ view.asset[0x24/4]=0xffffffffu;view.asset[0x28/4]=tracks;view.asset[0x2c/4]=(u32)view.ids;view.asset[0x30/4]=(u32)view.map;view.asset[0x34/4]=69;
+ *(unsigned short*)((u8*)view.asset+0x3c)=2;*((u8*)view.asset+0x3e)=(u8)tracks;*((u8*)view.asset+0x3f)=(u8)precision;view.asset[0x40/4]=(u32)view.tracks;
+ view.asset[0x44/4]=field<u32>(source,0x44);view.asset[0x48/4]=field<u32>(source,0x48);
+}
 static bool WeaponFireBuildView(WeaponFirePose::View& view,void* source,void* from,void* to,float time,bool completeBases=false,const PoseMatrix* opticBasis=0,void* weapon=0){
  if(!WeaponFireAsset(source)||!WeaponFireAsset(from)||!WeaponFireAsset(to)||!(time>=0&&time<=60))return false;
  PoseMatrix camera,fromCamera,toCamera;float rotations[70][4],positions[70][3];
@@ -59,11 +66,7 @@ static bool WeaponFireBuildView(WeaponFirePose::View& view,void* source,void* fr
  for(u32 n=0;n<tracks;n++){
   if(!WeaponFirePose::Encode(view,n,rotations[n],positions[n],precision))return false;
  }
- for(u32 n=0;n<20;n++)view.asset[n]=0;
- *(u8*)view.asset=1;((float*)view.asset)[2]=1.0f;((float*)view.asset)[3]=1.0f;((float*)view.asset)[5]=-2.0f;
- view.asset[0x24/4]=0xffffffffu;view.asset[0x28/4]=tracks;view.asset[0x2c/4]=(u32)view.ids;view.asset[0x30/4]=(u32)view.map;view.asset[0x34/4]=69;
- *(unsigned short*)((u8*)view.asset+0x3c)=2;*((u8*)view.asset+0x3e)=(u8)tracks;*((u8*)view.asset+0x3f)=(u8)precision;view.asset[0x40/4]=(u32)view.tracks;
- view.asset[0x44/4]=field<u32>(source,0x44);view.asset[0x48/4]=field<u32>(source,0x48);
+ WeaponFireFinishView(view,source,tracks,precision);
  return true;
 }
 static void* WeaponFireIdle(void* context,u32 slot,u32 variant,const char* baseline){

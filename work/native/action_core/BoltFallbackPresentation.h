@@ -12,6 +12,7 @@ struct BoltFallbackShown {
 };
 struct BoltFallbackReceipt {
  ActionOwnerSession owner;void *actor,*weapon,*context,*skeleton,*pose,*defs,*trigger,*bundle,*instance;
+ u32 sightProof,sightSerial,sightSince;int sightEntry,sightStatus;bool sightPending;
  u32 valid,hasEntry,entryLast;float elapsed,aimPhase,aimFrom,aimTarget;PoseMatrix entry[69];PresentationTime::State entryClock,aimClock;BoltFallbackLift entryLift;
 };
 static BoltFallbackCache bolt_fallback_cache={0};
@@ -155,6 +156,7 @@ static void BoltFallbackObservePlayback(void* context,void* trigger,void* bundle
  r.valid=0;if(!ActionOwnerCapture(r.owner,c.actor,c.weapon))return;
  r.actor=c.actor;r.weapon=c.weapon;r.context=context;r.skeleton=c.skeleton;r.pose=c.pose;r.defs=c.defs;
  r.trigger=trigger;r.bundle=bundle;r.instance=instance;r.elapsed=elapsed;r.hasEntry=1;
+ r.sightProof=r.sightSerial=0;r.sightEntry=r.sightStatus=0;r.sightPending=true;r.sightSince=clock_ms();
  BoltFallbackCopyEntry(r);
  PresentationTime::Begin(r.entryClock,clock_ms());r.aimPhase=r.aimFrom=r.aimTarget=1;PresentationTime::Begin(r.aimClock,clock_ms());r.valid=1;
 }

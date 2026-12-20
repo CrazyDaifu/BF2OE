@@ -10,6 +10,7 @@ struct View {
     Owner owner;
     Projection projection;
     unsigned thread,generation,revision,ownerId,proof,at,partCount,resumeEpoch,resumeProof;
+    bool ordinary,submitted;
 };
 static SRWLOCK lock=SRWLOCK_INIT;
 static View view{};
@@ -19,6 +20,12 @@ static bool installed;
 
 static bool same(const Owner& a,const Owner& b) {
     return std::memcmp(&a,&b,sizeof(a))==0;
+}
+static bool sameResourceOwner(const Owner& old,const Owner& current) {
+    if(old.aimEpoch==current.aimEpoch)return same(old,current);
+    Owner expected=old;
+    expected.aimEpoch=current.aimEpoch;
+    return same(expected,current);
 }
 static bool same(const Projection& a,const Projection& b) {
     return a.id==b.id&&a.slopeX==b.slopeX&&a.slopeY==b.slopeY&&a.nearZ==b.nearZ;
@@ -41,27 +48,42 @@ static void __cdecl capture(const Owner& owner,const Projection& projection,
         ReleaseSRWLockExclusive(&lock);
         return;
     }
-    if(checkOnly){
-        Owner expected=view.owner;
-        expected.aimEpoch=view.resumeEpoch;
-        if(view.resumeProof&&(!same(expected,owner)||!same(view.projection,projection)||
-           view.thread!=thread||view.generation!=generation||view.revision!=revision||view.partCount!=partCount))
-            view={};
-        ReleaseSRWLockExclusive(&lock);
-        return;
+    // Liveness and permission to sample geometry are independent. Every
+    // validated draw refreshes the former, even during movement or playback.
+    const bool sameResource=view.ownerId && sameResourceOwner(view.owner,owner) && same(view.projection,projection) &&
+        view.thread==thread && view.generation==generation && view.revision==revision && view.partCount==partCount;
+    if(!sameResource){
+        view={owner,projection,thread,generation,revision,next(),0,0,partCount,0,0,false,false};
+    } else if(view.owner.aimEpoch!=owner.aimEpoch){
+        // A new ADS epoch needs a fresh ticket. Only a validated draw of
+        // the same resource can promote the provisional reentry ticket.
+        view.owner=owner;
+        if(view.proof)view.proof=view.resumeEpoch==owner.aimEpoch&&view.resumeProof?view.resumeProof:next();
+        view.resumeEpoch=view.resumeProof=0;
     }
-    view.resumeEpoch=view.resumeProof=0;
-    if(!same(view.owner,owner)||!same(view.projection,projection)||view.thread!=thread||
-       view.generation!=generation||view.revision!=revision||view.partCount!=partCount)
-        view={owner,projection,thread,generation,revision,next(),0,0,partCount,0,0};
-    if(view.ownerId) {
-        bf2oe_sight::Matrix parts[16];
-        static_assert(sizeof(parts)==sizeof(matrices),"Sight matrix handoff");
-        std::memcpy(parts,matrices,sizeof(parts));
+    if(view.ownerId){
         view.at=GetTickCount();
-        if(bf2oe_sight::Observe(sightKey(),parts,partCount)==bf2oe_sight::Overlay) {
-            if(!view.proof)view.proof=next();
-        } else view.proof=0;
+        if(!view.proof&&!view.ordinary){
+            int result=bf2oe_sight::Unknown;
+            if(owner.idleBundle && owner.lod && partCount==1){
+                bf2oe_sight::Matrix basis;
+                static_assert(sizeof(basis)==sizeof(owner.idleBasis),"ADS reference layout");
+                std::memcpy(&basis,owner.idleBasis,sizeof(basis));
+                view.submitted=true;
+                result=bf2oe_sight::Observe(sightKey(),&basis,1);
+            } else if(!checkOnly&&owner.idleBundle){
+                bf2oe_sight::Matrix parts[16];
+                static_assert(sizeof(parts)==sizeof(matrices),"Sight matrix handoff");
+                std::memcpy(parts,matrices,partCount*sizeof(parts[0]));
+                view.submitted=true;
+                result=bf2oe_sight::Observe(sightKey(),parts,partCount);
+            } else if(view.submitted){
+                // A settled idle submission can finish during a dynamic draw.
+                result=bf2oe_sight::Collect(sightKey(),partCount);
+            }
+            if(result==bf2oe_sight::Overlay)view.proof=next();
+            if(result==bf2oe_sight::Normal)view.ordinary=true;
+        }
     }
     ReleaseSRWLockExclusive(&lock);
 }
@@ -73,16 +95,19 @@ static int resolve(const Owner& owner,unsigned& proof) {
     // An idle classification belongs to the model, not to the current
     // reload pose. Reissue only after an explicit new ADS edge. No change
     // to the original draw timestamp, projection, owner or worker cache key.
+    if(proof==ResumeRequest&&same(view.owner,owner))proof=0;
     if(proof==ResumeRequest||(proof&&proof==view.resumeProof)){
-        Owner expected=view.owner;
-        expected.aimEpoch=owner.aimEpoch;
-        if(!owner.aimEpoch||owner.aimEpoch==view.owner.aimEpoch||!same(expected,owner))return ChangedView;
+        if(!owner.aimEpoch||owner.aimEpoch==view.owner.aimEpoch||!sameResourceOwner(view.owner,owner))return ChangedView;
         if(view.generation!=bf2oe_sight::Generation()||
            view.revision!=bf2oe_sight::Revision(owner.meshTemplate))return NoRevision;
-        if(!view.proof)return LostProof;
+        if(!view.proof)return proof==ResumeRequest?NoDraw:LostProof;
         if(proof==ResumeRequest){
-            view.resumeEpoch=owner.aimEpoch;
-            view.resumeProof=next();
+            // The native member and its carried display can overlap in the
+            // same hierarchy. They must share one ticket for this ADS edge.
+            if(view.resumeEpoch!=owner.aimEpoch||!view.resumeProof){
+                view.resumeEpoch=owner.aimEpoch;
+                view.resumeProof=next();
+            }
             if(!view.resumeProof)return LostProof;
             proof=view.resumeProof;
         }
@@ -94,14 +119,16 @@ static int resolve(const Owner& owner,unsigned& proof) {
     // The near view is shared across passes. Only the actual ADS draw owns
     // its projection. capture() changes ownerId on a new projection, and
     // sightKey() binds collection to the last validated draw.
-    // Reload stops stable-ADS captures. Collect once at entry without waiting
-    // for a further draw or submitting a pose from the reload animation.
-    const int result=proof?bf2oe_sight::Overlay:bf2oe_sight::Collect(sightKey(),view.partCount);
+    // The worker cache is short-lived. A confirmed decision belongs to the
+    // displayed resource until its identity, projection or revision changes.
+    const int result=view.proof?bf2oe_sight::Overlay:
+        view.ordinary?bf2oe_sight::Normal:bf2oe_sight::Collect(sightKey(),view.partCount);
     if(view.generation!=bf2oe_sight::Generation()||view.revision!=bf2oe_sight::Revision(owner.meshTemplate))
         return NoRevision;
     if(result==bf2oe_sight::Pending)return ProbePending;
     if(result==bf2oe_sight::NoPacket)return GeometryUnavailable;
-    if(result!=bf2oe_sight::Overlay)return result==bf2oe_sight::Normal?Ordinary:Unresolved;
+    if(result==bf2oe_sight::Normal){view.ordinary=true;return Ordinary;}
+    if(result!=bf2oe_sight::Overlay)return Unresolved;
     if(!view.proof)view.proof=next();
     proof=view.proof;
     return proof?Fullscreen:LostProof;
