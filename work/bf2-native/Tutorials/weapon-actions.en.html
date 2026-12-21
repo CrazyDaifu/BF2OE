@@ -4,7 +4,7 @@
         └── RIF_MCX_MULTI/
             ├── RIF_MCX_MULTI.tweak
             └── BF2OE/
-                └── RIF_MCX_MULTI.ini</pre><p>Copy the entire blank INI template and fill in the values you need. Restart the game after saving.</p><p>For inspection, you can enter a BAF filename. For other actions, enter an existing action name from the weapon. First draw takes a trigger name. Sound entries take native Sound template names.</p><p>For actions with a duration entry, place animationManager.length on the next line. For example, use animationManager.length 0.35. A blank value uses the original duration. For actions other than inspection, the duration can range from 0.001 to 60 seconds.</p><p>Place animationBundle.fadeInTime and animationBundle.fadeOutTime after the duration entry and before Sound. Both accept 0 to 60 seconds. Blank uses the default, and 0 changes the pose immediately. A blank action ignores the duration and fades. Only draw, non-empty reload and fast reload candidates accept off.</p><p>Use Offline config check to verify the syntax. Extract the weapon files with their original directory layout to check inspection BAFs, Sound declarations and local audio.</p></section><section id="aim"><h2>Aiming and lens effects</h2><p>Firing uses the native animation graph, including its existing random or sequential playback.</p><p>Fire.sprint controls firing while sprinting, and Fire.jump controls firing while jumping. Set them independently. Blank follows the modifier&#x27;s global setting, on enables the action for this weapon, and off uses the native firing rules.</p><p>Enable Dual aim-mode switching to use generic side aim with eligible weapons. Weapons with a dual-aim animation graph can configure dedicated side aim in their INI.</p><p>For dedicated side aim, fill in at least one of Action.aim.side.in, Action.aim.mainToSide and Action.idle.sidezoom. Check that the corresponding branches and actions exist in the animation graph the weapon loads. Blank side-aim actions follow the supplied graph, and blank idle reuses main-aim idle. Side-aim entry and exit share one action and use the duration of main-aim entry. Switching between main and side aim uses the same configured duration in both directions. For side-aim idle, enter the duration of one loop.</p><p>To add a flip magnifier to a weapon with dedicated side aim, fill in both Action.optic.hip.toAlt and Action.optic.hip.toBase. Use separate animations that move the same attachment bone only. Each direction can have its own duration. Fades blend the start and target poses within that duration. Leave them blank to sample the animation as authored. Leave Sound blank or enter off to omit the added cue. While aiming, tap the melee shortcut in equipment slot 1 to switch between main and side aim, or hold it for 400 ms to flip the magnifier.</p><p>Aim.side.zoomFov accepts 0 to 3 radians with up to three decimal places. Blank uses the main-aim FOV, and 0 uses the hip-fire FOV. Set Hud.crosshair.side to a native crosshair ID. Leave the value blank or enter off to hide the crosshair. Omit the line to use the default side-aim crosshair.</p><p>Lens effects require Lens region recognition to be enabled and a lens to be detected. The global lens magnification switch takes priority. When enabled globally, Lens.Magnification 1 bypasses the weapon magnification threshold, 0 disables magnification for this weapon, and a blank or omitted setting uses the global trigger. Lens recognition and post-processing are independent of the magnification switch. For Lens.PostProcess, use 0 to turn effects off (the default), 1 for thermal imaging, or 2 to highlight enemy infantry visible inside the lens. Highlights use horizontal stripes and are orange by default. Adjust their color in the modifier.</p></section><section id="reload"><h2>Weapon draw, reload and inspection</h2><p>A blank first-draw action uses the native startup trigger. Sound.deploy.first and Sound.deploy.1 set the first-draw and regular-draw cues. Blank or off uses native audio. Supported weapons can choose randomly between two regular-draw actions. Sound.deploy.2 plays only with candidate 2.</p><p>Empty reloads use the native animation, duration and sound. Supported weapons choose separately from the non-empty and fast reload candidates, and the ammo transfer point scales with the chosen duration. If both fast reload actions are blank, fast reload reuses the non-empty action and duration and speeds them up by the global multiplier. Set .1 to off to disable the group. Set .2 to off to disable only candidate 2.</p><p>Enable Hold reload for idle/inspect. While in hip-fire stance, hold reload to choose among available native idle animations and two custom inspection actions. If no inspection is available, the modifier tries to play the fire-mode-switch animation while keeping the current fire mode. Place a BAF in the weapon&#x27;s Animations/1p folder and enter, for example, Candidate.inspect.1 inspect.baf. You can also enter the name of an existing single-clip, non-looping action with no events.</p><p>Enter a positive duration in seconds for inspection. Blank uses the animation graph duration. When loading a BAF directly, blank uses the frame count divided by 24, with a default fade-in of 0.2 seconds and fade-out of 0.1 seconds. The sound plays at its original speed and stops when the action ends.</p><p>Inspection and reload cues are selected with the action of the same number. Use a Sound template with a single sample and loopCount 1. A blank or off inspection cue adds no sound. A blank reload cue uses the default sound, and off uses native audio.</p><p>Ammo.chamber controls retaining a chambered round for supported local magazine-fed weapons. Blank applies the capacity threshold, which excludes magazines of 3 rounds or fewer by default. Use on to bypass the threshold or off to disable the feature. Unsupported reload layouts keep native behavior. Blank Reload.ads follows the global setting. Use off to disable it for this weapon, or on to allow it subject to the global switch. Blank Crawl.mode follows the global and equipment-slot settings. Use 0 to disable it, 1 for the original motion with ground alignment, or 2 for full prone crawling. Unsupported layouts keep native behavior.</p></section><section id="mcx"><h2>MCX example</h2><p>Name the file RIF_MCX_MULTI.ini. The action names match the supplied animation graph. When entering two action names, use BASE first and ALT second.</p><h3>Complete MCX configuration</h3><pre><code>rem MCX（RIF_MCX_MULTI）。
+                └── RIF_MCX_MULTI.ini</pre><p>Copy the entire blank INI template and fill in the values you need. Restart the game after saving.</p><p>For inspection, you can enter a BAF filename. For other actions, enter an existing action name from the weapon. First draw takes a trigger name. Sound entries take native Sound template names.</p><p>For actions with a duration entry, place animationManager.length on the next line. For example, use animationManager.length 0.35. A blank value uses the original duration. For actions other than inspection, the duration can range from 0.001 to 60 seconds.</p><p>Place animationBundle.fadeInTime and animationBundle.fadeOutTime after the duration entry and before Sound. Both accept 0 to 60 seconds. Blank uses the default, and 0 changes the pose immediately. A blank action ignores the duration and fades. Only draw, non-empty reload and fast reload candidates accept off.</p><p>Use Offline config check to verify the syntax. Extract the weapon files with their original directory layout to check inspection BAFs, Sound declarations and local audio.</p></section><section id="aim"><h2>Aiming and lens effects</h2><p>Firing uses the native animation graph, including its existing random or sequential playback.</p><p>Fire.sprint controls firing while sprinting, and Fire.jump controls firing while jumping. Set them independently. Blank follows the modifier&#x27;s global setting, on enables the action for this weapon, and off uses the native firing rules.</p><p>Enable Dual aim-mode switching to use generic side aim with eligible weapons. Weapons with a dual-aim animation graph can configure dedicated side aim in their INI.</p><p>For dedicated side aim, fill in at least one of Action.aim.side.in, Action.aim.mainToSide and Action.idle.sidezoom. Check that the corresponding branches and actions exist in the animation graph the weapon loads. Blank side-aim actions follow the supplied graph, and blank idle reuses main-aim idle. Side-aim entry and exit share one action and use the duration of main-aim entry. Switching between main and side aim uses the same configured duration in both directions. For side-aim idle, enter the duration of one loop.</p><p>To add a flip magnifier to a weapon with dedicated side aim, fill in both Action.optic.hip.toAlt and Action.optic.hip.toBase. Use separate animations that move the same attachment bone only. Each direction can have its own duration. Fades blend the start and target poses within that duration. Leave them blank to sample the animation as authored. Leave Sound blank or enter off to omit the added cue. While aiming, tap the melee shortcut in equipment slot 1 to switch between main and side aim, or hold it for 400 ms to flip the magnifier.</p><p>Aim.side.zoomFov accepts 0 to 3 radians with up to three decimal places. Blank uses the main-aim FOV, and 0 uses the hip-fire FOV. Set Hud.crosshair.side to a native crosshair ID. Leave the value blank or enter off to hide the crosshair. Omit the line to use the default side-aim crosshair.</p><p>Lens effects require Lens region recognition to be enabled and a lens to be detected. The global lens magnification switch takes priority. When enabled globally, Lens.Magnification 1 bypasses the weapon magnification threshold, 0 disables magnification for this weapon, and a blank or omitted setting uses the global trigger. Lens recognition and post-processing are independent of the magnification switch. For Lens.PostProcess, use 0 to turn effects off (the default), 1 for thermal imaging, or 2 to highlight enemy infantry visible inside the lens. Highlights use horizontal stripes and are orange by default. Adjust their color in the modifier.</p></section><section id="reload"><h2>Weapon draw, reload and inspection</h2><p>A blank first-draw action uses the native startup trigger. Sound.deploy.first and Sound.deploy.1 set the first-draw and regular-draw cues. Blank or off uses native audio. Supported weapons can choose randomly between two regular-draw actions. Sound.deploy.2 plays only with candidate 2.</p><p>Empty reloads use the native animation, duration and sound. Supported weapons choose separately from the non-empty and fast reload candidates, and the ammo transfer point scales with the chosen duration. If both fast reload actions are blank, fast reload reuses the non-empty action and duration and speeds them up by the global multiplier. Set .1 to off to disable the group. Set .2 to off to disable only candidate 2.</p><p>Enable Hold reload for idle/inspect. While in hip-fire stance, hold reload to choose among available native idle animations and two custom inspection actions. If no inspection is available, the modifier tries to play the fire-mode-switch animation while keeping the current fire mode. Place a BAF in the weapon&#x27;s Animations/1p folder and enter, for example, Candidate.inspect.1 inspect.baf. You can also enter the name of an existing single-clip, non-looping action with no events.</p><p>Enter a positive duration in seconds for inspection. Blank uses the animation graph duration. When loading a BAF directly, blank uses the frame count divided by 24, with a default fade-in of 0.2 seconds and fade-out of 0.1 seconds. The sound plays at its original speed and stops when the action ends.</p><p>Inspection and reload cues are selected with the action of the same number. Use a Sound template with a single sample and loopCount 1. A blank or off inspection cue adds no sound. A blank reload cue uses the default sound, and off uses native audio.</p><p>Ammo.chamber controls whether supported magazine-fed weapons retain a chambered round on a non-empty reload. Leave it blank to use the global capacity settings in Weapon Actions. Native magazine capacity must be above the exclusion threshold (0–1,000 rounds, default 6) and at or below the maximum (1–10,000 rounds, default 75). The default range is 7–75 rounds. A maximum at or below the exclusion threshold disables automatic retention. Use on to bypass the range while keeping the native magazine and reload checks, or off to disable retention. Blank Reload.ads follows the global setting. Use off to disable it for this weapon, or on to allow it subject to the global switch. Blank Crawl.mode follows the global and equipment-slot settings. Use 0 to disable it, 1 for the original motion with ground alignment, or 2 for full prone crawling. Unsupported layouts keep native behavior.</p></section><section id="mcx"><h2>MCX example</h2><p>Name the file RIF_MCX_MULTI.ini. The action names match the supplied animation graph. When entering two action names, use BASE first and ALT second.</p><h3>Complete MCX configuration</h3><pre><code>rem MCX（RIF_MCX_MULTI）。
 rem 放在武器的 BF2OE 子目录，文件名与 .tweak 同名。
 rem 每栏都可留空；侧瞄准星留空会隐藏，省略该行才沿用默认。Sound 栏填脚本中已登记的 Sound 模板名。
 rem 时长写在动作下一行，留空用原时长。除检视外，时长可填 0.001–60 秒。
@@ -119,7 +119,7 @@ animationBundle.fadeInTime
 animationBundle.fadeOutTime
 Sound.reload.fast.2
 
-rem 膛内留弹适用于支持的本地弹匣武器。留空按容量阈值（默认排除不超过 3 发）；on 跳过阈值，off 关闭。
+rem 膛内留弹适用于支持的本地弹匣武器。留空按全局可调容量范围，默认 7–75 发（含两端）。on 跳过容量范围，off 关闭。
 Ammo.chamber
 
 rem 匍匐。留空跟随全局和装备栏。0 关闭，1 原动作贴地，2 真实匍匐；不安全结构保留原版。
@@ -131,21 +131,21 @@ Reload.ads
 rem 奔跑开火与跳跃开火。分别填写 on 开启，off 沿用原版，留空跟随修改器全局。
 Fire.sprint
 Fire.jump
-</code></pre></section><section id="blank"><h2>Blank INI template</h2><p>All values can be left blank. A blank Hud.crosshair.side value hides the side-aim crosshair. Omit the line to use the default. Copy all copies the INI text without the inline field hints.</p><p class="required">Save the INI with the same base name as the weapon&#x27;s .tweak file and place it in the weapon&#x27;s BF2OE subfolder.</p><p class="required">To set a custom inspection cue, a second draw cue or a second non-empty reload cue, fill in the action with the same number first.</p><h3>Full blank INI</h3><pre><code>rem 放在武器的 BF2OE 子目录，文件名与 .tweak 同名。
-rem 每栏都可留空；侧瞄准星留空会隐藏，省略该行才沿用默认。Sound 栏填脚本中已登记的 Sound 模板名。
-rem 时长写在动作下一行，留空用原时长。除检视外，时长可填 0.001–60 秒。
-rem 淡入淡出可填 0–60 秒，留空沿用默认，0 表示立即切换。淡入淡出只影响画面衔接。
-rem 动作留空时忽略时长和淡入淡出。只有拔枪、非空仓和快换候选支持填 off。
+</code></pre></section><section id="blank"><h2>Blank INI template</h2><p>All values can be left blank. A blank Hud.crosshair.side value hides the side-aim crosshair. Omit the line to use the default. Copy all copies the INI text without the inline field hints.</p><p class="required">Save the INI with the same base name as the weapon&#x27;s .tweak file and place it in the weapon&#x27;s BF2OE subfolder.</p><p class="required">To set a custom inspection cue, a second draw cue or a second non-empty reload cue, fill in the action with the same number first.</p><h3>Full blank INI</h3><pre><code>rem Place this file in the weapon&#x27;s BF2OE subfolder and use the same base name as its .tweak file.
+rem All values can be left blank. A blank side-aim crosshair value hides it. Omit the line to use the default. Sound entries take Sound template names defined in the scripts.
+rem Put the duration on the line below the action. Blank uses the original duration. Actions other than inspection accept 0.001 to 60 seconds.
+rem Fades accept 0 to 60 seconds. Blank uses the default and 0 switches immediately. Fades affect only the visual transition.
+rem A blank action ignores the duration and fades. Only draw, non-empty reload and fast reload candidates accept off.
 
-rem 镜内效果需开启镜片区域识别并识别到镜片。全局镜内放大开关优先。
-rem 全局开启时，放大 1 跳过武器倍率门槛，0 禁用本枪放大，留空或省略按全局触发倍率。
-rem 后处理独立于放大开关。0 关闭（默认）、1 热成像、2 高亮镜内可见的敌方步兵。
+rem Lens effects require Lens region recognition and a detected lens. The global magnification switch takes priority.
+rem With magnification enabled globally, use 1 to bypass the weapon magnification threshold, 0 to disable magnification for this weapon, or leave the entry blank or omit it to use the global trigger.
+rem Post-processing is independent of the magnification switch. Use 0 for off (default), 1 for thermal imaging, or 2 to highlight enemy infantry visible inside the lens.
 Lens.Magnification<span class="value-hint">    0 disables magnification, 1 bypasses the weapon threshold, and blank uses the global trigger.</span>
 Lens.PostProcess<span class="value-hint">    0 off (default), 1 thermal imaging, 2 enemy highlighting</span>
 
-rem 普通拔枪默认用原版动作。已适配武器可填两项并随机。
-rem 第 2 项为单段动画，时长和重播规则须与第 1 项或原版一致。
-rem 拔枪音效留空或填 off 用原声。
+rem Regular draw uses the native action by default. Supported weapons can choose randomly between two candidates.
+rem Candidate 2 must be a single-clip animation. Its duration and replay rules must match candidate 1 or the native action.
+rem Leave the draw Sound blank or enter off to use native audio.
 Candidate.deploy.1<span class="value-hint">    Regular-draw action name. Blank uses the native action.</span>
 animationBundle.fadeInTime<span class="value-hint">    Fade-in in seconds. Blank uses the default. 0 switches immediately.</span>
 animationBundle.fadeOutTime<span class="value-hint">    Fade-out in seconds. Blank uses the default. 0 switches immediately.</span>
@@ -155,26 +155,26 @@ animationBundle.fadeInTime<span class="value-hint">    Fade-in in seconds. Blank
 animationBundle.fadeOutTime<span class="value-hint">    Fade-out in seconds. Blank uses the default. 0 switches immediately.</span>
 Sound.deploy.2<span class="value-hint">    Second draw Sound name. Blank uses native audio.</span>
 
-rem 首次拔枪填 Trigger 名，留空用原版 startup。
+rem For first draw, enter a trigger name. Blank uses the native startup trigger.
 Action.deploy.first<span class="value-hint">    First-draw trigger name. Blank uses the native trigger.</span>
 animationManager.length<span class="value-hint">    Playback duration in seconds. Blank uses the original duration.</span>
 animationBundle.fadeInTime<span class="value-hint">    Fade-in in seconds. Blank uses the default. 0 switches immediately.</span>
 animationBundle.fadeOutTime<span class="value-hint">    Fade-out in seconds. Blank uses the default. 0 switches immediately.</span>
 Sound.deploy.first<span class="value-hint">    First-draw Sound name. Blank uses native audio.</span>
 
-rem 侧瞄待机。留空借主瞄待机。已适配武器可按 BASE、ALT 填两个动作名。
-rem 侧瞄待机时长指循环一轮。
+rem Side-aim idle. Blank reuses main-aim idle. Supported weapons can enter two action names in BASE, ALT order.
+rem For side-aim idle duration, enter the length of one loop.
 Action.idle.sidezoom<span class="value-hint">    Side-aim idle action name. Blank borrows main-aim sway.</span>
 animationManager.length<span class="value-hint">    Playback duration in seconds. Blank uses the original duration.</span>
 animationBundle.fadeInTime<span class="value-hint">    Fade-in in seconds. Blank uses the default. 0 switches immediately.</span>
 animationBundle.fadeOutTime<span class="value-hint">    Fade-out in seconds. Blank uses the default. 0 switches immediately.</span>
 
-rem 开启长按换弹键触发检视后，腰射时长按换弹键，从原版 idle 与有效自定义动作中抽选。
-rem 无可用检视时尝试播放开火模式切换动作，不改变实际开火模式。
-rem 检视可填动作名，或相对于 Animations/1p 的 BAF 文件名。
-rem 检视时长填正数秒值。留空用原时长，直读 BAF 则按帧数除以 24。
-rem 直读 BAF 的默认淡入为 0.2 秒，默认淡出为 0.1 秒。
-rem 音效填同号 Sound，留空或填 off 不另播。
+rem With Hold reload for idle/inspect enabled, hold reload while in hip-fire stance to choose among native idle and valid custom inspection actions.
+rem If no inspection is available, the modifier tries to play the fire-mode-switch animation while keeping the current fire mode.
+rem Enter an inspection action name or a BAF filename relative to Animations/1p.
+rem Enter a positive inspection duration in seconds. Blank uses the original duration, or the frame count divided by 24 when loading a BAF directly.
+rem BAFs loaded directly default to a 0.2-second fade-in and a 0.1-second fade-out.
+rem Use the Sound entry with the matching number. Leave it blank or enter off to omit the added cue.
 <span class="required">Candidate.inspect.1<span class="value-hint">    Action name or BAF filename. Required with its matching Sound.</span></span>
 animationManager.length<span class="value-hint">    Playback duration in seconds. Blank uses the original duration.</span>
 animationBundle.fadeInTime<span class="value-hint">    Fade-in in seconds. Blank uses the default. 0 switches immediately.</span>
@@ -186,21 +186,21 @@ animationBundle.fadeInTime<span class="value-hint">    Fade-in in seconds. Blank
 animationBundle.fadeOutTime<span class="value-hint">    Fade-out in seconds. Blank uses the default. 0 switches immediately.</span>
 Sound.inspect.2<span class="value-hint">    Second inspection Sound name. Blank adds no cue.</span>
 
-rem 侧瞄进退镜共用同一动作，时长沿用主瞄入镜。动作留空用配套图。
+rem Side-aim entry and exit share one action and use the main-aim entry duration. Blank uses the supplied animation graph.
 Action.aim.side.in<span class="value-hint">    Side-aim entry action name. Uses the main-aim entry duration.</span>
 animationBundle.fadeInTime<span class="value-hint">    Fade-in in seconds. Blank uses the default. 0 switches immediately.</span>
 animationBundle.fadeOutTime<span class="value-hint">    Fade-out in seconds. Blank uses the default. 0 switches immediately.</span>
-rem 主侧瞄来回切换共用同一时长。动作留空用配套图。
+rem Switching between main and side aim uses the same duration in both directions. Blank uses the supplied animation graph.
 Action.aim.mainToSide<span class="value-hint">    Main-to-side aim action name. Blank uses the supplied graph.</span>
 animationManager.length<span class="value-hint">    Playback duration in seconds. Blank uses the original duration.</span>
 animationBundle.fadeInTime<span class="value-hint">    Fade-in in seconds. Blank uses the default. 0 switches immediately.</span>
 animationBundle.fadeOutTime<span class="value-hint">    Fade-out in seconds. Blank uses the default. 0 switches immediately.</span>
 
-rem 侧瞄视野用弧度，0–3，最多三位小数。留空同当前主瞄，0 用腰射视野。
+rem Side-aim FOV accepts 0 to 3 radians with up to three decimal places. Blank uses main-aim FOV and 0 uses hip-fire FOV.
 Aim.side.zoomFov<span class="value-hint">    Side-aim FOV, 0 to 3 radians. Blank uses main-aim FOV.</span>
 
-rem 翻镜填对应方向的动作。通用武器两条都填，均用同一配件骨。
-rem 翻镜音效留空或填 off 不另播。
+rem For a flip magnifier, enter the action for each direction. For generic weapons, fill in both directions and use the same attachment bone.
+rem Leave the flip Sound blank or enter off to omit the added cue.
 Action.optic.hip.toAlt<span class="value-hint">    Hip-fire action name for switching to ALT.</span>
 animationManager.length<span class="value-hint">    Playback duration in seconds. Blank uses the original duration.</span>
 animationBundle.fadeInTime<span class="value-hint">    Fade-in in seconds. Blank uses the default. 0 switches immediately.</span>
@@ -212,16 +212,16 @@ animationBundle.fadeInTime<span class="value-hint">    Fade-in in seconds. Blank
 animationBundle.fadeOutTime<span class="value-hint">    Fade-out in seconds. Blank uses the default. 0 switches immediately.</span>
 Sound.optic.hip.toBase<span class="value-hint">    Sound template for switching back to BASE. Blank adds no cue.</span>
 
-rem 侧瞄准星填原版 GuiIndex。留空或 off 隐藏，删去此行沿用侧瞄默认。
+rem Enter a native GuiIndex for the side-aim crosshair. Blank or off hides it. Omit the line to use the default side-aim crosshair.
 Hud.crosshair.side<span class="value-hint">    Side-aim crosshair ID. Blank hides it. Omitting the line uses the default.</span>
 
-rem 空仓用原版动画、时长和声音。
-rem 非空仓和快换各自抽选，装填时点随所选时长调整。双名称按 BASE、ALT 填。
-rem 非空仓留空用原版。快换留空借非空仓动作及其时长，再按全局倍率加速。
-rem 动作 .1 填 off 关整组，.2 填 off 只关第 2 项。
-rem 音效填同号 Sound。留空用本组默认声，off 用原声。
+rem Empty reloads use the native animation, duration and sound.
+rem Non-empty and fast reload candidates are chosen separately. The ammo transfer point scales with the chosen duration. If entering two action names, use BASE first and ALT second.
+rem Blank non-empty reload actions use the native reload. Blank fast reload actions reuse the non-empty action and duration and speed them up by the global multiplier.
+rem Set action .1 to off to disable the group, or .2 to off to disable only candidate 2.
+rem Use the Sound entry with the matching number. Blank uses the group&#x27;s default sound and off uses native audio.
 
-rem 非空仓
+rem Non-empty reload
 Candidate.reload.normal.1<span class="value-hint">    Non-empty reload action name. Blank uses the native action.</span>
 animationManager.length<span class="value-hint">    Playback duration in seconds. Blank uses the original duration.</span>
 animationBundle.fadeInTime<span class="value-hint">    Fade-in in seconds. Blank uses the default. 0 switches immediately.</span>
@@ -233,7 +233,7 @@ animationBundle.fadeInTime<span class="value-hint">    Fade-in in seconds. Blank
 animationBundle.fadeOutTime<span class="value-hint">    Fade-out in seconds. Blank uses the default. 0 switches immediately.</span>
 Sound.reload.normal.2<span class="value-hint">    Second non-empty reload Sound name. Blank uses the group&#x27;s default.</span>
 
-rem 快换
+rem Fast reload
 Candidate.reload.fast.1<span class="value-hint">    Fast reload action name. If both fast reload actions are blank, they reuse the non-empty reload.</span>
 animationManager.length<span class="value-hint">    Playback duration in seconds. Blank uses the original duration.</span>
 animationBundle.fadeInTime<span class="value-hint">    Fade-in in seconds. Blank uses the default. 0 switches immediately.</span>
@@ -245,16 +245,16 @@ animationBundle.fadeInTime<span class="value-hint">    Fade-in in seconds. Blank
 animationBundle.fadeOutTime<span class="value-hint">    Fade-out in seconds. Blank uses the default. 0 switches immediately.</span>
 Sound.reload.fast.2<span class="value-hint">    Second fast reload Sound name. Blank uses the group&#x27;s default.</span>
 
-rem 膛内留弹适用于支持的本地弹匣武器。留空按容量阈值（默认排除不超过 3 发）；on 跳过阈值，off 关闭。
-Ammo.chamber<span class="value-hint">    Chambered round retention. on bypasses the capacity threshold. off disables it.</span>
+rem Chambered-round retention applies to supported local magazine-fed weapons. Blank uses the configurable global capacity range (default 7 to 75 rounds, inclusive). Use on to bypass the range or off to disable retention.
+Ammo.chamber<span class="value-hint">    Blank uses the global capacity range. on bypasses the range. off disables retention.</span>
 
-rem 匍匐。留空跟随全局和装备栏。0 关闭，1 原动作贴地，2 真实匍匐；不安全结构保留原版。
+rem Crawl mode. Blank follows the global and equipment-slot settings. Use 0 to disable it, 1 for original motion with ground alignment, or 2 for full prone crawling. Unsupported layouts keep native behavior.
 Crawl.mode<span class="value-hint">    0 off, 1 original motion with ground alignment, 2 full prone crawling</span>
 
-rem ADS 换弹。留空跟随全局，off 单枪关闭。on 仍受全局开关限制。
+rem ADS reload. Blank follows the global setting. Use off to disable it for this weapon. on is still subject to the global switch.
 Reload.ads<span class="value-hint">    ADS reload. off disables it for this weapon. Blank follows the global setting.</span>
 
-rem 奔跑开火与跳跃开火。分别填写 on 开启，off 沿用原版，留空跟随修改器全局。
+rem Sprint firing and jump firing can be set independently. on enables firing, off uses the native firing rules, and blank follows the modifier&#x27;s global setting.
 Fire.sprint<span class="value-hint">    Sprint firing. on enables it, off uses native behavior, and blank follows the global setting.</span>
 Fire.jump<span class="value-hint">    Jump firing. on enables it, off uses native behavior, and blank follows the global setting.</span>
 </code></pre></section></div></body></html>

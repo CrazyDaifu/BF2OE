@@ -1,6 +1,6 @@
 # 武器 INI
 
-- [空白模板](weapon-template.ini)包含全部可选栏。修改器里点「空白 INI 模板」可复制全文。
+- 空白模板包含全部可选栏，可下载[中文版](weapon-template.ini)或 [English template](weapon-template.en.ini)。修改器里的「空白 INI 模板」可按界面语言复制全文。
 - [MCX INI](WeaponOverlay/Objects/Weapons/Handheld/RIF_MCX_MULTI/BF2OE/RIF_MCX_MULTI.ini)与 [MK47 INI](WeaponOverlay/Objects/Weapons/Handheld/usrif_mk47/BF2OE/usrif_mk47.ini)包含全部当前栏目。两把武器的配套动画图见 [WeaponOverlay 说明](WeaponOverlay/README.md)。
 
 把 INI 保存为 UTF-8，放进武器的 BF2OE 子目录，文件名与 .tweak 同名。字段都可以留空，按各栏注释使用默认值；侧瞄准星留空会隐藏，省略该行才沿用默认。修改后重启游戏加载。

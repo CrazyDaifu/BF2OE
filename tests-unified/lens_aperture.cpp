@@ -1,0 +1,336 @@
+// Test-only readback and independent reference. No game process or install.
+#include "aperture_trial.hpp"
+#include "model_optic_draw.hpp"
+#include <cstdio>
+#include <cmath>
+#include <vector>
+using coverage::Ref;
+static FILE* logFile;
+#define CHECK(x) do{if(!(x)){fprintf(logFile,"FAIL %d %s\n",__LINE__,#x);return __LINE__;}}while(false)
+#include "model_optic_fixture.hpp"
+#include "model_tube_fixture.hpp"
+static void measure(IDirect3DDevice9* d,bf2oe_aperture::Context& c,const bf2oe_aperture::Input& in){
+    Ref<IDirect3DQuery9> start,stop,rate,disjoint;
+    const bool gpu=d->CreateQuery(D3DQUERYTYPE_TIMESTAMP,start.out())==S_OK&&
+        d->CreateQuery(D3DQUERYTYPE_TIMESTAMP,stop.out())==S_OK&&
+        d->CreateQuery(D3DQUERYTYPE_TIMESTAMPFREQ,rate.out())==S_OK&&
+        d->CreateQuery(D3DQUERYTYPE_TIMESTAMPDISJOINT,disjoint.out())==S_OK;
+    LARGE_INTEGER freq{},a{},b{};QueryPerformanceFrequency(&freq);
+    std::vector<double> submit,elapsed;
+    // Test-only fences are outside each CPU interval. Reject disjoint samples.
+    auto read=[](IDirect3DQuery9* q,void* out,DWORD size){
+        const DWORD tick=GetTickCount();
+        do{
+            HRESULT hr=q->GetData(out,size,D3DGETDATA_FLUSH);
+            if(hr!=S_FALSE)return hr==S_OK;
+            Sleep(0);
+        }while(GetTickCount()-tick<1000);
+        return false;
+    };
+    for(int i=0;i<24;++i){
+        if(gpu&&(disjoint.p->Issue(D3DISSUE_BEGIN)!=S_OK||rate.p->Issue(D3DISSUE_END)!=S_OK||
+                 start.p->Issue(D3DISSUE_END)!=S_OK))break;
+        QueryPerformanceCounter(&a);
+        auto result=bf2oe_aperture::evaluate(d,c,in);
+        QueryPerformanceCounter(&b);
+        if(gpu&&(stop.p->Issue(D3DISSUE_END)!=S_OK||disjoint.p->Issue(D3DISSUE_END)!=S_OK))break;
+        if(!result.bounds)break;
+        if(i>=3)submit.push_back(1e6*(b.QuadPart-a.QuadPart)/freq.QuadPart);
+        if(!gpu)continue;
+        UINT64 hz=0,t0=0,t1=0;BOOL bad=TRUE;
+        if(!read(disjoint.p,&bad,sizeof bad)||!read(rate.p,&hz,sizeof hz)||
+           !read(start.p,&t0,sizeof t0)||!read(stop.p,&t1,sizeof t1))break;
+        if(i>=3&&!bad&&hz&&t1>t0)elapsed.push_back(1e6*double(t1-t0)/double(hz));
+    }
+    for(auto p:{&submit,&elapsed}){
+        std::sort(p->begin(),p->end());
+        fprintf(logFile,"900p %s n=%u median_us=%.2f\n",p==&submit?"cpu":"gpu",
+                unsigned(p->size()),p->empty()?-1.:(*p)[p->size()/2]);
+    }
+}
+static int suite(IDirect3DDevice9* d,int w,int h){
+    Ref<IDirect3DSurface9> color,ds,read,box,rows;
+    CHECK(d->GetRenderTarget(0,color.out())==S_OK&&d->GetDepthStencilSurface(ds.out())==S_OK);
+    D3DSURFACE_DESC desc{};CHECK(color.p->GetDesc(&desc)==S_OK);
+    CHECK(d->CreateOffscreenPlainSurface(w,h,desc.Format,D3DPOOL_SYSTEMMEM,read.out(),nullptr)==S_OK);
+    CHECK(d->CreateOffscreenPlainSurface(1,1,D3DFMT_A32B32G32R32F,D3DPOOL_SYSTEMMEM,box.out(),nullptr)==S_OK);
+    CHECK(d->CreateOffscreenPlainSurface(1,h,D3DFMT_A32B32G32R32F,D3DPOOL_SYSTEMMEM,rows.out(),nullptr)==S_OK);
+    bf2oe_aperture::Context c;
+    masked_zoom::Context zoom;
+    const D3DVIEWPORT9 vp{0,0,UINT(w),UINT(h),0,1};
+    bf2oe_aperture::Input in{color.p,ds.p,vp,UINT(w/2),UINT(h/2),80};
+    const bool haveModel=sampleGlass.role==bf2oe_model::Role::Curved;
+    bf2oe_model::Pass modelPass;
+    for(int kind=0;kind<(haveModel?19:15);++kind){
+        bf2oe_model::Observation proof{};
+        modelPass.retire();
+        in.expected[0]=in.expected[1]=in.expected[2]=in.expected[3]=0;
+        const int radius=kind>=15?h/9:kind==5?4:h/4;
+        const int cx=kind>=15?w/2+(kind==15?-2:2)*radius:kind==6?radius:w/2+(kind==2?-radius/2:kind==1?radius*2/3:0);
+        const int cy=h/2+(kind==1?radius/4:0);
+        const bool circle=kind==0||kind==1||kind==9||kind==11||kind>=15;
+        const bool accept=kind<=2||kind==9||kind==11||kind==12||kind==13||kind==15||kind==16;
+        const int half=kind==2?radius*4/3:radius;
+        CHECK(d->Clear(0,nullptr,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,0xff181818,1,0)==S_OK);
+        if(kind>=15)modelPass.boundary(d,S_OK);
+        std::vector<D3DRECT> wall;
+        std::vector<int> left(h),right(h);
+        for(int y=0;y<h;++y){
+            int dy=std::abs(y-cy);
+            if(dy>radius+5)continue;
+            if(dy>radius){wall.push_back({cx-half-6,y,cx+half+7,y+1});continue;}
+            int a=circle?int(std::sqrt(double(radius*radius-dy*dy))):half;
+            left[y]=cx-a;right[y]=cx+a+1;
+            wall.push_back({cx-half-6,y,left[y],y+1});
+            wall.push_back({right[y],y,cx+half+7,y+1});
+        }
+        if(kind!=4)CHECK(d->Clear(DWORD(wall.size()),wall.data(),D3DCLEAR_ZBUFFER,0,kind==13?.99995f:.3f,0)==S_OK);
+        D3DRECT cut{cx+half,cy+7,cx+half+8,cy+8};
+        if(kind==7)cut={cx+12,cy-radius-6,cx+13,cy-radius+1};
+        if(kind==3||kind==7)CHECK(d->Clear(1,&cut,D3DCLEAR_ZBUFFER,0,1,0)==S_OK);
+        D3DRECT blocker{cx+12,cy+5,cx+15,cy+9};
+        if(kind==8)CHECK(d->Clear(1,&blocker,D3DCLEAR_ZBUFFER,0,.1f,0)==S_OK);
+        if(kind==14){
+            D3DRECT bar{cx-1,cy-1,cx+2,cy+2};
+            CHECK(d->Clear(1,&bar,D3DCLEAR_ZBUFFER,0,.1f,0)==S_OK);
+        }
+        D3DRECT mark{cx+radius/3,cy-3,cx+radius/3+4,cy+4};
+        CHECK(d->Clear(1,&mark,D3DCLEAR_TARGET,0xffeeeeee,1,0)==S_OK);
+        in.x=kind==6?cx:w/2;in.y=h/2;in.maxPercent=kind==10?25:80;
+        if(kind>=15){
+            // Real local model, controlled camera and depth wall. The center
+            // lies outside the aperture. Derive the seed only from the pose.
+            auto& a=sampleGlass;
+            const float z=h*.5f*a.rx/radius;
+            bf2oe_sight::Matrix m{{{1,0,0},{0,1,0},{0,0,1},
+                {(cx+.5f-w*.5f)*2*z/h-a.x,(h*.5f-cy-.5f)*2*z/h-a.y,z-a.z}}};
+            const auto projected=bf2oe_model::project(a,m,float(h)/w,1,.01f,w,h);
+            CHECK(projected.valid&&UINT(projected.x)==UINT(cx)&&UINT(projected.y)==UINT(cy));
+            CHECK(!bf2oe_model::project(a,m,float(h)/w,1,z,w,h).valid);
+            proof.selection.anchor=a;proof.width=w;proof.height=h;proof.pixel=projected;
+            if(kind==17)proof.pixel.right=proof.pixel.left+.5f*radius;
+            if(kind==18)proof.pixel.x+=.5f*radius;
+            in.x=UINT(proof.pixel.x);in.y=UINT(proof.pixel.y);
+            in.expected[0]=proof.pixel.left;in.expected[1]=proof.pixel.top;
+            in.expected[2]=proof.pixel.right;in.expected[3]=proof.pixel.bottom;
+        }
+        RECT clip{7,9,w-7,h-9};
+        CHECK(d->SetVertexDeclaration(nullptr)==S_OK);
+        CHECK(d->SetScissorRect(&clip)==S_OK);
+        CHECK(d->SetRenderState(D3DRS_SCISSORTESTENABLE,TRUE)==S_OK);
+        CHECK(d->SetRenderState(D3DRS_ZWRITEENABLE,TRUE)==S_OK);
+        CHECK(d->SetRenderState(D3DRS_ZFUNC,D3DCMP_LESS)==S_OK);
+        CHECK(d->BeginScene()==S_OK);
+        if(kind==0||kind==7||kind==13){
+            bf2oe_aperture::Trial trial{};
+            bf2oe_fov_probe::Sample p{};p.ads=p.level=p.player=p.actor=p.weapon=p.zoom=1;
+            trial.observe_clear(d,E_FAIL,true,false);CHECK(!trial.ready());
+            trial.observe_clear(d,S_OK,false,false);CHECK(!trial.ready());
+            Ref<IDirect3DSurface9> off;
+            CHECK(d->CreateRenderTarget(w,h,desc.Format,D3DMULTISAMPLE_NONE,0,FALSE,off.out(),nullptr)==S_OK);
+            CHECK(d->SetRenderTarget(0,off.p)==S_OK);
+            trial.observe_clear(d,S_OK,true,false);CHECK(!trial.ready());
+            auto intermediate=trial;
+            intermediate.observe_clear(d,S_OK,true,true);CHECK(intermediate.ready());
+            modelPass.boundary(d,S_OK);CHECK(!modelPass.ready());
+            modelPass.boundary(d,S_OK,true);CHECK(modelPass.ready());
+            const auto view=bf2oe_scene::Snapshot::read(d);
+            CHECK(modelPass.owns(view));
+            auto other=view;++other.bound.depth;CHECK(!modelPass.owns(other));
+            modelPass.retire();CHECK(!modelPass.owns(view));
+            CHECK(d->SetRenderTarget(0,color.p)==S_OK);
+            trial.observe_clear(d,S_OK,true,kind==0);CHECK(trial.ready());
+            CHECK(d->SetRenderTarget(0,off.p)==S_OK);
+            trial.sample(d,p,80,1,"other");CHECK(!trial.attempted);
+            CHECK(d->SetRenderTarget(0,color.p)==S_OK);
+            p.ads=0;trial.sample(d,p,80,1,"hip");CHECK(!trial.attempted);
+            p.ads=1;trial.sample(d,p,80,2,"fixture");
+            CHECK(trial.read&&trial.restored&&trial.ordinal==2&&trial.verified==(kind==0));
+            CHECK((trial.box[2]>0)==accept&&trial.withinExtent==accept);
+            CHECK(!strcmp(trial.evidence(),accept?"geometry_only":"no_geometry"));
+            if(accept){
+                auto control=trial;
+                control.note_reticle(d,p,bf2oe_hud_gui::GenericSide,17,17);
+                CHECK(!strcmp(control.evidence(),"geometry_only"));
+                trial.note_reticle(d,p,bf2oe_hud_gui::NativeAim,17,17);
+                CHECK(!strcmp(trial.evidence(),"distinct_ads_hud"));
+                trial.material="bound_glass_hint";
+                CHECK(!strcmp(trial.evidence(),"bound_optic_and_hud"));
+                control=trial;control.note_reticle(d,p,bf2oe_hud_gui::NativeAim,17,18);
+                CHECK(!strcmp(control.evidence(),"conflicting_hud"));
+                control=trial;control.observe_clear(d,S_OK,true,true);
+                control.note_reticle(d,p,bf2oe_hud_gui::NativeAim,17,17);
+                CHECK(control.hudMismatch);
+                control=trial;CHECK(d->SetRenderTarget(0,off.p)==S_OK);
+                control.note_reticle(d,p,bf2oe_hud_gui::NativeAim,17,17);
+                CHECK(control.hudMismatch);
+                CHECK(d->SetRenderTarget(0,color.p)==S_OK);
+                auto moved=p;++moved.weapon;
+                trial.note_reticle(d,moved,bf2oe_hud_gui::NativeAim,17,17);
+                CHECK(!strcmp(trial.evidence(),"conflicting_hud"));
+            }
+            trial.sample(d,p,80,3,"duplicate");CHECK(trial.ordinal==2);
+        }
+        CHECK(d->SetScissorRect(&clip)==S_OK);
+        in.locate=kind<15&&kind!=9;
+        auto result=bf2oe_aperture::evaluate(d,c,in);
+        fprintf(logFile,"%dx%d case=%d hr=%08lx restored=%d\n",w,h,kind,result.hr,result.restored);
+        CHECK(result.hr==S_OK&&result.restored&&result.rows&&result.bounds);
+        if(w==1600&&kind==9){
+            measure(d,c,in);
+            auto moving=in;moving.locate=true;
+            fprintf(logFile,"900p search enabled\n");
+            measure(d,c,moving);
+        }
+        Ref<IDirect3DVertexDeclaration9> declaration;
+        CHECK(d->GetVertexDeclaration(declaration.out())==S_OK&&!declaration.p);
+        DWORD z=0;CHECK(d->GetRenderState(D3DRS_ZWRITEENABLE,&z)==S_OK&&z==TRUE);
+        CHECK(d->GetRenderState(D3DRS_ZFUNC,&z)==S_OK&&z==D3DCMP_LESS);
+        Ref<IDirect3DSurface9> a,b;
+        CHECK(d->GetRenderTarget(0,a.out())==S_OK&&a.p==color.p);
+        CHECK(d->GetDepthStencilSurface(b.out())==S_OK&&b.p==ds.p);
+        RECT saved{};
+        CHECK(d->GetScissorRect(&saved)==S_OK&&EqualRect(&clip,&saved));
+        CHECK(d->GetRenderState(D3DRS_SCISSORTESTENABLE,&z)==S_OK&&z==TRUE);
+        CHECK(d->SetRenderState(D3DRS_SCISSORTESTENABLE,FALSE)==S_OK);
+        masked_zoom::Settings settings{};
+        settings.centerX=float(cx);settings.centerY=float(cy);settings.ratio=1.5f;settings.spatialPercent=0;
+        settings.liveBounds=result.bounds;settings.seedRows=true;
+        const masked_zoom::Domain domain{color.p,ds.p,vp,true};
+        if(kind>=15){
+            auto wrong=proof;wrong.selection.anchor.role=bf2oe_model::Role::Flat;
+            CHECK(!modelPass.draw(d,wrong,80).ready);
+            const auto pilot=modelPass.draw(d,proof,80);
+            CHECK(pilot.ready&&pilot.restored&&pilot.hr==S_OK&&pilot.rows);
+            CHECK(!modelPass.draw(d,proof,80).ready);
+            settings.centerX=w*.5f-.5f;settings.centerY=h*.5f-.5f;
+            settings.liveBounds=pilot.bounds;settings.spatialPercent=25;
+            auto applied=masked_zoom::render_gpu_data(d,zoom,pilot.pixels,w,h,{0,0,UINT(w),UINT(h)},domain,settings,0,masked_zoom::FailPoint::none,nullptr);
+            CHECK(applied.drawn&&applied.restored);
+        }else{
+            auto composite=masked_zoom::render_gpu_data(d,zoom,result.rows,w,h,{0,0,UINT(w),UINT(h)},domain,settings,0,masked_zoom::FailPoint::none,nullptr);
+            CHECK(composite.drawn&&composite.restored);
+        }
+        CHECK(d->EndScene()==S_OK);
+        CHECK(d->GetRenderTargetData(c.bounds.rt.p,box.p)==S_OK);
+        D3DLOCKED_RECT lock{};
+        CHECK(box.p->LockRect(&lock,nullptr,D3DLOCK_READONLY)==S_OK);
+        auto v=(float*)lock.pBits;
+        fprintf(logFile,"box=%g,%g,%g,%g\n",v[0],v[1],v[2],v[3]);
+        if(accept)CHECK(v[0]==cx-half&&v[1]==cy-radius&&v[2]==cx+half+1&&v[3]==cy+radius+1);
+        else CHECK(v[0]==0&&v[1]==0&&v[2]==0&&v[3]==0);
+        CHECK(box.p->UnlockRect()==S_OK);
+        CHECK(d->GetRenderTargetData(c.checked.rt.p,rows.p)==S_OK);
+        CHECK(rows.p->LockRect(&lock,nullptr,D3DLOCK_READONLY)==S_OK);
+        if(accept)for(int y=0;y<h;++y){
+            const auto r=(float*)((BYTE*)lock.pBits+y*lock.Pitch);
+            CHECK(r[0]==left[y]&&r[1]==right[y]&&r[2]==float(right[y]>0));
+        }
+        CHECK(rows.p->UnlockRect()==S_OK);
+        CHECK(d->GetRenderTargetData(color.p,read.p)==S_OK);
+        CHECK(read.p->LockRect(&lock,nullptr,D3DLOCK_READONLY)==S_OK);
+        int changed=0;
+        for(int y=0;y<h;++y)for(int x=0;x<w;++x){
+            const auto pixel=((DWORD*)((BYTE*)lock.pBits+y*lock.Pitch))[x]&0xffffff;
+            const auto expected=x>=mark.x1&&x<mark.x2&&y>=mark.y1&&y<mark.y2?0xeeeeeeu:0x181818u;
+            if(pixel!=expected){++changed;CHECK(accept&&x>=left[y]&&x<right[y]);}
+        }
+        CHECK(read.p->UnlockRect()==S_OK);
+        CHECK(accept==(changed>0));
+        auto wrong=in;wrong.depth=nullptr;CHECK(!bf2oe_aperture::evaluate(d,c,wrong).bounds);
+        wrong=in;wrong.color=read.p;CHECK(!bf2oe_aperture::evaluate(d,c,wrong).rows);
+        wrong=in;wrong.view.X=1;CHECK(!bf2oe_aperture::evaluate(d,c,wrong).bounds);
+    }
+    modelPass.reset();
+    for(float& edge:in.expected)edge=0;
+    if(w==1600&&GetFileAttributesW(L"replay.bin")!=INVALID_FILE_ATTRIBUTES){
+        FILE* input=fopen("replay.bin","rb");CHECK(input);
+        std::vector<BYTE> expected(w*h);
+        for(unsigned index=0;index<12;++index){
+            unsigned record[3]{};
+            CHECK(fread(record,sizeof record,1,input)==1&&record[0]<=UINT(w*h));
+            std::vector<D3DRECT> walls(record[0]);
+            CHECK(fread(walls.data(),sizeof(D3DRECT),walls.size(),input)==walls.size());
+            CHECK(d->Clear(0,nullptr,D3DCLEAR_ZBUFFER,0,1,0)==S_OK);
+            CHECK(d->Clear(UINT(walls.size()),walls.data(),D3DCLEAR_ZBUFFER,0,.3f,0)==S_OK);
+            for(int center=0;center<2;++center){
+                CHECK(fread(expected.data(),1,expected.size(),input)==expected.size());
+                in.locate=center!=0;in.x=center?800:record[1];in.y=center?450:record[2];in.maxPercent=80;
+                CHECK(d->BeginScene()==S_OK);
+                if(center){
+                    bf2oe_aperture::Trial probe{};
+                    bf2oe_fov_probe::Sample p{};p.ads=p.level=p.player=p.actor=p.weapon=p.zoom=1;
+                    probe.observe_clear(d,S_OK,true,false);
+                    probe.sample(d,p,80,2,"replay");
+                    CHECK(probe.read&&!probe.withinExtent&&!probe.verified);
+                    const bool closed=std::find(expected.begin(),expected.end(),BYTE(1))!=expected.end();
+                    CHECK(!strcmp(probe.status,closed?"closed_over_limit":"no_certified_hole"));
+                    auto limited=bf2oe_aperture::evaluate(d,c,in);
+                    CHECK(limited.hr==S_OK&&limited.restored);
+                    CHECK(d->GetRenderTargetData(c.bounds.rt.p,box.p)==S_OK);
+                    D3DLOCKED_RECT limitedData{};
+                    CHECK(box.p->LockRect(&limitedData,nullptr,D3DLOCK_READONLY)==S_OK);
+                    const auto edge=(float*)limitedData.pBits;
+                    CHECK(!edge[0]&&!edge[1]&&!edge[2]&&!edge[3]);
+                    CHECK(box.p->UnlockRect()==S_OK);
+                }
+                auto r=bf2oe_aperture::evaluate(d,c,in,bf2oe_aperture::Purpose::DiagnosticOnly);
+                CHECK(r.restored&&r.hr==S_OK&&r.bounds);
+                CHECK(d->EndScene()==S_OK);
+                CHECK(d->GetRenderTargetData(c.bounds.rt.p,box.p)==S_OK);
+                D3DLOCKED_RECT data{};
+                CHECK(box.p->LockRect(&data,nullptr,D3DLOCK_READONLY)==S_OK);
+                float extent[4];memcpy(extent,data.pBits,sizeof extent);
+                CHECK(box.p->UnlockRect()==S_OK);
+                CHECK(d->GetRenderTargetData(c.checked.rt.p,rows.p)==S_OK);
+                CHECK(rows.p->LockRect(&data,nullptr,D3DLOCK_READONLY)==S_OK);
+                unsigned missing=0,excess=0;
+                for(int y=0;y<h;++y){
+                    auto row=(float*)((BYTE*)data.pBits+y*data.Pitch);
+                    for(int x=0;x<w;++x){
+                        bool actual=y>=extent[1]&&y<extent[3]&&x>=extent[0]&&x<extent[2]&&
+                                    row[2]>.5f&&x>=row[0]&&x<row[1];
+                        bool ref=expected[y*w+x]!=0;
+                        missing+=ref&&!actual;excess+=actual&&!ref;
+                    }
+                }
+                CHECK(rows.p->UnlockRect()==S_OK);
+                fprintf(logFile,"replay %u center=%d missing=%u excess=%u\n",index,center,missing,excess);
+                CHECK(!missing&&!excess);
+            }
+        }
+        fclose(input);
+    }
+    c.reset();return 0;
+}
+#ifdef TEST_MODEL_BINDING
+extern "C" int model_binding(IDirect3D9*,IDirect3DDevice9*,const bf2oe_model::Anchor&,const bf2oe_model::Anchor&,const bf2oe_model::Anchor&,FILE*);
+#endif
+extern "C" void __stdcall Run(HWND,HINSTANCE,char*,int){
+    logFile=fopen("report.txt","w");setvbuf(logFile,nullptr,_IONBF,0);
+    if(models()||tubes())return;
+    auto window=CreateWindowW(L"STATIC",L"",WS_POPUP,0,0,320,240,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+    auto dll=LoadLibraryW(GetFileAttributesW(L"backend.dll")==INVALID_FILE_ATTRIBUTES?L"d3d9.dll":L".\\backend.dll");
+    auto create=(IDirect3D9*(WINAPI*)(UINT))GetProcAddress(dll,"Direct3DCreate9");
+    Ref<IDirect3D9> api;api.p=create?create(D3D_SDK_VERSION):nullptr;
+    if(!api.p||!window){fprintf(logFile,"no device factory\n");return;}
+    Ref<IDirect3DDevice9> dev;
+    for(int width:{320,1600}){
+        D3DPRESENT_PARAMETERS pp{};pp.Windowed=TRUE;pp.hDeviceWindow=window;pp.SwapEffect=D3DSWAPEFFECT_DISCARD;
+        pp.BackBufferWidth=width;pp.BackBufferHeight=width==320?240:900;
+        pp.EnableAutoDepthStencil=TRUE;pp.AutoDepthStencilFormat=D3DFMT_D24S8;
+        HRESULT hr=dev.p?dev.p->Reset(&pp):api.p->CreateDevice(0,D3DDEVTYPE_HAL,window,
+            D3DCREATE_SOFTWARE_VERTEXPROCESSING,&pp,dev.out());
+        fprintf(logFile,"device=%08lx\n",hr);
+        if(FAILED(hr)||suite(dev.p,width,pp.BackBufferHeight))return;
+#ifdef TEST_MODEL_BINDING
+        if(width==320){
+            const auto line=model_binding(api.p,dev.p,sampleGlass,sampleTube,sampleRing,logFile);
+            fprintf(logFile,"binding result=%d\n",line);
+            if(line)return;
+        }
+#endif
+    }
+    dev.reset();api.reset();DestroyWindow(window);
+    fprintf(logFile,"PASS\n");fclose(logFile);
+}

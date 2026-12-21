@@ -21,6 +21,8 @@ FIXTURE = r'''
 using u8 = unsigned char;
 using u32 = unsigned int;
 #include "UniversalRigidPose.h"
+#include "BafLocalPose.h"
+#include "WeaponFirePoseView.h"
 #include "BoltFallbackBlend.h"
 #include "GenericHolsterPose.h"
 #include "VaultPresentationClock.h"
@@ -86,6 +88,10 @@ static bool RootReadAssetFrame(void*,u32 bone,u32 frame,PoseMatrix* out){
  if(frame==3&&bone==(u32)movedBone)out->a[12]=.04f;
  return true;
 }
+static PoseMatrix anchor[3];
+static bool WeaponFireRead(void*,u32 bone,float,PoseMatrix& out){
+ out=anchor[bone==54?2:bone];return true;
+}
 @@PRODUCTION@@
 
 static PoseMatrix sample(u32 bone,float k){
@@ -124,6 +130,40 @@ extern "C" __declspec(dllexport) int __cdecl verify_side_endpoint_grip(){
   {.50f,1.f,1.f,.98f,false}, {.66f,.71f,.7f,.55f,false},
  };
  u32 checks=0;
+ {
+  // Independent native matrix from B420 6D9180 for this raw sample.
+  // Check each boundary separately. A symmetric local round-trip can hide
+  // the wrong convention on both sides.
+  const PoseMatrix expected={{.66f,.3377639f,.67105556f,0,
+   -.01776389f,.9f,-.4355278f,0,-.7510556f,.27552778f,.6f,0,.125f,-.25f,.5f,1}};
+  PoseMatrix read;
+  const float xyz[]={.125f,-.25f,.5f};
+  if(!BafLocalPose::decode({.2f,.4f,-.1f,.8888194417f},xyz,read)||maxDelta(read,expected)>.000001f)return 102;
+  static WeaponFirePose::View view={};
+  float track[4];BafLocalPose::rotation(expected,track);
+  if(!WeaponFirePose::Encode(view,0,track,expected.a+12,14))return 103;
+  const float stored[]={.2f,.4f,-.1f,.8888194417f,.125f,-.25f,.5f};
+  for(u32 k=0;k<7;k++){
+   const float value=(short)view.samples[0][k*2+1]/(k<4?32767.f:16383.f);
+   if(view.samples[0][k*2]!=0x0282u||std::fabs(value-stored[k])>.00004f)return 104;
+  }
+  if(BafLocalPose::decode({0,0,0,0},xyz,read))return 105;
+  anchor[0]=anchor[1]=PoseIdentity();anchor[2]=expected;
+  if(!SideFirePose::startsAt(nullptr,anchor[0],expected))return 106;
+  anchor[2].a[13]+=.01f;
+  if(SideFirePose::startsAt(nullptr,anchor[0],expected))return 107;
+  anchor[2]=expected;anchor[0].a[12]=anchor[1].a[12]=.1f;
+  if(SideFirePose::startsAt(nullptr,PoseIdentity(),expected))return 108;
+  // Preserve the stored sign for each dominant axis beyond 120 degrees.
+  for(int axis=0;axis<3;axis++){
+   float raw[4]={0,0,0,.28f};raw[axis]=.96f;
+   if(!BafLocalPose::decode({raw[0],raw[1],raw[2],raw[3]},xyz,read))return 109;
+   BafLocalPose::rotation(read,track);
+   for(int k=0;k<4;k++)if(std::fabs(track[k]-raw[k])>1.e-6f)return 110;
+   checks+=5;
+  }
+  checks+=13;
+ }
  {
   // Only a sustained alternate firing stance should change its baseline.
   PoseMatrix idle=PoseIdentity(),raised=PoseFromQuat(PoseUnit({0,.4f,0,1}));
@@ -425,7 +465,8 @@ def run(presentation):
     production += vault[vault.index('struct WristPoint'):vault.index('static bool armPose(')] + '\n}\n'
     fire = (CORE / 'DefaultSideFirePose.h').read_text(encoding='utf-8')
     production += '\nnamespace SideFirePose {\n' + function(fire, 'alignment') + '\n' + function(fire, 'raised') + '\n'
-    production += function(fire, 'gripClose') + '\n' + function(fire, 'fixedGrips') + '\n}\n'
+    production += function(fire, 'gripClose') + '\n' + function(fire, 'fixedGrips') + '\n'
+    production += function(fire, 'sameAnchor') + '\n' + function(fire, 'startsAt') + '\n}\n'
     production += '\n' + function(side, 'DefaultSideRepeatedClip')
     production += '\n' + function(side, 'DefaultSideEndpointDurations')
     production += '\n' + function(side, 'DefaultSideDuration')

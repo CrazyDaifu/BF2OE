@@ -1,6 +1,7 @@
 #pragma once
 #include "UniversalRigidPose.h"
 #include "FirstPersonRig.h"
+#include "FirstPersonRigResolver.h"
 #include "PresentationClock.h"
 #include "PlaybackInstanceList.h"
 #include "SegmentedReloadWindow.h"
@@ -21,12 +22,12 @@ extern "C" volatile u32 NativeRootReloadMode=1;
 extern "C" void* RootHierarchyReturnAddress=0;
 struct RootPolicyDebugData {volatile u32 captures,starts,applied,restored,denied,missing,weapon,ammo,level,alphaBits,context,definition,rootBeforeHash,rootRestoredHash,mechanicalBeforeHash,mechanicalAfterHash,toggles,restoreFailed;};
 extern "C" RootPolicyDebugData NativeRootReloadDebug={0};
-struct RootCacheData {void* sightIdle;u32 sightBranch,sightStance,sightActorEpoch,sightWeaponEpoch;void *actor,*weapon,*ammo,*context,*skeleton,*pose,*definition;u32 valid,stamp,settle,level,levelAt;float from;PoseMatrix relative,lastShown;u32 lastShownAt,hasLastShown;PoseMatrix lastAdsShown;u32 hasLastAdsShown;PoseMatrix lastShownAim;bool hasLastShownAim;PresentationTime::State visualClock;};
+struct RootCacheData {void* sightIdle;u32 sightBranch,sightStance,sightActorEpoch,sightWeaponEpoch;void *actor,*weapon,*ammo,*context,*skeleton,*pose,*definition;u32 valid,stamp,settle,level,levelAt;float from;PoseMatrix relative,lastShown;u32 lastShownAt,hasLastShown;PoseMatrix lastAdsShown;u32 hasLastAdsShown;PoseMatrix lastShownAim;bool hasLastShownAim;PresentationTime::State visualClock;SemanticRig::Layout rig;};
 static RootCacheData root_cache={0};
 static u32 root_cache_reference_mode=0xffffffffu;
 static u32 root_cache_reference_stance=0;
 static void* root_cache_reference_override=0;
-struct RootReloadSession {void *actor,*weapon,*ammo,*context;u32 start,end,ticks,began,exitAt,exiting,sightProof;float seconds;void *bundle,*trigger;PoseMatrix presented,exitRelative;u32 hasPresented;bool presentedSide;PoseMatrix enterRelative;u32 enterHas;u32 segmented;void* instance;float lastElapsed;u32 forced,zoomKeep;PoseMatrix enterAdsRelative;u32 enterAdsHas;PoseMatrix enterAim;bool enterAimKnown,enterRebase;PresentationTime::State enterClock,exitClock;int sightEntry,sightStatus;u32 sightSince;bool sightPending;RootSegmentWindow cycle;};
+struct RootReloadSession {void *actor,*weapon,*ammo,*context;u32 start,end,ticks,began,exitAt,exiting,sightProof;float seconds;void *bundle,*trigger;PoseMatrix presented,exitRelative;u32 hasPresented;bool presentedSide;PoseMatrix enterRelative;u32 enterHas;u32 segmented;void* instance;float lastElapsed;u32 forced,zoomKeep;PoseMatrix enterAdsRelative;u32 enterAdsHas;PoseMatrix enterAim;bool enterAimKnown,enterRebase;PresentationTime::State enterClock,exitClock;int sightEntry,sightStatus;u32 sightSince;bool sightPending;RootSegmentWindow cycle;u32 rigRevision;};
 static RootReloadSession root_reload={0};
 static ActionOwnerSession root_cache_owner={0},root_reload_owner={0};
 static void RootOwnerTrace(u32,u32=0,void* =0,void* =0,u32=0xffffffffu,u32=0xffffffffu);
@@ -149,6 +150,15 @@ extern "C" bool __cdecl RootReadAssetPose(void* animation,u32 bone,PoseMatrix* o
 // Read-only eligibility receipt. No new admission paths are enabled by this trace.
 struct RootEligibilityDebugData {volatile u32 calls,reason,actor,weapon,skeleton,bones,selector,selected,ammoType,zoomLevel,context,trigger,bundle,animation,assetMask,tempType;};
 extern "C" RootEligibilityDebugData NativeRootEligibilityDebug={0};
+// Noncanonical layouts can borrow only the ordinary ADS root. The native
+// hierarchy and all other pose writers retain their own admission rules.
+static bool RootReloadProfile(void* actor,void* skeleton,SemanticRig::Layout& rig){
+ return skeleton&&SemanticRig::profile(actor,skeleton,rig)&&rig.camera==0&&rig.root==1;
+}
+static bool RootCurrentRig(void* actor,void* skeleton,bool bound){
+ SemanticRig::Layout rig;
+ return RootReloadProfile(actor,skeleton,rig)&&(!bound||rig.revision==root_cache.rig.revision);
+}
 static bool RootPrepare(void* actor,void* weapon,bool acceptedReference=false){
  RootSessionOwnerValidate();
  AdsPoseReference::pending=nullptr;
@@ -161,7 +171,8 @@ static bool RootPrepare(void* actor,void* weapon,bool acceptedReference=false){
  if(field<u32>(actor,0x2b8)||!field<u8>(weapon,0x1cc))return false;
  void* skeleton=field<void*>(actor,0x288);void* ac=field<void*>(weapon,0x1a4);void* z=field<void*>(weapon,0x18c);void* ammo=reload_ammo(weapon);
  NativeRootEligibilityDebug.reason=3;NativeRootEligibilityDebug.skeleton=(u32)skeleton;NativeRootEligibilityDebug.bones=skeleton?field<u32>(skeleton,0x14):0;
- if(!skeleton||!RootSkeletonProfile(skeleton))return false;
+ SemanticRig::Layout rig;
+ if(!RootReloadProfile(actor,skeleton,rig))return false;
  NativeRootEligibilityDebug.reason=4;NativeRootEligibilityDebug.ammoType=ammo?(u32)field<void*>(ammo,0):0;NativeRootEligibilityDebug.zoomLevel=z?field<u32>(z,0xc):0xffffffff;
  void* ammoTemplate=ammo?field<void*>(ammo,0x4c):0;NativeRootEligibilityDebug.tempType=ammoTemplate?field<u32>(ammoTemplate,0x3c):0xffffffff;
  if(!ammo||!z||field<u32>(z,0xc)>1||!ac||field<void*>(ac,0)!=engine<void*>(0x8f6ca0))return false;
@@ -178,12 +189,13 @@ static bool RootPrepare(void* actor,void* weapon,bool acceptedReference=false){
  const bool generic=index<0;
  const bool side=(nativeDual||generic)&&(field<u32>(context,8)&16)!=0;
  void* overrideIdle=generic?RootAuthoredSideIdle(weapon,context,side):0;
+ if(rig.revision&&(!generic||nativeDual||side||overrideIdle||default_side.owns))return false;
  const u32 variant=mcx?mcx_variant(context):0;
  // Both ADS branches can share a context but still require their own pose.
  const u32 referenceMode=mcx?(variant|(side?2u:0u)):mk47?(side?5u:4u):side?6u:0xffffffffu;
  const u32 referenceStance=generic?field<u32>(context,4):0;
  if(root_cache.actor==actor&&root_cache.weapon==weapon&&root_cache.ammo==ammo&&root_cache.context==context&&
-    root_cache.skeleton==skeleton&&root_cache.pose==pose&&root_cache.definition==definition&&root_cache.valid&&
+    root_cache.skeleton==skeleton&&root_cache.pose==pose&&root_cache.definition==definition&&root_cache.valid&&root_cache.rig.revision==rig.revision&&
     root_cache.sightActorEpoch==ActionCoreFrame.facts.actorEpoch&&root_cache.sightWeaponEpoch==ActionCoreFrame.facts.weaponEpoch&&
     root_cache.sightBranch==(field<u32>(context,8)&16u)&&root_cache.sightStance==field<u32>(context,4)&&
     root_cache_reference_mode==referenceMode&&root_cache_reference_stance==referenceStance&&
@@ -199,8 +211,8 @@ static bool RootPrepare(void* actor,void* weapon,bool acceptedReference=false){
  u32 kind=AdsPoseReference::Mounted;
  void* animation=generic?AdsPoseReference::genericClip(context,side,overrideIdle,kind,&idle):RootSingleAnimation(idle);
  u32 frame=0;
- if(!animation&&normal&&generic&&!side&&!nativeDual&&!overrideIdle)AdsPoseReference::pending=context;
- if(AdsPoseReference::pending&&AdsPoseReference::confirmed(actor,weapon,context,skeleton,z)){
+ if(!rig.revision&&!animation&&normal&&generic&&!side&&!nativeDual&&!overrideIdle)AdsPoseReference::pending=context;
+ if(!rig.revision&&AdsPoseReference::pending&&AdsPoseReference::confirmed(actor,weapon,context,skeleton,z)){
   AdsPoseReference::pending=nullptr;
   animation=AdsPoseReference::stable.transition;
   frame=field<unsigned short>(animation,0x3c)-1;
@@ -209,10 +221,15 @@ static bool RootPrepare(void* actor,void* weapon,bool acceptedReference=false){
  NativeRootEligibilityDebug.reason=5;NativeRootEligibilityDebug.context=(u32)context;NativeRootEligibilityDebug.trigger=(u32)reload;NativeRootEligibilityDebug.bundle=(u32)normal;NativeRootEligibilityDebug.animation=(u32)animation;
  if(!reload||field<void*>(reload,0)!=engine<void*>(0x941408)||field<u32>(reload,0x30)!=2||!normal||field<u8>(normal,0x29)||field<u8>(normal,0x2b)||!animation){++NativeRootPlaybackDebug.targetDenied;return false;}
  PoseMatrix camera,root,mesh;
- u32 mask=AdsPoseReference::sample(animation,frame,camera,root,mesh);
+ u32 mask=SemanticRig::supports(animation,rig)?AdsPoseReference::sample(animation,frame,camera,root,mesh,rig.mesh):0;
  NativeRootEligibilityDebug.reason=6;NativeRootEligibilityDebug.assetMask=mask;
  if(mask!=7){++NativeRootPlaybackDebug.targetDenied;return false;}
+ if(rig.revision){
+  SemanticRig::Layout after;
+  if(!RootReloadProfile(actor,skeleton,after)||after.revision!=rig.revision||!SemanticRig::supports(animation,rig))return false;
+ }
  if(!ActionOwnerCapture(root_cache_owner,actor,weapon))return false;
+ root_cache.rig=rig;
  root_cache.actor=actor;root_cache.weapon=weapon;root_cache.ammo=ammo;root_cache.context=context;root_cache.skeleton=skeleton;root_cache.pose=pose;root_cache.definition=definition;root_cache_reference_mode=referenceMode;
  root_cache_reference_stance=referenceStance;
  root_cache_reference_override=overrideIdle;AdsPoseReference::source=kind;
@@ -349,7 +366,7 @@ static bool RootContextReady(void* actor,void* weapon){
  if(!NativeRootReloadMode||RuntimeConfig.aimMode>2||!root_cache.valid||!RootOwnerBound(actor,weapon)||actor!=root_cache.actor||weapon!=root_cache.weapon||!AdsReloadEnabledFor(weapon))return false;
  void* ac=weapon?field<void*>(weapon,0x1a4):0;void* zoom=weapon?field<void*>(weapon,0x18c):0;
  return zoom&&field<u32>(zoom,0xc)<=1&&field<u8>(weapon,0x1cc)&&ac&&field<void*>(ac,0)==engine<void*>(0x8f6ca0)&&field<void*>(ac,4)==root_cache.context&&reload_ammo(weapon)==root_cache.ammo&&
-  field<u32>(actor,0x2b8)==0&&field<void*>(actor,0x288)==root_cache.skeleton&&field<void*>(root_cache.skeleton,4)==root_cache.pose&&field<void*>(root_cache.skeleton,8)==root_cache.definition&&RootSkeletonProfile(root_cache.skeleton);
+  field<u32>(actor,0x2b8)==0&&field<void*>(actor,0x288)==root_cache.skeleton&&field<void*>(root_cache.skeleton,4)==root_cache.pose&&field<void*>(root_cache.skeleton,8)==root_cache.definition&&RootCurrentRig(actor,root_cache.skeleton,true);
 }
 // A native acceptance is not an input-ring event. Prove the current local
 // controlled owner directly, then require the exact independently owned asset
@@ -359,7 +376,7 @@ static bool RootAcceptedStartReady(void* actor,void* weapon,void* ammo,bool refe
  void* current=local_actor();void* selected=current?inspect_weapon(current):0;
  if(current!=actor||selected!=weapon||!field<u8>(weapon,0x1cc)||field<u32>(actor,0x2b8)||reload_ammo(weapon)!=ammo)return false;
  void* ac=field<void*>(weapon,0x1a4);void* zoom=field<void*>(weapon,0x18c);void* skeleton=field<void*>(actor,0x288);
- if(!ac||field<void*>(ac,0)!=engine<void*>(0x8f6ca0)||!field<void*>(ac,4)||!zoom||field<u32>(zoom,0xc)>1||!skeleton||!RootSkeletonProfile(skeleton))return false;
+ if(!ac||field<void*>(ac,0)!=engine<void*>(0x8f6ca0)||!field<void*>(ac,4)||!zoom||field<u32>(zoom,0xc)>1||!RootCurrentRig(actor,skeleton,reference))return false;
  return !reference||(root_cache.valid&&root_cache.actor==actor&&root_cache.weapon==weapon&&root_cache.ammo==ammo&&
   root_cache.context==field<void*>(ac,4)&&root_cache.skeleton==skeleton&&root_cache.pose==field<void*>(skeleton,4)&&
   root_cache.definition==field<void*>(skeleton,8)&&ActionOwnerLive(root_cache_owner,actor,weapon));
@@ -390,12 +407,17 @@ static bool RootNativeTimerShape(u32 ticks,float seconds){
  // Never invent a tick or change the ammo transaction; unknown zero-tick durations stay native.
  return ticks<=100000&&seconds>=.001f&&seconds<=60&&(ticks||seconds<.033333334f);
 }
+static bool RootAdsSightProof(void*,void*,u32&,int&,u32*);
 static bool RootKeepZoom(void* zoom){
  int accepted=ReloadAcceptedZoomGuard(zoom);if(accepted>=0)return accepted!=0;
  void* actor=local_actor();void* weapon=actor?inspect_weapon(actor):0;
  if(!RootPrepare(actor,weapon)||!RootContextReady(actor,weapon)||zoom!=field<void*>(weapon,0x18c))return false;
  void* a=root_cache.ammo;u32 state=field<u32>(a,0x3c);void* temp=field<void*>(a,0x4c);
  if(!temp)return false;
+ if(root_cache.rig.revision&&state>=2&&state<=4){
+  u32 proof=0;int status=0;
+  if(RootAdsSightProof(actor,weapon,proof,status,nullptr))return false;
+ }
  if(field<u32>(temp,0x3c)==1){
   if(root_reload.segmented&&RootPresentationLive())return true;
   if(state!=2)return false;
@@ -433,6 +455,7 @@ static void RootNativeAccepted(void* actor,void* weapon,void* ammo,u32 start){
   if(!container||field<u32>(container,12)-field<u32>(container,8)!=4){NativeRootAcceptanceDebug.reason=6;return;}
   void* bundle=*(void**)field<u32>(container,8);u32 forced=field<u32>(field<void*>(weapon,0x18c),0xc)!=0;
   u32 sightProof=0;int sightEntry=0;const bool scoped=forced&&RootAdsSightProof(actor,weapon,sightProof,sightEntry);
+  if(scoped&&root_cache.rig.revision)return;
   // ADS-start did not create the normal instance inside the R6 creation gap.
   // Reuse the established ordinary presentation dispatch once, not per stage.
   void* context=root_cache.context;void* skeleton=root_cache.skeleton;void* pose=root_cache.pose;void* definition=root_cache.definition;
@@ -446,7 +469,7 @@ static void RootNativeAccepted(void* actor,void* weapon,void* ammo,u32 start){
      (forced&&(!RootPlayedMember(context,bundle,instance,actualTrigger)||actualTrigger!=trigger))){
    RootOwnerTrace(6,0,actor,weapon);root_reload.actor=0;ActionOwnerClear(root_reload_owner);RootPoseCount(RootPoseAcceptCapture);return;
   }
-  root_reload.actor=actor;root_reload.weapon=weapon;root_reload.ammo=ammo;root_reload.context=root_cache.context;
+  root_reload.rigRevision=root_cache.rig.revision;root_reload.actor=actor;root_reload.weapon=weapon;root_reload.ammo=ammo;root_reload.context=root_cache.context;
   root_reload.start=start;root_reload.end=field<u32>(ammo,0x20);root_reload.ticks=0;root_reload.seconds=field<float>(bundle,0x1c);
   root_reload.bundle=bundle;root_reload.trigger=trigger;root_reload.began=clock_ms();PresentationTime::Begin(root_reload.enterClock,root_reload.began);root_reload.exiting=0;root_reload.hasPresented=0;
   root_reload.segmented=1;root_reload.cycle=cycle;root_reload.instance=instance;root_reload.lastElapsed=0;root_reload.forced=forced;root_reload.zoomKeep=forced;root_reload.sightSince=root_reload.began;root_reload.sightProof=scoped?sightProof:0;root_reload.sightEntry=root_reload.sightStatus=sightEntry;
@@ -466,6 +489,7 @@ static void RootNativeAccepted(void* actor,void* weapon,void* ammo,u32 start){
  if(!RootNativeTimerShape(ticks,seconds)||end-start!=ticks||commit-start>ticks){RootPoseCount(RootPoseAcceptTimer);return;}
  void* context=root_cache.context;void* skeleton=root_cache.skeleton;void* pose=root_cache.pose;void* definition=root_cache.definition;
  u32 sightProof=0;int sightEntry=0;const bool scoped=RootAdsSightProof(actor,weapon,sightProof,sightEntry);
+ if(scoped&&root_cache.rig.revision)return;
  NativeRootAcceptanceDebug.reason=6;void* bundle=0;void* playbackTrigger=0;void* instance=0;if(!RootDispatch(context,bundle,playbackTrigger,instance)){RootPoseCount(RootPoseAcceptDispatch);return;}
  McxReloadTimingRead(weapon,ammo,start,ticks,commit,end,seconds);
  void* actualTrigger=0;
@@ -476,7 +500,7 @@ static void RootNativeAccepted(void* actor,void* weapon,void* ammo,u32 start){
   RootOwnerTrace(6,0,actor,weapon);root_reload.actor=0;ActionOwnerClear(root_reload_owner);RootPoseCount(RootPoseAcceptCapture);return;
  }
  NativeRootAcceptanceDebug.reason=0;
- root_reload.actor=actor;root_reload.weapon=weapon;root_reload.ammo=ammo;root_reload.context=root_cache.context;
+ root_reload.rigRevision=root_cache.rig.revision;root_reload.actor=actor;root_reload.weapon=weapon;root_reload.ammo=ammo;root_reload.context=root_cache.context;
  NativeRootPlaybackDebug.levelAtStart=field<u32>(field<void*>(weapon,0x18c),0xc);
  root_reload.start=start;root_reload.end=end;root_reload.ticks=ticks;root_reload.seconds=seconds;root_reload.bundle=bundle;root_reload.trigger=playbackTrigger;root_reload.instance=instance;root_reload.began=clock_ms();PresentationTime::Begin(root_reload.enterClock,root_reload.began);root_reload.exiting=0;root_reload.hasPresented=0;root_reload.enterHas=root_cache.hasLastShown&&clock_ms()-root_cache.lastShownAt<=100&&field<u32>(field<void*>(weapon,0x18c),0xc);if(root_reload.enterHas)root_reload.enterRelative=root_cache.lastShown;
  root_reload.zoomKeep=field<u32>(field<void*>(weapon,0x18c),0xc)!=0;
@@ -514,7 +538,22 @@ static void ReloadZoomUserExit(void* zoom){
  if(root_reload.actor==actor&&root_reload.weapon==weapon)root_reload.zoomKeep=0;
  if(ModernReloadState.actor==actor&&ModernReloadState.weapon==weapon)ModernReloadState.zoomKeep=0;
 }
+// Root input is independent of lens magnification. Probe only here, never
+// from the renderer or during the first reload/ADS animation sample.
+static void RootRigInput(void* actor,u32 now){
+ static u32 stamp=0;
+ static bool attempted=false;
+ if(attempted&&now-stamp<250u)return;
+ attempted=true;stamp=now;
+ if(!actor||!LocalInfantryAccess::aliveAndControlled(actor)||field<u32>(actor,0x2b8)){
+  SemanticRig::clear();return;
+ }
+ SemanticRig::Layout ignored;
+ SemanticRig::observe(actor,field<void*>(actor,0x288),ignored);
+}
 extern "C" bool __cdecl RootReloadInput(void* ring,void* packet,void* actor){
+ if(packet&&ring&&(RuntimeConfig.adsReloadEnabled||BF2OELensMagnificationPrototypeEnabled()))
+  RootRigInput(actor,clock_ms());
  bool down=packet&&field<float>(packet,31*4)>.5f;bool edge=down&&!root_aim_down;root_aim_down=down;
  RootZoomIntentInput(ring,packet,actor,edge,false);
  void* weapon=actor?inspect_weapon(actor):0;
@@ -544,7 +583,7 @@ static void RootHybridReloadApply(void* ring,void* packet,void* actor){
 static bool RootReloadEvent(void* zoom,u32 event){return (event==7||event==8)&&RootPresentationLive()&&zoom==field<void*>(root_reload.weapon,0x18c)&&zoom_level_count(zoom)==2;}
 static bool RootSkeletonProfile(void* skeleton,bool allowDirectHands){
  if(!skeleton||field<u32>(skeleton,0x14)!=FirstPersonRig::Bones)return false;
- u8* defs=field<u8*>(skeleton,8);u8* pose=field<u8*>(skeleton,4);if(!defs||!pose)return false;
+ u8* defs=field<u8*>(skeleton,8);u8* pose=field<u8*>(skeleton,4);if(!defs||!pose||FirstPersonRig::remapped(defs))return false;
  static const unsigned short parents[FirstPersonRig::Bones]={65535,65535,1,2,3,4,5,6,7,8,9,10,7,12,13,14,7,16,17,18,7,20,21,22,7,24,25,26,1,28,29,30,31,32,33,34,35,36,33,38,39,40,33,42,43,44,33,46,47,48,33,50,51,52,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1};
  // Only wrist parentage varies. Gesture and vault clips require the
  // complete authored chain, even when the other arm is conventional.
@@ -581,13 +620,23 @@ extern "C" ArmEnvelopeDebug NativeArmEnvelopeDebug={0};
 static bool RootArmDistance(const u8* pose,const PoseMatrix& camera,const PoseMatrix& root,float& distance,void* definition){
  if(!pose||!PoseRigid(camera)||!PoseRigid(root))return false;
  PoseMatrix inverseCamera=PoseInv(camera);float best=100;
- // Standard70 verified topology only. These are chain proxies, not sleeve vertices.
+ // For a resolved rig follow only its proven collar-to-wrist paths.
+ const auto& rig=root_cache.rig;
+ const bool mapped=rig.revision&&definition==root_cache.definition;
+ bool measured=false;
  for(u32 side=0;side<2;side++){
   PoseMatrix parent=root,chain[6];float previous[3]={0,0,0};
-  for(u32 n=0;n<6;n++){
-   u32 first=side?28u:2u,bone=first+n;PoseMatrix local;
+  const auto& arm=rig.arms[side];
+  const u32 length=mapped?arm.count:6u;
+  if(length>6)return false;
+  for(u32 n=0;n<length;n++){
+   u32 first=side?28u:2u,bone=mapped?arm.slot[n]:first+n;PoseMatrix local;
+   if(mapped&&bone>=rig.count)return false;
    u32 parentSlot=definition?field<unsigned short>(definition,bone*36+6):(n?bone-1:1u);
-   if(parentSlot==1)parent=root;
+   if(mapped){
+    if(parentSlot!=(n?arm.slot[n-1]:1u))return false;
+    parent=n?chain[n-1]:root;
+   }else if(parentSlot==1)parent=root;
    else if(parentSlot>=first&&parentSlot<bone)parent=chain[parentSlot-first];
    else return false;
    PoseMatrix parentInCamera=PoseMul(parent,inverseCamera);
@@ -597,6 +646,7 @@ static bool RootArmDistance(const u8* pose,const PoseMatrix& camera,const PoseMa
    parent=PoseMul(local,parent);chain[n]=parent;PoseMatrix relative=PoseMul(parent,inverseCamera);
    float point[3]={relative.a[12],relative.a[13],relative.a[14]};
    if(n>=2){
+    measured=true;
     float v[3],den=0,dot=0;for(u32 j=0;j<3;j++){v[j]=point[j]-previous[j];den+=v[j]*v[j];dot+=previous[j]*v[j];}
     float t=den>.00000001f?-dot/den:0;if(t<0)t=0;if(t>1)t=1;
     float squared=0;for(u32 j=0;j<3;j++){float x=previous[j]+t*v[j];squared+=x*x;}
@@ -605,6 +655,7 @@ static bool RootArmDistance(const u8* pose,const PoseMatrix& camera,const PoseMa
    for(u32 j=0;j<3;j++)previous[j]=point[j];
   }
  }
+ if(!measured)return false;
  distance=PoseSqrt(best);return distance>=0&&distance<10;
 }
 static PoseMatrix RootArmInterpolate(const PoseMatrix& raw,const PoseMatrix& corrected,float gain){
@@ -714,7 +765,7 @@ static void __cdecl RootLocalApplyCore(void* skeleton,void* actor,u32 caller,boo
   if(root_reload.enterAdsHas)root_reload.enterRelative=root_reload.enterAdsRelative;else root_reload.enterHas=0;}
  RootSessionOwnerValidate();
  if(!NativeRootReloadMode||!RuntimeConfig.adsReloadEnabled||RuntimeConfig.aimMode>2||caller!=(u32)RootHierarchyReturnAddress||!actor||
-   field<u32>(actor,0x2b8)!=0||field<void*>(actor,0x288)!=skeleton||!RootSkeletonProfile(skeleton)){++NativeRootReloadDebug.denied;RootPoseCount(RootPoseProfile);return;}
+   field<u32>(actor,0x2b8)!=0||field<void*>(actor,0x288)!=skeleton||!RootCurrentRig(actor,skeleton,false)){++NativeRootReloadDebug.denied;RootPoseCount(RootPoseProfile);return;}
  void* weapon=inspect_weapon(actor);void* ammo=reload_ammo(weapon);void* zoom=weapon?field<void*>(weapon,0x18c):0;void* ac=weapon?field<void*>(weapon,0x1a4):0;
  row.weapon=(u32)weapon;
  if(!weapon||!field<u8>(weapon,0x1cc)||!ammo||!zoom||!ac||field<void*>(ac,0)!=engine<void*>(0x8f6ca0)||field<u32>(zoom,0xc)>1||!AdsReloadEnabledFor(weapon)){++NativeRootReloadDebug.denied;RootPosePublish(row,RootPoseWeaponContext);return;}
@@ -728,9 +779,10 @@ static void __cdecl RootLocalApplyCore(void* skeleton,void* actor,u32 caller,boo
  if(!accepted&&!RootOwnerBound(actor,weapon)){++NativeRootReloadDebug.denied;RootPosePublish(row,RootPoseNoBoundOwner);return;}
  SegmentedObserve(actor,weapon,ammo,2,0);
  if(!RootPrepare(actor,weapon,accepted)){RootPosePublish(row,RootPoseReferenceUnavailable);return;}
+ const auto rig=root_cache.rig;
  row.reference=root_cache.relative;row.referenceSource=root_cache.valid?AdsPoseReference::source:0;if(root_cache.valid)row.flags|=RootPoseReferenceValid;
  PoseMatrix camera,root,mesh;
- for(u32 j=0;j<16;j++){camera.a[j]=field<float>(pose,j*4);root.a[j]=field<float>(pose,72+j*4);mesh.a[j]=field<float>(pose,54*72+j*4);}
+ for(u32 j=0;j<16;j++){camera.a[j]=field<float>(pose,j*4);root.a[j]=field<float>(pose,72+j*4);mesh.a[j]=field<float>(pose,rig.mesh*72+j*4);}
  if(!PoseRigid(camera)||!PoseRigid(root)||!PoseRigid(mesh)){++NativeRootReloadDebug.denied;RootPosePublish(row,RootPoseRawInvalid);return;}
  if(root_cache.actor!=actor||root_cache.weapon!=weapon||root_cache.ammo!=ammo||root_cache.context!=ctx||root_cache.skeleton!=skeleton||root_cache.pose!=pose||root_cache.definition!=defs){
   root_cache.actor=actor;root_cache.weapon=weapon;root_cache.ammo=ammo;root_cache.context=ctx;root_cache.skeleton=skeleton;root_cache.pose=pose;root_cache.definition=defs;
@@ -761,6 +813,14 @@ static void __cdecl RootLocalApplyCore(void* skeleton,void* actor,u32 caller,boo
    if((now-root_reload.exitAt>=RootReloadBlendMs()&&root_reload.exitClock.elapsed>=RootReloadBlendMs())||now-root_reload.exitAt>RootReloadBlendMs()+1000){RootOwnerTrace(3,0,actor,weapon,field<u32>(ammo,0x20),state);root_reload.actor=0;root_reload.exiting=0;root_cache.settle=now;alpha=0;}
   }
  }
+ // A different skeleton can appear inside the same mechanical session.
+ // Never carry the previous presentation across that change.
+ if(root_reload.actor==actor&&root_reload.weapon==weapon&&root_reload.rigRevision!=rig.revision){
+  RootPosePublish(row,RootPoseReferenceUnavailable);return;
+ }
+ if(rig.revision&&(returnToMain||(root_reload.actor==actor&&root_reload.weapon==weapon&&(root_reload.sightProof||root_reload.sightPending)))){
+  RootPosePublish(row,RootPoseReferenceUnavailable);return;
+ }
  // The SIDE display bridge owns this exit, while native receipt retirement
  // above remains independent of the native ammo/instance clocks.
  if(DefaultSideTailTakeOver(skeleton,actor,caller)){RootArmContinuityReset(now);return;}
@@ -786,6 +846,7 @@ static void __cdecl RootLocalApplyCore(void* skeleton,void* actor,u32 caller,boo
  const bool mechanicalMain=returnToMain&&accepted&&!root_reload.exiting&&level==1&&
   ctx==default_side.contract.context&&DefaultSideGraphCurrent()&&DefaultSideVisualZoomReady()&&
   DefaultSidePresentationKeepsScope()&&DefaultSidePresentationPhase()==1;
+ if(rig.revision&&(mechanicalSide||mechanicalMain))return;
  if((mechanicalSide||mechanicalMain)&&!DefaultSideMechanicalBatchReady(skeleton,pose)){++NativeRootReloadDebug.denied;return;}
  // During the native zoom delay, the ADS reference can precede its model.
  // Leave that frame to the native pose until the scoped model is visible.
@@ -795,7 +856,7 @@ static void __cdecl RootLocalApplyCore(void* skeleton,void* actor,u32 caller,boo
  PoseMatrix adsReference=root_cache.relative,sideReference=PoseIdentity(),hipReference=PoseIdentity();
  if(mechanicalSide&&(!DefaultSideReference(ctx,&sideReference)||!DefaultSideHipReference(ctx,&hipReference))){++NativeRootReloadDebug.denied;return;}
  if(mechanicalSide)adsReference=hipReference;
- else DefaultSideReference(ctx,&adsReference);
+ else if(!rig.revision)DefaultSideReference(ctx,&adsReference);
  PoseMatrix desired;if(!RootReloadDesired(adsReference,relative,desired)){++NativeRootReloadDebug.denied;RootPosePublish(row,RootPoseRollInvalid);return;}
  row.alphaBits=*(u32*)&alpha;if(root_reload.exiting)row.flags|=RootPoseExiting;
  const float sidePhase=mechanicalSide?DefaultSidePresentationPhase():0;
@@ -869,13 +930,16 @@ static void __cdecl RootLocalApplyCore(void* skeleton,void* actor,u32 caller,boo
       root_reload.start!=acceptedStart||root_reload.end!=acceptedEnd||root_reload.instance!=acceptedInstance||
       field<u32>(ammo,0x3c)!=state||(!root_reload.segmented&&field<u32>(ammo,0x20)!=acceptedEnd)||
       !ActionOwnerLive(root_reload_owner,actor,weapon)||!RootMechanicalContributes(ctx)))){++NativeRootReloadDebug.denied;RootPosePublish(row,RootPoseFinalTuple);return;}
+ if(rig.revision&&(!RootCurrentRig(actor,skeleton,true)||rig.revision!=root_cache.rig.revision)){
+  RootPosePublish(row,RootPoseFinalTuple);return;
+ }
  if(!PoseRigid(corrected)){++NativeRootReloadDebug.denied;RootPosePublish(row,RootPoseOutputInvalid);return;}
  if(_InterlockedCompareExchange(&root_temporary.active,1,0)){++NativeRootReloadDebug.denied;RootPosePublish(row,RootPoseBorrowBusy);return;}
- typedef u32 (__stdcall* ThreadId)();root_temporary.thread=(*engine<ThreadId*>(0x87f104))();root_temporary.traceCall=row.call;root_temporary.skeleton=skeleton;root_temporary.pose=pose;root_temporary.definition=defs;root_temporary.bones=70;
+ typedef u32 (__stdcall* ThreadId)();root_temporary.thread=(*engine<ThreadId*>(0x87f104))();root_temporary.traceCall=row.call;root_temporary.skeleton=skeleton;root_temporary.pose=pose;root_temporary.definition=defs;root_temporary.bones=rig.count;
  for(u32 j=0;j<16;j++)root_temporary.original[j]=root.a[j];
- root_temporary.beforeHash=RootBytesHash(pose+72,64);root_temporary.mechanicalHash=RootBytesHash(pose+144,68*72);
+ root_temporary.beforeHash=RootBytesHash(pose+72,64);root_temporary.mechanicalHash=RootBytesHash(pose+144,(root_temporary.bones-2)*72);
  PoseMatrix arm[AdsReloadGrip::Count];
- root_temporary.gripMask=grip&&accepted&&!mechanicalMain&&SideZoomLodHasDisplayedFullModel(actor)&&
+ root_temporary.gripMask=!rig.revision&&grip&&accepted&&!mechanicalMain&&SideZoomLodHasDisplayedFullModel(actor)&&
   AdsReloadGrip::apply(grip,actor,weapon,ctx,pose,alpha,camera,corrected,now,arm)?static_cast<u8>(grip->mask):0;
  if(!root_temporary.gripMask)AdsReloadGrip::resetHistory();
  if(root_temporary.gripMask)for(u32 b=0;b<AdsReloadGrip::Count;++b)if(root_temporary.gripMask&(1u<<b))for(u32 j=0;j<16;++j){
@@ -905,7 +969,7 @@ static void RootLocalRestoreOwned(void* skeleton){
   for(u32 j=0;j<16;j++)*(float*)(pose+72+j*4)=root_temporary.original[j];
   if(root_temporary.gripMask)for(u32 b=0;b<AdsReloadGrip::Count;++b)if(root_temporary.gripMask&(1u<<b))for(u32 j=0;j<16;++j)
    *(float*)(pose+(AdsReloadGrip::First+b)*72+j*4)=root_temporary.originalArm[b].a[j];
-  ++NativeRootReloadDebug.restored;const u32 values[]={RootBytesHash(pose+72,64),RootBytesHash(pose+144,68*72)};
+  ++NativeRootReloadDebug.restored;const u32 values[]={RootBytesHash(pose+72,64),RootBytesHash(pose+144,(root_temporary.bones-2)*72)};
   NativeRootReloadDebug.rootRestoredHash=values[0];NativeRootReloadDebug.mechanicalAfterHash=values[1];
   RootPoseBoundarySnapshot(skeleton,RootPoseRestored,0,0,values);
  }else {++NativeRootReloadDebug.restoreFailed;RootPoseCount(RootPoseRestoreMismatch);}

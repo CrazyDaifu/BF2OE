@@ -1,0 +1,229 @@
+// Production Lens reset methods with a fake backend. HUD uses its existing FakeCOM.
+#include "../src/device_trace.hpp"
+#include <mutex>
+#include <cstdio>
+#include <stdexcept>
+extern "C" __declspec(dllimport) unsigned long __stdcall GetCurrentProcessId();
+extern "C" __declspec(dllimport) unsigned long __stdcall GetCurrentThreadId();
+extern "C" __declspec(dllimport) void* __stdcall GetCurrentProcess();
+extern "C" __declspec(dllimport) int __stdcall GetProcessTimes(void*,void*,void*,void*,void*);
+extern "C" __declspec(dllimport) int __stdcall QueryPerformanceCounter(long long*);
+static FILE* logFile;
+static unsigned checks;
+#define REQUIRE(x) do{++checks;if(!(x))throw std::runtime_error(#x);}while(false)
+static long long qpc(){long long q=0;QueryPerformanceCounter(&q);return q;}
+constexpr HRESULT S_FALSE=1;
+struct D3DVIEWPORT9{DWORD X,Y,Width,Height;float MinZ,MaxZ;};
+namespace bf2oe_scene {
+inline uint64_t now(){return qpc();}
+inline uint64_t creation(){
+ unsigned long long t=0,b=0,c=0,d=0;
+ REQUIRE(GetProcessTimes(GetCurrentProcess(),&t,&b,&c,&d));return t;
+}
+@@SCENE@@
+namespace mockLens {
+constexpr HRESULT D3DERR_NOTAVAILABLE=-9;
+struct D3DPRESENT_PARAMETERS {unsigned width=1920,height=1080;};
+struct D3DDISPLAYMODEEX {};
+enum class LensMode {Off,Normal,Force};
+// Run the actual depth and current-target rejection branch, stopping before
+// surface descriptions and shader work. Passing it is not a successful draw.
+struct Borrow {IDirect3DSurface9* p;IDirect3DSurface9** out(){return &p;}};
+struct DepthSource {
+ HRESULT result;IDirect3DSurface9* value;
+ HRESULT GetDepthStencilSurface(IDirect3DSurface9** out){*out=value;return result;}
+};
+struct DepthGate {HRESULT hr=S_OK;const char* stage="passed";};
+static DepthGate guard(DepthSource* d,IDirect3DSurface9* rt,IDirect3DSurface9* expectedTarget,IDirect3DSurface9* expectedDepth){
+ constexpr HRESULT S_FALSE=1;
+ DepthGate r;Borrow targets[]={{rt}},depth{};
+ auto check=[&](HRESULT hr,const char* stage){if(FAILED(hr)){r={hr,stage};return false;}return true;};
+@@DEPTH@@
+ return r;
+}
+struct Device;
+static Device* primarySceneDevice;
+struct Backend {
+ IDirect3DDevice9* device;
+ HRESULT reply=0;unsigned calls=0,ex=0;bool depth=false;
+ D3DPRESENT_PARAMETERS* pp=nullptr;D3DDISPLAYMODEEX* dm=nullptr;
+ HRESULT GetBackBuffer(UINT,UINT,int,IDirect3DSurface9** out){*out=device->primary;(*out)->AddRef();return S_OK;}
+ HRESULT GetRenderTarget(UINT slot,IDirect3DSurface9** out){return device->GetRenderTarget(slot,out);}
+ HRESULT GetDepthStencilSurface(IDirect3DSurface9** out){
+  *out=depth?device->other:nullptr;if(*out)(*out)->AddRef();return depth?S_OK:D3DERR_NOTFOUND;
+ }
+ HRESULT GetViewport(D3DVIEWPORT9* vp){*vp={0,0,1920,1080,0,1};return S_OK;}
+ HRESULT Reset(D3DPRESENT_PARAMETERS* p){
+  ++calls;pp=p;device->resetForTest(reply==0);return reply;
+ }
+ HRESULT ResetEx(D3DPRESENT_PARAMETERS* p,D3DDISPLAYMODEEX* m){++ex;dm=m;return Reset(p);}
+};
+static void effect_scalar(unsigned,unsigned){}
+static void report(const char*){}
+namespace r6bridge {static void InvalidateAll(){}}
+struct Device {
+ Backend *real,*ext,*auxiliary;
+ std::recursive_mutex mutex;
+ LensMode mode=LensMode::Normal,resetResumeMode=LensMode::Off;
+ bool captureDisabled=false,resetPending=false,gameSceneBegun=true,auxiliaryNative=true;
+ bool swimDrawReported=false,swimDropsReported=false,swimDrawErrorReported=false;
+ bool hadAds=true,searchStarted=true,acceptedEver=true;
+ struct {void stop(decltype(&effect_scalar),const char*){}} motionSchedule;
+ struct {void reset(){}} underwater;
+ // Stand-ins for the independent world-boundary state reset by begin_reset.
+ struct {bool live=true;void reset(){live=false;}} shaderReduxClear;
+ unsigned shaderReduxMaskDomain=1;
+ bool shaderReduxHeatStaged=true,shaderReduxHeatBoundary=true;
+ struct {void cancel(const char*){} void reset_interval(){}} performance,manualCapture;
+ struct {struct {void prepareShader(Backend*){}} glass;} summary;
+ struct {unsigned resets=0;} totals;
+ unsigned clears=0,releases=0,restores=0;bool privateResource=true;
+ bf2oe_scene::Reset resetTrace;
+ void seal_scene(){}
+ void scene_event(const char*,unsigned,HRESULT,const bf2oe_scene::Snapshot&,const D3DPRESENT_PARAMETERS* =nullptr){}
+ void clear_effect(){}
+ void clear_gpu(){++clears;if(privateResource)++releases;privateResource=false;}
+ void report_mode(const char*){++restores;}
+ void begin_reset(const char*);
+ void finish_reset(HRESULT,const char*);
+ HRESULT Reset(D3DPRESENT_PARAMETERS*);
+ HRESULT ResetEx(D3DPRESENT_PARAMETERS*,D3DDISPLAYMODEEX*);
+};
+@@RESET@@
+}
+static Manager* busyManager;
+static bool busyAccepted;
+static void nested(){busyAccepted=busyManager->beforeReset(7);}
+static void exercise(const std::vector<DWORD>& words,bool hud,bool lens){
+ using namespace mockLens;
+ Fixture f(words);Manager m(true);
+ Backend backend{f.device};Device wrapper{&backend,&backend,&backend};
+ D3DPRESENT_PARAMETERS pp;D3DDISPLAYMODEEX dm;
+ primarySceneDevice=lens?&wrapper:nullptr;
+ hudreport::DeviceTrace observations;
+ auto draw=[&](){
+  REQUIRE(m.deviceReady(7,f.device));
+  const auto id=uint32_t(uintptr_t(f.device));
+  observations.availability(7,id,true,m.monitorStats());
+  Receipt receipt(f.device);receipt.evidence.target=uintptr_t(f.device->primary);auto a=receipt.admit();auto o=invoke(m,f.device,a);
+  const bool fresh=observations.firstDraw(7,id,receipt.evidence,o,m);
+  REQUIRE(fresh||observations.submitted);
+  REQUIRE(o.submitted&&o.disposition==Disposition::Submitted&&f.device->shader==f.shader);
+ };
+ if(hud)draw();
+ REQUIRE(backend.calls==0&&wrapper.clears==0);
+ auto depthGate=[&](HRESULT result,bool wrongRT=false){
+  DepthSource source{result,backend.depth?f.device->other:nullptr};
+  return guard(&source,wrongRT?f.device->other:f.device->primary,f.device->primary,f.device->other);
+ };
+ auto reset=[&](bool ex,HRESULT result,bool ds){
+  backend.reply=result;backend.depth=ds;
+  const auto prev=backend.calls,oldEx=backend.ex;
+  backend.pp=nullptr;backend.dm=nullptr;
+  auto before=qpc();
+  const HRESULT hr=lens?(ex?wrapper.ResetEx(&pp,&dm):wrapper.Reset(&pp)):
+                        (ex?backend.ResetEx(&pp,&dm):backend.Reset(&pp));
+  auto after=qpc();
+  REQUIRE(hr==result&&backend.calls==prev+1&&backend.ex==oldEx+unsigned(ex));
+  REQUIRE(backend.pp==&pp&&backend.dm==(ex?&dm:nullptr));
+  REQUIRE(!primarySceneDevice);
+  if(lens){
+   REQUIRE(wrapper.clears==backend.calls&&!wrapper.privateResource);
+   REQUIRE(!wrapper.shaderReduxClear.live&&!wrapper.shaderReduxMaskDomain&&
+           !wrapper.shaderReduxHeatStaged&&!wrapper.shaderReduxHeatBoundary);
+  }
+  std::fprintf(logFile,"attempt %u %s hr=%08x mockDS=%u qpc=%lld..%lld tid=%lu pending=%u\n",
+    backend.calls,ex?"ResetEx":"Reset",unsigned(hr),unsigned(ds),before,after,GetCurrentThreadId(),wrapper.resetPending);
+ };
+ std::fprintf(logFile,"hud=%d lens=%d same address+size 1920x1080\n",hud,lens);
+ auto* primary=f.device->primary;
+ auto frame=[&](){
+  bf2oe_scene::Frame current{};
+  current.stamp(wrapper.resetTrace,1,uintptr_t(&wrapper),uintptr_t(f.device));
+  current.boundary(S_OK,bf2oe_scene::Snapshot::read(&backend));return current;
+ };
+ reset(false,0,false);
+ if(lens){
+  REQUIRE(wrapper.resetTrace.attempt==1&&wrapper.resetTrace.generation==1&&!frame().recovery(wrapper.resetTrace));
+  REQUIRE(depthGate(D3DERR_NOTFOUND).hr==1);
+  REQUIRE(depthGate(S_OK).hr==1);
+  REQUIRE(depthGate(E_FAIL).hr==E_FAIL);
+ }
+ if(lens)REQUIRE(wrapper.mode==LensMode::Normal&&!wrapper.resetPending&&wrapper.restores==1&&!backend.depth);
+ if(hud){
+  draw();
+  REQUIRE(observations.observation==1);
+  REQUIRE(primary==f.device->primary&&m.builds()==1&&m.hits()==1);
+  REQUIRE(!m.monitorStats().lostObserved&&!m.monitorStats().recoveryObserved&&!m.monitorStats().beforeResetCalls);
+  std::fprintf(logFile,"same device HUD submitted, lost=0 recovery=0 calls=0 cacheHit=1 qpc=%lld\n",qpc());
+ }
+ if(lens)wrapper.privateResource=true;
+ reset(true,D3DERR_DEVICELOST,false);
+ if(hud){auto calls=f.device->stateCalls;REQUIRE(!m.deviceReady(7,f.device)&&!m.cacheLive()&&f.device->stateCalls==calls);}
+ if(lens)REQUIRE(!wrapper.resetTrace.waiting&&wrapper.resetTrace.generation==1&&wrapper.mode==LensMode::Off&&wrapper.resetPending&&wrapper.releases==2);
+ reset(false,E_FAIL,false);
+ if(lens)REQUIRE(wrapper.resetPending&&wrapper.releases==2&&wrapper.restores==1);
+ reset(true,0,true);
+ if(lens){
+  auto valid=frame();
+  REQUIRE(wrapper.resetTrace.generation==2&&wrapper.resetTrace.attempt==4&&valid.recovery(wrapper.resetTrace));
+  bf2oe_scene::Reset different;
+  REQUIRE(!valid.recovery(different));
+  bool foreignAccepted=true;
+  std::thread other([&](){foreignAccepted=valid.recovery(wrapper.resetTrace);});other.join();
+  REQUIRE(!foreignAccepted);
+  f.device->offscreen=true;REQUIRE(!frame().recovery(wrapper.resetTrace));f.device->offscreen=false;
+  REQUIRE(depthGate(S_OK).hr==S_OK);REQUIRE(depthGate(S_OK,true).hr==1);}
+ if(lens)REQUIRE(!wrapper.resetPending&&wrapper.mode==LensMode::Normal&&wrapper.restores==2);
+ if(hud){
+  draw();REQUIRE(m.monitorStats().recoveryObserved==1&&m.monitorStats().lostObserved==1&&m.builds()==2);
+  const auto observation=observations.observation;
+  const auto losses=m.monitorStats().lostObserved;
+  reset(false,E_FAIL,false);reset(false,0,true);draw();
+  REQUIRE(observations.observation==observation&&m.monitorStats().lostObserved==losses);
+  f.device->offscreen=true;
+  auto off=admit(f.device);auto offResult=m.draw(7,f.device,D3DPT_TRIANGLELIST,12,2,off);
+  REQUIRE(!offResult.submitted&&offResult.disposition==Disposition::NativeFallback);
+  f.device->offscreen=false;
+  unsigned long foreign=0;bool rejected=false;
+  std::thread other([&](){foreign=GetCurrentThreadId();rejected=!m.beforeReset(8)&&!m.deviceReady(8,f.device);});
+  other.join();
+  REQUIRE(foreign!=GetCurrentThreadId()&&rejected&&!m.beforeReset(0)&&m.cacheLive()==1);
+  fprintf(logFile,"foreignTid=%lu rejected, offscreen fallback verified\n",foreign);
+  busyManager=&m;onDraw=nested;busyAccepted=true;draw();onDraw=nullptr;busyManager=nullptr;
+  REQUIRE(!busyAccepted&&!m.monitorStats().beforeResetCalls);
+  REQUIRE(m.beforeReset(7)&&!m.cacheLive());
+  const auto refs=FakeRefs::releases;
+  REQUIRE(m.beforeReset(7)&&FakeRefs::releases==refs);
+  REQUIRE(m.monitorStats().beforeResetCalls==2&&m.monitorStats().beforeResetDrained==2);
+  draw();Fixture replacement(words);REQUIRE(m.deviceReady(7,replacement.device));
+  auto a=admit(replacement.device);auto o=invoke(m,replacement.device,a);
+  REQUIRE(o.submitted&&m.builds()==4);
+  stop(m);
+ }
+ if(lens){
+  wrapper.ext=nullptr;REQUIRE(wrapper.ResetEx(&pp,&dm)==D3DERR_NOTAVAILABLE&&backend.calls==(hud?6u:4u)&&wrapper.clears==(hud?6u:4u));
+  wrapper.ext=&backend;
+  auto prior=frame();
+  reset(false,E_FAIL,false);reset(false,0,true);
+  REQUIRE(!prior.recovery(wrapper.resetTrace)&&frame().recovery(wrapper.resetTrace));
+  const unsigned previousGeneration=wrapper.resetTrace.generation;
+  reset(false,1,false);
+  REQUIRE(!wrapper.resetTrace.waiting&&wrapper.resetTrace.generation==previousGeneration);
+  std::fprintf(logFile,"synthetic positive HRESULT: modeRestored=%d, renderer accepts only zero\n",!wrapper.resetPending);
+ }
+}
+extern "C" void __stdcall Run(void*,void*,char*,int){
+ _set_error_mode(_OUT_TO_STDERR);
+ FILE* errors=nullptr;freopen_s(&errors,"assertions.txt","w",stderr);
+ logFile=std::fopen("result.txt","w");setvbuf(logFile,nullptr,_IONBF,0);
+ try{
+  unsigned long long creation=0,exit=0,kernel=0,user=0;
+  REQUIRE(GetProcessTimes(GetCurrentProcess(),&creation,&exit,&kernel,&user));
+  fprintf(logFile,"fixture pid=%lu creation=%llu ownerTid=%lu (HUD token 7)\n",GetCurrentProcessId(),creation,GetCurrentThreadId());
+  auto words=load(".");
+  for(unsigned i=1;i<=3;++i){exercise(words,i&1,i&2);REQUIRE(FakeRefs::live==0);}
+  fprintf(logFile,"checks=%u PASS\n",checks);
+ }catch(const std::exception& e){fprintf(logFile,"FAIL %s\n",e.what());}
+ fclose(logFile);
+}

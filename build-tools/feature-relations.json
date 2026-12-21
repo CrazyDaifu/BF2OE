@@ -26,7 +26,7 @@
   "nodes": [
     {
       "id": "settings",
-      "interface": "registry-v1/internal-cv142",
+      "interface": "registry-v1/internal-cv143",
       "owner": "BF2OE settings",
       "sources": [
         "work/bf2-native/settings-registry.json",
@@ -57,7 +57,7 @@
       "requires": [
         {
           "id": "settings",
-          "interface": "registry-v1/internal-cv142"
+          "interface": "registry-v1/internal-cv143"
         }
       ],
       "reads": [
@@ -234,7 +234,7 @@
       "requires": [
         {
           "id": "settings",
-          "interface": "registry-v1/internal-cv142"
+          "interface": "registry-v1/internal-cv143"
         },
         {
           "id": "shared-hooks",
@@ -353,7 +353,7 @@
       "requires": [
         {
           "id": "settings",
-          "interface": "registry-v1/internal-cv142"
+          "interface": "registry-v1/internal-cv143"
         }
       ],
       "reads": [
@@ -439,7 +439,7 @@
       "requires": [
         {
           "id": "settings",
-          "interface": "registry-v1/internal-cv142"
+          "interface": "registry-v1/internal-cv143"
         }
       ],
       "reads": [
@@ -501,7 +501,7 @@
         },
         {
           "id": "settings",
-          "interface": "registry-v1/internal-cv142"
+          "interface": "registry-v1/internal-cv143"
         }
       ],
       "reads": [
@@ -931,7 +931,7 @@
       "requires": [
         {
           "id": "settings",
-          "interface": "registry-v1/internal-cv142"
+          "interface": "registry-v1/internal-cv143"
         },
         {
           "id": "shared-hooks",
@@ -984,7 +984,7 @@
       "requires": [
         {
           "id": "settings",
-          "interface": "registry-v1/internal-cv142"
+          "interface": "registry-v1/internal-cv143"
         },
         {
           "id": "shared-hooks",
@@ -1019,8 +1019,8 @@
   ],
   "sharedWrites": {},
   "externalState": [],
-  "preservedLayoutSHA256": "3c0f5b5d979180029e92a043ec7950421e824aa59fb3d0252158ac70f1a416ee",
-  "preservedLayoutOrigin": "CV142 appends the thermal enemy-only flag after CV141, preserving the existing native offsets.",
+  "preservedLayoutSHA256": "2499ddd90be6fc98870f531508576ae89968270df76477cc96e4b5b8b82f43df",
+  "preservedLayoutOrigin": "CV143 appends the inclusive chamber capacity maximum after CV142, preserving the existing native offsets.",
   "fixtureBindings": [
     {
       "provider": "work/native/runtime.cpp",
@@ -1070,280 +1070,296 @@
   ],
   "approvedLayoutAppend": {
     "previousRuntimeAbi": {
-      "configVersion": 141,
-      "configBytes": 768,
-      "configWords": 192
+      "configVersion": 142,
+      "configBytes": 772,
+      "configWords": 193
     },
-    "previousLayoutSHA256": "dc7f51ddea6d57ac46d6fb8d1ceb09ed4a284d7fd8bd0f28967c20c2673cb004",
+    "previousLayoutSHA256": "3c0f5b5d979180029e92a043ec7950421e824aa59fb3d0252158ac70f1a416ee",
     "addedFields": [
       {
-        "stableKey": "lens.thermal-enemy-only",
-        "type": "bool",
-        "offset": 768,
-        "member": "LensThermalEnemyOnly"
+        "stableKey": "chamber.capacity-maximum",
+        "type": "int",
+        "offset": 772,
+        "member": "chamberCapacityMaximum"
       }
     ],
     "previousAppend": {
       "previousRuntimeAbi": {
-        "configVersion": 140,
-        "configBytes": 764,
-        "configWords": 191
+        "configVersion": 141,
+        "configBytes": 768,
+        "configWords": 192
       },
-      "previousLayoutSHA256": "88183bae1a2344c4f4e99bc6f078f1c83c4652d1f95df6664609f1031ff784ae",
+      "previousLayoutSHA256": "dc7f51ddea6d57ac46d6fb8d1ceb09ed4a284d7fd8bd0f28967c20c2673cb004",
       "addedFields": [
         {
-          "stableKey": "infantry-swim.stamina-duration-seconds",
-          "type": "int",
-          "offset": 764,
-          "member": "swimStaminaDurationSeconds"
+          "stableKey": "lens.thermal-enemy-only",
+          "type": "bool",
+          "offset": 768,
+          "member": "LensThermalEnemyOnly"
         }
       ],
       "previousAppend": {
         "previousRuntimeAbi": {
-          "configVersion": 139,
-          "configBytes": 760,
-          "configWords": 190
+          "configVersion": 140,
+          "configBytes": 764,
+          "configWords": 191
         },
-        "previousLayoutSHA256": "90c349ee87cd23b520e0a71e73cfeec6c9ac595c0a69681dea457efbea6cbad6",
+        "previousLayoutSHA256": "88183bae1a2344c4f4e99bc6f078f1c83c4652d1f95df6664609f1031ff784ae",
         "addedFields": [
           {
-            "stableKey": "infantry-swim.enabled",
-            "type": "bool",
-            "offset": 760,
-            "member": "swimEnabled"
+            "stableKey": "infantry-swim.stamina-duration-seconds",
+            "type": "int",
+            "offset": 764,
+            "member": "swimStaminaDurationSeconds"
           }
         ],
         "previousAppend": {
           "previousRuntimeAbi": {
-            "configVersion": 138,
-            "configBytes": 756,
-            "configWords": 189
+            "configVersion": 139,
+            "configBytes": 760,
+            "configWords": 190
           },
-          "previousLayoutSHA256": "28957274223e1847c002e7754c9654c7f715d47dd77d34c7a5b46e131a793e85",
+          "previousLayoutSHA256": "90c349ee87cd23b520e0a71e73cfeec6c9ac595c0a69681dea457efbea6cbad6",
           "addedFields": [
             {
-              "stableKey": "lens.enemy-highlight-color",
-              "type": "int",
-              "offset": 756,
-              "member": "LensEnemyHighlightColor"
+              "stableKey": "infantry-swim.enabled",
+              "type": "bool",
+              "offset": 760,
+              "member": "swimEnabled"
             }
           ],
           "previousAppend": {
             "previousRuntimeAbi": {
-              "configVersion": 137,
-              "configBytes": 708,
-              "configWords": 177
+              "configVersion": 138,
+              "configBytes": 756,
+              "configWords": 189
             },
-            "previousLayoutSHA256": "6509c90c7b08fef5e242d1dd4acc6b0cafa52c3e54e45fa3c6d8b7a3d45f1ba0",
+            "previousLayoutSHA256": "28957274223e1847c002e7754c9654c7f715d47dd77d34c7a5b46e131a793e85",
             "addedFields": [
               {
-                "stableKey": "infantry-vault.enabled",
-                "type": "bool",
-                "offset": 708,
-                "member": "vaultEnabled"
-              },
-              {
-                "stableKey": "infantry-vault.min-height-mm",
+                "stableKey": "lens.enemy-highlight-color",
                 "type": "int",
-                "offset": 712,
-                "member": "vaultMinHeightMm"
-              },
-              {
-                "stableKey": "infantry-vault.max-height-mm",
-                "type": "int",
-                "offset": 716,
-                "member": "vaultMaxHeightMm"
-              },
-              {
-                "stableKey": "infantry-vault.reach-mm",
-                "type": "int",
-                "offset": 720,
-                "member": "vaultReachMm"
-              },
-              {
-                "stableKey": "infantry-vault.landing-rise-mm",
-                "type": "int",
-                "offset": 724,
-                "member": "vaultLandingRiseMm"
-              },
-              {
-                "stableKey": "infantry-vault.landing-drop-mm",
-                "type": "int",
-                "offset": 728,
-                "member": "vaultLandingDropMm"
-              },
-              {
-                "stableKey": "infantry-vault.hand-shift-mm",
-                "type": "int",
-                "offset": 732,
-                "member": "vaultHandShiftMm"
-              },
-              {
-                "stableKey": "infantry-vault.hand-lower-mm",
-                "type": "int",
-                "offset": 736,
-                "member": "vaultHandLowerMm"
-              },
-              {
-                "stableKey": "infantry-vault.hand-retreat-mm",
-                "type": "int",
-                "offset": 740,
-                "member": "vaultHandRetreatMm"
-              },
-              {
-                "stableKey": "infantry-vault.hand-dip-millidegrees",
-                "type": "int",
-                "offset": 744,
-                "member": "vaultHandDipMilliDegrees"
-              },
-              {
-                "stableKey": "infantry-vault.hand-raise-millidegrees",
-                "type": "int",
-                "offset": 748,
-                "member": "vaultHandRaiseMilliDegrees"
-              },
-              {
-                "stableKey": "infantry-vault.hand-roll-millidegrees",
-                "type": "int",
-                "offset": 752,
-                "member": "vaultHandRollMilliDegrees"
+                "offset": 756,
+                "member": "LensEnemyHighlightColor"
               }
             ],
             "previousAppend": {
               "previousRuntimeAbi": {
-                "configVersion": 136,
-                "configBytes": 704,
-                "configWords": 176
+                "configVersion": 137,
+                "configBytes": 708,
+                "configWords": 177
               },
-              "previousLayoutSHA256": "bb243726cd78b883137603a4372946e5acdaffc7d65a4138a636ae5f64ca626e",
+              "previousLayoutSHA256": "6509c90c7b08fef5e242d1dd4acc6b0cafa52c3e54e45fa3c6d8b7a3d45f1ba0",
               "addedFields": [
                 {
-                  "stableKey": "modern-reload.fast-reuse-percent",
+                  "stableKey": "infantry-vault.enabled",
+                  "type": "bool",
+                  "offset": 708,
+                  "member": "vaultEnabled"
+                },
+                {
+                  "stableKey": "infantry-vault.min-height-mm",
                   "type": "int",
-                  "offset": 704,
-                  "member": "fastReloadReusePercent"
+                  "offset": 712,
+                  "member": "vaultMinHeightMm"
+                },
+                {
+                  "stableKey": "infantry-vault.max-height-mm",
+                  "type": "int",
+                  "offset": 716,
+                  "member": "vaultMaxHeightMm"
+                },
+                {
+                  "stableKey": "infantry-vault.reach-mm",
+                  "type": "int",
+                  "offset": 720,
+                  "member": "vaultReachMm"
+                },
+                {
+                  "stableKey": "infantry-vault.landing-rise-mm",
+                  "type": "int",
+                  "offset": 724,
+                  "member": "vaultLandingRiseMm"
+                },
+                {
+                  "stableKey": "infantry-vault.landing-drop-mm",
+                  "type": "int",
+                  "offset": 728,
+                  "member": "vaultLandingDropMm"
+                },
+                {
+                  "stableKey": "infantry-vault.hand-shift-mm",
+                  "type": "int",
+                  "offset": 732,
+                  "member": "vaultHandShiftMm"
+                },
+                {
+                  "stableKey": "infantry-vault.hand-lower-mm",
+                  "type": "int",
+                  "offset": 736,
+                  "member": "vaultHandLowerMm"
+                },
+                {
+                  "stableKey": "infantry-vault.hand-retreat-mm",
+                  "type": "int",
+                  "offset": 740,
+                  "member": "vaultHandRetreatMm"
+                },
+                {
+                  "stableKey": "infantry-vault.hand-dip-millidegrees",
+                  "type": "int",
+                  "offset": 744,
+                  "member": "vaultHandDipMilliDegrees"
+                },
+                {
+                  "stableKey": "infantry-vault.hand-raise-millidegrees",
+                  "type": "int",
+                  "offset": 748,
+                  "member": "vaultHandRaiseMilliDegrees"
+                },
+                {
+                  "stableKey": "infantry-vault.hand-roll-millidegrees",
+                  "type": "int",
+                  "offset": 752,
+                  "member": "vaultHandRollMilliDegrees"
                 }
               ],
               "previousAppend": {
                 "previousRuntimeAbi": {
-                  "configVersion": 135,
-                  "configBytes": 696,
-                  "configWords": 174
+                  "configVersion": 136,
+                  "configBytes": 704,
+                  "configWords": 176
                 },
-                "previousLayoutSHA256": "f8382a7793fea33174cb044558b341e57c2eec7eb3bcb193b1cb1bb664c4effd",
+                "previousLayoutSHA256": "bb243726cd78b883137603a4372946e5acdaffc7d65a4138a636ae5f64ca626e",
                 "addedFields": [
                   {
-                    "stableKey": "lens.region-recognition-enabled",
-                    "type": "bool",
-                    "offset": 696,
-                    "member": "LensRegionRecognitionEnabled"
-                  },
-                  {
-                    "stableKey": "lens.ads-reticle-clip-enabled",
-                    "type": "bool",
-                    "offset": 700,
-                    "member": "LensAdsReticleClipEnabled"
+                    "stableKey": "modern-reload.fast-reuse-percent",
+                    "type": "int",
+                    "offset": 704,
+                    "member": "fastReloadReusePercent"
                   }
                 ],
                 "previousAppend": {
                   "previousRuntimeAbi": {
-                    "configVersion": 134,
-                    "configBytes": 680,
-                    "configWords": 170
+                    "configVersion": 135,
+                    "configBytes": 696,
+                    "configWords": 174
                   },
-                  "previousLayoutSHA256": "efb95753d5a143c7a7e12d40defab5e305d39d0ce73980cee6dba14a392d629d",
+                  "previousLayoutSHA256": "f8382a7793fea33174cb044558b341e57c2eec7eb3bcb193b1cb1bb664c4effd",
                   "addedFields": [
                     {
-                      "stableKey": "lens.thermal-palette",
-                      "type": "int",
-                      "offset": 680,
-                      "member": "LensThermalPalette"
+                      "stableKey": "lens.region-recognition-enabled",
+                      "type": "bool",
+                      "offset": 696,
+                      "member": "LensRegionRecognitionEnabled"
                     },
                     {
-                      "stableKey": "lens.thermal-contrast-percent",
-                      "type": "int",
-                      "offset": 684,
-                      "member": "LensThermalContrastPercent"
-                    },
-                    {
-                      "stableKey": "lens.thermal-strength-percent",
-                      "type": "int",
-                      "offset": 688,
-                      "member": "LensThermalStrengthPercent"
-                    },
-                    {
-                      "stableKey": "lens.thermal-detail-percent",
-                      "type": "int",
-                      "offset": 692,
-                      "member": "LensThermalDetailPercent"
+                      "stableKey": "lens.ads-reticle-clip-enabled",
+                      "type": "bool",
+                      "offset": 700,
+                      "member": "LensAdsReticleClipEnabled"
                     }
                   ],
                   "previousAppend": {
                     "previousRuntimeAbi": {
-                      "configVersion": 133,
-                      "configBytes": 676,
-                      "configWords": 169
+                      "configVersion": 134,
+                      "configBytes": 680,
+                      "configWords": 170
                     },
-                    "previousLayoutSHA256": "2866fd5c647fb42bbb9826972baea4babd326aeb58dcb711d8ee824768e8aa34",
+                    "previousLayoutSHA256": "efb95753d5a143c7a7e12d40defab5e305d39d0ce73980cee6dba14a392d629d",
                     "addedFields": [
                       {
-                        "stableKey": "ai.collision.far-bot.enabled",
-                        "type": "bool",
-                        "offset": 676,
-                        "member": "FarBotCollisionPrecisionEnabled"
+                        "stableKey": "lens.thermal-palette",
+                        "type": "int",
+                        "offset": 680,
+                        "member": "LensThermalPalette"
+                      },
+                      {
+                        "stableKey": "lens.thermal-contrast-percent",
+                        "type": "int",
+                        "offset": 684,
+                        "member": "LensThermalContrastPercent"
+                      },
+                      {
+                        "stableKey": "lens.thermal-strength-percent",
+                        "type": "int",
+                        "offset": 688,
+                        "member": "LensThermalStrengthPercent"
+                      },
+                      {
+                        "stableKey": "lens.thermal-detail-percent",
+                        "type": "int",
+                        "offset": 692,
+                        "member": "LensThermalDetailPercent"
                       }
                     ],
                     "previousAppend": {
                       "previousRuntimeAbi": {
-                        "configVersion": 132,
-                        "configBytes": 672,
-                        "configWords": 168
+                        "configVersion": 133,
+                        "configBytes": 676,
+                        "configWords": 169
                       },
-                      "previousLayoutSHA256": "618c360d17d50bacc4b8e956c7f749677b0f92b7a835e58a42813d9984e3027c",
+                      "previousLayoutSHA256": "2866fd5c647fb42bbb9826972baea4babd326aeb58dcb711d8ee824768e8aa34",
                       "addedFields": [
                         {
-                          "stableKey": "aim-mode-switch.default-crosshair-enabled",
+                          "stableKey": "ai.collision.far-bot.enabled",
                           "type": "bool",
-                          "offset": 672,
-                          "member": "defaultSideCrosshairEnabled"
+                          "offset": 676,
+                          "member": "FarBotCollisionPrecisionEnabled"
                         }
                       ],
                       "previousAppend": {
                         "previousRuntimeAbi": {
-                          "configVersion": 131,
-                          "configBytes": 664,
-                          "configWords": 166
+                          "configVersion": 132,
+                          "configBytes": 672,
+                          "configWords": 168
                         },
-                        "previousLayoutSHA256": "0069c013cad015305076a556040e5e0165714dea9dcfdf88ac85b0549d73e6b0",
+                        "previousLayoutSHA256": "618c360d17d50bacc4b8e956c7f749677b0f92b7a835e58a42813d9984e3027c",
                         "addedFields": [
                           {
-                            "stableKey": "ai.async.enabled",
+                            "stableKey": "aim-mode-switch.default-crosshair-enabled",
                             "type": "bool",
-                            "offset": 664,
-                            "member": "AiAsyncEnabled"
-                          },
-                          {
-                            "stableKey": "ai.async.debug-enabled",
-                            "type": "bool",
-                            "offset": 668,
-                            "member": "AiAsyncDebugEnabled"
+                            "offset": 672,
+                            "member": "defaultSideCrosshairEnabled"
                           }
                         ],
                         "previousAppend": {
-                          "previousLayoutSHA256": "007081cde049f8aa36785d194f6c84a8342898bfe891b9c7154e2d5639e0c789",
                           "previousRuntimeAbi": {
-                            "configVersion": 130,
-                            "configBytes": 660,
-                            "configWords": 165
+                            "configVersion": 131,
+                            "configBytes": 664,
+                            "configWords": 166
                           },
+                          "previousLayoutSHA256": "0069c013cad015305076a556040e5e0165714dea9dcfdf88ac85b0549d73e6b0",
                           "addedFields": [
                             {
-                              "stableKey": "hud-widescreen.mode",
-                              "type": "int",
-                              "offset": 660,
-                              "member": "hudWidescreenMode"
+                              "stableKey": "ai.async.enabled",
+                              "type": "bool",
+                              "offset": 664,
+                              "member": "AiAsyncEnabled"
+                            },
+                            {
+                              "stableKey": "ai.async.debug-enabled",
+                              "type": "bool",
+                              "offset": 668,
+                              "member": "AiAsyncDebugEnabled"
                             }
-                          ]
+                          ],
+                          "previousAppend": {
+                            "previousLayoutSHA256": "007081cde049f8aa36785d194f6c84a8342898bfe891b9c7154e2d5639e0c789",
+                            "previousRuntimeAbi": {
+                              "configVersion": 130,
+                              "configBytes": 660,
+                              "configWords": 165
+                            },
+                            "addedFields": [
+                              {
+                                "stableKey": "hud-widescreen.mode",
+                                "type": "int",
+                                "offset": 660,
+                                "member": "hudWidescreenMode"
+                              }
+                            ]
+                          }
                         }
                       }
                     }

@@ -84,7 +84,7 @@ static bool RoundAmmoScope(void* a,RoundAmmoView& v,u32* reason=0){
  return RoundAmmoClassify(a,v,reason)==RoundAmmoOrdinaryPool;
 }
 static bool RoundAmmoRetain(const RoundAmmoView& v){
- // Scope resolves the per-equipment/default threshold once; accounting gets
+ // Scope resolves the per-equipment/default capacity range once; accounting gets
  // threshold zero so explicit ON is not vetoed again. BOTs still get no +1.
  void *actor,*w,*t;u32 cap,begin,count;
  return McxChamberScope(v.ammo,actor,w,t,cap,begin,count);

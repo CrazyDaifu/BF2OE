@@ -10,6 +10,7 @@
 #include <thread>
 #include <stdexcept>
 #include "../src/apply/apply_manager.hpp"
+#include "../src/device_trace.hpp"
 #include "../src/applied_position_log.hpp"
 #if !defined(_M_IX86)
 #error Build the Reset probe as x86.
@@ -49,7 +50,7 @@ std::vector<hudp0::Word> load(const char* path){
 }
 // Synthetic host provenance: real Core.production/upload/consume, actual device,
 // VB/declaration/viewport, and file-backed shader. Not evidence about game hooks.
-hudapply::Admission receipt(Resources& r,const hudcanvas::Plane& geometry=plane,const std::vector<float>* capturedMatrices=nullptr){
+hudapply::Admission receipt(Resources& r,const hudcanvas::Plane& geometry=plane,const std::vector<float>* capturedMatrices=nullptr,hudbatchmath::DrawEvidence* observed=nullptr){
  const uint32_t thread=GetCurrentThreadId();
  Vertex* uploaded=nullptr;hr(r.vb->Lock(0,0,reinterpret_cast<void**>(&uploaded),D3DLOCK_READONLY),"verify managed upload");
  bool exact=true;for(unsigned i=0;i<6;++i)exact=exact&&uploaded[i].x==geometry[i].x&&uploaded[i].y==geometry[i].y&&uploaded[i].z==geometry[i].z;
@@ -85,7 +86,7 @@ hudapply::Admission receipt(Resources& r,const hudcanvas::Plane& geometry=plane,
  draw.ordinary=draw.valid=draw.streamChecked=draw.declarationFloat3=draw.ordinaryFrequency=draw.shaderStructural=true;
  draw.streamVB=u.nativeVB;draw.streamStride=44;
  auto admitted=resolvePlaneFixture(core,draw,emission,&source,evidence,geometry,true,true,r.device);
- require(admitted.valid()&&!core.ticket.valid,"fresh fullcanvas admission");return admitted;
+ require(admitted.valid()&&!core.ticket.valid,"fresh fullcanvas admission");if(observed)*observed=evidence;return admitted;
 }
 void bind(Resources& r,unsigned slot,const hudp0::Matrix& saved){
  hr(r.device->SetVertexDeclaration(r.declaration),"SetVertexDeclaration");
@@ -130,8 +131,13 @@ void protectionCases(Resources& r){
  hr(result,"restore primary RT");require(offscreenReceipt.reason==hudapply::ProtectionReason::NotPrimaryBackBuffer,"reject same-size offscreen");
  require(hudapply::captureProtection(r.device).admitted,"primary restored after negative cases");
 }
+static hudreport::DeviceTrace trace;
 void drawAndCheck(Resources& r,unsigned slot,const hudp0::Matrix& saved){
- auto admission=receipt(r);
+ const auto tid=GetCurrentThreadId(),dev=DWORD(uintptr_t(r.device));
+ require(manager.deviceReady(tid,r.device),"probe device ready");
+ trace.availability(tid,dev,true,manager.monitorStats());
+ hudbatchmath::DrawEvidence view{};
+ auto admission=receipt(r,plane,nullptr,&view);
  hr(r.device->BeginScene(),"BeginScene");r.scene=true;
  const auto result=manager.draw(GetCurrentThreadId(),r.device,D3DPT_TRIANGLELIST,0,2,admission);
  const HRESULT end=r.device->EndScene();r.scene=false;hr(end,"EndScene");
@@ -141,6 +147,9 @@ void drawAndCheck(Resources& r,unsigned slot,const hudp0::Matrix& saved){
  const bool same=current==r.shader;if(current)current->Release();require(same,"original VS identity restored");
  hudp0::Matrix actual{};hr(r.device->GetVertexShaderConstantF(slot,actual[0].data(),4),"read restored constants");
  require(actual==saved,"four constants restored exactly");
+ const bool first=trace.firstDraw(tid,dev,view,result,manager);
+ require((first||trace.submitted)&&trace.target==view.target&&trace.width==view.width&&trace.height==view.height,"primary receipt");
+ require(!trace.firstDraw(tid,dev,view,result,manager),"dedupe primary receipt");
 }
 // Pixel output from the actual production Manager, not a FakeCOM draw counter.
 // This test owns its hidden window/device/backbuffer and never calls Present.
@@ -278,6 +287,23 @@ int main(int argc,char** argv){
   require(manager.deviceReady(GetCurrentThreadId(),r.device),"same device ready after Reset");
   bind(r,slot,saved);drawAndCheck(r,slot,saved);
   require(manager.builds()==1&&manager.hits()==1&&manager.cacheLive()==1,"same-device exact-VS cache hit after Reset");
+  // This fixture owns the actual Reset boundary. No production hook is implied.
+  const auto tid=GetCurrentThreadId();
+  require(manager.beforeReset(tid)&&manager.cacheLive()==0&&manager.nativeFallbackSafe(),"owned drain");
+  pp.BackBufferWidth=1600;pp.BackBufferHeight=900;
+  pp.EnableAutoDepthStencil=FALSE;
+  const HRESULT resetHr=r.device->Reset(&pp);
+  hr(resetHr,"resize after explicit drain");
+  require(manager.deviceReady(tid,r.device),"ready after resize");
+  IDirect3DSurface9* depth=nullptr;
+  const HRESULT depthHr=r.device->GetDepthStencilSurface(&depth);
+  if(depth)depth->Release();
+  require(depthHr==D3DERR_NOTFOUND&&!depth,"no depth after successful reset");
+  bind(r,slot,saved);drawAndCheck(r,slot,saved);
+  require(trace.width==1600&&trace.height==900&&manager.builds()==2&&
+          manager.monitorStats().beforeResetCalls==1&&manager.monitorStats().beforeResetDrained==1,
+          "new viewport consumed on primary without depth");
+  std::printf("fixture attempt=2 successfulResets=2 hr=%08x depthHr=%08x before=1 drained=1 viewport=1600x900 primaryDraw=1\n",unsigned(resetHr),unsigned(depthHr));
   hudapply::StopStatus requested=hudapply::StopStatus::Drained;
   std::thread control([&]{requested=manager.requestStop();});control.join();
   require(requested==hudapply::StopStatus::Busy&&manager.cacheLive()==1,"external Stop did not drain COM");

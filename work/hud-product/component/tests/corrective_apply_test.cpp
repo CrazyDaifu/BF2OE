@@ -1,5 +1,6 @@
 #include "admission_fixture.hpp"
 #include "../src/apply/apply_manager.hpp"
+#include "../src/device_trace.hpp"
 #include "../src/apply/plane_receipt.hpp"
 #include <fstream>
 #include <iterator>
@@ -605,6 +606,40 @@ int main(int argc,char**argv){
  assert(FakeRefs::live==0);
  {Fixture f(words);Manager m(true);auto a=admit(f.device);auto o=invoke(m,f.device,a,13);assert(o.disposition==Disposition::NativeFallback&&!a.valid()&&f.device->creates==0&&f.device->draws==1);auto b=admit(f.device);invoke(m,f.device,b);assert(m.beforeReset(7)&&m.cacheLive()==0);auto c=admit(f.device);invoke(m,f.device,c);assert(m.builds()==2);stop(m);++checks;}
  assert(FakeRefs::live==0);
+ // Observation IDs are local. Failed attempts do not establish a new live generation.
+ {Fixture f(words);Manager m(true);hudreport::DeviceTrace trace;
+  auto* d=f.device;const auto dev=uint32_t(uintptr_t(d));
+  hudbatchmath::DrawEvidence view{};view.viewportObserved=true;view.target=uintptr_t(d->primary);
+  view.width=view.targetWidth=1920;view.height=view.targetHeight=1080;
+  auto poll=[&](){const bool ready=m.deviceReady(7,d);return trace.availability(7,dev,ready,m.monitorStats());};
+  auto draw=[&](){auto a=admit(d);return invoke(m,d,a);};
+  assert(poll()&&trace.ready);auto first=draw();
+  assert(trace.firstDraw(7,dev,view,first,m));
+  // A focus-only interval does not manufacture a reset or new first draw.
+  assert(!poll()&&!trace.firstDraw(7,dev,view,draw(),m)&&trace.observation==1);
+  assert(!m.beforeReset(8)&&!m.monitorStats().beforeResetCalls);
+  for(unsigned retry=0;retry<2;++retry){
+   assert(m.beforeReset(7)&&!m.cacheLive()&&m.nativeFallbackSafe());
+   assert(FAILED(d->resetForTest(false)));
+   const auto calls=d->stateCalls;
+   assert(poll()&&!trace.ready&&!poll()&&calls==d->stateCalls&&!trace.firstDraw(7,dev,view,first,m));
+  }
+  assert(m.beforeReset(7)&&m.monitorStats().beforeResetCalls==3&&m.monitorStats().beforeResetDrained==3);
+  assert(d->resetForTest(true)==D3D_OK&&poll()&&trace.ready&&m.monitorStats().recoveryObserved==1);
+  d->offscreen=true;assert(!trace.firstDraw(7,dev,view,draw(),m));d->offscreen=false;
+  d->failDraw=true;assert(!trace.firstDraw(7,dev,view,draw(),m));d->failDraw=false;
+  view.width=1600;assert(!trace.firstDraw(7,dev,view,draw(),m));
+  view.targetWidth=1600;view.height=view.targetHeight=900;
+  auto ok=draw();assert(!trace.firstDraw(8,dev,view,ok,m)&&!trace.firstDraw(7,dev+1,view,ok,m));
+  assert(trace.firstDraw(7,dev,view,ok,m)&&!trace.firstDraw(7,dev,view,draw(),m));
+  assert(d->resetForTest(true)==D3D_OK&&!poll());
+  // Same pointers and dimensions without a visible lost edge are ambiguous.
+  assert(!trace.firstDraw(7,dev,view,draw(),m));
+  view.target++;assert(!trace.firstDraw(7,dev,view,draw(),m));
+  view.target--;view.width=view.targetWidth=1920;view.height=view.targetHeight=1080;
+  assert(trace.firstDraw(7,dev,view,draw(),m));
+  stop(m);++checks;
+ }
  // Production inspection and draw share one immutable-program cache. Alternate
  // real shader identities: only cold objects are read and clones are lazy.
  {Fixture f(words);Manager m(true);auto* second=new IDirect3DVertexShader9(load(argv[1],"candidate__QuadWithTexture__tex__VS.bin"));

@@ -14,7 +14,9 @@ enum class FailPoint { none, after_target, before_draw, after_draw };
 struct Context {
     Ref<IDirect3DTexture9> texture;Ref<IDirect3DSurface9> target;
     Ref<IDirect3DPixelShader9> pixel;UINT width=0,height=0;
-    void reset_default(){target.reset();texture.reset();width=height=0;}
+    IDirect3DDevice9* matchedDevice=nullptr;
+    D3DFORMAT matchedDepth=D3DFMT_UNKNOWN;
+    void reset_default(){matchedDevice=nullptr;matchedDepth=D3DFMT_UNKNOWN;target.reset();texture.reset();width=height=0;}
     void reset_all(){reset_default();pixel.reset();}
 };
 inline HRESULT prepare(IDirect3DDevice9* d,Context& c,const D3DSURFACE_DESC& desc){
@@ -24,10 +26,12 @@ inline HRESULT prepare(IDirect3DDevice9* d,Context& c,const D3DSURFACE_DESC& des
     if(SUCCEEDED(hr))hr=c.texture.p->GetSurfaceLevel(0,c.target.out());
     if(FAILED(hr))c.reset_default();return hr;
 }
-inline Result capture(IDirect3DDevice9* d,Context& ctx,const DrawArgs& args,bool directNativeDevice,IDirect3DSurface9* expectedTarget,IDirect3DSurface9* expectedDepth,UINT id=1,FailPoint fail=FailPoint::none){
+// Only after synchronous model, owner and material verification.
+struct ModelDraw {IDirect3DIndexBuffer9* eye=nullptr;};
+inline Result capture(IDirect3DDevice9* d,Context& ctx,const DrawArgs& args,bool directNativeDevice,IDirect3DSurface9* expectedTarget,IDirect3DSurface9* expectedDepth,UINT id=1,FailPoint fail=FailPoint::none,const ModelDraw* model=nullptr){
     Result r;
     auto check=[&](HRESULT h,const char* stage){if(FAILED(h)){r.hr=h;r.stage=stage;return false;}return true;};
-    if(!directNativeDevice){r.hr=S_FALSE;r.stage="live_capture_native_domain_or_clip_depth_unproven";return r;}
+    if(!directNativeDevice&&!model){r.hr=S_FALSE;r.stage="live_capture_native_domain_or_clip_depth_unproven";return r;}
     if(!d||!args.vertices||!args.primitives||!id||id>254){r.hr=E_INVALIDARG;r.stage="live_capture_input";return r;}
     const UINT idConstant=0;
     D3DCAPS9 caps{};Ref<IDirect3DSurface9> targets[4],depth;Ref<IDirect3DStateBlock9> state;
@@ -36,6 +40,9 @@ inline Result capture(IDirect3DDevice9* d,Context& ctx,const DrawArgs& args,bool
     const UINT slots=caps.NumSimultaneousRTs<4?caps.NumSimultaneousRTs:4;
     if(!slots){r.hr=S_FALSE;r.stage="live_capture_no_targets";return r;}
     for(UINT i=0;i<slots;++i){const HRESULT h=d->GetRenderTarget(i,targets[i].out());if(i&&h==D3DERR_NOTFOUND)continue;if(!check(h,"live_capture_get_target"))return r;}
+    if(model)for(UINT i=1;i<slots;++i)if(targets[i].p){r.hr=S_FALSE;r.stage="model_mrt";return r;}
+    Ref<IDirect3DIndexBuffer9> original;
+    if(model&&model->eye&&(!check(d->GetIndices(original.out()),"model_original_indices")||!original.p))return r;
     const HRESULT dh=d->GetDepthStencilSurface(depth.out());
     if(dh==D3DERR_NOTFOUND){r.hr=S_FALSE;r.stage="live_capture_no_current_depth";return r;}
     if(!check(dh,"live_capture_get_depth"))return r;
@@ -47,13 +54,18 @@ inline Result capture(IDirect3DDevice9* d,Context& ctx,const DrawArgs& args,bool
        td.MultiSampleType!=D3DMULTISAMPLE_NONE){
         r.hr=S_FALSE;r.stage="live_capture_current_depth_contract_unavailable";return r;
     }
-    Ref<IDirect3D9> api;D3DDEVICE_CREATION_PARAMETERS creation{};D3DDISPLAYMODE display{};
-    if(!check(d->GetDirect3D(api.out()),"live_capture_get_api")||!api.p||
-       !check(d->GetCreationParameters(&creation),"live_capture_creation")||!check(d->GetDisplayMode(0,&display),"live_capture_display_mode"))return r;
-    const HRESULT match=api.p->CheckDepthStencilMatch(creation.AdapterOrdinal,creation.DeviceType,display.Format,D3DFMT_A8R8G8B8,dd.Format);
-    if(match==D3DERR_NOTAVAILABLE){r.hr=S_FALSE;r.stage="live_capture_native_depth_format_mismatch";return r;}
-    if(!check(match,"live_capture_depth_format_check"))return r;
+    // Compatibility is constant for this device generation and depth
+    // format. Keep the live surface/viewport checks above on every draw.
+    if(!model||ctx.matchedDevice!=d||ctx.matchedDepth!=dd.Format){
+        Ref<IDirect3D9> api;D3DDEVICE_CREATION_PARAMETERS creation{};D3DDISPLAYMODE display{};
+        if(!check(d->GetDirect3D(api.out()),"live_capture_get_api")||!api.p||
+           !check(d->GetCreationParameters(&creation),"live_capture_creation")||!check(d->GetDisplayMode(0,&display),"live_capture_display_mode"))return r;
+        const HRESULT match=api.p->CheckDepthStencilMatch(creation.AdapterOrdinal,creation.DeviceType,display.Format,D3DFMT_A8R8G8B8,dd.Format);
+        if(match==D3DERR_NOTAVAILABLE){r.hr=S_FALSE;r.stage="live_capture_native_depth_format_mismatch";return r;}
+        if(!check(match,"live_capture_depth_format_check"))return r;
+    }
     if(!check(prepare(d,ctx,td),"live_capture_create_matched_target"))return r;
+    if(model){ctx.matchedDevice=d;ctx.matchedDepth=dd.Format;}
     if(!ctx.pixel.p&&!check(d->CreatePixelShader(reinterpret_cast<const DWORD*>(CoverageIDPS),ctx.pixel.out()),"live_capture_create_id_ps"))return r;
     IDirect3DPixelShader9* idShader=ctx.pixel.p;
     if(!check(d->CreateStateBlock(D3DSBT_ALL,state.out()),"live_capture_stateblock"))return r;
@@ -78,13 +90,14 @@ inline Result capture(IDirect3DDevice9* d,Context& ctx,const DrawArgs& args,bool
     for(auto rs:{D3DRS_STENCILFAIL,D3DRS_STENCILZFAIL,D3DRS_STENCILPASS,D3DRS_CCW_STENCILFAIL,D3DRS_CCW_STENCILZFAIL,D3DRS_CCW_STENCILPASS})
         if(ready)ready=check(d->SetRenderState(rs,D3DSTENCILOP_KEEP),"live_capture_stencil_keep");
     // Current viewport/scissor, VS/constants/declaration/streams/cull stay native.
+    if(ready&&model&&model->eye)ready=check(d->SetIndices(model->eye),"model_eye_indices");
     if(ready&&fail==FailPoint::before_draw){ready=false;r.hr=E_FAIL;r.stage="live_capture_injected_before_draw";}
     if(ready){r.captured=check(d->DrawIndexedPrimitive(args.type,args.base,args.minimum,args.vertices,args.first,args.primitives),"live_capture_draw");
         if(r.captured){r.stage="live_capture_captured";if(fail==FailPoint::after_draw){r.hr=E_FAIL;r.stage="live_capture_injected_after_draw";}}}
     HRESULT restored=S_OK;auto restore=[&](HRESULT h){if(FAILED(h)&&SUCCEEDED(restored))restored=h;};
     for(UINT i=1;i<slots;++i)restore(d->SetRenderTarget(i,nullptr));
     restore(d->SetRenderTarget(0,targets[0].p));for(UINT i=1;i<slots;++i)restore(d->SetRenderTarget(i,targets[i].p));
-    restore(state.p->Apply());restore(d->SetViewport(&viewport));restore(d->SetScissorRect(&scissor));
+    restore(state.p->Apply());if(original.p)restore(d->SetIndices(original.p));restore(d->SetViewport(&viewport));restore(d->SetScissorRect(&scissor));
 
     r.restored=SUCCEEDED(restored);if(!r.restored){r.hr=restored;r.stage="live_capture_restore_failed";}return r;
 }

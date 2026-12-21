@@ -91,6 +91,89 @@ void BindWorldDepthClear(uintptr_t helperAddress) { worldClearHelper_=helperAddr
 bool WorldDepthClearSupported() { return worldClearHelper_!=0; }
 bool InWorldDepthClear() { return worldClear_; }
 
+// One-time witness for an existing successful draw. Record the displayed
+// LOD, not the requested zoom level. Missing evidence leaves the old lock alone.
+bool DisplayedOpticLod(const Token& token,uintptr_t weapon,uintptr_t& instance,uintptr_t& meshTemplate,unsigned& lod){
+    ObserveLifecycle();
+    instance=meshTemplate=lod=0;
+    uintptr_t g=0,r=0;
+    if(!weapon||!(identity_.boundExactR6||identity_.boundExactA8)||!identity_.rendererBase||
+       !scopes_.MarkerAddresses(token,GetCurrentThreadId(),frame_,g,r))return false;
+    __try {
+        const auto m=*reinterpret_cast<const uintptr_t*>(weapon+0x38);
+        if(!m||*reinterpret_cast<const uintptr_t*>(r+0x118)!=m+0x34||
+           *reinterpret_cast<const uintptr_t*>(m)!=identity_.rendererBase+0x21b350||
+           *reinterpret_cast<const uintptr_t*>(m+0x2ac)!=weapon||
+           *reinterpret_cast<const unsigned*>(m+0x28c)||
+           *reinterpret_cast<const uintptr_t*>(r)!=g||
+           *reinterpret_cast<const uintptr_t*>(g)!=identity_.rendererBase+0x21a6cc)return false;
+        const auto def=*reinterpret_cast<const uintptr_t*>(m+0x258);
+        const auto index=*reinterpret_cast<const unsigned*>(m+0x290);
+        if(!def||index>=8||*reinterpret_cast<const uintptr_t*>(g+8)!=def)return false;
+        const auto group=*reinterpret_cast<const uintptr_t*>(def+0xd0);
+        if(!group)return false;
+        const auto begin=*reinterpret_cast<const uintptr_t*>(group+4);
+        const auto end=*reinterpret_cast<const uintptr_t*>(group+8);
+        const auto list=begin+index*16;
+        if(!begin||end<begin||end-begin<16*(index+1)||
+           *reinterpret_cast<const uintptr_t*>(m+0x288)!=list)return false;
+        const auto first=*reinterpret_cast<const uintptr_t*>(list+4);
+        const auto last=*reinterpret_cast<const uintptr_t*>(list+8);
+        if(!first||last<=first||last-first>128*4||(last-first)%4)return false;
+        for(auto ptr=first;ptr<last;ptr+=4)if(*reinterpret_cast<const uintptr_t*>(ptr)==g){
+            if(!scopes_.ConsumedCurrent(token,GetCurrentThreadId(),frame_))return false;
+            instance=m;meshTemplate=def;lod=index;return true;
+        }
+    } __except ((GetExceptionCode()==EXCEPTION_ACCESS_VIOLATION||GetExceptionCode()==EXCEPTION_IN_PAGE_ERROR)?
+                 EXCEPTION_EXECUTE_HANDLER:EXCEPTION_CONTINUE_SEARCH){return false;}
+    return false;
+}
+
+// A template can own several similar transparent parts. Compare the actual
+// consumed material record to this exact LOD slot, including alpha sort offset.
+bool MatchesOpticSegment(const Token& token,uintptr_t instance,uintptr_t meshTemplate,unsigned lod,unsigned slot,
+                         unsigned base,unsigned vertices,unsigned primitives,unsigned first,bool solid){
+    ObserveLifecycle();
+    uintptr_t g=0,r=0;
+    if(!instance||instance>UINTPTR_MAX-0x2acu||!meshTemplate||lod>=8||slot>=128||
+       !(identity_.boundExactR6||identity_.boundExactA8)||!identity_.rendererBase||
+       !scopes_.MarkerAddresses(token,GetCurrentThreadId(),frame_,g,r))return false;
+    __try {
+        // BundledMesh queue entries bind &instance->m_parameters. Siblings
+        // share a template, material, stream and draw dimensions, not this address.
+        if(*reinterpret_cast<const uintptr_t*>(r+0x118)!=instance+0x34||
+           *reinterpret_cast<const uintptr_t*>(instance)!=identity_.rendererBase+0x21b350||
+           *reinterpret_cast<const uintptr_t*>(instance+0x258)!=meshTemplate||
+           *reinterpret_cast<const unsigned*>(instance+0x28c)||
+           *reinterpret_cast<const unsigned*>(instance+0x290)!=lod)return false;
+        const auto* root=reinterpret_cast<const BYTE*>(meshTemplate);
+        const auto group=*reinterpret_cast<const uintptr_t*>(root+0xd0);
+        if(!group||*reinterpret_cast<const uintptr_t*>(r)!=g||
+           *reinterpret_cast<const uintptr_t*>(g)!=identity_.rendererBase+0x21a6cc||
+           *reinterpret_cast<const uintptr_t*>(g+8)!=meshTemplate)return false;
+        const auto lods=*reinterpret_cast<const uintptr_t*>(group+4);
+        const auto end=*reinterpret_cast<const uintptr_t*>(group+8);
+        if(!lods||end<lods||end-lods<16*(lod+1)||
+           *reinterpret_cast<const uintptr_t*>(instance+0x288)!=lods+lod*16)return false;
+        const auto table=*reinterpret_cast<const uintptr_t*>(lods+lod*16+4);
+        const auto last=*reinterpret_cast<const uintptr_t*>(lods+lod*16+8);
+        if(!table||last<table||last-table<4*(slot+1)||
+           *reinterpret_cast<const uintptr_t*>(table+slot*4)!=g)return false;
+        const auto start=*reinterpret_cast<const unsigned*>(g+0x168);
+        const auto offset=*reinterpret_cast<const unsigned*>(r+0x114);
+        return *reinterpret_cast<const unsigned*>(g+0x160)==(solid?0u:1u)&&
+            *reinterpret_cast<const unsigned*>(g+0x164)==base&&
+            *reinterpret_cast<const unsigned*>(g+0x170)==vertices&&
+            *reinterpret_cast<const unsigned*>(g+0x16c)==primitives&&
+            first>=start&&offset==first-start&&primitives&&
+            (solid?(offset==0&&primitives<=100000):(primitives<=768&&offset%(3*primitives)==0))&&
+            first<=UINT32_MAX-3*primitives&&
+            first+3*primitives<=*reinterpret_cast<const unsigned*>(root+0xb8)&&
+            scopes_.ConsumedCurrent(token,GetCurrentThreadId(),frame_);
+    } __except ((GetExceptionCode()==EXCEPTION_ACCESS_VIOLATION||GetExceptionCode()==EXCEPTION_IN_PAGE_ERROR)?
+                 EXCEPTION_EXECUTE_HANDLER:EXCEPTION_CONTINUE_SEARCH){return false;}
+}
+
 bool ScheduleHandDraw(const Token& token,uintptr_t actor,uintptr_t mesh,uintptr_t palette,
                       unsigned& subset,unsigned& tableSlots) {
     if(!actor||!mesh||!palette||!identity_.rendererBase)return false;

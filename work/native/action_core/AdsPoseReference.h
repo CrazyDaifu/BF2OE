@@ -22,11 +22,11 @@ static void* genericClip(void* context,bool side,void* overrideIdle,u32& kind,vo
  if(mounted)*mounted=idle;
  return idleClip(idle,context,kind);
 }
-static u32 sample(void* clip,u32 frame,PoseMatrix& camera,PoseMatrix& root,PoseMatrix& mesh){
+static u32 sample(void* clip,u32 frame,PoseMatrix& camera,PoseMatrix& root,PoseMatrix& mesh,u32 meshSlot=54){
  u32 mask=0;
  if(RootReadAssetFrame(clip,0,frame,&camera))mask|=1;
  if(RootReadAssetFrame(clip,1,frame,&root))mask|=2;
- if(RootReadAssetFrame(clip,54,frame,&mesh))mask|=4;
+ if(RootReadAssetFrame(clip,meshSlot,frame,&mesh))mask|=4;
  return mask;
 }
 struct Stable {

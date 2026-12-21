@@ -167,9 +167,40 @@ static __declspec(noinline) void __fastcall end(u32 frame) {
 }
 }
 
+namespace root_sweep {
+static void noteRoot(bool reused){
+    if(CollisionBatchMetrics.enabled!=1u||CollisionBatchMetrics.ownerTid!=__readfsdword(0x24)||
+       (CollisionBatchMetrics.revision&1u))return;
+    collision_batch_metrics::writeBegin();
+    if(CollisionBatchMetrics.enabled==1u){
+        collision_candidate_metrics::generation(CollisionBatchMetrics.armGeneration);
+        ++CollisionCandidateMetrics.rootEligible;
+        if(reused)++CollisionCandidateMetrics.rootReused;
+    }
+    collision_batch_metrics::writeEnd();
+}
+}
+#include "ordered_bot_root.hpp"
+
 extern "C" __declspec(naked) void CollisionBatchMetricsBeginHook() {
     __asm {
         pushfd
+        // The soldier is in EBX throughout the native batch setup. A
+        // nested batch invalidates the outer scope, never reusing it.
+        push eax
+        mov eax,fs:[24h]
+        cmp eax,FarBotCollisionOwnerThread
+        pop eax
+        jne sampling
+        mov root_sweep::frame,0
+        mov root_sweep::actorAtBegin,0
+        cmp dword ptr [ebp-4],5
+        jne sampling
+        mov root_sweep::actorAtBegin,ebx
+        mov root_sweep::authorized,0
+        mov root_sweep::valid,0
+        mov root_sweep::frame,ebp
+    sampling:
         cmp dword ptr [CollisionBatchMetrics+16],1
         jne disabled
         pushad
@@ -204,6 +235,12 @@ extern "C" __declspec(naked) void CollisionBatchMetricsBeginHook() {
 extern "C" __declspec(naked) void CollisionBatchMetricsEndHook() {
     __asm {
         pushfd
+        cmp ebp,root_sweep::frame
+        jne endSampling
+        mov root_sweep::frame,0
+        mov root_sweep::actorAtBegin,0
+        mov root_sweep::valid,0
+    endSampling:
         cmp dword ptr [CollisionBatchMetrics+16],1
         jne disabled
         pushad

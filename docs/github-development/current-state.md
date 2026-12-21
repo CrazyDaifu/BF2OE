@@ -1,20 +1,20 @@
-# BF2OE R173 开发基线
+# BF2OE R176 开发基线
 
 本页由 [release_metadata.py](../../build-tools/release_metadata.py) 生成。修改配置后运行 `python -X utf8 -B build-tools/source_package.py sync`。
 
 | 项目 | 当前值 |
 | --- | --- |
-| 窗口版本、测试回执及 Git 标签 | R173 |
-| Release 标题 | R173 |
-| Release 附件 | BF2OE_R173.exe、BF2OE_R173_Source.zip |
-| 玩家包（仅本地构建） | dist/BF2OE_R173/BF2OE_R173_Full.zip |
-| 包内程序 | BF2OE_R173/BF2OE_R173.exe |
-| 本地导出文件 | BF2OE_R173_Source.zip |
+| 窗口版本、测试回执及 Git 标签 | R176 |
+| Release 标题 | R176 |
+| Release 附件 | BF2OE_R176.exe、BF2OE_R176_Source.zip |
+| 玩家包（仅本地构建） | dist/BF2OE_R176/BF2OE_R176_Full.zip |
+| 包内程序 | BF2OE_R176/BF2OE_R176.exe |
+| 本地导出文件 | BF2OE_R176_Source.zip |
 | 内部 ProgramVersion | 5.2.0 |
 | 设置语义版本 | 30 |
-| 持久键 | 204 |
-| 原生配置 | CV142，193 DWORD，772 字节 |
-| Lens 着色器 | 32 份 HLSL 输入，36 个生成头（含 4 个原始区域变体） |
+| 持久键 | 205 |
+| 原生配置 | CV143，194 DWORD，776 字节 |
+| Lens 着色器 | 37 份 HLSL 输入，41 个生成头（含 4 个原始区域变体） |
 
 [更新内容](../../CHANGELOG.md) · [功能索引](feature-overview.md) · [设置对照](settings-map.md) · [发版流程](package-checklist.md)
 

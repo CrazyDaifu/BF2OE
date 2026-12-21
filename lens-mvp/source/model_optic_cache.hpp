@@ -1,0 +1,97 @@
+#pragma once
+#include "model_tube.hpp"
+#include <windows.h>
+#include <atomic>
+
+namespace bf2oe_model {
+// Bounded value cache. A collision is a miss, never a different weapon's seed.
+// The sight service supplies monotonic revisions, including after address reuse.
+struct Catalog {
+    struct Item {uintptr_t mesh;U revision,lod;Selection shape;};
+    SRWLOCK lock=SRWLOCK_INIT;
+    Item table[256][4]{};
+    // Exact (vertex count, primitive count) negative filter built on upload.
+    // A retained bit is only a reason to check the current slot and revision.
+    std::atomic<U> shapes[vertexLimit+1][(faceLimit+31)/32]{};
+    std::atomic<U> tubes[128]{};
+    static U tubeHash(U vertices,U faces){return (vertices*2654435761u+faces*2246822519u)>>20;}
+    bool possibleTube(U vertices,U faces)const{
+        const auto k=tubeHash(vertices,faces);
+        return (tubes[k/32].load(std::memory_order_relaxed)&(1u<<(k%32)))!=0;
+    }
+    bool possible(U vertices,U faces)const{
+        return vertices>=8&&vertices<=vertexLimit&&faces&&faces<=faceLimit&&
+            (shapes[vertices][(faces-1)/32].load(std::memory_order_relaxed)&(1u<<((faces-1)%32)));
+    }
+    static U bucket(uintptr_t mesh,U lod){
+        return ((U(mesh>>4)*2654435761u)>>24)^(lod*37u&255u);
+    }
+    bool put(uintptr_t mesh,U revision,U lod,const Selection& value){
+        if(!mesh||!revision||lod>=MaxLods||!TryAcquireSRWLockExclusive(&lock))return false;
+        auto& row=table[bucket(mesh,lod)];
+        Item* slot=row;
+        for(auto& entry:row){
+            if(entry.mesh==mesh&&entry.lod==lod){slot=&entry;break;}
+            if(entry.revision<slot->revision)slot=&entry;
+        }
+        const bool publish=revision>=slot->revision;
+        if(publish){
+            *slot={mesh,revision,lod,value};
+            const auto& alt=value.alternate;
+            if(value.otherFaces&&alt.vertices<=vertexLimit&&alt.faces&&alt.faces<=faceLimit)
+                shapes[alt.vertices][(alt.faces-1)/32].fetch_or(1u<<((alt.faces-1)%32),std::memory_order_relaxed);
+            const auto& a=value.anchor;
+            if(a.role==Role::Tube){
+                const auto k=tubeHash(a.vertices,a.faces);
+                tubes[k/32].fetch_or(1u<<(k%32),std::memory_order_relaxed);
+            }
+            if((a.role==Role::Curved||a.role==Role::Dual||a.role==Role::Flat||a.role==Role::Ring)&&a.vertices<=vertexLimit&&a.faces&&a.faces<=faceLimit)
+                shapes[a.vertices][(a.faces-1)/32].fetch_or(1u<<((a.faces-1)%32),std::memory_order_relaxed);
+        }
+        ReleaseSRWLockExclusive(&lock);
+        return publish;
+    }
+    bool get(uintptr_t mesh,U revision,U lod,Selection& out){
+        out={};
+        if(!mesh||!revision||lod>=MaxLods||!TryAcquireSRWLockShared(&lock))return false;
+        bool found=false;
+        for(const auto& entry:table[bucket(mesh,lod)]){
+            if(entry.mesh==mesh&&entry.revision==revision&&entry.lod==lod){
+                found=true;out=entry.shape;break;
+            }
+        }
+        ReleaseSRWLockShared(&lock);
+        return found;
+    }
+};
+inline Catalog catalog{};
+struct Displayed {
+    uintptr_t instance=0,mesh=0;
+    U lod=0,revision=0;
+    bool changed(uintptr_t live,uintptr_t definition,U currentLod,U currentRevision)const{
+        return instance&&instance==live&&mesh&&mesh==definition&&revision&&revision==currentRevision&&
+               lod<MaxLods&&currentLod<MaxLods&&lod!=currentLod;
+    }
+};
+struct Observation {
+    Selection selection{};
+    Screen pixel{};
+    uintptr_t mesh=0,instance=0;
+    U revision=0,lod=0,width=0,height=0;
+    const char* status="not_sampled";
+    bool glass(bool opticalMaterial=false)const{
+        if(opticalMaterial&&selection.anchor.role==Role::Flat&&selection.flat==1&&
+           !selection.curved&&!selection.rings&&selection.anchor.vertices>=8)return true;
+        return selection.unique()&&selection.curved==1&&
+            (selection.anchor.role==Role::Curved||
+             (selection.anchor.role==Role::Dual&&selection.eyeFaces&&selection.eyeFaces<=eyeLimit));
+    }
+    bool seed()const{
+        // A flat panel may simply be a reticle. Never use it as the seed.
+        const auto& a=selection.anchor;
+        return pixel.valid&&((a.role==Role::Curved||a.role==Role::Dual)||
+            (!selection.curved&&selection.rings==1&&
+             ((a.role==Role::Tube&&a.paired)||a.role==Role::Ring)));
+    }
+};
+}

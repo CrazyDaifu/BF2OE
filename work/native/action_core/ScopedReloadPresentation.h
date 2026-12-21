@@ -192,6 +192,16 @@ static bool apply(void* skeleton,void* actor,u32 caller){
  root_reload.sightStatus=bf2oe_ads_sight::PresentationBlocked;
  if(root_reload.exiting||caller!=(u32)RootHierarchyReturnAddress||!DisplayPoseCanEvaluate()||display_scope.skeleton!=skeleton||
     field<void*>(actor,0x288)!=skeleton)return false;
+ // The root-only fallback cannot publish a fixed 70-slot scope hold.
+ // Still retire a pending sight check on re-entry or a normal optic would
+ // remain blocked for the remainder of this reload.
+ if(root_reload.rigRevision){
+  if(root_cache.valid&&root_cache.rig.revision==root_reload.rigRevision&&root_cache.actor==actor&&
+     root_cache.skeleton==skeleton&&root_cache.weapon==root_reload.weapon&&RootCurrentRig(actor,skeleton,true)){
+   u32 parts=0;verify(root_reload,parts);
+  }
+  return false;
+ }
  return RootSkeletonProfile(skeleton)&&!GestureOwnsPresentation()&&
     !GenericHolsterDisplayOwns(actor,root_reload.weapon)&&publish(skeleton,actor);
 }

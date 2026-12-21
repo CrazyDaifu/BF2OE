@@ -3,11 +3,11 @@
   "protocol": 6,
   "transactionAbi": 3,
   "productEntry": "HudInstallProduct",
-  "nativeTemplateSHA256": "68aa1ce2b002fbcc981bedb1a7fae9473b6be01ecb9bf235131664e0a3ff10c4",
-  "nativeTemplateProvenanceSHA256": "4b062b60e0eaaa84088d96ec02dff243ff3f07b9a3141b8286898da835346437",
-  "dllBytes": 1550848,
-  "dllSHA256": "ab04ef1a57430affd935a047a0ac988b651ec3430874b6ffe3e24be3f1fa9798",
+  "nativeTemplateSHA256": "72eaf124fa29096fc3776a5861bb89b982977d23513662d2967d4df15e8a303e",
+  "nativeTemplateProvenanceSHA256": "46d50070015a3b2328941e0f14e4a6fe344a8d35adb29aed593dd2a269c63113",
+  "dllBytes": 1606656,
+  "dllSHA256": "3022316434e4099e1725a73646555cdda85a0482b1145c1a12b85ed52ce8b06c",
   "loaderBytes": 213504,
-  "loaderSHA256": "c84ead80a6c7ff228dd984e2ed2cef3868cdd56b808aace107d3c3e8af342d0c",
+  "loaderSHA256": "b9b22e098e70601f626c9bb6794cb705389991c0be7756732a7407f92e59cfa5",
   "visualAcceptance": "UNPERFORMED"
 }

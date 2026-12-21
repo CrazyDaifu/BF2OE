@@ -38,7 +38,8 @@ class ReleaseTests(unittest.TestCase):
         with ZipFile(self.source, 'w') as z:
             z.comment = self.commit.encode()
             for name in [*gate.MANUALS.values(), 'ProfileTemplates/README.md',
-                         'ProfileTemplates/weapon-template.ini', 'ProfileTemplates/WeaponOverlay/sample.ini',
+                         'ProfileTemplates/weapon-template.ini', 'ProfileTemplates/weapon-template.en.ini',
+                         'ProfileTemplates/WeaponOverlay/sample.ini',
                          *('diagnostics/' + n for n in gate.DIAGNOSTICS + gate.U10),
                          *('docs/user/' + n for n in gate.GUIDES)]:
                 z.writestr('BF2OE_R900/' + name, 'fixture')
@@ -128,7 +129,8 @@ class ReleaseTests(unittest.TestCase):
         for name, body in [('build.log', 'local'), ('../escape', 'bad'), ('debug.exe', 'other'),
                            ('diagnostics/private-session.json', 'private'), ('diagnostics/helper.dll', 'old'),
                            ('diagnostics/Collect-AIPerformance.ps1', 'changed'),
-                           ('ProfileTemplates/WeaponOverlay/sample.ini', 'old'), ('guide.md', 'stale'),
+                           ('ProfileTemplates/WeaponOverlay/sample.ini', 'old'),
+                           ('ProfileTemplates/weapon-template.en.ini', 'stale'), ('guide.md', 'stale'),
                            ('使用说明.txt', 'BF2OE R899'), ('BF2OE.ProfileCheck.exe', 'old'),
                            (gate.LAYOUT, '{"nativeSHA256":"stale"}'),
                            ('BUILD-INFO.json', '{}'), ('更新说明.md', 'old'), ('BF2OE_R900.exe', 'changed')]:
@@ -137,11 +139,13 @@ class ReleaseTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     gate.check_player(self.player, self.report, self.revision, self.commit, self.notes, self.inputs)
 
-    def test_missing_manual(self):
-        del self.data['武器动作系统使用说明.html']
-        self.package()
-        with self.assertRaisesRegex(ValueError, 'missing'):
-            gate.check_player(self.player, self.report, self.revision, self.commit, self.notes, self.inputs)
+    def test_missing_manual_or_template(self):
+        for name in ('武器动作系统使用说明.html', 'ProfileTemplates/weapon-template.en.ini'):
+            with self.subTest(name=name), patch.dict(self.data):
+                del self.data[name]
+                self.package()
+                with self.assertRaisesRegex(ValueError, 'missing'):
+                    gate.check_player(self.player, self.report, self.revision, self.commit, self.notes, self.inputs)
 
     def test_contradictory_report(self):
         for change in [dict(skippedChecks=['host-compile']), dict(hostSha256='0'*64),

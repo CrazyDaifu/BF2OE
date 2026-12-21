@@ -1,5 +1,6 @@
 #pragma once
 #include <d3d9.h>
+#include <cstdint>
 namespace hudapply {
 // Post-Commit, current owning render callback ONLY. No cached target identity.
 enum class ProtectionReason : unsigned {
@@ -11,6 +12,7 @@ enum class ProtectionReason : unsigned {
 };
 struct ProtectionReceipt {
     bool admitted=false;
+    uintptr_t primaryTarget=0; // diagnostic address only, never dereferenced
     ProtectionReason reason=ProtectionReason::MissingDevice;
 };
 namespace protection_detail {
@@ -92,6 +94,7 @@ inline ProtectionReceipt captureProtection(IDirect3DDevice9* device) noexcept {
 #else
     result.reason=protection_detail::query(device,refs);
 #endif
+    if(result.reason==ProtectionReason::Admitted)result.primaryTarget=reinterpret_cast<uintptr_t>(refs.target);
     if(!protection_detail::releaseAll(refs))result.reason=ProtectionReason::DriverFault;
     result.admitted=result.reason==ProtectionReason::Admitted;
     return result;

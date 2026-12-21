@@ -1,7 +1,7 @@
 {
   "Schema": 1,
-  "ConfigVersion": 142,
-  "ConfigBytes": 772,
+  "ConfigVersion": 143,
+  "ConfigBytes": 776,
   "FeatureIds": [
     "slide",
     "prone-dive",
@@ -2110,6 +2110,14 @@
       ]
     },
     {
+      "Name": "ChamberCapacityMaximum",
+      "Offset": 772,
+      "Bytes": 4,
+      "Owners": [
+        "mcx-chamber"
+      ]
+    },
+    {
       "Name": "reservedFirstPersonTransitionFadeThreshold",
       "Offset": 488,
       "Bytes": 4,
@@ -2179,47 +2187,47 @@
   "AppendToggleSites": [
     {
       "Group": "aim-mode-hud",
-      "Offset": 14799754,
+      "Offset": 14812042,
       "Length": 2
     },
     {
       "Group": "ads",
-      "Offset": 14799744,
+      "Offset": 14812032,
       "Length": 2
     },
     {
       "Group": "ads",
-      "Offset": 14799616,
+      "Offset": 14811904,
       "Length": 2
     },
     {
       "Group": "ads",
-      "Offset": 14800380,
+      "Offset": 14812668,
       "Length": 2
     },
     {
       "Group": "jetpack-skydive",
-      "Offset": 14800324,
+      "Offset": 14812612,
       "Length": 2
     },
     {
       "Group": "smoke-mount",
-      "Offset": 17150612,
+      "Offset": 17163924,
       "Length": 4
     },
     {
       "Group": "custom-kit",
-      "Offset": 11067108,
+      "Offset": 11076512,
       "Length": 4
     },
     {
       "Group": "fullscreen-native-error",
-      "Offset": 17737586,
+      "Offset": 17750898,
       "Length": 2
     },
     {
       "Group": "first-person-transition",
-      "Offset": 11060900,
+      "Offset": 11074860,
       "Length": 4
     }
   ],

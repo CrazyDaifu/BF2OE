@@ -9,7 +9,7 @@
 1. 使用 Windows x64，安装 Visual Studio 的“使用 C++ 的桌面开发”（MSVC x86/x64）、含 x86 FXC 的 Windows SDK 和 .NET Framework 编译器。
 2. 完整解压到新的可写短路径，例如 `C:\dev`。如有旧工程修改，先保留旧目录。
 3. 双击 `SETUP_AND_BUILD.cmd`。首次运行会在工程的 `temp\build-python` 解压内置 Python 3.14.3 和三个离线依赖，随后验证输入并构建。直接运行 `BUILD.cmd` 也可调用内置环境。
-4. 在 `dist` 下按[当前 R 编号](github-development/current-state.md)查找同名程序。例如 R173 对应 `dist\BF2OE_R173\BF2OE_R173\BF2OE_R173.exe`。失败时查看第一条错误以及 `build-logs`。
+4. 在 `dist` 下按[当前 R 编号](github-development/current-state.md)查找同名程序。例如 R176 对应 `dist\BF2OE_R176\BF2OE_R176\BF2OE_R176.exe`。失败时查看第一条错误以及 `build-logs`。
 
 只检查、不编译时运行 `VERIFY.cmd`。无需运行 `prepare_inputs.py`。如设置过环境变量 `BF2OE_PYTHON`，请先清除它以使用内置解释器。若首次解压失败，可重命名不完整的 `temp\build-python` 后重试。
 
@@ -36,7 +36,7 @@
 .\temp\build-python\python.exe -X utf8 -B build-tools/check_development.py plan
 
 # ZIP 解压目录，请改成实际保留的原始压缩包路径
-.\temp\build-python\python.exe -X utf8 -B build-tools/check_development.py plan --original-zip ..\BF2OE_R173_Source.zip
+.\temp\build-python\python.exe -X utf8 -B build-tools/check_development.py plan --original-zip ..\BF2OE_R176_Source.zip
 ```
 
 其他文档中的 `python` 可替换为 `.\temp\build-python\python.exe`。如果预检失败，先看第一条错误。只有完整构建启动后才会生成构建日志。

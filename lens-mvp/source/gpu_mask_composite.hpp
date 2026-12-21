@@ -110,6 +110,31 @@ struct Context {
         ++snapshotSerial;replayReady=false;
     }
     void reset_all() { reset_default(); scaled.reset();raw.reset();recoveryPixel.reset(); }
+    template<class Check>
+    bool prepare_surfaces(IDirect3DDevice9* d,const D3DSURFACE_DESC& desc,
+                          const D3DSURFACE_DESC& maskDesc,UINT divisor,Check check){
+        if (width != desc.Width || height != desc.Height || format != desc.Format || maskDivisor!=divisor||maskWidth!=maskDesc.Width || maskHeight!=maskDesc.Height || !scene.p || !mask.p) {
+            // Row masks and native glass masks share a scene, never a replay ticket.
+            if(width!=desc.Width||height!=desc.Height||format!=desc.Format||!scene.p||!sceneSurface.p){
+                reset_default();
+                if(!check(d->CreateTexture(desc.Width,desc.Height,1,D3DUSAGE_RENDERTARGET,
+                        desc.Format,D3DPOOL_DEFAULT,scene.out(),nullptr),"create_scene")||
+                   !check(scene.p->GetSurfaceLevel(0,sceneSurface.out()),"scene_surface")){
+                    reset_default();return false;
+                }
+            }else{
+                ++snapshotSerial;replayReady=false;
+                maskSurface.reset();mask.reset();
+            }
+            if (!check(d->CreateTexture(maskDesc.Width,maskDesc.Height,1,D3DUSAGE_RENDERTARGET,maskDesc.Format,D3DPOOL_DEFAULT,mask.out(),nullptr),"create_gpu_mask") ||
+                !check(mask.p->GetSurfaceLevel(0,maskSurface.out()),"gpu_mask_surface")) {
+                reset_default(); return false;
+            }
+            width = desc.Width; height = desc.Height; format = desc.Format;
+            maskWidth=maskDesc.Width;maskHeight=maskDesc.Height;maskDivisor=divisor;
+        }
+        return true;
+    }
 };
 // One stack-owned token for this exact successful pre-native snapshot/mask.
 // Real target/depth references survive the intervening original lens draw.
@@ -243,18 +268,7 @@ inline Result render_impl(IDirect3DDevice9* d, Context& ctx, const MaskView& mas
        maskDesc.Height!=bf2oe_display_mask::extent(mask.height,mask.displayDivisor)){
         reject("mask_texture_dimensions");return result;}
     if(!replay){
-    if (ctx.width != desc.Width || ctx.height != desc.Height || ctx.format != desc.Format || ctx.maskDivisor!=mask.displayDivisor||ctx.maskWidth!=maskDesc.Width || ctx.maskHeight!=maskDesc.Height || !ctx.scene.p || !ctx.mask.p) {
-        ctx.reset_default();
-        if (!check(d->CreateTexture(desc.Width, desc.Height, 1, D3DUSAGE_RENDERTARGET,
-                desc.Format, D3DPOOL_DEFAULT, ctx.scene.out(), nullptr), "create_scene") ||
-            !check(ctx.scene.p->GetSurfaceLevel(0, ctx.sceneSurface.out()), "scene_surface") ||
-            !check(d->CreateTexture(maskDesc.Width,maskDesc.Height,1,D3DUSAGE_RENDERTARGET,maskDesc.Format,D3DPOOL_DEFAULT,ctx.mask.out(),nullptr),"create_gpu_mask") ||
-            !check(ctx.mask.p->GetSurfaceLevel(0,ctx.maskSurface.out()),"gpu_mask_surface")) {
-            ctx.reset_default(); return result;
-        }
-        ctx.width = desc.Width; ctx.height = desc.Height; ctx.format = desc.Format;
-        ctx.maskWidth=maskDesc.Width;ctx.maskHeight=maskDesc.Height;ctx.maskDivisor=mask.displayDivisor;
-    }
+    if(!ctx.prepare_surfaces(d,desc,maskDesc,mask.displayDivisor,check))return result;
     if (ctx.sceneSurface.p == originalTargets[0].p) { reject("scene_alias"); return result; }
     Ref<IDirect3DSurface9> currentMask;
     if(!check(mask.texture->GetSurfaceLevel(0,currentMask.out()),"current_gpu_mask_surface"))return result;

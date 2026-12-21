@@ -72,8 +72,12 @@ RendDX9 兼容性按功能核对已加载模块。全屏镜检查网格加载、
 ## HUD、镜片、水下画面和音频
 
 - **宽屏 HUD 与准星**。配置 0 关闭，2 使用配对纠正组件。原生启动器 [hud_product_startup.hpp](../../work/native/missing_texture_startup/hud_product_startup.hpp) 验证组件身份后启动配对加载器。HUD 的坐标与分组测试使用 [layout_policy.hpp](../../work/native/widescreen_hud/layout_policy.hpp)，实际纠正位于 [hud-product/component/src](../../work/hud-product/component/src/)。宿主安装和复核看 [HudBackendResources.cs](../../work/bf2-native/Host/Resources/HudBackendResources.cs)。[动态准星](../../work/native/action_core/DynamicCrosshair.h) 依赖原生散布与相机投影，准星持续显示保留现有准星，通用侧瞄准星另有原生输入。
-- **镜内效果**。[Lens MVP 入口](../../lens-mvp/source/component.cpp) 通过 [lens_mvp.hpp](../../lens-mvp/source/lens_mvp.hpp) 和 [R6BridgeX86.cpp](../../lens-mvp/source/R6BridgeX86.cpp) 接收原生相机、瞄具和材质事实。镜片区域识别是组件内这些镜内效果的共同基础。放大和 ADS 准星裁剪各有设置。低于放大阈值或等待相机时，已确认的 HUD 镜片按当前帧重建遮罩，不占用其他放大候选的机会。换序按已确认的绘制范围分别跟踪，实际放大仍需相机允许。逐武器 `Lens.PostProcess` 填 1 选择热成像、填 2 选择敌人高亮，留空或填 0 关闭后处理。世界标记、镜片遮罩和后处理复原依赖当帧目标、深度及当前武器、相机身份。GPU 路径与回退分别验证，设备重置时清理私有资源。 [许可策略](../../lens-mvp/source/lens_effect_policy.hpp) · [世界遮罩](../../lens-mvp/source/world_thermal_mask.hpp)
-- **水下和出水渲染**。游泳也使用 Lens MVP。由 [水下场景样本](../../lens-mvp/source/swim_scene_sample.hpp) 与 [出水后处理](../../lens-mvp/source/underwater_postprocess.hpp) 接通实际下潜、出水状态和镜头污渍。当前 C++ 桥与 HLSL 都在本仓源码树。
+宽屏组件对可核对的普通单图／单文字叶节点复用布局结果。重用前逐项确认本次读取顺序和数值，失配后继续原遍历。画布与矩阵的读取保护按组处理，保留父级权限、绘制前检查及现有状态归还。[`leaf_layout.hpp`](../../work/hud-product/component/src/leaf_layout.hpp) · [`diagnostic_dll.cpp`](../../work/hud-product/component/src/diagnostic_dll.cpp)
+
+设备变化诊断由 [`device_trace.hpp`](../../work/hud-product/component/src/device_trace.hpp) 记录主色面、视口和首个可信提交。手头没有实际 Reset 代次时保留为未知。离线回执对照工具用同一运行和线程的 Lens Reset 请求及返回辅助定位。 [回执对照](../../work/hud-product/component/tests/compare_reset_receipts.py)
+
+- **镜内效果**。[Lens MVP 入口](../../lens-mvp/source/component.cpp) 通过 [R6BridgeX86.cpp](../../lens-mvp/source/R6BridgeX86.cpp) 接收原生相机、瞄具和材质数据。普通模式用已核实的模型表面、闭孔或手动标记生成当帧遮罩。准星裁剪用原始遮罩，镜内放大还需满足相机条件。逐武器 `Lens.PostProcess` 填 1 选择热成像、填 2 选择敌人高亮，留空或填 0 关闭后处理。后处理根据当帧遮罩和热源独立判断。设备重置时清理私有资源。 [当前识别路径](lens-gpu-aperture-p0-p3.md#r175-实测后的入口替换) · [世界遮罩](../../lens-mvp/source/world_thermal_mask.hpp)
+- **水下和出水渲染**。游泳也使用 Lens MVP。由 [水下场景样本](../../lens-mvp/source/swim_scene_sample.hpp) 与 [出水后处理](../../lens-mvp/source/underwater_postprocess.hpp) 接通实际下潜、出水状态和镜头污渍。原版沿用已核验的 HUD 前入口。搭配 ShaderRedux + DXVK 时，从 D3D9 工厂模块可选注册 [V1 阶段回调](../../lens-mvp/source/shaderredux_render_stage.hpp)，由游戏渲染线程在主画面完成后通知。两条路径共用合成代码，ShaderRedux 阶段需要匹配当前设备，主背缓冲和单次提交检查在合成入口执行。热成像和敌人高亮尚未使用这条回调。
 - **水下音频与电台**。[SwimAudioMix.h](../../work/native/action_core/SwimAudioMix.h) 与 [swim_audio_filter.hpp](../../work/native/missing_texture_startup/swim_audio_filter.hpp) 使用有效水下视点调节音色，[audio_route.hpp](../../work/native/missing_texture_startup/audio_route.hpp) 管理 AudioRedux 组件的选择与验证。潜水时的阵营无线电与近身播报由 [SwimCommandGate.h](../../work/native/action_core/SwimCommandGate.h)、[SwimRadioPlayback.h](../../work/native/action_core/SwimRadioPlayback.h) 处理，离开水下恢复原生播放路由，轮盘文字与语音有各自的边界。改滤镜须分别验证原版音频、AudioRedux 和离水后的原声恢复。
 - **武器激光与烟雾**。[HandheldLaserLifetime.h](../../work/native/action_core/HandheldLaserLifetime.h) 管理 `e_Laser+` 随本地武器选择启停，视觉参数来自模组特效。独立烟雾遮蔽走 [SmokeIndependent.cs](../../work/native/smoke_occlusion/host/SmokeIndependent.cs) 和 [原生烟雾控制器](../../work/native/smoke_occlusion/runtime.hpp)。[挂载入口](../../work/native/smoke_occlusion/mount.hpp) 将公共 `Smoke.zip` 映射到虚拟目录 `bf2oe_fog_v1`。手持烟失效或换图后异常时，先查 `BF2OE/logs/BF2OE.Smoke.log` 的模板登记与代理创建记录。控制器按直接效果模板或当前模组内唯一匹配的别名，结合已核实的主烟层和有效寿命选择公共网格。嵌套深度有上限，支持子层旋转；实例创建及清退跟随模拟步。公共资源含 11 档网格，最大遮蔽时长默认 90 秒，已保存的自定义上限继续生效。详见[烟雾遮蔽](../../work/native/smoke_occlusion/README.md)。原生可见性和查询边界见 [particle_gas/live.hpp](../../work/native/particle_gas/live.hpp)。
 - **资源容错与全屏报错**。界面把全屏报错与缺失贴图容错投影到同一方案。受支持的缺图路径使用替代纹理并报告缺图名称。全屏报错包装在显示原生错误框前尝试最小化游戏窗口。 [缺图实现](../../work/native/missing_texture/missing_texture_runtime.cpp) · [报错包装源码](../../work/native-error-wrapper/source/)
@@ -100,7 +104,11 @@ RendDX9 兼容性按功能核对已加载模块。全屏镜检查网格加载、
 
 实机回归使用 AATW_LAC 的同一装备和普通开镜模式，保持 ADS 换弹等设置一致，在同一进程依次进入 Burning Sands、Ejod Desert 6，再返回 Burning Sands。重点核对回图后能否继续识别。未识别时分别采集故障地图或回图后的 F6 与 F7。
 
-### 普通主瞄 K1 的首次识别与重入
+### R175 及更早的镜片路径
+
+以下 K1、CPU 选区和候选锁记录用于解读旧日志。新普通模式的源码与复验见[当前识别路径](lens-gpu-aperture-p0-p3.md#r175-实测后的入口替换)。
+
+#### 普通主瞄 K1 的首次识别与重入
 
 切换瞄具时，K1 和普通材质都可以在旧锁等待期内复验新区域。要求当前场景目标与视口已确认，使用相同对象、缓冲、着色器、纹理和深度目标，顶点与索引区间分离。颜色目标或倍率档变化时可当帧复验。两者不变时，需原绘制至少缺席一帧，且相机目标相对上次稳定值变化超过 1%。没有这些证据时仍保护原锁 8 帧。
 
@@ -113,13 +121,13 @@ CND 实机复测应在同一装备上分别用普通模式和 F8 强制模式双
 - 偏心区域逐次重验，用当帧原生深度重绘可见像素。捕获失败跳过该次合成，渲染状态恢复失败则停用并清理。偏心结果不建立跟随锁，回中后再走常规确认。
 - F6 的 `priorDrawRange` 仅统计几何参数匹配及早期筛选结果。[诊断夹具](../../tests-unified/test_lens_frame_diagnostics.py) 编译可执行文件检查记录格式。实机延迟需将搜索开始、首候选、首次合成与画面对齐，单看计数无法判定改善幅度。
 
-### 低倍率下的准星裁剪
+#### 低倍率下的准星裁剪
 
 已确认的 K1 镜片在倍率未达门槛或相机尚未允许放大时仍可跟踪。镜片偏心或透明绘制换序时重新核对当帧投影，用原始镜片区域裁剪准星。临时过渡玻璃不会建立跟踪。
 
 查看 [F6 诊断](../../lens-mvp/source/performance_capture.hpp) 的 `diagnostic.hudClip`。先比较 `published` 与 `submitted` 判断遮罩发布和准星绘制提交是否都发生，再看 `noMask`、`ownerMismatch`、`indexMismatch`、`bypass` 和 `failed`。计数不读取最终画面，需在实机核对镜缘和遮挡。
 
-### 多层镜片与过渡玻璃
+#### 多层镜片与过渡玻璃
 
 - 透明排序仅改变起始索引且相差完整三角形列表时，允许 K1 在当帧重新验证。首次成功后按完整绘制键记录结果，不共用旧遮罩。CPU 选区占全部有效像素时用整层跟随，精确匹配当前行区间时用 GPU 行跟随，否则保留 CPU 选择。F6 的 `legacy_whole_exact`、`legacy_rows_exact` 与 `legacy_row_follow` 分别区分这两种验证和行跟随。两个交替排序只保留各自最近的 GPU 边界，重新关联时最多间隔 3 帧。
 
@@ -152,6 +160,8 @@ CND 实机复测应在同一装备上分别用普通模式和 F8 强制模式双
 | 服务与配套部署 | [prepare_product_runtime.py](../../work/ai-service/prepare_product_runtime.py) 按闭包打包控制器、Python 运行时和辅助模块。[product_controller.py](../../work/ai-service/source/candidates/ai-joint-cancel-race-20261024/product_controller.py) 持有服务端入口。宿主由 [AiServiceResources.cs](../../work/bf2-native/Host/Resources/AiServiceResources.cs) 规划和维护配套文件。回归须覆盖正常结果、地图切换、停止收尾、回退与旧会话退出。 |
 
 AI 运算分离由 [AffinityPayload.cpp](../../work/affinity/AffinityPayload.cpp) 临时调整已确认的同步回调线程亲和性。它可独立于 AI 增强，与需要 AI 增强的实验性异步寻路互斥。默认关闭的 [远距碰撞精度优化](../../work/native/far_bot_collision_lod.hpp) 只为满足条件且距本地步兵约 50 米或更远的站姿 Bot 简化移动探针，蹲趴和投射物沿用原生。
+
+AI 增强的[五探针根区间复用](../../work/native/ordered_bot_root.hpp)独立于远距精度选项。仅在同一站姿 Bot 的五探针批次中，局部垂向位移为零且半径、根框边界、横向输入和 x87 状态通过校验时复用包围盒相交区间。树内遍历和接触由原版处理。降为三球的批次沿用远距规则。`collision-summary.json` 的 `farBot` 记录分项拒绝原因、网格局部性、空探针对照及 `rootEligible`、`rootReused`。旧 160 字节候选块仍可读，缺少的分项保持未知。 [诊断读端](../../diagnostics/AIPerformance.Collision.ps1)
 
 AI 指挥官修正影响 UAV、载具空投、炮击和补给的原生判断。载具复活点只为满足 AI 模板及原生资格、且缺少复活点的载具补建。启用 AI 增强后，闪光弹受闪兼容要求武器模板名含小写 `flashbang`、有效 AI 模板和正数受闪半径，`isThrown` 可省略。 [静态条件装配](../../work/native/assemble.py) · [载具复活点](../../work/native/action_core/VehicleAiSpawn.h) · [闪光弹兼容](../../work/native/missing_texture_startup/ai_flashbang_name.hpp)
 

@@ -31,11 +31,13 @@ class Verify495Layout {
    var property=settingsType.GetProperty(name,F);
    property.SetValue(raw,1-(int)property.GetValue(defaults,null),null);
   }
-  var customParameters=new Dictionary<string,int>{{"DefaultSideHorizontalMm",37},{"DefaultSideLoweringMm",43},{"DefaultSideMaxMagnificationPermille",1750},{"DefaultSideRollMilliDegrees",12500},{"DefaultSideDirectionLimitMilliDegrees",3400},{"GenericHolsterDurationMs",777},{"AdsMousePercent",83},{"AdsPercent",145},{"InspectMs",430},{"AdsFovDelayPercent",55},{"ChamberCapacityThreshold",7},{"FirstDeployTriggerMode",0}};
+  var customParameters=new Dictionary<string,int>{{"DefaultSideHorizontalMm",37},{"DefaultSideLoweringMm",43},{"DefaultSideMaxMagnificationPermille",1750},{"DefaultSideRollMilliDegrees",12500},{"DefaultSideDirectionLimitMilliDegrees",3400},{"GenericHolsterDurationMs",777},{"AdsMousePercent",83},{"AdsPercent",145},{"InspectMs",430},{"AdsFovDelayPercent",55},{"ChamberCapacityThreshold",7},{"ChamberCapacityMaximum",400},{"FirstDeployTriggerMode",0}};
   foreach(var parameter in customParameters)settingsType.GetProperty(parameter.Key,F).SetValue(raw,parameter.Value,null);
   var rawSnapshot=Snapshot(raw);
   using(var dialog=(Form)Activator.CreateInstance(a.GetType("BF2Patcher.WeaponActionsDialog",true),F,null,new[]{raw},null)) {
    var controls=Descendants(dialog).ToArray();
+   var chamberLimit=(NumericUpDown)controls.Single(c=>c.Name=="chamberCapacityMaximum");
+   Check(chamberLimit.Minimum==1&&chamberLimit.Maximum==10000&&chamberLimit.Value==400,"chamber maximum uses the saved value and full range");
    foreach(string key in fixedKeys)Check(controls.Single(c=>c.Name==key) is Label,"fixed capability label not checkbox "+key);
    string[] independentControls={"handheldAmmoCountingMode","first-person-transition","ads-fov-timing","ads-speed","ads-mouse"};
    Check(!controls.Any(c=>independentControls.Contains(c.Name)),"moved features are absent from weapon dialog");

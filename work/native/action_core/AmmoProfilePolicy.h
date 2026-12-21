@@ -84,11 +84,12 @@ static bool Path(const char* source,char* ini,char* native=nullptr){
  return true;
 }
 
-static bool Eligible(bool global,unsigned mode,unsigned capacity,unsigned threshold){
+static bool Eligible(bool global,unsigned mode,unsigned capacity,unsigned threshold,unsigned maximum){
  if(!global||!capacity||capacity>10000||mode==WeaponProfile::ChamberOff)return false;
  if(mode==WeaponProfile::ChamberOn)return true;
- if(threshold>1000)threshold=3;
- return capacity>threshold;
+ if(threshold>1000)threshold=6;
+ if(!maximum||maximum>10000)maximum=75;
+ return capacity>threshold&&capacity<=maximum;
 }
 
 struct Metadata {unsigned chamber,effects,crawl,sideHudIndex,adsReload,sideZoomFovMilli,sprintFire,jumpFire;};

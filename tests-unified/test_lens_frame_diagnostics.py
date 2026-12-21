@@ -27,6 +27,21 @@ namespace bf2oe_manual_capture {template<class T> void quoted(std::ostringstream
 #define __cdecl
 #include "fov_probe.hpp"
 '''
+# Same serialization types, with CPU-only clock and device stubs.
+scene = (SRC / 'scene_receipt.hpp').read_text()
+prefix += r"""
+using HRESULT=int;
+constexpr HRESULT S_OK=0,S_FALSE=1;
+struct D3DVIEWPORT9 {DWORD X,Y,Width,Height;float MinZ,MaxZ;};
+struct IDirect3DSurface9 {void Release(){}};
+constexpr unsigned D3DBACKBUFFER_TYPE_MONO=0;
+#define SUCCEEDED(hr) ((hr)>=0)
+#define FAILED(hr) ((hr)<0)
+static DWORD GetCurrentThreadId(){return 1;}
+namespace bf2oe_scene {
+inline uint64_t now(){return 1;}
+inline uint64_t creation(){return 2;}
+""" + scene[scene.index("struct Domain {"):]
 main = r'''
 }
 int main(){
@@ -119,6 +134,8 @@ with tempfile.TemporaryDirectory(prefix='lens-frame-diagnostic-') as directory:
     document = json.loads(subprocess.check_output([str(exe)], text=True))
 
 frames = document['frames']
+assert frames[0]['sceneReceipt']['waterPhase']=='unknown'
+assert frames[0]['sceneReceipt']['lastClearHr'] is None
 reject=frames[0]['diagnostic']['firstProjectionReject']
 assert reject['draw']==[10,0,18,42,16] and reject['projectionWords']==[0,0,1065353216,0,0,0,1065353216,0]
 assert 'firstProjectionReject' not in frames[1]['diagnostic']
@@ -179,10 +196,10 @@ assert all(f['diagnostic']['version'] == 63 for f in frames)
 
 # Production-wiring checks, not an emulation of the D3D device.
 component = (SRC / 'component.cpp').read_text()
-lens = component[component.index('HRESULT Device::try_lens('):component.index('HRESULT Device::DrawIndexedPrimitive(')]
+lens = component[component.index('bool Device::consume_aperture('):component.index('HRESULT Device::try_lens(')]
 assert 'if(!failed&&bf2oe_perf::complete_camera_words(before,after,values))' in component
-assert lens.index('diag.lastComposite.begin(') < lens.index('replacing=true;const auto result=')
-assert lens.index('diag.lastComposite.complete(') < lens.index('if(!result.restored){captureDisabled=true')
+assert lens.index('diag.lastComposite.begin(') < lens.index('masked_zoom::render_gpu_data(')
+assert lens.index('diag.lastComposite.complete(') < lens.index('if(!result.restored){')
 wrapper = component[component.index('HRESULT Device::DrawIndexedPrimitive('):]
 assert wrapper.index('const auto compositeAttemptsBefore=') < wrapper.index('composedThisDraw=try_lens(')
 assert 'const auto compositeAttempt=!replacing&&wrapperDiag.lastComposite.attempts!=compositeAttemptsBefore?' in wrapper
@@ -194,7 +211,7 @@ assert 'static constexpr size_t History=120,Post=60;' in serializer
 assert 'imageReadbacksByF6\\":0' in serializer
 # Every new runtime operation is a bounded local copy/result recording, not a
 # callback, GPU read/query/flush, log write, pointer dereference or allocation.
-for fragment in ['diag.lastComposite.begin(frameSerial,unsigned(mode),freshMaskKey,probe);',
+for fragment in ['diag.lastComposite.begin(frameSerial,unsigned(mode),key,current);',
                  'diag.lastComposite.complete(result.drawn,result.restored,uint32_t(result.hr),result.stage);']:
     assert component.count(fragment) == 1
 

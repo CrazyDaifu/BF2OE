@@ -10,6 +10,10 @@ inline unsigned mcx_sight(unsigned optic,bool side){
     if(optic!=bf2oe_mcx_optic::Base&&optic!=bf2oe_mcx_optic::Combined)return 0;
     return McxBaseMain+2u*(optic-bf2oe_mcx_optic::Base)+unsigned(side);
 }
+inline bool primary_optic(unsigned sight,bf2oe_mcx_optic::State optic){
+    if(optic==bf2oe_mcx_optic::Unknown)return sight==NativeAim||sight==DedicatedMain;
+    return sight&&sight==mcx_sight(optic,false);
+}
 inline bool sight_matches_optic(unsigned sight,bf2oe_mcx_optic::State optic){
     if(sight<McxBaseMain)return sight!=0&&optic==bf2oe_mcx_optic::Unknown;
     const unsigned main=mcx_sight(optic,false);

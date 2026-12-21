@@ -1,4 +1,4 @@
-#include "../src/tree_layout_bounds.hpp"
+#include "../src/leaf_layout.hpp"
 #include <cassert>
 #include <chrono>
 #include <cstdio>
@@ -129,6 +129,46 @@ struct WeaponMemory:Memory {
   Memory::box(box,box+0x100,0,0,800,600);node(box+0x100,exe+0x535128);words[box+0x10c]=0;
  }
 };
+// Reuse must never skip or repeat a live read, including a failing read.
+static void leafReuse(){
+ static LeafLayouts cache;
+ constexpr uint32_t root=Memory::root,leaf=0x20000,picture=Memory::exe+0x535128;
+ Memory seed;
+ seed.box(root,leaf,120,40,32,24);
+ seed.node(leaf,picture);
+ seed.words[picture+0x54]=Memory::exe+0x42bc60;
+ seed.words[picture+0x68]=Memory::exe+0x3acab0;
+ seed.words[leaf+12]=0;
+ auto compare=[&](Memory live,const float* bounds=parent,float width=1920){
+  Memory reference=live,isolated;
+  hudtextedge::Evidence edge{};
+  const auto expected=inspectLayout(root,Memory::exe,bounds,reference,nullptr,false,0,nullptr,nullptr,width,1080);
+  const auto actual=cache.inspect(root,Memory::exe,bounds,live,0,&edge,width,1080,nullptr,nullptr,isolated,false);
+  same(actual,expected);
+  assert(actual.pictureLeaves==expected.pictureLeaves&&actual.rootCornerSide==expected.rootCornerSide&&
+         actual.textEdgeSide==expected.textEdgeSide&&actual.widePictureGuardSide==expected.widePictureGuardSide);
+  assert(live.reads==reference.reads);++cases;
+  return live.reads;
+ };
+ auto prime=[&](){cache.clear();return compare(seed);};
+ const auto trace=prime();assert(trace.size()==14);compare(seed);
+ for(auto address:trace){
+  auto missing=seed;missing.words.erase(address);prime();compare(missing);
+  auto changed=seed;changed.words[address]^=1;prime();compare(changed);
+ }
+ float shifted[5]={-200,-300,800,600,1};
+ prime();compare(seed,shifted);prime();compare(seed,parent,2560);
+ auto m=seed;m.words[leaf+4]=root;prime();compare(m);
+ m=seed;m.node(leaf,Memory::text);prime();compare(m);cache.clear();compare(m);compare(m);
+ m=seed;m.node(leaf,Memory::show,0x30000);m.node(0x30000,Memory::text);
+ m.real(leaf+0x14,0);prime();compare(m);
+ m.real(leaf+0x14,1);compare(m);
+ m=seed;m.node(leaf,Memory::exe+0x538c88);m.words[m.words[leaf]+0x54]=Memory::exe+0x42bc60;
+ m.words[m.words[leaf]+0x68]=Memory::exe+0x3d0d20;prime();compare(m);
+ for(unsigned i=0;i<130;++i){m=seed;m.real(root+12,float(i));compare(m);}
+}
+
+
 static void dynamicInputs(){
  for(unsigned repeat=0;repeat<16;++repeat){WeaponMemory w;
   for(float alpha:{1.f,0.f,.001f,-.1f}){
@@ -170,7 +210,7 @@ static void benchmark(){
  std::printf("FIXTURE two-node layout only: R27 %.1f ns/call, scratch %.1f ns/call, ratio %.3f; sink=%llu; no game/FPS measurement\n",oldTimes[5],newTimes[5],newTimes[5]/oldTimes[5],static_cast<unsigned long long>(sink));
 }
 #endif
-int main(int argc,char**){transformCoordinates();boundaries();dynamicInputs();
+int main(int argc,char**){transformCoordinates();boundaries();dynamicInputs();leafReuse();
  std::printf("PASS layout scratch: %u cases, dirty stack, bounds/cycles/faults and dynamic Show/weapon/Occupied inputs",cases);
 #ifdef HUD_LAYOUT_R27_ORACLE_HEADER
  std::puts("; exact R27 oracle results and read traces");if(argc>1)benchmark();

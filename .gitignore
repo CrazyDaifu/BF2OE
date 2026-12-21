@@ -67,6 +67,7 @@ __pycache__/
 /lens-mvp/source/initial_scale_display_shader.hpp
 /lens-mvp/source/initial_scale_summary_first_shader.hpp
 /lens-mvp/source/initial_scale_summary_merge_shader.hpp
+/lens-mvp/source/aperture_*_shader.hpp
 /lens-mvp/source/underwater_shader.hpp
 /lens-mvp/source/component.lib
 /work/crawl/crawl_payload.lib

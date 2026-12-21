@@ -1,0 +1,183 @@
+#pragma once
+#include "model_optic_cache.hpp"
+#include "fov_probe.hpp"
+#include "gpu_aperture.hpp"
+#include "scene_receipt.hpp"
+#include "masked_zoom.hpp"
+#include "live_mask_capture.hpp"
+#include "live_mask_bounds.hpp"
+
+namespace bf2oe_model {
+// Private, current-only result. Submission does not imply that the final
+// bounds shader accepted the aperture, and must never arm the camera.
+struct DrawResult {bool submitted=false,restored=true;HRESULT hr=S_FALSE;};
+// Borrowed GPU resources, consumed before the next draw. Geometry does not
+// choose effects or modify the camera. A submitted mask can still be empty.
+struct Aperture {
+    bool ready=false,restored=true;
+    HRESULT hr=S_FALSE;
+    IDirect3DTexture9* pixels=nullptr;
+    IDirect3DTexture9* bounds=nullptr;
+    bool rows=false;
+};
+struct Pass {
+    bf2oe_aperture::Context geometry;
+    // The support texture is separate from the glass raster: later candidates
+    // may overwrite liveCapture before the actual HUD draw.
+    live_mask_capture::Context hint;
+    struct Binding {
+        unsigned player=0,actor=0,weapon=0,zoom=0,level=0,sight=0;
+        bool matches(const bf2oe_fov_probe::Sample& p,unsigned branch)const{
+            return sight&&sight==branch&&p.ads&&player==p.player&&actor==p.actor&&
+                   weapon==p.weapon&&zoom==p.zoom&&level==p.level;
+        }
+    } binding;
+    Displayed displayed{};
+    bool hintTried=false;
+    IDirect3DTexture9* support(const bf2oe_fov_probe::Sample& p,unsigned branch)const{
+        return ready()&&binding.matches(p,branch)?hint.texture.p:nullptr;
+    }
+    void invalidate_hint(){binding={};displayed={};hintTried=false;}
+    coverage::Ref<IDirect3DIndexBuffer9> eye;
+    uint16_t indices[3*eyeLimit]{};
+    UINT faces=0;
+    bf2oe_scene::Snapshot clear{};
+    IDirect3DDevice9* device=nullptr;
+    DWORD thread=0;
+    bool attempted=false;
+    void retire(){invalidate_hint();clear={};device=nullptr;thread=0;attempted=false;}
+    bool preparePending=true;
+    void reset(){retire();hint.reset_all();eye.reset();faces=0;geometry.reset();preparePending=true;}
+    void suspend(){retire();hint.reset_default();eye.reset();faces=0;geometry.release_targets();preparePending=true;}
+    // One attempt when Force is selected, before any optic has to be drawn.
+    // No attachment changes or synthetic draw. A failure keeps lazy creation.
+    HRESULT prepare(IDirect3DDevice9* d,IDirect3DSurface9* back,masked_zoom::Context& zoom,
+                    live_mask_capture::Context* raster=nullptr,live_mask_bounds::Context* bounds=nullptr){
+        D3DSURFACE_DESC desc{};
+        if(!d||!back||FAILED(back->GetDesc(&desc))||!desc.Width||!desc.Height||
+           desc.MultiSampleType!=D3DMULTISAMPLE_NONE||uint64_t(desc.Width)*desc.Height>4194304||
+           (desc.Format!=D3DFMT_A8R8G8B8&&desc.Format!=D3DFMT_X8R8G8B8))return S_FALSE;
+        preparePending=false;
+        auto hr=geometry.prepare(d,desc.Width,desc.Height);
+        if(FAILED(hr))return hr;
+        auto& gpu=zoom.gpu;
+        if(!gpu.raw.seedPixel.p){
+            hr=d->CreatePixelShader(reinterpret_cast<const DWORD*>(GPUMaskZoomSeedPSRaw),gpu.raw.seedPixel.out());
+            if(FAILED(hr))return hr;
+        }
+        if(!gpu.raw.livePixel.p){
+            hr=d->CreatePixelShader(reinterpret_cast<const DWORD*>(GPUMaskZoomLivePSRaw),gpu.raw.livePixel.out());
+            if(FAILED(hr))return hr;
+        }
+        // Do not invalidate another mask format or an outstanding replay.
+        if(!gpu.scene.p&&!gpu.replayReady){
+            D3DSURFACE_DESC rows{};
+            rows.Width=1;rows.Height=desc.Height;rows.Format=D3DFMT_A32B32G32R32F;
+            auto check=[&](HRESULT result,const char*){hr=result;return SUCCEEDED(hr);};
+            if(!gpu.prepare_surfaces(d,desc,rows,1,check))return hr;
+        }
+        if(raster&&bounds){
+            hr=live_mask_capture::prepare(d,*raster,desc);
+            if(FAILED(hr))return hr;
+            if(!raster->pixel.p){
+                hr=d->CreatePixelShader(reinterpret_cast<const DWORD*>(CoverageIDPS),raster->pixel.out());
+                if(FAILED(hr))return hr;
+            }
+            hr=live_mask_bounds::prepare(d,*bounds,desc.Width,desc.Height).hr;
+            if(FAILED(hr))return hr;
+            if(!hint.pixel.p){raster->pixel.p->AddRef();hint.pixel.p=raster->pixel.p;}
+            return live_mask_capture::prepare(d,hint,desc);
+        }
+        return S_OK;
+    }
+    void boundary(IDirect3DDevice9* d,HRESULT hr,bool world=false){
+        invalidate_hint();clear={};thread=0;
+        if(hr!=S_OK||attempted)return;
+        const auto x=bf2oe_scene::Snapshot::read(d);
+        if(!x.bound.full()||!x.back||(!world&&x.bound.color!=x.back))return;
+        clear=x;device=d;thread=GetCurrentThreadId();
+    }
+    bool owns(const bf2oe_scene::Snapshot& x)const{
+        return x.bound.full()&&x.back&&(x.bound.color==x.back||
+            (ready()&&x.back==clear.back&&clear.bound.matches(x.bound)));
+    }
+    bool ready()const{return !attempted&&thread&&thread==GetCurrentThreadId();}
+    DrawResult witness(IDirect3DDevice9* d,const coverage::DrawArgs& draw,
+                       const bf2oe_fov_probe::Sample& p,unsigned branch){
+        if(!ready()||device!=d||hintTried||!branch||!p.ads||!p.player||!p.actor||
+           !p.weapon||!p.zoom||!p.level)return {};
+        const auto& b=clear.bound;
+        const auto current=bf2oe_scene::Snapshot::read(d);
+        if(!current.bound.matches(b)||current.back!=clear.back)return {};
+        DWORD blend=0,dest=0,write=0,color=0;
+        if(d->GetRenderState(D3DRS_ALPHABLENDENABLE,&blend)!=S_OK||!blend||
+           d->GetRenderState(D3DRS_DESTBLEND,&dest)!=S_OK||dest!=D3DBLEND_INVSRCALPHA||
+           d->GetRenderState(D3DRS_ZWRITEENABLE,&write)!=S_OK||write||
+           d->GetRenderState(D3DRS_COLORWRITEENABLE,&color)!=S_OK||!(color&7))return {};
+        hintTried=true;
+        const live_mask_capture::ModelDraw model{};
+        auto r=live_mask_capture::capture(d,hint,draw,false,
+            reinterpret_cast<IDirect3DSurface9*>(b.color),reinterpret_cast<IDirect3DSurface9*>(b.depth),
+            1,live_mask_capture::FailPoint::none,&model);
+        if(r.captured&&r.restored&&r.hr==S_OK)
+            binding={p.player,p.actor,p.weapon,p.zoom,p.level,branch};
+        return {binding.sight!=0,r.restored,r.hr};
+    }
+    // Rasterize the proved surface through the game's current VS and streams.
+    // No seed, packed declaration, camera getter, or background depth hole is
+    // required for a material with a complete instance and range witness.
+    Aperture surface(IDirect3DDevice9* d,const Observation& proof,const coverage::DrawArgs& draw,
+                       const bf2oe_scene::Domain& domain,live_mask_capture::Context& raster,
+                       live_mask_bounds::Context& reduction,UINT percent,bool opticalMaterial,bool marked=false){
+        if(!d||attempted||!domain.full()||(!marked&&!proof.glass(opticalMaterial))||!percent||percent>85)return {};
+        const auto& v=domain.vp;
+        const auto& shape=proof.selection;
+        auto args=draw;
+        live_mask_capture::ModelDraw source{};
+        if(shape.anchor.role==Role::Dual){
+            const UINT bytes=6*shape.eyeFaces;
+            if(!eye.p||faces!=shape.eyeFaces||std::memcmp(indices,shape.eyeIndices,bytes)){
+                eye.reset();faces=0;
+                HRESULT hr=d->CreateIndexBuffer(bytes,D3DUSAGE_WRITEONLY,D3DFMT_INDEX16,
+                    D3DPOOL_DEFAULT,eye.out(),nullptr);
+                if(FAILED(hr))return {false,true,hr};
+                void* data=nullptr;
+                hr=eye.p->Lock(0,bytes,&data,0);
+                if(FAILED(hr))return {false,true,hr};
+                std::memcpy(data,shape.eyeIndices,bytes);
+                hr=eye.p->Unlock();
+                if(FAILED(hr))return {false,true,hr};
+                std::memcpy(indices,shape.eyeIndices,bytes);faces=shape.eyeFaces;
+            }
+            args.first=0;args.primitives=shape.eyeFaces;source.eye=eye.p;
+        }
+        auto* color=reinterpret_cast<IDirect3DSurface9*>(domain.color);
+        auto* depth=reinterpret_cast<IDirect3DSurface9*>(domain.depth);
+        const auto captured=live_mask_capture::capture(d,raster,args,false,color,depth,1,
+            live_mask_capture::FailPoint::none,&source);
+        if(!captured.captured||!captured.restored||FAILED(captured.hr))
+            return {false,captured.restored,captured.hr};
+        const auto box=live_mask_bounds::evaluate(d,reduction,raster.texture.p,raster.width,raster.height);
+        if(!box.eligible||!box.restored)return {false,box.restored,box.hr};
+        attempted=true;
+        return {true,true,S_OK,raster.texture.p,box.texture,false};
+    }
+    Aperture draw(IDirect3DDevice9* d,const Observation& proof,UINT percent){
+        const auto& v=clear.bound.vp;
+        if(!ready()||d!=device||!proof.seed()||proof.width!=v.Width||proof.height!=v.Height||
+           !percent||percent>85)return {};
+        const auto& p=proof.pixel;
+        bf2oe_aperture::Input in{reinterpret_cast<IDirect3DSurface9*>(clear.bound.color),
+            reinterpret_cast<IDirect3DSurface9*>(clear.bound.depth),v,UINT(p.x),UINT(p.y),percent,
+            {p.left,p.top,p.right,p.bottom}};
+        return opening(d,in);
+    }
+    Aperture opening(IDirect3DDevice9* d,const bf2oe_aperture::Input& in){
+        if(!ready()||d!=device)return {};
+        attempted=true;
+        const auto mask=bf2oe_aperture::evaluate(d,geometry,in);
+        if(!mask.restored||!mask.bounds||!mask.rows)return {false,mask.restored,mask.hr};
+        return {true,true,S_OK,mask.rows,mask.bounds,true};
+    }
+};
+}

@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <cstring>
 #include "sight_probe_service.hpp"
+#include "model_optic_cache.hpp"
 
 namespace bf2oe_sight_mesh {
 // BundledMeshTemplate with the checked upload layout. Its loader dispatches
@@ -29,7 +30,7 @@ template<class T> static T field(const void* object,unsigned offset) {
     return value;
 }
 
-static bool declarationMatches(const void* mesh) {
+static bool declarationMatches(const void* mesh,bool& normal) {
     // The uploader uses this same CPU declaration via IDirect3DVertexDeclaration9
     // at E8081-E8098, before optional packed vertices replace the raw stream.
     const auto wrapper=field<const void*>(mesh,0xa0);
@@ -43,6 +44,8 @@ static bool declarationMatches(const void* mesh) {
         const auto& e=elements[i];
         if(e.Stream==0xff)return i+1==count&&e.Type==D3DDECLTYPE_UNUSED&&position&&part;
         if(e.Stream!=0||e.Offset>=48)return false;
+        if(e.Usage==D3DDECLUSAGE_NORMAL&&e.UsageIndex==0)
+            normal=e.Offset==12&&e.Type==D3DDECLTYPE_FLOAT3&&e.Method==D3DDECLMETHOD_DEFAULT;
         if(e.Usage==D3DDECLUSAGE_POSITION&&e.UsageIndex==0){
             if(position||e.Offset!=0||e.Type!=D3DDECLTYPE_FLOAT3||e.Method!=D3DDECLMETHOD_DEFAULT)return false;
             position=true;
@@ -66,7 +69,7 @@ static bool range(const void* vector,unsigned stride,unsigned limit,uintptr_t& b
     return true;
 }
 
-static bool describe(const void* mesh,bf2oe_sight::Borrowed& geometry) {
+static bool describe(const void* mesh,bf2oe_sight::Borrowed& geometry,unsigned& opaque,bool& normal) {
     if(field<unsigned>(mesh,0xac)!=D3DPT_TRIANGLELIST||field<unsigned>(mesh,0xb0)!=48)return false;
     geometry.vb=field<const BYTE*>(mesh,0x90);
     geometry.ib=field<const BYTE*>(mesh,0x98);
@@ -99,25 +102,43 @@ static bool describe(const void* mesh,bf2oe_sight::Borrowed& geometry) {
                part.index>geometry.icount||part.faces>(geometry.icount-part.index)/3)return false;
             transparent|=part.alpha!=0&&part.n&&part.faces;
         }
-        if(!transparent||(lod.n==1&&!bf2oe_sight::detail::singleCandidate(lod,i)))lod.n=0;
+        if(!transparent)opaque|=1u<<i;
         useful|=lod.n!=0;
     }
-    return useful&&declarationMatches(mesh);
+    if(!useful||!declarationMatches(mesh,normal))return false;
+    if(!normal)for(unsigned i=0;i<geometry.count;++i)if(opaque&(1u<<i))geometry.lod[i].n=0;
+    return true;
 }
 
 static bool ownTemplate(const void* mesh) {
     return field<const BYTE*>(mesh,0)==boundRenderer+TemplateTable;
 }
 
+// Inspect model candidates at upload, independently of the
+// larger complete-LOD fullscreen packet budget. No borrowed pointers escape.
+static void model_candidate(const bf2oe_sight::Borrowed& source,uintptr_t mesh,unsigned revision,unsigned lod,bool opaque,bool normal){
+    __try {
+        const auto candidate=bf2oe_model::tube::for_lod(source,lod,opaque,normal);
+        if(candidate.curved||candidate.flat||candidate.rings)
+            bf2oe_model::catalog.put(mesh,revision,lod,candidate);
+    } __except(EXCEPTION_EXECUTE_HANDLER) {return;}
+}
 static void snapshot(void* mesh) {
     const auto key=reinterpret_cast<uintptr_t>(mesh);
     const auto revision=bf2oe_sight::BeginMesh(key);
     if(!revision)return;
     bf2oe_sight::Borrowed geometry;
     __try {
-        if(!describe(mesh,geometry))return;
+        unsigned opaque=0;bool normal=false;
+        if(!describe(mesh,geometry,opaque,normal))return;
         for(unsigned i=0;i<geometry.count;++i)
-            if(geometry.lod[i].n)bf2oe_sight::Offer(geometry,key,i,revision);
+            if(geometry.lod[i].n){
+                const bool solid=(opaque&(1u<<i))!=0;
+                model_candidate(geometry,key,revision,i,solid,normal);
+                if(solid)continue;
+                if(geometry.lod[i].n!=1||bf2oe_sight::detail::singleCandidate(geometry.lod[i],i))
+                    bf2oe_sight::Offer(geometry,key,i,revision);
+            }
     } __except(EXCEPTION_EXECUTE_HANDLER) {
         bf2oe_sight::RetireMesh(key);
     }

@@ -95,9 +95,11 @@ inline Result draw(IDirect3DDevice9* device,Context& context,IDirect3DSurface9* 
 
     lens::Ref<IDirect3DStateBlock9> state;
     lens::Ref<IDirect3DVertexBuffer9> stream;
+    lens::Ref<IDirect3DVertexDeclaration9> declaration;
     UINT streamOffset=0,streamStride=0,streamFrequency=1;
     if(FAILED(hr=device->GetStreamSource(0,stream.out(),&streamOffset,&streamStride))||
        FAILED(hr=device->GetStreamSourceFreq(0,&streamFrequency))||
+       FAILED(hr=device->GetVertexDeclaration(declaration.out()))||
        FAILED(hr=device->CreateStateBlock(D3DSBT_ALL,state.out()))||
        !state.p||FAILED(hr=state.p->Capture()))return {FAILED(hr)?hr:D3DERR_NOTAVAILABLE,true};
 
@@ -150,6 +152,8 @@ inline Result draw(IDirect3DDevice9* device,Context& context,IDirect3DSurface9* 
     if(ready)check(device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP,2,quad,sizeof(Vertex)));
 
     bool restored=check(state.p->Apply());
+    // This state block can leave the water quad declaration bound if the original slot was empty.
+    if(!declaration.p&&!check(device->SetVertexDeclaration(nullptr)))restored=false;
     if(!check(device->SetStreamSource(0,stream.p,streamOffset,streamStride)))restored=false;
     if(!check(device->SetStreamSourceFreq(0,streamFrequency)))restored=false;
     return {hr,restored};

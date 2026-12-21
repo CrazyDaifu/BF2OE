@@ -48,7 +48,9 @@ inline Resolution table(const unsigned char* data,std::size_t bytes,uint32_t ver
  if(!b.has(0,28)||b.u32(0)!=28||b.u32(8)!=version)return {Reason::Malformed,~0u};
  const uint32_t count=b.u32(12),info=b.u32(16);std::size_t ignored=0;
  if(count>1024||info<28||(info&3u)||!b.has(info,std::size_t(count)*20)||
-    !b.string(b.u32(4),ignored,512)||!b.equals(b.u32(24),version==0xffff0200u?"ps_2_0":"ps_3_0"))return {Reason::Malformed,~0u};
+    !b.string(b.u32(4),ignored,512)||!(version==0xffff0201u?
+        (b.equals(b.u32(24),"ps_2_a")||b.equals(b.u32(24),"ps_2_b")||b.equals(b.u32(24),"ps_2_sw")):
+        b.equals(b.u32(24),version==0xffff0200u?"ps_2_0":"ps_3_0")))return {Reason::Malformed,~0u};
  unsigned found=0,slot=~0u,samplerSlots=0;bool overlap=false;
  for(uint32_t i=0;i<count;++i){
   const std::size_t at=info+std::size_t(i)*20;const uint32_t name=b.u32(at),type=b.u32(at+12),defaults=b.u32(at+16);
@@ -62,7 +64,7 @@ inline Resolution table(const unsigned char* data,std::size_t bytes,uint32_t ver
    if(index>=16||registers>16-index)return {Reason::Malformed,~0u};
    const unsigned mask=((1u<<registers)-1u)<<index;overlap|=(samplerSlots&mask)!=0;samplerSlots|=mask;
   }
-  if(!b.equals(name,"SampleDiffuseMap"))continue;
+  if(!b.equals(name,"SampleDiffuseMap")&&!b.equals(name,"DiffuseMapSampler"))continue;
   if(++found>1)return {Reason::Ambiguous,~0u};
   if(set!=3||registers!=1||index>=16||b.u16(type)!=4||b.u16(type+2)!=12||
      b.u16(type+4)!=1||b.u16(type+6)!=1||b.u16(type+8)!=1||b.u16(type+10)!=0||b.u32(type+12)!=0)
@@ -82,7 +84,7 @@ inline bool sampler(uint32_t token,unsigned& slot){
 template<class Word> inline Resolution resolve(const Word* words,std::size_t count) noexcept {
  static_assert(sizeof(Word)==4&&std::is_integral<Word>::value&&std::is_unsigned<Word>::value,"32-bit unsigned shader words required");
  if(!words||count<2||count>262144)return {Reason::Malformed,~0u};
- const uint32_t version=words[0];if(version!=0xffff0200u&&version!=0xffff0300u)return {Reason::Unsupported,~0u};
+ const uint32_t version=words[0];if(version!=0xffff0200u&&version!=0xffff0201u&&version!=0xffff0300u)return {Reason::Unsupported,~0u};
  Resolution result{Reason::Missing,~0u};unsigned tables=0,declared2D=0,declared=0,duplicateDeclarations=0,sampled=0;
  for(std::size_t at=1;at<count;){
   const uint32_t instruction=words[at];const unsigned opcode=instruction&0xffffu;

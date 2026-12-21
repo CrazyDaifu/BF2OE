@@ -8,7 +8,7 @@ static_assert(sizeof(void*)==4,"native object field widths");
 template<class T>T& slot(void* p,int n){return *(T*)((u8*)p+n);}
 // Match runtime.cpp read-by-value accessor; fixture setup uses slot().
 template<class T>T field(void* p,int n){return slot<T>(p,n);}
-struct {u32 mcxChamberEnabled,chamberCapacityThreshold,handheldAmmoCountingMode;} RuntimeConfig={1,3,1};
+struct {u32 mcxChamberEnabled,chamberCapacityThreshold,chamberCapacityMaximum,handheldAmmoCountingMode;} RuntimeConfig={1,3,75,1};
 static u8 otherWeapon[1024],otherAmmo[512],otherActor[1024];
 static u8 gameObject[512],gameVtable[512],parentTemplate[128],parentTemplateVtable[128],actorVtable[512],firearmVtable[256];
 static void* game=gameObject;static unsigned soldierId=42,nativeFills=0,nativeSupply=0;
@@ -78,7 +78,7 @@ static void ck(bool v,const char* why){++checks;if(!v){print("FAIL: ");print(why
 static void zero(void* p,u32 n){for(u32 i=0;i<n;++i)((u8*)p)[i]=0;}
 static void reset(u32 cap=30,u32 rounds=7,u32 count=3){
  zero(actors,sizeof(actors));zero(weapons,sizeof(weapons));zero(ammos,sizeof(ammos));zero(fires,sizeof(fires));zero(temps,sizeof(temps));
- actor=actors;weapon=weapons;ammo=ammos+16;fire=fires+16;owner=alive=query=true;melee=false;native=false;tick=100;RuntimeConfig.mcxChamberEnabled=1;RuntimeConfig.chamberCapacityThreshold=3;RuntimeConfig.handheldAmmoCountingMode=1;gameMode="sp1";nativeFills=nativeSupply=0;game=gameObject;
+ actor=actors;weapon=weapons;ammo=ammos+16;fire=fires+16;owner=alive=query=true;melee=false;native=false;tick=100;RuntimeConfig.mcxChamberEnabled=1;RuntimeConfig.chamberCapacityThreshold=3;RuntimeConfig.chamberCapacityMaximum=75;RuntimeConfig.handheldAmmoCountingMode=1;gameMode="sp1";nativeFills=nativeSupply=0;game=gameObject;
  slot<void*>(gameObject,0)=gameVtable;slot<void*>(gameVtable,0xf0)=(void*)fakeMode;
  slot<void*>(actors,0)=actorVtable;slot<void*>(actorVtable,0xec)=(void*)firstChild;
  slot<void*>(actors,0x14)=parentTemplate;slot<void*>(parentTemplate,0)=parentTemplateVtable;slot<void*>(parentTemplateVtable,0x10)=(void*)fakeType;slot<void*>(weapon,0x28)=actors;

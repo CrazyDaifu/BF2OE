@@ -46,7 +46,8 @@ static bool McxChamberScope(void* a,void*& actor,void*& w,void*& temp,u32& cap,u
  // Infinite-magazine and non-magazine components remain completely native.
  if(!temp||field<u32>(temp,0x3c)||field<int>(temp,0x34)<1)return false;
  cap=field<u32>(temp,0x38);begin=field<u32>(a,8);u32 end=field<u32>(a,12);
- bool eligible=AmmoProfile::Eligible(McxChamberMode,AmmoProfileWeaponMode(w),cap,RuntimeConfig.chamberCapacityThreshold);
+ bool eligible=AmmoProfile::Eligible(McxChamberMode,AmmoProfileWeaponMode(w),cap,
+    RuntimeConfig.chamberCapacityThreshold,RuntimeConfig.chamberCapacityMaximum);
  if(!eligible||!begin||(begin&3)||end<=begin||end-begin>1024||((end-begin)&3))return false;
  count=(end-begin)/4;return true;
 }

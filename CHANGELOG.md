@@ -1,5 +1,59 @@
 # 更新记录
 
+## R176
+
+- 奔跑方向默认设为全向奔跑。恢复该项默认设置时也会选中全向奔跑。
+  Omnidirectional sprint is now the default sprint direction, including when that setting is reset.
+
+- 普通模式默认使用 GPU 识别当前帧的镜口，改善多层、复杂网格和镜口偏心时的识别。放大、ADS 准星裁剪、热成像和敌人高亮各自判断是否绘制，关闭放大仍可使用裁剪和后处理。F8 在强制放大与普通模式间切换。
+  Normal mode now detects the current frame's aperture on the GPU, with better handling of layered optics, complex meshes, and off-center apertures. Magnification, ADS reticle clipping, thermal vision, and enemy highlighting are evaluated separately. Clipping and post-processing remain available with magnification off. F8 toggles forced magnification.
+
+## R175
+
+- 膛内留弹的弹匣容量上限可在武器动作系统中调整，含所填数值，默认仍为 75 发。
+  The weapon action settings now let you adjust the inclusive magazine capacity limit for chambered-round retention. It still defaults to 75 rounds.
+
+- 空白武器 INI 的 `rem` 注释随界面语言显示，预览、复制、导出和内置教程使用同一份译文。
+  The blank weapon INI uses English comments in the English interface, including preview, copy, export, and the built-in guide.
+
+- 改善 F8 强制模式下的镜口识别。部分缺少独立玻璃的瞄具可用当前帧的镜框和透明几何辅助定位。镜口偏离屏幕中心时，GPU 搜索候选位置，再按原分辨率验证轮廓。普通模式沿用现有放大策略。
+  Improved aperture detection in F8 forced mode. For some sights without separate glass geometry, the frame and transparent geometry can help locate the aperture. The GPU searches for off-center candidates and validates the outline at full resolution. Normal mode keeps its existing magnification policy.
+
+## R174
+
+- 减少宽屏 HUD 在处理普通图像和文字、画布及矩阵时的重复读取。控件变化时回到原布局路径，并补充设备恢复诊断。
+  Reduced repeated reads when laying out common HUD images and text and checking canvas and matrix data. Changed controls fall back to the original layout path, and device recovery has additional diagnostics.
+
+- 镜内热成像和敌人高亮接入 ShaderRedux + DXVK 的 V1 世界清深回调。热源遮罩只在同帧清深成功后用于镜内合成。ShaderRedux DXVK 需使用提供 V1 回调的配套版本。
+  In-lens thermal vision and enemy highlighting support the ShaderRedux + DXVK V1 world-depth callbacks. The optic uses a heat mask only after the matching depth clear succeeds in the same frame. Use a ShaderRedux DXVK build that provides V1 callbacks.
+
+- F8 强制放大新增模型镜口试用。当前枪模、光学瞄准分支和 GPU 镜口校验通过时，部分无透明玻璃的镜筒和空环也可参与放大。普通模式继续沿用现有识别路径。
+  F8 forced magnification now includes an experimental model-based aperture path. Some opaque scope tubes and open rings can magnify when the current weapon model, optic branch, and GPU aperture pass validation. Normal mode uses the existing recognition path.
+
+- F8 强制模式下的 F7 诊断可用 GPU 检查镜口是否闭合、是否超出镜片尺寸限制，并记录当前瞄具的归属线索。
+  In F8 forced mode, F7 diagnostics can use the GPU to check whether the sight aperture is closed or exceeds the lens size limit, and record evidence linking it to the current sight.
+
+- 改善部分非标准第一人称骨架的开镜换弹兼容性。无法确认手臂连接时保留原生手部动作。
+  Improved ADS reload compatibility with some nonstandard first-person skeletons. The original hand animation is preserved when the arm chain cannot be verified.
+
+- 潜水和出水水滴支持通过 ShaderRedux + DXVK 的 V1 HUD 前回调接入。原版 BF2 沿用自己的渲染入口。
+  Underwater effects and surfacing droplets can use the optional ShaderRedux + DXVK V1 pre-HUD callback. Stock BF2 uses its existing render entry.
+
+- 膛内留弹默认适用于原生弹匣容量 7–75 发的武器，含两端。低容量阈值仍可调整，武器 INI 可明确启停。
+  Chambered-round retention now defaults to a native magazine capacity of 7–75 rounds, inclusive. The low-capacity threshold remains adjustable, and weapon INIs can explicitly enable or disable retention.
+
+- 修正 MCX 翻镜时镜片与瞄准姿态之间的角度偏差。
+  Fixed a slight alignment error when flipping the MCX optic.
+
+- 修正部分机枪在通用侧瞄开火时枪身翻转、手臂遮挡视野的问题。
+  Fixed an issue where some machine guns rotated sharply and the arms blocked the view when firing in generic side aim.
+
+- AI 增强可在同一个站姿 Bot 的五探针批次内复用符合条件的根包围盒相交区间，减少水平移动中的重复计算。原生候选顺序和最终碰撞判定继续沿用。
+  AI enhancement can reuse a verified root bounds interval within one standing bot’s five-probe batch, reducing repeated work during horizontal movement. Candidate order and final collision results still follow the original engine.
+
+- AI 性能采样新增远距 Bot 的分项判定原因、网格局部性、空候选和五探针复用计数，便于判断实际开销和收益。
+  AI performance captures now break down distant-bot probe decisions, mesh locality, empty candidates and five-probe reuse to help diagnose cost and benefit.
+
 ## R173
 
 - 改善部分机枪在通用侧瞄下开火时枪身突然横移、停火后弹回的问题。保留原生射击节奏、后坐和弹链运动。

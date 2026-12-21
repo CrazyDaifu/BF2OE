@@ -12,7 +12,16 @@ namespace BF2Patcher {
   public string EnglishText {get;set;}
   public bool Required {get;set;}
  }
- public sealed class TutorialCode {public string Id {get;set;} public string Label {get;set;} public string Code {get;set;} public string FileName {get;set;} public TutorialValueHint[] ValueHints {get;set;} public override string ToString(){return Label;}}
+ public sealed class TutorialCode {
+  public string Id {get;set;}
+  public string Label {get;set;}
+  public string Code {get;set;}
+  public string EnglishCode {get;set;}
+  public string FileName {get;set;}
+  public TutorialValueHint[] ValueHints {get;set;}
+  internal string LocalizedCode {get{return UiLanguage.IsEnglish&&!String.IsNullOrEmpty(EnglishCode)?EnglishCode:Code;}}
+  public override string ToString(){return Label;}
+ }
  internal sealed class TutorialForm : Form {
   readonly WebBrowser Browser=new WebBrowser();
   const string UnifiedResourceId="weapon-actions";
@@ -104,7 +113,7 @@ namespace BF2Patcher {
    var save=new Button{Text=GuideText("导出 INI","Export INI"),Width=110,Height=30};
    var close=new Button{Text=GuideText("关闭（Esc）","Close (Esc)"),Width=110,Height=30,DialogResult=DialogResult.Cancel};
    var status=new Label{Name="blankIniStatus",AutoSize=true,Padding=new Padding(6,8,0,0)};
-   copy.Click+=(s,e)=>{status.Text=CopyCode(dialog,template.Code)?GuideText("已复制","Copied"):"";};
+   copy.Click+=(s,e)=>{status.Text=CopyCode(dialog,template.LocalizedCode)?GuideText("已复制","Copied"):"";};
    save.Click+=(s,e)=>SaveProfile(dialog,template);
    actions.Controls.AddRange(new Control[]{copy,save,close,status});
    layout.Controls.Add(path,0,0);layout.Controls.Add(note,0,1);layout.Controls.Add(preview,0,2);layout.Controls.Add(actions,0,3);
@@ -114,7 +123,7 @@ namespace BF2Patcher {
   }
   static void FillTemplatePreview(RichTextBox preview,TutorialCode template){
    var hints=template.ValueHints??new TutorialValueHint[0];
-   using(var reader=new StringReader(template.Code)){
+   using(var reader=new StringReader(template.LocalizedCode)){
     string line;
     while((line=reader.ReadLine())!=null){
      var hint=Array.Find(hints,item=>item.Key==line);
@@ -135,7 +144,7 @@ namespace BF2Patcher {
   static void SaveProfile(IWin32Window owner,TutorialCode item){
    using(var dialog=new SaveFileDialog{Filter=GuideText("BF2OE 逐武器配置 (*.ini)|*.ini","BF2OE weapon configuration (*.ini)|*.ini"),FileName=item.FileName,
     DefaultExt="ini",AddExtension=true}){
-    if(ExportText(owner,dialog,item.Code))UiLanguage.MessageBox(owner,GuideText("已导出配置。"+LensEffectsDialog.WeaponProfileLocation,
+    if(ExportText(owner,dialog,item.LocalizedCode))UiLanguage.MessageBox(owner,GuideText("已导出配置。"+LensEffectsDialog.WeaponProfileLocation,
      "Configuration exported. Place it in the weapon's BF2OE subfolder with the same base name as the .tweak file."));
    }
   }

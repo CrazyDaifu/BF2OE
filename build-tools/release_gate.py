@@ -18,6 +18,8 @@ GENERATED = {'diagnostics/u10-layout.json'} | {
         'ai-enhancement-component', 'current-catalog-definition', 'feature-contracts',
         'hud-product-component', 'lens-mvp-component', 'native-error-wrapper', 'project')}
 GUIDES = ('guide.md', 'guide.en.md', 'troubleshooting.md')
+BLANK_TEMPLATE = 'weapon-template.ini'
+ENGLISH_BLANK_TEMPLATE = 'weapon-template.en.ini'
 MANUALS = {
     'HUD宽屏修复说明.md': 'docs/HUD_USER_GUIDE.md',
     'AI性能采样说明.md': 'docs/AI_PERFORMANCE_USER_GUIDE.md',
@@ -114,7 +116,9 @@ def player_inputs(source):
     files = {name: read(path) for name, path in MANUALS.items()}
     files['ProfileTemplates/README.md'] = read('ProfileTemplates/README.md').replace(
         b'../work/bf2-native/Tutorials/weapon-actions.html', '../武器动作系统使用说明.html'.encode())
-    files['ProfileTemplates/weapon-template.ini'] = read('ProfileTemplates/weapon-template.ini')
+    for name in (BLANK_TEMPLATE, ENGLISH_BLANK_TEMPLATE):
+        path = 'ProfileTemplates/' + name
+        files[path] = read(path)
     for name in members:
         if name.startswith(('ProfileTemplates/WeaponOverlay/', 'diagnostics/AudioRedux/', 'licenses/AudioRedux/')):
             files[name] = read(name)

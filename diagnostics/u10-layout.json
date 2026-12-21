@@ -1,18 +1,18 @@
 {
   "candidate": "U10",
-  "nativeSHA256": "68aa1ce2b002fbcc981bedb1a7fae9473b6be01ecb9bf235131664e0a3ff10c4",
-  "identityRva": 8081344,
+  "nativeSHA256": "72eaf124fa29096fc3776a5861bb89b982977d23513662d2967d4df15e8a303e",
+  "identityRva": 8089536,
   "identity": [
     1429688133,
     10,
     120,
     88
   ],
-  "configRva": 10753656,
+  "configRva": 10627040,
   "blocks": [
     {
       "name": "crosshair",
-      "rva": 11818384,
+      "rva": 11826840,
       "fields": [
         "sequence",
         "calls",
@@ -41,7 +41,7 @@
     },
     {
       "name": "holster",
-      "rva": 11819096,
+      "rva": 11827528,
       "fields": [
         "admissions",
         "reason",
@@ -60,7 +60,7 @@
     },
     {
       "name": "commit",
-      "rva": 11819804,
+      "rva": 11819184,
       "fields": [
         "attempts",
         "rejected",
@@ -79,7 +79,7 @@
     },
     {
       "name": "switch",
-      "rva": 11819772,
+      "rva": 11828180,
       "fields": [
         "calls",
         "deferred",
@@ -94,7 +94,7 @@
     },
     {
       "name": "frame",
-      "rva": 11818568,
+      "rva": 11826928,
       "fields": [
         "sequence",
         "samples",
@@ -149,7 +149,7 @@
     },
     {
       "name": "gait",
-      "rva": 11818320,
+      "rva": 11826680,
       "fields": [
         "sequence",
         "samples",
@@ -168,7 +168,7 @@
     },
     {
       "name": "lod",
-      "rva": 11818272,
+      "rva": 11826632,
       "fields": [
         "sequence",
         "requests",
@@ -187,7 +187,7 @@
     },
     {
       "name": "eligibility",
-      "rva": 11818160,
+      "rva": 11826480,
       "fields": [
         "sequence",
         "stage",
@@ -216,7 +216,7 @@
     },
     {
       "name": "movement",
-      "rva": 11818760,
+      "rva": 11827120,
       "fields": [
         "sequence",
         "actor",
@@ -231,7 +231,7 @@
     },
     {
       "name": "hud",
-      "rva": 11819720,
+      "rva": 11827848,
       "fields": [
         "hudHip",
         "hudNative",
@@ -245,7 +245,7 @@
     },
     {
       "name": "pose",
-      "rva": 11810896,
+      "rva": 11819256,
       "fields": [
         "sampled",
         "bypassed",

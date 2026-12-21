@@ -113,6 +113,9 @@ namespace BF2Patcher {
             }
             return text.ToString();
         }
+        static void AppendCollisionCount(StringBuilder text,Dictionary<string,object> counts,string key,string label) {
+            text.Append("  ").Append(label).Append(" ").Append(Value(counts,key));
+        }
         internal static string FormatCollisionSummary(Dictionary<string,object> summary) {
             var text=new StringBuilder(AiPerformanceText.Get("\r\n士兵碰撞批次抽样：")).Append(Value(summary,"status")).Append("\r\n");
             if(Value(summary,"status")=="unavailable")text.Append(Value(summary,"reason")).Append("\r\n");
@@ -126,6 +129,49 @@ namespace BF2Patcher {
                     text.Append("\r\n");}
             text.Append(AiPerformanceText.Get("远距降级计数覆盖采样启用后的 owner，不限 1/64；首次归属前和停止时在途尾部可能漏计。\r\n"));
             text.Append(AiPerformanceText.Get("仅覆盖 owner TID ")).Append(Value(summary,"ownerTid")).Append(AiPerformanceText.Get("；约 1/64 批次随机抽样。TSC 包含抢占，不能当作纯 CPU 执行耗时。\r\n"));
+            object farValue;
+            var far=summary.TryGetValue("farBot",out farValue)?farValue as Dictionary<string,object>:null;
+            if(far!=null){
+                text.Append(AiPerformanceText.Get("远距站姿判定（首个原因）"));
+                AppendCollisionCount(text,far,"disabled",AiPerformanceText.Get("开关关闭"));
+                AppendCollisionCount(text,far,"threadMismatch",AiPerformanceText.Get("线程不符或未绑定"));
+                AppendCollisionCount(text,far,"invalidConfig",AiPerformanceText.Get("配置异常"));
+                text.Append("\r\n");
+                AppendCollisionCount(text,far,"badSpacing",AiPerformanceText.Get("探针间距无效"));
+                AppendCollisionCount(text,far,"soldier",AiPerformanceText.Get("目标非有效步兵"));
+                AppendCollisionCount(text,far,"response",AiPerformanceText.Get("碰撞响应归属不符"));
+                text.Append("\r\n");
+                AppendCollisionCount(text,far,"playerLink",AiPerformanceText.Get("找不到所属玩家"));
+                AppendCollisionCount(text,far,"notBot",AiPerformanceText.Get("目标为真人"));
+                AppendCollisionCount(text,far,"deadOrUnassigned",AiPerformanceText.Get("目标死亡或未分队"));
+                text.Append("\r\n");
+                AppendCollisionCount(text,far,"control",AiPerformanceText.Get("控制对象不符"));
+                AppendCollisionCount(text,far,"server",AiPerformanceText.Get("缺少服务器权限"));
+                AppendCollisionCount(text,far,"localPlayer",AiPerformanceText.Get("本地玩家无效或死亡"));
+                text.Append("\r\n");
+                AppendCollisionCount(text,far,"localView",AiPerformanceText.Get("本地视角或步兵控制不符"));
+                AppendCollisionCount(text,far,"localSoldier",AiPerformanceText.Get("本地步兵类型不符"));
+                AppendCollisionCount(text,far,"dirtyPosition",AiPerformanceText.Get("本地位置待更新"));
+                text.Append("\r\n");
+                AppendCollisionCount(text,far,"badCoordinates",AiPerformanceText.Get("坐标无效"));
+                AppendCollisionCount(text,far,"nearby",AiPerformanceText.Get("不足 50 米"));
+                AppendCollisionCount(text,far,"reduced",AiPerformanceText.Get("成功降级"));
+                text.Append("\r\n");
+                text.Append(AiPerformanceText.Get("近 64 批同网格观察（非缓存命中）"));
+                AppendCollisionCount(text,far,"observedPairs",AiPerformanceText.Get("可比较批次"));
+                AppendCollisionCount(text,far,"sameMesh",AiPerformanceText.Get("近期同网格键"));
+                AppendCollisionCount(text,far,"otherActor",AiPerformanceText.Get("其中不同士兵"));
+                AppendCollisionCount(text,far,"nearOtherActor",AiPerformanceText.Get("其中相距不超过 4 米"));
+                text.Append("\r\n");
+                text.Append(AiPerformanceText.Get("五探针水平移动"));
+                AppendCollisionCount(text,far,"rootEligible",AiPerformanceText.Get("可复用检查次数"));
+                AppendCollisionCount(text,far,"rootReused",AiPerformanceText.Get("根框区间复用次数"));
+                text.Append("\r\n");
+                text.Append(AiPerformanceText.Get("完整五探针抽样"));
+                AppendCollisionCount(text,far,"firstEmptyLaterHit",AiPerformanceText.Get("首探针为空但后续有候选"));
+                AppendCollisionCount(text,far,"allEmpty",AiPerformanceText.Get("全部为空"));
+                text.Append("\r\n");
+            }
             object candidateValue;
             var candidate=summary.TryGetValue("candidates",out candidateValue)?candidateValue as Dictionary<string,object>:null;
             if(candidate==null||Value(candidate,"status")!="measured")text.Append(AiPerformanceText.Get("候选面数：未知")).Append(candidate==null?"":(UiLanguage.IsEnglish?" (":"（")+Value(candidate,"reason")+(UiLanguage.IsEnglish?")":"）")).Append("\r\n");

@@ -778,7 +778,8 @@ namespace BF2Patcher {
                 case "generic-holster":return !settingsDraft.GenericHolsterParametersEqual(disk);
                 case "aim-mode-switch":return !settingsDraft.DefaultSideParametersEqual(disk);
                 case "ads-fov-timing":return settingsDraft.AdsFovDelayPercent!=disk.AdsFovDelayPercent;
-                case "mcx-chamber":return settingsDraft.ChamberCapacityThreshold!=disk.ChamberCapacityThreshold;
+                case "mcx-chamber":return settingsDraft.ChamberCapacityThreshold!=disk.ChamberCapacityThreshold||
+                    settingsDraft.ChamberCapacityMaximum!=disk.ChamberCapacityMaximum;
                 case "custom-kit":return !Settings.CustomKitParametersEqual(settingsDraft,disk);
                 case "radial-gestures":return !settingsDraft.ParametersEqual(disk,Settings.GestureParameters);
                 case "crawl":return !Settings.CrawlParametersEqual(settingsDraft,disk);

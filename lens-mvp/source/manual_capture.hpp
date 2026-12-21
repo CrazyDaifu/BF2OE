@@ -1,4 +1,6 @@
 #pragma once
+#include "scene_receipt.hpp"
+#include "aperture_trial.hpp"
 #include "coverage.hpp"
 #include "visible_coverage.hpp"
 #include "shader_depth_policy.hpp"
@@ -139,6 +141,7 @@ inline Raster visible_geometry(IDirect3DDevice9* d,bool unwrapped,const coverage
     return r;
 }
 struct Light {
+    unsigned boundaryCount=0;HRESULT boundaryHr=S_FALSE;
     uint64_t ordinal=0;DWORD thread=0;coverage::DrawArgs draw;
     DWORD blend=0,alphaTest=0,zwrite=0;HRESULT blendHr=E_FAIL,testHr=E_FAIL,zwriteHr=E_FAIL;
     r6bridge::MaterialSnapshot material{};bool hasProbe=false;bf2oe_fov_probe::Sample probe{};
@@ -148,6 +151,9 @@ struct Light {
 };
 struct Detail {uint64_t ordinal=0;Light light;std::string state;std::vector<BYTE> vs,ps;Raster scene,raw,visible;bool images=false,rawVisibleComparable=false;};
 struct Job {
+    bf2oe_scene::Frame sceneReceipt{};
+    bf2oe_aperture::Trial aperture;
+    const char* modelStage="not_attempted";
     unsigned long serial=0,rejectedBusyRequests=0;DWORD pid=0,requested=0,thread=0;SYSTEMTIME time{};LARGE_INTEGER qpc{};
     uint64_t epoch=0,drawsSeen=0;size_t payloadBytes=0,imageCount=0,genericDetails=0,projectedDetails=0,knownAlphaDetails=0,unknownTechniqueDetails=0,shaderDetails=0,knownAlphaImages=0,otherImages=0;bool truncated=false;
     size_t markerReads=0;
@@ -155,6 +161,10 @@ struct Job {
     std::uint32_t noticeTicket=0;
     std::string completion="present";std::vector<Light> lights;std::vector<Detail> details;
 };
+inline void boundary_json(std::ostream& s,const Light& r){
+    s<<",\"clearCountAtDraw\":"<<r.boundaryCount<<",\"lastClearHrAtDraw\":";
+    if(r.boundaryCount)s<<uint32_t(r.boundaryHr);else s<<"null";
+}
 inline void marker_json(std::ostream& s,const Light& r){
  s<<"{\"evaluated\":"<<(r.markerEvaluated?"true":"false")<<",\"status\":";
  quoted(s,!r.markerEvaluated?"not_evaluated":r.marker.status==bf2oe_texture_marker::Status::Marked?"marked":r.marker.status==bf2oe_texture_marker::Status::Unmarked?"unmarked":"unsupported");
@@ -221,11 +231,13 @@ inline void worker_report(const std::wstring& root,const char* stage,DWORD error
     if(root.empty())return;HANDLE f=CreateFileW((root+L"\\BF2OE\\logs\\BF2OE.LensMVP.log").c_str(),FILE_APPEND_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);if(f!=INVALID_HANDLE_VALUE){DWORD n=0;WriteFile(f,line,DWORD(strlen(line)),&n,nullptr);CloseHandle(f);}
 }
 inline std::string summary(const Job& job,const std::vector<std::string>& files){
-    std::ostringstream s;s<<"{\"stage\":\"N63_F7_user_reported_entity_lens_missed\",\"buildRole\":\"N28_D63_MARKER_RECOVERY_DIAGNOSTICS\",\"captureVersion\":63,\"markKind\":\"missing-lens\",\"hotkey\":\"F7\",\"imageEncoding\":{\"scene\":\"JPEG\",\"sceneQuality\":0.90,\"sceneAlphaStored\":false,\"raw\":\"PNG\",\"rawPixelsExact\":true,\"encodingThread\":\"CPU_writer\"},\"pid\":"<<job.pid<<",\"session\":"<<job.serial<<",\"presentEpoch\":"<<job.epoch<<",\"requestTick\":"<<job.requested<<",\"requestThread\":"<<job.thread<<",\"requestQPC\":"<<job.qpc.QuadPart<<",\"completion\":";quoted(s,job.completion);
+    std::ostringstream s;s<<"{\"stage\":\"N63_F7_user_reported_entity_lens_missed\",\"buildRole\":\"N28_D63_MARKER_RECOVERY_DIAGNOSTICS\",\"captureVersion\":63,\"markKind\":\"missing-lens\",\"hotkey\":\"F7\",\"imageEncoding\":{\"scene\":\"JPEG\",\"sceneQuality\":0.90,\"sceneAlphaStored\":false,\"raw\":\"PNG\",\"rawPixelsExact\":true,\"encodingThread\":\"CPU_writer\"},\"pid\":"<<job.pid<<",\"session\":"<<job.serial<<",\"presentEpoch\":"<<job.epoch<<",\"requestTick\":"<<job.requested<<",\"requestThread\":"<<job.thread<<",\"requestQPC\":"<<job.qpc.QuadPart<<",\"completion\":";quoted(s,job.completion);s<<",\"sceneReceipt\":";job.sceneReceipt.json(s);s<<",\"apertureProbe\":";job.aperture.json(s);
+    s<<",\"modelZoomStage\":";quoted(s,job.modelStage);
+    s<<",\"existingLensSubmissions\":"<<job.sceneReceipt.submitted;
     s<<",\"commonRenderFrameKnown\":false,\"semanticLensVerified\":false,\"effectPermission\":false,\"sourcePhase\":\"same_draw_pre_native_before_product_attempt\",\"visibleMask\":\"same_draw_native_depth_when_proven\",\"rejectedBusyRequests\":"<<job.rejectedBusyRequests<<",\"imagePriority\":\"actual_position_c78_c81_current_1P_projection_reserves_images_not_effect_permission\",\"genericDetails\":"<<job.genericDetails<<",\"projectedDetails\":"<<job.projectedDetails<<",\"knownAlphaDetails\":"<<job.knownAlphaDetails<<",\"unknownTechniqueDetails\":"<<job.unknownTechniqueDetails<<",\"shaderDetails\":"<<job.shaderDetails<<",\"payloadBytes\":"<<job.payloadBytes<<",\"drawsSeen\":"<<job.drawsSeen<<",\"imageOrdinalStart\":"<<job.imageOrdinalStart<<",\"projectedImageCandidates\":"<<job.projectedImageCandidates<<",\"imageAttempts\":"<<job.imageAttempts<<",\"maxImageAttempts\":"<<MaxImages<<",\"truncated\":"<<(job.truncated?"true":"false")<<",\"draws\":[";
-    for(size_t i=0;i<job.lights.size();++i){const auto& r=job.lights[i];if(i)s<<',';s<<"{\"ordinal\":"<<r.ordinal<<",\"thread\":"<<r.thread<<",\"tuple\":["<<unsigned(r.draw.type)<<','<<r.draw.base<<','<<r.draw.minimum<<','<<r.draw.vertices<<','<<r.draw.first<<','<<r.draw.primitives<<"],\"alphaBlend\":"<<r.blend<<",\"alphaTest\":"<<r.alphaTest<<",\"zwrite\":"<<r.zwrite<<",\"stateHRESULTs\":["<<uint32_t(r.blendHr)<<','<<uint32_t(r.testHr)<<','<<uint32_t(r.zwriteHr)<<"],\"projected1P\":"<<(r.projected1P?"true":"false")<<",\"projectionConstantsMatch\":"<<(r.projectionConstantsMatch?"true":"false")<<",\"positionMatrixUsed\":"<<(r.positionMatrixUsed?"true":"false")<<",\"packed24\":"<<(r.packed24?"true":"false")<<",\"capturePriority\":"<<r.priority<<",\"projectionWords\":";words_json(s,r.projection,sizeof(r.projection));s<<',';hr_field(s,"projection",r.projectionHr);s<<",\"material\":";material_json(s,r.material);s<<",\"textureMarker\":";marker_json(s,r);s<<",\"productionReason\":";quoted(s,r.reason);s<<",\"captureDecision\":";quoted(s,r.captureDecision);s<<",\"fovSampleWords\":";words_json(s,&r.probe,r.hasProbe?sizeof(r.probe):0);s<<'}';}
+    for(size_t i=0;i<job.lights.size();++i){const auto& r=job.lights[i];if(i)s<<',';s<<"{\"ordinal\":"<<r.ordinal;boundary_json(s,r);s<<",\"thread\":"<<r.thread<<",\"tuple\":["<<unsigned(r.draw.type)<<','<<r.draw.base<<','<<r.draw.minimum<<','<<r.draw.vertices<<','<<r.draw.first<<','<<r.draw.primitives<<"],\"alphaBlend\":"<<r.blend<<",\"alphaTest\":"<<r.alphaTest<<",\"zwrite\":"<<r.zwrite<<",\"stateHRESULTs\":["<<uint32_t(r.blendHr)<<','<<uint32_t(r.testHr)<<','<<uint32_t(r.zwriteHr)<<"],\"projected1P\":"<<(r.projected1P?"true":"false")<<",\"projectionConstantsMatch\":"<<(r.projectionConstantsMatch?"true":"false")<<",\"positionMatrixUsed\":"<<(r.positionMatrixUsed?"true":"false")<<",\"packed24\":"<<(r.packed24?"true":"false")<<",\"capturePriority\":"<<r.priority<<",\"projectionWords\":";words_json(s,r.projection,sizeof(r.projection));s<<',';hr_field(s,"projection",r.projectionHr);s<<",\"material\":";material_json(s,r.material);s<<",\"textureMarker\":";marker_json(s,r);s<<",\"productionReason\":";quoted(s,r.reason);s<<",\"captureDecision\":";quoted(s,r.captureDecision);s<<",\"fovSampleWords\":";words_json(s,&r.probe,r.hasProbe?sizeof(r.probe):0);s<<'}';}
     s<<"],\"details\":[";for(size_t i=0;i<job.details.size();++i){if(i)s<<',';const auto& d=job.details[i];const auto& r=d.light;
-        s<<"{\"ordinal\":"<<d.ordinal<<",\"thread\":"<<r.thread<<",\"tuple\":["<<unsigned(r.draw.type)<<','<<r.draw.base<<','<<r.draw.minimum<<','<<r.draw.vertices<<','<<r.draw.first<<','<<r.draw.primitives<<"],\"projected1P\":"<<(r.projected1P?"true":"false")<<",\"projectionConstantsMatch\":"<<(r.projectionConstantsMatch?"true":"false")<<",\"positionMatrixUsed\":"<<(r.positionMatrixUsed?"true":"false")<<",\"packed24\":"<<(r.packed24?"true":"false")<<",\"capturePriority\":"<<r.priority<<",\"projectionWords\":";words_json(s,r.projection,sizeof(r.projection));s<<',';hr_field(s,"projection",r.projectionHr);s<<",\"material\":";material_json(s,r.material);s<<",\"textureMarker\":";marker_json(s,r);s<<",\"productionReason\":";quoted(s,r.reason);s<<",\"captureDecision\":";quoted(s,r.captureDecision);s<<",\"fovSampleWords\":";words_json(s,&r.probe,r.hasProbe?sizeof(r.probe):0);
+        s<<"{\"ordinal\":"<<d.ordinal;boundary_json(s,r);s<<",\"thread\":"<<r.thread<<",\"tuple\":["<<unsigned(r.draw.type)<<','<<r.draw.base<<','<<r.draw.minimum<<','<<r.draw.vertices<<','<<r.draw.first<<','<<r.draw.primitives<<"],\"projected1P\":"<<(r.projected1P?"true":"false")<<",\"projectionConstantsMatch\":"<<(r.projectionConstantsMatch?"true":"false")<<",\"positionMatrixUsed\":"<<(r.positionMatrixUsed?"true":"false")<<",\"packed24\":"<<(r.packed24?"true":"false")<<",\"capturePriority\":"<<r.priority<<",\"projectionWords\":";words_json(s,r.projection,sizeof(r.projection));s<<',';hr_field(s,"projection",r.projectionHr);s<<",\"material\":";material_json(s,r.material);s<<",\"textureMarker\":";marker_json(s,r);s<<",\"productionReason\":";quoted(s,r.reason);s<<",\"captureDecision\":";quoted(s,r.captureDecision);s<<",\"fovSampleWords\":";words_json(s,&r.probe,r.hasProbe?sizeof(r.probe):0);
         s<<",\"state\":"<<d.state<<",\"rawProgramSemantics\":\"production_clip_depth_or_retained_PS\",\"rawVisibleComparable\":"<<(d.rawVisibleComparable?"true":"false")<<",\"imagesRequested\":"<<(d.images?"true":"false")<<",\"scene\":{\"stage\":";quoted(s,d.scene.stage);s<<',';hr_field(s,"read",d.scene.hr);s<<",\"format\":\"JPEG\",\"saveStage\":";quoted(s,d.scene.saveStage);s<<',';hr_field(s,"save",d.scene.saveHr);s<<"},\"raw\":{\"stage\":";quoted(s,d.raw.stage);s<<',';hr_field(s,"read",d.raw.hr);s<<",\"format\":\"PNG\",\"saveStage\":";quoted(s,d.raw.saveStage);s<<',';hr_field(s,"save",d.raw.saveHr);s<<",\"restored\":"<<(d.raw.restored?"true":"false")<<"},\"visible\":{\"stage\":";quoted(s,d.visible.stage);s<<',';hr_field(s,"read",d.visible.hr);s<<",\"format\":\"PNG\",\"saveStage\":";quoted(s,d.visible.saveStage);s<<',';hr_field(s,"save",d.visible.saveHr);s<<",\"restored\":"<<(d.visible.restored?"true":"false")<<"}}";}
     s<<"],\"files\":[";for(size_t i=0;i<files.size();++i){if(i)s<<',';quoted(s,files[i]);}s<<"]}\n";return s.str();
 }
@@ -277,6 +289,38 @@ public:
     ~Capture(){bf2oe_notice::finish(noticeTicket_,false);job_.reset();release_lease();}
     bool active() const noexcept{return bool(job_);}
     bool restore_failed() const noexcept{return restoreFailed_;}
+    void model_stage(const char* stage)noexcept{if(job_)job_->modelStage=stage;}
+    void aperture_clear(IDirect3DDevice9* d,HRESULT hr,bool exact,bool known){
+        if(job_)job_->aperture.observe_clear(d,hr,exact,known);
+    }
+    void aperture_reticle(IDirect3DDevice9* d,const bf2oe_fov_probe::Sample& p,unsigned limit,
+                           unsigned sight,unsigned active,unsigned drawn,bf2oe_aperture::ModelRead model,uintptr_t wrapper,bf2oe_aperture::Context* shared,
+                           IDirect3DTexture9* support=nullptr){
+        if(!job_||restoreFailed_)return;
+        auto& a=job_->aperture;
+        if(a.ready()&&sight&&active&&active==drawn)
+            a.sample(d,p,limit,0,"before_ads_hud",model,wrapper,shared,support);
+        a.note_reticle(d,p,sight,active,drawn);
+        if(!a.restored)restoreFailed_=true;
+    }
+    void aperture_sample(IDirect3DDevice9* d,const bf2oe_fov_probe::Sample& p,unsigned limit,bool end,
+                         bf2oe_aperture::ModelRead model,uintptr_t wrapper,bf2oe_aperture::Context* shared){
+        if(!job_||!job_->aperture.ready()||restoreFailed_)return;
+        auto& j=*job_;
+        if(!end&&(j.lights.empty()||j.lights.back().ordinal!=j.drawsSeen||
+           !j.lights.back().projected1P||!j.lights.back().packed24||
+           j.lights.back().blendHr!=S_OK||!j.lights.back().blend||
+           j.lights.back().zwriteHr!=S_OK||j.lights.back().zwrite))return;
+        j.aperture.sample(d,p,limit,end?0:j.drawsSeen,end?"end_scene_unclassified":"before_projected_alpha",model,wrapper,shared);
+        if(j.aperture.attempted&&!end){
+            const auto& light=j.lights.back();
+            const bool binding=light.markerEvaluated&&bf2oe_texture_marker::current_binding(light.marker);
+            j.aperture.material=binding&&light.marker.status==bf2oe_texture_marker::Status::Marked?
+                "bound_marker":binding&&bf2oe_texture_marker::scope_glass(light.marker)?
+                "bound_glass_hint":light.material.eligible()?"eligible_alpha":"unclassified_alpha";
+        }
+        if(!j.aperture.restored)restoreFailed_=true;
+    }
 private:
     bool restoreFailed_=false;
 public:
@@ -296,6 +340,7 @@ public:
     }
     void end_frame(const char* reason="present") noexcept {if(!job_)return;const auto ticket=noticeTicket_;try{nextImageOrdinal_=job_->imageCoverageLimited&&job_->projectedImageCandidates?(job_->imageOrdinalStart+1)%job_->projectedImageCandidates:0;job_->completion=reason?reason:"present";if(DWORD(BF2OE_CAPTURE_CLOCK()-job_->requested)>=500u)job_->completion="timeout_500ms";if(submit(std::move(job_)))lease_=false;else bf2oe_notice::finish(ticket,false);}catch(...){job_.reset();bf2oe_notice::finish(ticket,false);OutputDebugStringA("BF2OE N23 F7 capture seal failed\n");}noticeTicket_=0;release_lease();}
     void cancel(const char* reason) noexcept {pending_=false;if(job_)end_frame(reason?reason:"cancelled");else{bf2oe_notice::finish(noticeTicket_,false);noticeTicket_=0;release_lease();}}
+    void scene(const bf2oe_scene::Frame& receipt) noexcept {if(job_)job_->sceneReceipt=receipt;}
     void note_reason(const char* reason) noexcept {
         if(job_&&!job_->lights.empty()&&reason)try{
             auto& light=job_->lights.back();if(light.reason!="not_evaluated")return;
@@ -303,10 +348,15 @@ public:
             for(auto& detail:job_->details)if(detail.ordinal==light.ordinal)detail.light.reason=light.reason;
         }catch(...){}
     }
-    void observe(IDirect3DDevice9* d,bool unwrapped,const coverage::DrawArgs& draw,const r6bridge::MaterialSnapshot& material,const bf2oe_fov_probe::Sample* probe=nullptr,const char* productionReason="not_evaluated",bf2oe_texture_marker::Result (*markerReader)(void*)=nullptr,void* markerContext=nullptr,bf2oe_capture_projection::NearViewCheck live=nullptr) noexcept {
-        if(!job_)return;if(DWORD(BF2OE_CAPTURE_CLOCK()-job_->requested)>=500u){end_frame("timeout_500ms");return;}
+    void observe(IDirect3DDevice9* d,bool unwrapped,const coverage::DrawArgs& draw,const r6bridge::MaterialSnapshot& material,const bf2oe_fov_probe::Sample* probe=nullptr,const char* productionReason="not_evaluated",bf2oe_texture_marker::Result (*markerReader)(void*)=nullptr,void* markerContext=nullptr,bf2oe_capture_projection::NearViewCheck live=nullptr,const bf2oe_scene::Frame* sceneFrame=nullptr) noexcept {
+        if(!job_)return;
+        if(DWORD(BF2OE_CAPTURE_CLOCK()-job_->requested)>=500u){
+            if(sceneFrame)job_->sceneReceipt=*sceneFrame;
+            end_frame("timeout_500ms");return;
+        }
         try{
             auto& j=*job_;Light light;light.ordinal=++j.drawsSeen;light.thread=GetCurrentThreadId();light.draw=draw;light.material=material;
+            if(sceneFrame){light.boundaryCount=sceneFrame->clears;light.boundaryHr=sceneFrame->clearHr;}
             if(probe){light.probe=*probe;light.hasProbe=true;}if(productionReason)light.reason.assign(productionReason,0,(std::min)(strlen(productionReason),size_t(160)));
             if(!d){light.reason="missing_auxiliary";}else{light.blendHr=d->GetRenderState(D3DRS_ALPHABLENDENABLE,&light.blend);light.testHr=d->GetRenderState(D3DRS_ALPHATESTENABLE,&light.alphaTest);light.zwriteHr=d->GetRenderState(D3DRS_ZWRITEENABLE,&light.zwrite);}
             const bool alpha=(SUCCEEDED(light.blendHr)&&light.blend)||(SUCCEEDED(light.testHr)&&light.alphaTest)||material.eligible();
@@ -323,7 +373,9 @@ public:
                 }
                 light.projected1P=light.projectionConstantsMatch&&light.positionMatrixUsed;
                 const bool transparent=SUCCEEDED(light.blendHr)&&light.blend&&SUCCEEDED(light.zwriteHr)&&!light.zwrite;
-                if(typed&&light.packed24&&transparent&&light.projected1P)light.priority=material.eligible()?1u:2u;
+                // Reserve bounded F7 detail slots for stock programs too. The
+                // independent position-use and layout flags stay literal.
+                if(typed&&transparent&&light.projectionConstantsMatch)light.priority=material.eligible()?1u:2u;
                 else if(light.projected1P)light.priority=3u;
             }
             if(j.lights.size()==MaxLights){j.lights.erase(j.lights.begin());j.truncated=true;}j.lights.push_back(light);

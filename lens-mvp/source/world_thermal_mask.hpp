@@ -359,15 +359,17 @@ public:
         if (fireDepth_.p == depth.p) clear_fire();
         for (auto& domain : domains_) if (domain.depth.p == depth.p) domain.clear();
     }
-    void other_color_clear(IDirect3DDevice9* device) noexcept {
-        if (!device || (!open_ && !publishedColor_.p)) return;
+    bool other_color_clear(IDirect3DDevice9* device) noexcept {
+        if (!device || (!open_ && !publishedColor_.p)) return false;
+        const bool hadMask = publishedColor_.p != nullptr;
         Ref<IDirect3DSurface9> color;
         if (FAILED(device->GetRenderTarget(0, color.out())) || !color.p) {
-            clear_queue(); clear_fire(); publishedColor_.reset(); return;
+            clear_queue(); clear_fire(); publishedColor_.reset(); return hadMask;
         }
         if (fireColor_.p == color.p) clear_fire();
         if (publishedColor_.p == color.p) publishedColor_.reset();
         for (auto& domain : domains_) if (domain.color.p == color.p) domain.clear();
+        return hadMask && !publishedColor_.p;
     }
 
     Result record(IDirect3DDevice9* device, const coverage::DrawArgs& args, Source source) noexcept {
@@ -598,9 +600,11 @@ inline Result Capture::before_world_clear(IDirect3DDevice9* device) noexcept {
     // RTs aren't captured by state blocks. Leave the native DS attached even
     // during restore; DISCARD depth can be invalidated by rebinding it.
     Ref<IDirect3DStateBlock9> original;
+    Ref<IDirect3DVertexDeclaration9> originalDeclaration;
     RECT originalScissor{};
     DWORD originalScissorEnabled = FALSE;
-    if (!check(device->CreateStateBlock(D3DSBT_ALL, original.out()), "world_heat_create_original_state") ||
+    if (!check(device->GetVertexDeclaration(originalDeclaration.out()), "world_heat_get_original_declaration") ||
+        !check(device->CreateStateBlock(D3DSBT_ALL, original.out()), "world_heat_create_original_state") ||
         !check(device->GetScissorRect(&originalScissor), "world_heat_get_scissor") ||
         !check(device->GetRenderState(D3DRS_SCISSORTESTENABLE, &originalScissorEnabled),
             "world_heat_get_scissor_state")) return result;
@@ -644,6 +648,8 @@ inline Result Capture::before_world_clear(IDirect3DDevice9* device) noexcept {
     auto restore = [&](HRESULT h) { if (FAILED(h) && SUCCEEDED(restoration)) restoration = h; };
     restore(device->SetRenderTarget(0, color.p));
     restore(original.p->Apply());
+    // A state block may leave a replay declaration bound if the original slot was empty.
+    if (!originalDeclaration.p) restore(device->SetVertexDeclaration(nullptr));
     for (UINT slot = 0; slot < constants.size(); ++slot) if (constants[slot].valid)
         restore(device->SetPixelShaderConstantF(slot, constants[slot].values, 1));
     restore(device->SetViewport(&viewport));

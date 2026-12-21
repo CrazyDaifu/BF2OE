@@ -128,7 +128,7 @@ def collision_batch_diagnostic_info(native,pe,meta):
  return {'Rva':rva,'RawOffset':raw,'Bytes':size}
 
 def collision_candidate_diagnostic_info(native,pe,meta):
- address=meta['exports'].get('CollisionCandidateMetrics');size=160
+ address=meta['exports'].get('CollisionCandidateMetrics');size=256
  if type(address) is not int:raise ValueError('CollisionCandidateMetrics export is missing or invalid')
  rva=address-pe.OPTIONAL_HEADER.ImageBase
  sections=[s for s in pe.sections if s.VirtualAddress<=rva and rva+size<=s.VirtualAddress+s.SizeOfRawData]
@@ -136,7 +136,7 @@ def collision_candidate_diagnostic_info(native,pe,meta):
  section=sections[0];raw=section.PointerToRawData+rva-section.VirtualAddress
  if section.Characteristics&0xe0000000!=0xc0000000:raise ValueError('CollisionCandidateMetrics must be RW non-executable data')
  if raw<0 or raw+size>len(native) or pe.get_offset_from_rva(rva)!=raw or pe.get_offset_from_rva(rva+size-1)!=raw+size-1:raise ValueError('CollisionCandidateMetrics raw mapping mismatch')
- if native[raw:raw+size]!=struct.pack('<3I',0x314d4343,1,size)+bytes(size-12):raise ValueError('CollisionCandidateMetrics must start empty')
+ if native[raw:raw+size]!=struct.pack('<3I',0x314d4343,2,size)+bytes(size-12):raise ValueError('CollisionCandidateMetrics must start empty')
  return {'Rva':rva,'RawOffset':raw,'Bytes':size}
 
 def prepare_ai_component():

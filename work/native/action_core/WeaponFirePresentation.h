@@ -1,4 +1,5 @@
 #pragma once
+#include "BafLocalPose.h"
 #include "WeaponUnusedAttachmentTracks.h"
 // The live native fire instance owns the selected clip, priority, time, fades,
 // events and completion. Transport its pose to a different optic baseline only
@@ -20,8 +21,7 @@ static bool WeaponFireRead(void* asset,u32 bone,float time,PoseMatrix& out){
  ((float*)header)[5]=-2.0f;header[0x44/4]=0;
  PoseQuat q;float position[3];typedef void (__thiscall* Sample)(void*,u32,float,void*,void*,float);
  engine<Sample>(0x7fcd10)(header,bone,time,&q,position,1.0f);
- float norm=q.x*q.x+q.y*q.y+q.z*q.z+q.w*q.w;if(!(norm>.98f&&norm<1.02f))return false;
- out=PoseFromQuat(PoseUnit(q));for(u32 j=0;j<3;j++)out.a[12+j]=position[j];return PoseRigid(out);
+ return BafLocalPose::decode(q,position,out);
 }
 static void WeaponFireFinishView(WeaponFirePose::View& view,void* source,u32 tracks,u32 precision){
  for(u32 n=0;n<20;n++)view.asset[n]=0;
@@ -29,6 +29,22 @@ static void WeaponFireFinishView(WeaponFirePose::View& view,void* source,u32 tra
  view.asset[0x24/4]=0xffffffffu;view.asset[0x28/4]=tracks;view.asset[0x2c/4]=(u32)view.ids;view.asset[0x30/4]=(u32)view.map;view.asset[0x34/4]=69;
  *(unsigned short*)((u8*)view.asset+0x3c)=2;*((u8*)view.asset+0x3e)=(u8)tracks;*((u8*)view.asset+0x3f)=(u8)precision;view.asset[0x40/4]=(u32)view.tracks;
  view.asset[0x44/4]=field<u32>(source,0x44);view.asset[0x48/4]=field<u32>(source,0x48);
+}
+// Joint tracks apply their rotation delta in the parent's axes. With row
+// vectors this is target * (base.R^T * raw.R), not raw * base.R^T * target.
+// Reuse each row of the rest-frame change for the authored offset vector.
+// This retains moving part trajectories, including long hidden offsets.
+static PoseMatrix WeaponFireLocalDelta(const PoseMatrix& raw,const PoseMatrix& base,const PoseMatrix& target){
+ PoseMatrix out=PoseIdentity();
+ for(u32 i=0;i<3;i++){
+  const float* t=target.a+4*i;
+  const float x=t[0]*base.a[0]+t[1]*base.a[1]+t[2]*base.a[2];
+  const float y=t[0]*base.a[4]+t[1]*base.a[5]+t[2]*base.a[6];
+  const float z=t[0]*base.a[8]+t[1]*base.a[9]+t[2]*base.a[10];
+  for(u32 j=0;j<3;j++)out.a[4*i+j]=x*raw.a[j]+y*raw.a[4+j]+z*raw.a[8+j];
+  out.a[12+i]=target.a[12+i]+x*(raw.a[12]-base.a[12])+y*(raw.a[13]-base.a[13])+z*(raw.a[14]-base.a[14]);
+ }
+ return out;
 }
 static bool WeaponFireBuildView(WeaponFirePose::View& view,void* source,void* from,void* to,float time,bool completeBases=false,const PoseMatrix* opticBasis=0,void* weapon=0){
  if(!WeaponFireAsset(source)||!WeaponFireAsset(from)||!WeaponFireAsset(to)||!(time>=0&&time<=60))return false;
@@ -40,7 +56,8 @@ static bool WeaponFireBuildView(WeaponFirePose::View& view,void* source,void* fr
  for(u32 n=0;n<tracks;n++){
   u32 bone=ids[n];if(bone>=70||view.map[bone]!=65535)return false;view.ids[n]=(unsigned short)bone;view.map[bone]=(unsigned short)n;
   PoseMatrix raw,base,target,pose;
-  if(!WeaponFireRead(source,bone,time,raw)){
+  if(bone==0)pose=outputCamera; // All three camera samples already validated above.
+  else if(!WeaponFireRead(source,bone,time,raw)){
    // mesh6/7 are leaf slots in the verified 1P skeleton. Ignore the source
    // only when the live mesh never uses the slot and the whole rotation is
    // empty. Keep the target pose, including its authored hidden offset.
@@ -50,16 +67,15 @@ static bool WeaponFireBuildView(WeaponFirePose::View& view,void* source,void* fr
   }else{
    bool haveBase=WeaponFireRead(from,bone,0,base),haveTarget=WeaponFireRead(to,bone,0,target);
    if(completeBases&&(!haveBase||!haveTarget))return false;
-   if((bone==0||bone==1||bone==54)&&(!haveBase||!haveTarget))return false;
-   if(bone==0)pose=outputCamera;
-   else if(opticBasis&&bone==57)pose=PoseMul(raw,*opticBasis);
+   if((bone==1||bone==54)&&(!haveBase||!haveTarget))return false;
+   if(opticBasis&&bone==57)pose=PoseMul(raw,*opticBasis);
    else if(haveBase&&haveTarget){
     if(bone==1)pose=PoseMul(PoseMul(PoseMul(PoseMul(raw,PoseInv(camera)),PoseInv(PoseMul(base,PoseInv(fromCamera)))),PoseMul(target,PoseInv(toCamera))),outputCamera);
-    else pose=PoseMul(PoseMul(raw,PoseInv(base)),target);
+    else pose=WeaponFireLocalDelta(raw,base,target);
    }else pose=raw; // sparse auxiliary tracks never invent a new baseline
   }
   if(!PoseRigid(pose))return false;
-  PoseQuat q=PoseFromMatrix(pose);rotations[n][0]=q.x;rotations[n][1]=q.y;rotations[n][2]=q.z;rotations[n][3]=q.w;
+  BafLocalPose::rotation(pose,rotations[n]);
   for(u32 j=0;j<3;j++){positions[n][j]=pose.a[12+j];while(precision>1&&(positions[n][j]*(float)((1u<<precision)-1u)>32767.0f||positions[n][j]*(float)((1u<<precision)-1u)<-32767.0f))--precision;}
  }
  if(view.map[0]==65535||view.map[1]==65535||view.map[54]==65535)return false;

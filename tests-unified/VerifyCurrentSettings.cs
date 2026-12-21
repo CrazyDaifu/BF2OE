@@ -82,12 +82,20 @@ class VerifyCurrentSettings {
             byte[] stock=(byte[])Invoke("EmbeddedStock",null,"Read");
             var engine=Invoke("FeatureEngine",null,"Embedded");
             var defaults=New("Settings");var settings=New("Settings");
+            var defaultWords=(uint[])Invoke("SettingsRegistry",null,"ConfigWords",defaults);
+            Check((int)Property(defaults,"DirectionMode")==2&&defaultWords[28/4]==2,
+                "omnidirectional sprint is the managed and native default");
+            Set(settings,"DirectionMode",1);
             var lensRatio=(int)Property(defaults,"LensMagnificationPermille");
             var lensCoefficient=(int)Property(defaults,"LensFinalMagnificationCoefficientPermille");
             Check((int)Property(defaults,"LensMinimumMagnificationPermille")==1600&&
                 (int)Invoke("LensEffectsDialog",null,"LinkedLensTrigger",lensRatio,lensCoefficient)==1600&&
                 (int)Invoke("LensEffectsDialog",null,"LinkedLensTrigger",2000,lensCoefficient)==2200,
                 "lens trigger defaults and restores to 1.6x while custom lens ratios retain their linked calculation");
+            Check((int)Property(defaults,"ChamberCapacityThreshold")==6,"automatic chamber retention excludes six rounds and below by default");
+            Check((int)Property(defaults,"ChamberCapacityMaximum")==75,"chamber maximum defaults to an inclusive 75 rounds");
+            Set(settings,"ChamberCapacityThreshold",12);
+            Set(settings,"ChamberCapacityMaximum",80);
             Set(settings,"LensMinimumMagnificationPermille",1700);
             Set(settings,"AdsPercent",175);
             Set(settings,"FirstDeployTriggerMode",0);
@@ -103,7 +111,13 @@ class VerifyCurrentSettings {
             byte[] output=(byte[])Invoke("FeatureEngine",engine,"Configure",stock,settings);
             var verified=Inspection(engine,output);
             var saved=Property(verified,"Config");
+            var savedWords=(uint[])Invoke("SettingsRegistry",null,"ConfigWords",saved);
+            Check((int)Property(saved,"DirectionMode")==1&&savedWords[28/4]==1,
+                "same-round reload preserves a saved diagonal sprint choice");
             Check((int)Property(saved,"LensMinimumMagnificationPermille")==1700,"same-round reload retains a manually chosen lens trigger");
+            Check((int)Property(saved,"ChamberCapacityThreshold")==12&&(int)Property(saved,"ChamberCapacityMaximum")==80,
+                "same-round reload retains both manually chosen chamber capacity limits");
+            Check(savedWords[580/4]==12&&savedWords[772/4]==80,"both chamber limits project to native configuration");
             var canonical=Invoke("ValidatedSettings",New("ValidatedSettings",settings),"Copy");
             Check((bool)Property(verified,"RuntimeDiagnosticsCapability")&&Equal(saved,canonical),
                 "current executable and settings record validate together");

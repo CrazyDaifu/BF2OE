@@ -1,6 +1,7 @@
 #include "missing_texture_startup.hpp"
 #include "../../../lens-mvp/source/swim_entry_holster_render.hpp"
 #include "../../../lens-mvp/source/ads_sight_protocol.hpp"
+#include "../../../lens-mvp/source/lens_effect_policy.hpp"
 #include <intrin.h>
 #include <new>
 #include "ai_route.hpp"
@@ -432,11 +433,14 @@ static void observeRenderer(HMODULE module) {
                 swimEntryInitialize(module,&BF2OESwimEntryGeometryRead):0u);
         }
     }
-    if(context.lensModule&&BF2OEAdsSightRequested()) {
+    // Geometry upload and camera identity also serve the independent lens.
+    // This does not enable the reload feature or change its policy.
+    const bool reloadSight=BF2OEAdsSightRequested()!=0;
+    if(context.lensModule&&(reloadSight||(lensRequested&&(lensPermissions&bf2oe_lens_effect::Magnification)))) {
         const auto open=reinterpret_cast<AdsSightInitializeFn>(context.procedure(
             context.lensModule,"BF2OELensMVPAdsSightInitialize"));
         const auto lookup=open?open(module,context.mainModule,&BF2OEAdsSightRead):nullptr;
-        BF2OEAdsSightBind(module,lookup);
+        if(reloadSight)BF2OEAdsSightBind(module,lookup);
         if(!lookup)diagnostic(open?"ADS sight initialization rejected":"ADS sight export missing",
                               open?ERROR_NOT_SUPPORTED:ERROR_PROC_NOT_FOUND);
     }

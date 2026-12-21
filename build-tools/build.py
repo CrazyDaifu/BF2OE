@@ -549,6 +549,11 @@ def compile_lens_shaders(folder):
         ('initial_scale_display_shader.hlsl', 'initial_scale_display_shader.hpp', 'InitialScaleDisplayPS'),
         ('initial_scale_summary_first_shader.hlsl', 'initial_scale_summary_first_shader.hpp', 'InitialScaleSummaryFirstPS'),
         ('initial_scale_summary_merge_shader.hlsl', 'initial_scale_summary_merge_shader.hpp', 'InitialScaleSummaryMergePS'),
+        ('aperture_open_shader.hlsl', 'aperture_open_shader.hpp', 'ApertureopenPS'),
+        ('aperture_origin_shader.hlsl', 'aperture_origin_shader.hpp', 'ApertureoriginPS'),
+        ('aperture_scan_shader.hlsl', 'aperture_scan_shader.hpp', 'AperturescanPS'),
+        ('aperture_validate_shader.hlsl', 'aperture_validate_shader.hpp', 'AperturevalidatePS'),
+        ('aperture_bounds_shader.hlsl', 'aperture_bounds_shader.hpp', 'ApertureboundsPS'),
         ('underwater_shader.hlsl', 'underwater_shader.hpp', 'kUnderwaterPixelShader'),
     ]
     # A zero zoom-region adjustment never executes inverse mask mapping.
@@ -816,6 +821,7 @@ def package_and_verify(source_commit=None):
             raise RuntimeError('Staged AI resource identity mismatch: '+row['path'])
     if (package/'AIService').exists():
         raise RuntimeError('R8 must deploy AIService from the verified embedded runtime archive, not an adjacent directory.')
+    from release_gate import BLANK_TEMPLATE, DIAGNOSTICS, ENGLISH_BLANK_TEMPLATE, GUIDES, U10, offline_guide
     published_help = os.environ.get('BF2OE_PUBLISHED_WEAPON_HELP_DIR')
     help_root = Path(published_help) if published_help else ROOT
     profile_source=help_root/'ProfileTemplates'
@@ -824,7 +830,13 @@ def package_and_verify(source_commit=None):
     readme = (profile_source/'README.md').read_bytes()
     (profile_templates/'README.md').write_bytes(readme.replace(
         b'../work/bf2-native/Tutorials/weapon-actions.html', '../武器动作系统使用说明.html'.encode()))
-    shutil.copy2(profile_source/'weapon-template.ini', profile_templates/'weapon-template.ini')
+    blank_templates = [BLANK_TEMPLATE]
+    if not published_help or (profile_source / ENGLISH_BLANK_TEMPLATE).exists():
+        blank_templates.append(ENGLISH_BLANK_TEMPLATE)
+    else:
+        (profile_templates / ENGLISH_BLANK_TEMPLATE).unlink(missing_ok=True)
+    for name in blank_templates:
+        shutil.copy2(profile_source / name, profile_templates / name)
     shutil.copytree(profile_source/'WeaponOverlay',profile_templates/'WeaponOverlay',dirs_exist_ok=True)
     tutorials = help_root / 'Tutorials' if published_help else SRC / 'Tutorials'
     guide=tutorials/'weapon-actions.html'
@@ -853,7 +865,6 @@ def package_and_verify(source_commit=None):
         '要禁用 Bot 主动选用这把武器，把各目标类型的 weaponTemplate.setStrength 权重设为 0。\n'
     )
     (package / '使用说明.txt').write_text(instructions, encoding='utf-8-sig')
-    from release_gate import GUIDES, DIAGNOSTICS, U10, offline_guide
     for filename in GUIDES:
         guide_text = (ROOT/'docs/user'/filename).read_text(encoding='utf-8-sig')
         (package/filename).write_text(offline_guide(guide_text), encoding='utf-8')
@@ -877,7 +888,8 @@ def package_and_verify(source_commit=None):
         if z.read(PACKAGE_NAME + '/' + host.name) != host.read_bytes():
             raise RuntimeError('The packaged Host differs from the verified build.')
         if (z.read(f'{PACKAGE_NAME}/{guide_name}') != guide.read_bytes() or
-                z.read(f'{PACKAGE_NAME}/ProfileTemplates/weapon-template.ini') != (profile_source/'weapon-template.ini').read_bytes()):
+                any(z.read(f'{PACKAGE_NAME}/ProfileTemplates/{name}') != (profile_source / name).read_bytes()
+                    for name in blank_templates)):
             raise RuntimeError('The packaged weapon guide or blank INI differs from the current tutorial.')
     return dict(releaseRevision=PROGRAM_VERSION,
                 profileCheckSha256=sha((SRC/'Assets/BF2OE.ProfileCheck.exe').read_bytes()),

@@ -277,6 +277,7 @@ namespace BF2Patcher {
             string key=field.Key;
             if(key=="hud-widescreen.mode")return number==0?UiLanguage.Translate("关闭"):number==1?UiLanguage.Translate("旧原生修正"):UiLanguage.Translate("统一纠正后端");
             if(key=="handheld-ammo.counting-mode")return number==0?UiLanguage.Translate("原版弹匣计数"):UiLanguage.Translate("子弹总数计数");
+            if(key=="chamber.capacity-threshold"||key=="chamber.capacity-maximum")return number.ToString(CultureInfo.CurrentCulture)+UiLanguage.Translate(" 发");
             if(key=="modern-reload.fast-reuse-percent")return (number/100m).ToString("0.00",CultureInfo.CurrentCulture)+UiLanguage.Translate(" 倍");
             if(key=="lens.thermal-palette")return UiLanguage.Translate(LensEffectsDialog.ThermalPaletteName(number));
             if(nativeRow!=null&&(key.EndsWith(".mode",StringComparison.Ordinal)||key=="movement.sprint-direction-mode")&&
@@ -343,7 +344,7 @@ namespace BF2Patcher {
             {"fov-compensation-percent","FOV 补偿强度"},{"mask-refresh-frames","遮罩刷新帧数"},
             {"mask-resolution-mode","遮罩分辨率"},{"spatial-edge-transition-percent","镜片边缘过渡"},{"final-magnification-coefficient-permille","最终放大系数"},
             {"maximum-component-extent-percent","候选最大范围"},{"default-lowering-mm","侧瞄下移"},{"default-max-magnification-permille","侧瞄倍率上限"},
-            {"default-roll-millidegrees","侧瞄滚转"},{"default-horizontal-mm","侧瞄水平偏移"},{"capacity-threshold","弹匣容量阈值"},
+            {"default-roll-millidegrees","侧瞄滚转"},{"default-horizontal-mm","侧瞄水平偏移"},{"capacity-threshold","排除的低弹匣容量"},{"capacity-maximum","弹匣容量上限"},
             {"counting-mode","手持武器弹药计数"},{"pitch-millidegrees","收枪俯仰"},{"ads-roll-millidegrees","瞄准收枪滚转"},{"screen-roll-millidegrees","屏幕滚转"},
             {"lowering-mm","收枪下沉距离"},{"retreat-mm","收枪后移距离"},{"rotation-lead-percent","收枪旋转提前量"},{"lowering-exponent","下沉加速度曲线"},
             {"retreat-exponent","后移加速度曲线"},{"first-deploy-trigger-mode","首次拔枪触发情形"},{"default-direction-limit-enabled","限制侧瞄方向差"},

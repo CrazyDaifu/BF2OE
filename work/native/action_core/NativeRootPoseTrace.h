@@ -56,8 +56,10 @@ static volatile long root_pose_calls=0;
 // Read only an already validated current/borrowed pose tuple; never call engine
 // gameplay getters or acquire an animation receipt merely to observe it.
 static void RootPoseBoundarySnapshot(void* skeleton,u32 reason,u32 pass,u32 depth,const u32* restored=nullptr){
+ const auto& rig=root_cache.rig;
  if(!skeleton||skeleton!=root_cache.skeleton||!root_cache.pose||field<void*>(skeleton,4)!=root_cache.pose||
-    !root_cache.definition||field<void*>(skeleton,8)!=root_cache.definition||field<u32>(skeleton,0x14)!=70)return;
+    !root_cache.definition||field<void*>(skeleton,8)!=root_cache.definition||field<u32>(skeleton,0x14)!=rig.count||
+    rig.count<3||rig.count>SemanticRig::MaxBones||rig.mesh>=rig.count)return;
  RootPoseRow row={0};row.clockMs=clock_ms();row.pass=pass;row.depth=depth;
  row.skeleton=(u32)skeleton;row.pose=(u32)root_cache.pose;row.actor=(u32)root_cache.actor;row.weapon=(u32)root_cache.weapon;
  row.context=(u32)root_reload.context;row.instance=(u32)root_reload.instance;row.call=root_temporary.active?root_temporary.traceCall:0;
@@ -65,8 +67,8 @@ static void RootPoseBoundarySnapshot(void* skeleton,u32 reason,u32 pass,u32 dept
  if(root_cache.valid)row.flags|=RootPoseReferenceValid;
  if(root_temporary.active)row.flags|=RootPoseBorrowAtEntry;
  const u8* p=(const u8*)root_cache.pose;PoseMatrix c,r,m;
- for(u32 j=0;j<16;j++){c.a[j]=field<float>((void*)p,j*4);r.a[j]=field<float>((void*)p,72+j*4);m.a[j]=field<float>((void*)p,54*72+j*4);}
+ for(u32 j=0;j<16;j++){c.a[j]=field<float>((void*)p,j*4);r.a[j]=field<float>((void*)p,72+j*4);m.a[j]=field<float>((void*)p,rig.mesh*72+j*4);}
  if(PoseRigid(c)&&PoseRigid(r)&&PoseRigid(m)){row.flags|=RootPoseRawRigid;row.rawRelative=row.shownRelative=PoseMul(PoseMul(m,r),PoseInv(c));}
- row.rootHash=restored?restored[0]:RootBytesHash(p+72,64);row.mechanicalHash=restored?restored[1]:RootBytesHash(p+144,68*72);
+ row.rootHash=restored?restored[0]:RootBytesHash(p+72,64);row.mechanicalHash=restored?restored[1]:RootBytesHash(p+144,(rig.count-2)*72);
  RootPosePublish(row,reason);
 }

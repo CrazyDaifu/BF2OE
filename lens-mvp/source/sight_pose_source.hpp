@@ -7,6 +7,7 @@
 #include "ads_sight_protocol.hpp"
 #include "renderer_layout.hpp"
 #include "capture_projection_policy.hpp"
+#include "scene_receipt.hpp"
 
 // The verified BundledMesh material submission samples the same near view and
 // part transforms it just published to the native drawing parameters.
@@ -23,6 +24,27 @@ constexpr unsigned ViewSlot=0xfc,ViewInverseMatrix=0x7c,ViewProjectionMatrix=0x1
 static const BYTE* imageBase;
 static bf2oe_ads_sight::Read readOwner;
 static std::atomic<Capture> capture{nullptr};
+// Optional diagnostic only. Keep numeric facts on this thread, never a
+// pointer to a Device/Frame that another thread could destroy.
+struct ModelInterval {
+    uintptr_t wrapper=0;
+    unsigned epoch=0,generation=0;
+    uint64_t serial=0;
+    bf2oe_scene::ModelTiming timing{};
+};
+static thread_local ModelInterval interval{};
+static void merge_timing(uintptr_t wrapper,const bf2oe_scene::Reset& reset,uint64_t serial,
+                         bf2oe_scene::ModelTiming& out){
+    if(interval.wrapper!=wrapper||interval.epoch!=reset.device||interval.generation!=reset.generation||
+       interval.serial!=serial)return;
+    const auto& p=interval.timing;
+    if(p.weapon){
+        out.note(p.weapon,p.zoom,p.level,p.lod);
+        if(!out.poseQpc)out.poseQpc=p.poseQpc;
+        out.conflict|=p.conflict;
+    }
+    interval={};
+}
 
 template<class T> static T field(const void* object,unsigned offset) {
     return *reinterpret_cast<const T*>(static_cast<const BYTE*>(object)+offset);
@@ -149,6 +171,14 @@ static void __cdecl after_view(void* mesh,const BYTE* viewProjection) {
         const auto* definition=field<const BYTE*>(mesh,0x258);
         if(!count||count>16||count>field<unsigned>(definition,0x120)||count!=field<unsigned>(mesh,0x1dc))return;
         if(!checkOnly)for(unsigned i=0;i<count;++i)if(!to_camera(bones[i],worldToView,parts[i]))return;
+        if(interval.wrapper){
+            const auto renderer=field<const BYTE*>(imageBase,RendererGlobal);
+            if(renderer&&field<uintptr_t>(renderer,0x0c)==interval.wrapper){
+                auto& t=interval.timing;
+                t.note(owner.weapon,owner.zoom,owner.level,owner.lod);
+                if(!t.poseQpc)t.poseQpc=bf2oe_scene::now();
+            }
+        }
     } __except(read_filter(GetExceptionCode())) { return; }
     signal(owner,projection,parts,count,checkOnly);
 }

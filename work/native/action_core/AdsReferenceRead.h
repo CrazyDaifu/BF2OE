@@ -71,18 +71,19 @@ static void* animation(void* weapon,void* context){
  return RootSingleAnimation(RootSingleBundle(RootNamedTrigger(context,"zoom_still")));
 }
 static bool read(Current& c,Snapshot& out){
- if(!RootSkeletonProfile(c.skeleton)){out.reason=UnsupportedLayout;return false;}
+ SemanticRig::Layout rig,verified;
+ if(!SemanticRig::profile(c.actor,c.skeleton,rig)){out.reason=UnsupportedLayout;return false;}
  void* asset=animation(c.weapon,c.context);if(!asset){out.reason=MissingAsset;return false;}
  // Existing verified sampler, not RootPrepare: no reload gates/caches/counters.
- if(!RootReadAssetFrame(asset,0,0,&out.camera)||!RootReadAssetFrame(asset,1,0,&out.root)||
-    !RootReadAssetFrame(asset,54,0,&out.mesh)){out.reason=InvalidPose;return false;}
+ if(!SemanticRig::supports(asset,rig)||!RootReadAssetFrame(asset,rig.camera,0,&out.camera)||!RootReadAssetFrame(asset,rig.root,0,&out.root)||
+    !RootReadAssetFrame(asset,rig.mesh,0,&out.mesh)){out.reason=InvalidPose;return false;}
  out.relative=PoseMul(PoseMul(out.mesh,out.root),PoseInv(out.camera));
  if(!PoseRigid(out.camera)||!PoseRigid(out.root)||!PoseRigid(out.mesh)||!PoseRigid(out.relative)){
   out.reason=InvalidPose;return false;
  }
  Current after;
  if(!current(after)||!same(c.identity,after.identity)||c.component!=after.component||
-    !RootSkeletonProfile(after.skeleton)||animation(after.weapon,after.context)!=asset){out.reason=ChangedDuringRead;return false;}
+    !SemanticRig::profile(after.actor,after.skeleton,verified)||verified.revision!=rig.revision||animation(after.weapon,after.context)!=asset||!SemanticRig::supports(asset,rig)){out.reason=ChangedDuringRead;return false;}
  out.identity=after.identity;out.animation=(u32)asset;out.known=1;out.reason=Ready;return true;
 }
 static void tick(u32 now){

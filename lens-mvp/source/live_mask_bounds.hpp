@@ -39,6 +39,30 @@ struct Context {
     void reset_default(){for(auto* l:levels)delete l;levels.clear();state.reset();width=height=0;}
     void reset_all(){reset_default();first.reset();merge.reset();device=nullptr;}
 };
+inline Result prepare(IDirect3DDevice9* d,Context& ctx,UINT fullWidth,UINT fullHeight){
+    Result out;
+    if(ctx.device&&ctx.device!=d)ctx.reset_all();
+    auto check=[&](HRESULT hr,const char* stage){if(FAILED(hr)){out.hr=hr;out.stage=stage;return false;}return true;};
+    if(ctx.width!=fullWidth||ctx.height!=fullHeight||ctx.levels.empty()){
+        ctx.reset_default();ctx.device=d;
+        try{
+            UINT w=fullWidth,hgt=fullHeight;
+            do{
+                w=(w+3)/4;hgt=(hgt+3)/4;
+                auto* l=new Context::Level;
+                try{ctx.levels.push_back(l);}catch(...){delete l;throw;}
+                l->width=w;l->height=hgt;
+                if(!check(d->CreateTexture(w,hgt,1,D3DUSAGE_RENDERTARGET,D3DFMT_A32B32G32R32F,D3DPOOL_DEFAULT,l->texture.out(),nullptr),"live_bounds_create_level")||
+                   !check(l->texture.p->GetSurfaceLevel(0,l->surface.out()),"live_bounds_level_surface")){ctx.reset_default();return out;}
+            }while(w>1||hgt>1);
+        }catch(...){out.hr=E_OUTOFMEMORY;out.stage="live_bounds_allocate";ctx.reset_default();return out;}
+        ctx.width=fullWidth;ctx.height=fullHeight;
+    }
+    if((!ctx.first.p&&!check(d->CreatePixelShader(reinterpret_cast<const DWORD*>(LiveBoundsFirstPS),ctx.first.out()),"live_bounds_first_ps"))||
+       (!ctx.merge.p&&!check(d->CreatePixelShader(reinterpret_cast<const DWORD*>(LiveBoundsMergePS),ctx.merge.out()),"live_bounds_merge_ps")))return out;
+    out.hr=S_OK;
+    return out;
+}
 inline Result evaluate(IDirect3DDevice9* d,Context& ctx,IDirect3DTexture9* source,UINT fullWidth,UINT fullHeight){
     Result out;
     auto check=[&](HRESULT hr,const char* stage){if(FAILED(hr)){out.hr=hr;out.stage=stage;return false;}return true;};
@@ -77,23 +101,8 @@ inline Result evaluate(IDirect3DDevice9* d,Context& ctx,IDirect3DTexture9* sourc
        !check(api.p->GetAdapterDisplayMode(creation.AdapterOrdinal,&display),"live_bounds_display"))return out;
     if(!check(api.p->CheckDeviceFormat(creation.AdapterOrdinal,creation.DeviceType,display.Format,D3DUSAGE_RENDERTARGET,D3DRTYPE_TEXTURE,D3DFMT_A32B32G32R32F),"live_bounds_float_support"))return out;
     if(depth.p&&!check(api.p->CheckDepthStencilMatch(creation.AdapterOrdinal,creation.DeviceType,display.Format,D3DFMT_A32B32G32R32F,dd.Format),"live_bounds_depth_match"))return out;
-    if(ctx.width!=fullWidth||ctx.height!=fullHeight||ctx.levels.empty()){
-        ctx.reset_default();ctx.device=d;
-        try{
-            UINT w=fullWidth,hgt=fullHeight;
-            do{
-                w=(w+3)/4;hgt=(hgt+3)/4;
-                auto* l=new Context::Level;
-                try{ctx.levels.push_back(l);}catch(...){delete l;throw;}
-                l->width=w;l->height=hgt;
-                if(!check(d->CreateTexture(w,hgt,1,D3DUSAGE_RENDERTARGET,D3DFMT_A32B32G32R32F,D3DPOOL_DEFAULT,l->texture.out(),nullptr),"live_bounds_create_level")||
-                   !check(l->texture.p->GetSurfaceLevel(0,l->surface.out()),"live_bounds_level_surface")){ctx.reset_default();return out;}
-            }while(w>1||hgt>1);
-        }catch(...){out.hr=E_OUTOFMEMORY;out.stage="live_bounds_allocate";ctx.reset_default();return out;}
-        ctx.width=fullWidth;ctx.height=fullHeight;
-    }
-    if((!ctx.first.p&&!check(d->CreatePixelShader(reinterpret_cast<const DWORD*>(LiveBoundsFirstPS),ctx.first.out()),"live_bounds_first_ps"))||
-       (!ctx.merge.p&&!check(d->CreatePixelShader(reinterpret_cast<const DWORD*>(LiveBoundsMergePS),ctx.merge.out()),"live_bounds_merge_ps")))return out;
+    const auto prepared=prepare(d,ctx,fullWidth,fullHeight);
+    if(FAILED(prepared.hr))return prepared;
     if(!ctx.state.p&&!check(d->CreateStateBlock(D3DSBT_ALL,ctx.state.out()),"live_bounds_create_state"))return out;
     if(!check(d->GetViewport(&savedViewport),"live_bounds_viewport")||!check(d->GetScissorRect(&savedScissor),"live_bounds_scissor")||
        !check(d->GetRenderState(D3DRS_SCISSORTESTENABLE,&savedScissorEnabled),"live_bounds_scissor_enabled")||

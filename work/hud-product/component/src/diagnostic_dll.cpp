@@ -12,9 +12,11 @@
 #include "hud_monitor_product_binding.hpp"
 #include "product_log_path.hpp"
 #include "applied_position_log.hpp"
+#include "device_trace.hpp"
 #include "layout_sample_bucket.hpp"
 #include "capture_scene.hpp"
 #include "group_edge_runtime.hpp"
+#include "leaf_layout.hpp"
 #include "hud_layout_viewport.hpp"
 #include "text_edge_context.hpp"
 #include "wide_picture_context.hpp"
@@ -212,6 +214,24 @@ struct Read {
   return true;
  }
 };
+// Group the three header loads, keeping external Show normalization outside SEH.
+inline bool readHudOuterSibling(uint32_t node,Read& read,hudanchor::HudOuterSibling& link)noexcept {
+ const uint32_t slot=exeBase+hudnative::ShowDrawSlotRva;
+ if(node==slot||node+4==slot)return hudanchor::readHudOuterSibling<Read>(node,read,link);
+ link={node,0,0,0,0};
+ __try {
+  link.vptr=*reinterpret_cast<volatile uint32_t*>(node);
+  if(!link.vptr||link.vptr>UINT32_MAX-0x68u)return false;
+  if(link.vptr+0x54u!=slot){
+   link.draw=*reinterpret_cast<volatile uint32_t*>(link.vptr+0x54u);
+   link.next=*reinterpret_cast<volatile uint32_t*>(node+4u);
+   return true;
+  }
+ }__except(EXCEPTION_EXECUTE_HANDLER){return false;}
+ return read(slot,link.draw)&&read(node+4u,link.next);
+}
+
+static hudanchor::LeafLayouts leafLayouts;
 static void PublishMonitor(DWORD tid) {
  runtimeMonitor.manager(applyManager->monitorStats(),applyManager->isQuarantined());
  if(acquisitionFault)runtimeMonitor.acquisitionFault();
@@ -705,6 +725,20 @@ static void CaptureMapCandidate(const hudanchor::Runtime::Frame& candidate)noexc
  }
  mapContextDiag.finishIo(false);
 }
+// A direct canvas is a Transform and one Picture. Neither may consume the
+// Lens Show dispatch slot. Keep this protected walk free of external calls.
+struct CanvasWord {
+ bool operator()(uint32_t address,uint32_t& value)const noexcept {
+  if(address==exeBase+hudnative::ShowDrawSlotRva)return false;
+  value=*reinterpret_cast<volatile uint32_t*>(address);
+  return true;
+ }
+};
+static bool DirectCanvasPicture(uint32_t node,uint32_t frame,bool allowOverscan)noexcept {
+ CanvasWord read;
+ __try {return hudpicturesource::isDirectCanvasPicture(exeBase,node,frame,read,allowOverscan);}
+ __except(EXCEPTION_EXECUTE_HANDLER){return false;}
+}
 static void EdgeLayout(const HudSavedFrame* f,bool entering,bool enabled,hudanchor::Runtime::FrameKind kind)noexcept {
  Read read;
  if(entering){
@@ -844,10 +878,20 @@ static void EdgeLayout(const HudSavedFrame* f,bool entering,bool enabled,hudanch
     const bool corner=deploymentCorner||(ReadParentRect(f->ebp-0x14,composed)&&hudanchor::cornerCanvasSide(composed)!=0);
     if(corner)safeSeatBounds=hudtextedge::inspectContext(f->ebp,isolated,exeBase,true).clear;
    }
-   layout=hudanchor::inspectLayout(f->esi,exeBase,parent,read,nullptr,false,weaponGuiSelector,observeFirstBlock?&firstBlockProof:nullptr,observeTextEdge?&textEdgeEvidence:nullptr,
-    kind==hudanchor::Runtime::FrameKind::Transform&&ancestor->passiveAllowed&&!ancestor->owner&&!ancestor->blocked?width:0.f,
-    kind==hudanchor::Runtime::FrameKind::Transform&&ancestor->passiveAllowed&&!ancestor->owner&&!ancestor->blocked?height:0.f,
-    true,observeWideFade?&wideFadeEvidence:nullptr,observeWideFade?&wideFadeBudget:nullptr,observeWideFade?&wideFadeRead:nullptr,safeSeatBounds);
+   const bool passiveTransform=kind==hudanchor::Runtime::FrameKind::Transform&&ancestor&&
+       ancestor->passiveAllowed&&!ancestor->owner&&!ancestor->blocked;
+   auto* edge=observeTextEdge?&textEdgeEvidence:nullptr;
+   auto* fade=observeWideFade?&wideFadeEvidence:nullptr;
+   auto* budget=observeWideFade?&wideFadeBudget:nullptr;
+   if(passiveTransform&&!observeFirstBlock&&!deploymentCorner&&!ancestor->deploymentCorner&&
+      !ancestor->deploymentSight&&!ancestor->weaponGui&&!passengerSelector&&!armorSide&&!safeSeatBounds){
+    layout=leafLayouts.inspect(f->esi,exeBase,parent,read,weaponGuiSelector,edge,width,height,
+                               fade,budget,wideFadeRead,false);
+   }else{
+    layout=hudanchor::inspectLayout(f->esi,exeBase,parent,read,nullptr,false,weaponGuiSelector,
+      observeFirstBlock?&firstBlockProof:nullptr,edge,passiveTransform?width:0.f,passiveTransform?height:0.f,
+      true,fade,budget,observeWideFade?&wideFadeRead:nullptr,safeSeatBounds);
+   }
   }
   if(wideFadeEvidence.status!=widefade::Status::NotCaptured&&!appliedPositionLog.empty()){
    const auto& id=runtimeMonitor.data();FILE* file=_wfsopen(appliedPositionLog.c_str(),L"a",_SH_DENYNO);
@@ -1051,10 +1095,8 @@ static void EdgeLayout(const HudSavedFrame* f,bool entering,bool enabled,hudanch
   if(enabled&&valid&&sameScreen&&entered&&entered->node==f->esi&&entered->frame==f->ebp&&
      kind==hudanchor::Runtime::FrameKind::Transform&&entered->inGame&&(entered->passiveAllowed||entered->deploymentSight)&&
      !entered->shift&&parent[2]>=800.f&&parent[3]>=600.f){
-   Read isolated;
    const bool nativeSight=entered->weaponGui||entered->deploymentSight;
-   entered->directCanvasPicture=hudpicturesource::isDirectCanvasPicture(
-    exeBase,f->esi,f->ebp,isolated,nativeSight);
+   entered->directCanvasPicture=DirectCanvasPicture(f->esi,f->ebp,nativeSight);
   }
   // Limited candidate outcomes remain available after the 30-second vertex
   // capture expires, e.g. a player enters a vehicle later. They report only
@@ -1288,6 +1330,20 @@ static void EdgeLayout(const HudSavedFrame* f,bool entering,bool enabled,hudanch
  }
 }
 struct TrackingRead { bool good=true;bool operator()(uint32_t p,uint32_t& v){Read r;bool ok=r(p,v);good=good&&ok;return ok;} };
+// captureSource uses this overload only for the live tracking reader. Read
+// all 16 current words in order, stopping at the first fault as before.
+inline bool readMatrix(TrackingRead& read,uint32_t address,hudmath::Matrix& value)noexcept {
+ if(address>UINT32_MAX-63u)return false;
+ if(exeBase+hudnative::ShowDrawSlotRva-address<64u)
+  return hudbatchmath::readMatrix<TrackingRead>(read,address,value);
+ __try {
+  for(auto& row:value)for(float& cell:row){
+   const uint32_t bits=*reinterpret_cast<volatile uint32_t*>(address);
+   std::memcpy(&cell,&bits,sizeof bits);address+=4;
+  }
+  return true;
+ }__except(EXCEPTION_EXECUTE_HANDLER){read.good=false;return false;}
+}
 struct ByteRead { bool operator()(uint32_t p,uint32_t& v){DWORD x=0;if(!ReadByte(p,x))return false;v=x;return true;} };
 // Same stateless access contract as runtime.cpp local_actor/inspect_weapon and
 // action_core/MovementAccess.h aliveAndControlled. No action state or setters.
@@ -1401,6 +1457,25 @@ static void ApplySafe(DWORD tid,IDirect3DDevice9* device,const hud_batch::Draw* 
                       hudapply::Admission* admission,hudapply::Outcome* out,hudapply::PositionProbe* probe=nullptr) {
  __try {*out=applyManager->draw(tid,device,static_cast<D3DPRIMITIVETYPE>(d->type),d->start,d->primitiveCount,*admission,probe);}
  __except(EXCEPTION_EXECUTE_HANDLER){applyManager->quarantine();out->disposition=hudapply::Disposition::RestorationFailed;out->restore=E_FAIL;InterlockedExchange(&acquisitionFault,1);}
+}
+static hudreport::DeviceTrace deviceTrace;
+static void RecordDeviceTransition(const char* stage)noexcept {
+ // Bound even a renderer that alternates devices on every callback.
+ static unsigned lines=0;
+ if(lines>=128||appliedPositionLog.empty())return;
+ ++lines;
+ LARGE_INTEGER qpc={};QueryPerformanceCounter(&qpc);
+ const auto& id=runtimeMonitor.data();
+ const auto& stats=applyManager->monitorStats();
+ const auto& d=deviceTrace;
+ if(FILE* file=_wfsopen(appliedPositionLog.c_str(),L"a",_SH_DENYNO)){
+  std::fprintf(file,"hud_device/v1 session=%u_%llu qpc=%lld tid=%u device=%08x observation=%llu stage=%s ready=%u lost=%u lostObserved=%llu recoveryObserved=%llu beforeResetCalls=%llu beforeResetDrained=%llu wired=%u cacheLive=%u fallbackSafe=%u quarantined=%u target=%08llx viewport=%ux%u drawOrdinal=%llu resetGeneration=unknown\n",
+   id.pid,(uint64_t(id.creationHigh)<<32)|id.creationLow,qpc.QuadPart,d.thread,d.device,d.observation,stage,
+   unsigned(d.ready),unsigned(stats.lost),stats.lostObserved,stats.recoveryObserved,stats.beforeResetCalls,stats.beforeResetDrained,
+   id.beforeResetHookWired,applyManager->cacheLive(),unsigned(applyManager->nativeFallbackSafe()),unsigned(applyManager->isQuarantined()),
+   d.target,d.width,d.height,id.ordinaryDraws);
+  std::fclose(file);
+ }
 }
 static bool DeviceReadySafe(DWORD tid,DWORD device) {
  __try {return applyManager->deviceReady(tid,reinterpret_cast<IDirect3DDevice9*>(device));}
@@ -1801,6 +1876,10 @@ static void BatchObserve(DWORD event,const HudSavedFrame* f,DWORD tid,DWORD call
  }
  if(d.ordinary&&!candidate)runtimeMonitor.notApplicable();
  const bool ready=(candidate||(sampleMap&&d.valid))&&DeviceReadySafe(tid,device);
+ if((candidate||(sampleMap&&d.valid))&&deviceTrace.availability(tid,device,ready,applyManager->monitorStats())){
+  leafLayouts.clear();
+  RecordDeviceTransition(ready?"ready":"unavailable");
+ }
  if(candidate&&!ready)runtimeMonitor.unsupported(hudmon::Reason::DeviceUnavailable);
  if(ready){
   hudbatchmath::Source source;hudbatchmath::DrawEvidence evidence;
@@ -1890,7 +1969,9 @@ static void BatchObserve(DWORD event,const HudSavedFrame* f,DWORD tid,DWORD call
      if(a.valid()){
       edgeCentered=a.kind()==hudapply::Kind::NativeTick&&hudanchor::centeredRows(certificate.rows,certifiedViewport);
       auto* probe=BeginAppliedProbe(d.shaderValue,static_cast<DWORD>(a.kind()),mapRelated?fastPackets.mapScopes:0,evidence.width,evidence.height);
-      ApplySafe(tid,reinterpret_cast<IDirect3DDevice9*>(device),&d,&a,&outcome,probe);RecordAppliedProbe(probe,outcome,source,d,batch.batch.generation,batch.batch.fieldMask);
+      ApplySafe(tid,reinterpret_cast<IDirect3DDevice9*>(device),&d,&a,&outcome,probe);
+      if(!acquisitionFault&&deviceTrace.firstDraw(tid,device,evidence,outcome,*applyManager))RecordDeviceTransition("first_primary_draw");
+      RecordAppliedProbe(probe,outcome,source,d,batch.batch.generation,batch.batch.fieldMask);
       runtimeMonitor.outcome(monitorKind,outcome.applied,outcome.submitted,static_cast<int32_t>(outcome.draw),static_cast<int32_t>(outcome.restore),
           outcome.disposition==hudapply::Disposition::RestorationFailed,outcome.disposition==hudapply::Disposition::Busy,
           static_cast<uint32_t>(outcome.protection),strcmp(outcome.reason,"setup_failed")==0,applyManager->isQuarantined());
@@ -1909,7 +1990,9 @@ static void BatchObserve(DWORD event,const HudSavedFrame* f,DWORD tid,DWORD call
       runtimeMonitor.canvasPolicyAdmitted(policy);
       auto* probe=mixedCornerRuns?nullptr:BeginAppliedProbe(d.shaderValue,static_cast<DWORD>(a.kind()),
        mapRelated?fastPackets.mapScopes:0,evidence.width,evidence.height);
-      ApplySafe(tid,reinterpret_cast<IDirect3DDevice9*>(device),&d,&a,&outcome,probe);RecordAppliedProbe(probe,outcome,source,d,batch.batch.generation,batch.batch.fieldMask);
+      ApplySafe(tid,reinterpret_cast<IDirect3DDevice9*>(device),&d,&a,&outcome,probe);
+      if(!acquisitionFault&&deviceTrace.firstDraw(tid,device,evidence,outcome,*applyManager))RecordDeviceTransition("first_primary_draw");
+      RecordAppliedProbe(probe,outcome,source,d,batch.batch.generation,batch.batch.fieldMask);
       // Cover draws have their own small sample budget, independent of ordinary HUD receipts.
       static unsigned weaponCoverSamples=0;
       if(a.kind()==hudapply::Kind::WeaponGuiQuad&&weaponCoverSamples<4&&!appliedPositionLog.empty()&&

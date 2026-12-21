@@ -23,14 +23,27 @@ int main(){
  assert(!read(h+"Reload.fast.speed 1.3\n")&&parser.error==UnknownField);
  assert(!read(h+"WeaponProfile.weapon fake\n")&&parser.error==UnknownField);
  assert(read(h+"Sound.reload.normal.1 off\n")&&p.actionDeclarations);
- for(unsigned cap:{1u,5u,6u,30u,10000u}){
-  assert(AmmoProfile::Eligible(true,ChamberOn,cap,1000));
-  assert(!AmmoProfile::Eligible(false,ChamberOn,cap,0));
-  assert(!AmmoProfile::Eligible(true,ChamberOff,cap,0));
-  assert(AmmoProfile::Eligible(true,ChamberDefault,cap,3)==(cap>3));
+ for(unsigned cap:{1u,5u,6u,7u,30u,75u,76u,80u,81u,10000u}){
+  assert(AmmoProfile::Eligible(true,ChamberOn,cap,1000,1));
+  assert(!AmmoProfile::Eligible(false,ChamberOn,cap,0,10000));
+  assert(!AmmoProfile::Eligible(true,ChamberOff,cap,0,10000));
+  const bool inDefaultRange=cap>=7&&cap<=75;
+  assert(AmmoProfile::Eligible(true,ChamberDefault,cap,6,75)==inDefaultRange);
+  assert(AmmoProfile::Eligible(true,ChamberDefault,cap,1001,75)==inDefaultRange);
+  assert(AmmoProfile::Eligible(true,ChamberDefault,cap,6,0)==inDefaultRange);
+  assert(AmmoProfile::Eligible(true,ChamberDefault,cap,6,10001)==inDefaultRange);
+  assert(AmmoProfile::Eligible(true,ChamberDefault,cap,6,80)==(cap>=7&&cap<=80));
+  assert(!AmmoProfile::Eligible(true,ChamberDefault,cap,75,75));
+  assert(!AmmoProfile::Eligible(true,ChamberDefault,cap,80,75));
  }
- assert(!AmmoProfile::Eligible(true,ChamberOn,0,0));assert(!AmmoProfile::Eligible(true,ChamberOn,10001,0));
- assert(AmmoProfile::Eligible(true,ChamberDefault,5,1001));
+ assert(!AmmoProfile::Eligible(true,ChamberOn,0,0,75));
+ assert(!AmmoProfile::Eligible(true,ChamberOn,10001,0,10000));
+ assert(AmmoProfile::Eligible(true,ChamberDefault,1,0,1));
+ assert(AmmoProfile::Eligible(true,ChamberDefault,6,5,75));
+ assert(!AmmoProfile::Eligible(true,ChamberDefault,7,7,75));
+ assert(AmmoProfile::Eligible(true,ChamberDefault,76,6,76));
+ assert(AmmoProfile::Eligible(true,ChamberDefault,10000,6,10000));
+ assert(!AmmoProfile::Eligible(true,ChamberDefault,10001,6,10000));
  char path[AmmoProfile::PathBytes];
  const char* sniper="Objects/Weapons/Handheld/folder_other/BF2OE/sniper.ini";
  const char* revolver="Objects/Weapons/Handheld/folder_other/BF2OE/revolver.ini";

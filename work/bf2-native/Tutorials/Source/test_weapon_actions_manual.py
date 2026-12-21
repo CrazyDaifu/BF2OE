@@ -90,7 +90,7 @@ class Manual(unittest.TestCase):
         self.assertTrue(all(link[1:] in self.markup.ids for link in self.markup.links))
         self.assertFalse(self.markup.external)
 
-    def test_english_guide_uses_shared_ini_and_localized_hints(self):
+    def test_english_guide_uses_translated_blank_ini_and_localized_hints(self):
         body = (ROOT / 'weapon-actions.en.html').read_text(encoding='utf-8')
         english = Markup()
         english.feed(body)
@@ -99,7 +99,13 @@ class Manual(unittest.TestCase):
         self.assertEqual(english.ids, self.markup.ids)
         self.assertEqual(english.links, self.markup.links)
         self.assertFalse(english.external)
-        self.assertEqual(english.code, self.markup.code)
+        self.assertEqual(english.code[0], self.markup.code[0])
+        raw = (builder.PROFILE_TEMPLATES / builder.BLANK_ENGLISH_FILE).read_text(encoding='utf-8')
+        self.assertEqual(english.code[1], raw)
+        self.assertEqual(self.codes[1]['EnglishCode'], raw.replace('\n', '\r\n'))
+        self.assertNotIn('EnglishCode', self.codes[0])
+        self.assertEqual(builder.blank_layout(raw), builder.blank_layout(self.markup.code[1]))
+        self.assertNotRegex(raw, r'[\u3400-\u9fff]')
         self.assertEqual(len(english.requirements), len(self.markup.requirements))
         self.assertTrue(any('same base name' in text and 'BF2OE subfolder' in text
                             for text in english.requirements))

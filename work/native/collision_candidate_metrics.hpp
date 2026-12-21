@@ -8,11 +8,15 @@ struct CollisionCandidateMetricsBlock {
     u32 completedBatches,unknownMissing,unknownDuplicate,unknownInvalid;
     u32 unknownLostActive,unknownOther;
     u32 probeHistogram[14],batchMaxHistogram[14];
-    u32 reserved0,reserved1;
+    u32 rootEligible,rootReused; // Reserved in v1.
+    // v2. First disposition per five-probe input and bounded locality observations.
+    u32 farReasons[18];
+    u32 observedPairs,sameMesh,otherActor,nearOtherActor;
+    u32 firstEmptyLaterHit,allEmpty;
 };
-static_assert(sizeof(CollisionCandidateMetricsBlock)==160,"collision candidate metrics ABI");
+static_assert(sizeof(CollisionCandidateMetricsBlock)==256,"collision candidate metrics ABI");
 extern "C" volatile CollisionCandidateMetricsBlock CollisionCandidateMetrics={
-    0x314d4343u,1u,160u,0u
+    0x314d4343u,2u,256u,0u
 };
 
 namespace collision_candidate_metrics {
@@ -23,6 +27,11 @@ static void stage(u32 overlap=0) {
 }
 static void generation(u32 value) {
     if(CollisionCandidateMetrics.generation==value)return;
+    for(u32 i=0;i<18;++i)CollisionCandidateMetrics.farReasons[i]=0;
+    CollisionCandidateMetrics.rootEligible=CollisionCandidateMetrics.rootReused=0;
+    CollisionCandidateMetrics.observedPairs=CollisionCandidateMetrics.sameMesh=0;
+    CollisionCandidateMetrics.otherActor=CollisionCandidateMetrics.nearOtherActor=0;
+    CollisionCandidateMetrics.firstEmptyLaterHit=CollisionCandidateMetrics.allEmpty=0;
     CollisionCandidateMetrics.completedBatches=0;
     CollisionCandidateMetrics.unknownMissing=0;
     CollisionCandidateMetrics.unknownDuplicate=0;
@@ -55,6 +64,8 @@ static void finish(u32 gen) {
             const u32 n=counts[i];++CollisionCandidateMetrics.probeHistogram[bucket(n)];
             if(n>highest)highest=n;
         }
+        if(!highest)++CollisionCandidateMetrics.allEmpty;
+        else if(!counts[0])++CollisionCandidateMetrics.firstEmptyLaterHit;
         ++CollisionCandidateMetrics.batchMaxHistogram[bucket(highest)];
         ++CollisionCandidateMetrics.completedBatches;
     }

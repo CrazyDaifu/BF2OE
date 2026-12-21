@@ -29,6 +29,11 @@ internal sealed class WeaponActionsDialog:Form {
  }
  readonly ComboBox firstDeployTriggerMode=new ClickToEditComboBox{Name="firstDeployTriggerMode",DropDownStyle=ComboBoxStyle.DropDownList,Width=390};
  readonly NumericUpDown chamberCapacityThreshold=new ClickToEditNumericUpDown{Name="chamberCapacityThreshold",Minimum=0,Maximum=1000,Increment=1,Width=100};
+ readonly NumericUpDown chamberCapacityMaximum=new ClickToEditNumericUpDown{Name="chamberCapacityMaximum",Minimum=1,Maximum=10000,Increment=1,Width=100};
+ void FillChamberCapacityParameters(){
+  chamberCapacityThreshold.Value=draft.ChamberCapacityThreshold;
+  chamberCapacityMaximum.Value=draft.ChamberCapacityMaximum;
+ }
  readonly NumericUpDown fastReloadReuse=new ClickToEditNumericUpDown{Name="fastReloadReuse",Minimum=1,Maximum=3,Increment=.01M,DecimalPlaces=2,Width=100};
  readonly CheckBox defaultSideCrosshairEnabled=new CheckBox{Name="defaultSideCrosshairEnabled",Text="通用侧瞄补充十字准星（默认开启）",AutoSize=true,Margin=new Padding(22,0,0,8)};
  readonly CheckBox defaultSideDirectionLimitEnabled=new CheckBox{Name="defaultSideDirectionLimitEnabled",Text="指向限制（默认开启）",AutoSize=true,Margin=new Padding(22,0,0,8)};
@@ -51,8 +56,14 @@ internal sealed class WeaponActionsDialog:Form {
   firstDeployTriggerMode.SelectedIndex=draft.FirstDeployTriggerMode;
   var firstDeployRow=new FlowLayoutPanel{AutoSize=true,Margin=new Padding(22,0,0,8)};
   firstDeployRow.Controls.Add(new Label{Text="首次部署动作触发范围",AutoSize=true,Padding=new Padding(0,5,0,0)});firstDeployRow.Controls.Add(firstDeployTriggerMode);
-  chamberCapacityThreshold.Value=draft.ChamberCapacityThreshold;var chamberRow=new FlowLayoutPanel{AutoSize=true,Margin=new Padding(22,0,0,8)};
-  chamberRow.Controls.Add(new Label{Text="不触发的弹匣容量上限（发，含等于；默认3）",AutoSize=true,Padding=new Padding(0,5,0,0)});chamberRow.Controls.Add(chamberCapacityThreshold);
+  FillChamberCapacityParameters();
+  var chamberRows=new TableLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,ColumnCount=2,RowCount=2,Margin=new Padding(22,0,0,8)};
+  chamberRows.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+  chamberRows.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+  chamberRows.Controls.Add(new Label{Text="排除的低弹匣容量（≤ 此值，默认 6 发）",AutoSize=true,Padding=new Padding(0,5,0,0)},0,0);
+  chamberRows.Controls.Add(chamberCapacityThreshold,1,0);
+  chamberRows.Controls.Add(new Label{Text="弹匣容量上限（含此值，默认 75 发）",AutoSize=true,Padding=new Padding(0,5,0,0)},0,1);
+  chamberRows.Controls.Add(chamberCapacityMaximum,1,1);
   inspect.Value=draft.InspectMs;var inspectRow=new FlowLayoutPanel{AutoSize=true,Margin=new Padding(22,0,0,8)};
   inspectRow.Controls.Add(new Label{Text="检视长按时间（ms，默认 350）",AutoSize=true,Padding=new Padding(0,5,0,0)});inspectRow.Controls.Add(inspect);
   fastReloadReuse.Value=draft.FastReloadReusePercent/100m;
@@ -113,7 +124,7 @@ internal sealed class WeaponActionsDialog:Form {
       s=>s.GenericHolsterRetreatExponent,(s,v)=>s.GenericHolsterRetreatExponent=v),0,10);
     block.Controls.Add(new Label{Text="受支持的手持装备共用这些参数。默认：时长 600 ms，上仰 20°，ADS 轴滚转 20°，屏幕滚转 13°，下移 650 mm，后收 280 mm，旋转领先 22%，下移和后收曲线指数分别为 3 和 2。旋转领先越大，旋转越早；曲线指数越大，位移越集中在后段，均不增加总时长。新参数从下次收枪开始生效。",AutoSize=true,MaximumSize=new Size(600,0),Margin=new Padding(44,0,0,8),ForeColor=Color.DimGray},0,11);
    }
-   if(capability.Key=="mcx-chamber")block.Controls.Add(chamberRow,0,2);
+   if(capability.Key=="mcx-chamber")block.Controls.Add(chamberRows,0,2);
    if(capability.Key=="hold-reload-idle")block.Controls.Add(inspectRow,0,2);
    if(capability.Key=="modern-reload")block.Controls.Add(fastReloadReuseRow,0,2);
    if(capability.Key=="ads-reload")block.Controls.Add(ads,0,2);
@@ -130,7 +141,7 @@ internal sealed class WeaponActionsDialog:Form {
   };
   var footer=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,FlowDirection=FlowDirection.RightToLeft,WrapContents=true};layout.Controls.Add(footer,0,2);
   var ok=new Button{Text="确定",DialogResult=DialogResult.OK,Width=90,Height=32};var cancel=new Button{Text="取消",DialogResult=DialogResult.Cancel,Width=90,Height=32};
-  var defaults=new Button{Text="恢复默认",Name="weaponActionDefaults",Width=130,Height=32};defaults.Click+=(s,e)=>{WeaponActionModule.ResetDefaults(draft);firstDeployTriggerMode.SelectedIndex=draft.FirstDeployTriggerMode;FillGenericHolsterParameters();chamberCapacityThreshold.Value=draft.ChamberCapacityThreshold;foreach(string key in checks.Keys)checks[key].Checked=WeaponActionModule.Enabled(draft,key);defaultSideRoll.Value=(decimal)new Settings().DefaultSideRollMilliDegrees/1000;defaultSideHorizontal.Value=draft.DefaultSideHorizontalMm;defaultSideLowering.Value=new Settings().DefaultSideLoweringMm;defaultSideCap.Value=(decimal)new Settings().DefaultSideMaxMagnificationPermille/1000;defaultSideDirectionLimitEnabled.Checked=draft.DefaultSideDirectionLimitEnabled;defaultSideDirectionLimit.Value=(decimal)draft.DefaultSideDirectionLimitMilliDegrees/1000;defaultSideCrosshairEnabled.Checked=draft.DefaultSideCrosshairEnabled;inspect.Value=Settings.DefaultInspectMs;fastReloadReuse.Value=draft.FastReloadReusePercent/100m;};
+  var defaults=new Button{Text="恢复默认",Name="weaponActionDefaults",Width=130,Height=32};defaults.Click+=(s,e)=>{WeaponActionModule.ResetDefaults(draft);firstDeployTriggerMode.SelectedIndex=draft.FirstDeployTriggerMode;FillGenericHolsterParameters();FillChamberCapacityParameters();foreach(string key in checks.Keys)checks[key].Checked=WeaponActionModule.Enabled(draft,key);defaultSideRoll.Value=(decimal)new Settings().DefaultSideRollMilliDegrees/1000;defaultSideHorizontal.Value=draft.DefaultSideHorizontalMm;defaultSideLowering.Value=new Settings().DefaultSideLoweringMm;defaultSideCap.Value=(decimal)new Settings().DefaultSideMaxMagnificationPermille/1000;defaultSideDirectionLimitEnabled.Checked=draft.DefaultSideDirectionLimitEnabled;defaultSideDirectionLimit.Value=(decimal)draft.DefaultSideDirectionLimitMilliDegrees/1000;defaultSideCrosshairEnabled.Checked=draft.DefaultSideCrosshairEnabled;inspect.Value=Settings.DefaultInspectMs;fastReloadReuse.Value=draft.FastReloadReusePercent/100m;};
   footer.Controls.Add(cancel);footer.Controls.Add(ok);footer.Controls.Add(defaults);AcceptButton=ok;CancelButton=cancel;
  }
  internal void LocateCapability(string key){
@@ -145,6 +156,8 @@ internal sealed class WeaponActionsDialog:Form {
    CheckBox check;
    value.Set(key,checks.TryGetValue(key,out check)?check.Checked:WeaponActionModule.Enabled(draft,key));
   }
-  value.FirstDeployTriggerMode=firstDeployTriggerMode.SelectedIndex;value.ChamberCapacityThreshold=(int)chamberCapacityThreshold.Value;value.DefaultSideRollMilliDegrees=(int)(defaultSideRoll.Value*1000);value.DefaultSideHorizontalMm=(int)defaultSideHorizontal.Value;value.DefaultSideLoweringMm=(int)defaultSideLowering.Value;value.DefaultSideMaxMagnificationPermille=(int)(defaultSideCap.Value*1000);value.DefaultSideDirectionLimitEnabled=defaultSideDirectionLimitEnabled.Checked;value.DefaultSideDirectionLimitMilliDegrees=(int)(defaultSideDirectionLimit.Value*1000);value.DefaultSideCrosshairEnabled=defaultSideCrosshairEnabled.Checked;value.InspectMs=(int)inspect.Value;value.CopyAdsReloadParameters(draft);}
+  value.ChamberCapacityThreshold=(int)chamberCapacityThreshold.Value;
+  value.ChamberCapacityMaximum=(int)chamberCapacityMaximum.Value;
+  value.FirstDeployTriggerMode=firstDeployTriggerMode.SelectedIndex;value.DefaultSideRollMilliDegrees=(int)(defaultSideRoll.Value*1000);value.DefaultSideHorizontalMm=(int)defaultSideHorizontal.Value;value.DefaultSideLoweringMm=(int)defaultSideLowering.Value;value.DefaultSideMaxMagnificationPermille=(int)(defaultSideCap.Value*1000);value.DefaultSideDirectionLimitEnabled=defaultSideDirectionLimitEnabled.Checked;value.DefaultSideDirectionLimitMilliDegrees=(int)(defaultSideDirectionLimit.Value*1000);value.DefaultSideCrosshairEnabled=defaultSideCrosshairEnabled.Checked;value.InspectMs=(int)inspect.Value;value.CopyAdsReloadParameters(draft);}
 }
 }

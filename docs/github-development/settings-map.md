@@ -2,7 +2,7 @@
 
 从 [技术路线](feature-routes.md) 选功能，再用稳定键或 C# 属性搜索本页。生成源为 [设置注册表](../../work/bf2-native/settings-registry.json) 和 [功能合同](../../work/bf2-native/feature-contracts.json)。
 
-共 56 个启用条件，54 个目录模块，204 个持久键，10 个固定键。原生配置 CV142，偏移单位为字节。
+共 56 个启用条件，54 个目录模块，205 个持久键，10 个固定键。原生配置 CV143，偏移单位为字节。
 
 ## 功能如何启用
 
@@ -21,7 +21,7 @@
 | `bot-affinity` | `bot-affinity.enabled == true` | 关 | bot-affinity |
 | `crawl` | `crawl.enabled == true` | 开 | crawl, resource-startup |
 | `custom-kit` | `custom-kit.enabled == true` | 关 | resource-startup, custom-kit, kit-receive-shared, custom-kit-progression, custom-kit-lifecycle-bootstrap, kit-destruct-shared |
-| `diagonal-sprint` | `movement.sprint-direction-mode == 1` | 开 | direction |
+| `diagonal-sprint` | `movement.sprint-direction-mode == 1` | 关 | direction |
 | `direct-switch` | `direct-switch.enabled == true` | 关 | switch |
 | `dynamic-crosshair` | `dynamic-crosshair.enabled == true` | 开 | native-startup, dynamic-crosshair |
 | `equipment-lifecycle` | `equipment-lifecycle.enabled == true` | 固定开 | zoom-lod-shared, quick-fast, resource-startup, equipment-lifecycle, equipment-receive-shared |
@@ -49,7 +49,7 @@
 | `missing-texture-fallback` | `missing-texture-fallback.enabled == true` | 开 | missing-texture-fallback, native-startup |
 | `modern-reload` | `modern-reload.enabled == true` | 固定开 | modern-reload, input-binding, grenade, reload-visual, resource-startup, mcx-chamber, round-ammo |
 | `mouse-fix` | `mouse-fix.mode == 1` | 固定开 | mouse-fix |
-| `omni-sprint` | `movement.sprint-direction-mode == 2` | 关 | input-binding, omni, direction |
+| `omni-sprint` | `movement.sprint-direction-mode == 2` | 开 | input-binding, omni, direction |
 | `persistent-weapon-crosshair` | `persistent-weapon-crosshair.enabled == true` | 开 | persistent-weapon-crosshair |
 | `prone-dive` | `prone-dive.enabled == true` | 开 | slide-dive-fov, slide-dive-movement, slide-dive-impact, input-binding |
 | `prone-reload` | `prone-reload.enabled == true` | 固定开 | reload |
@@ -108,7 +108,8 @@
 | `aim-mode-switch.enabled` | `AimModeSwitch` | `true` | `aimModeSwitch` @ 128 | aim-mode-switch |
 | `audio-enhancement.enabled` | `AudioEnhancementEnabled` | `false` | `AudioEnhancementEnabled` @ 552 | audio-enhancement |
 | `bot-affinity.enabled` | `BotAffinity` | `false` | — | bot-affinity |
-| `chamber.capacity-threshold` | `ChamberCapacityThreshold` | `3` | `chamberCapacityThreshold` @ 580 | mcx-chamber |
+| `chamber.capacity-maximum` | `ChamberCapacityMaximum` | `75` | `chamberCapacityMaximum` @ 772 | mcx-chamber |
+| `chamber.capacity-threshold` | `ChamberCapacityThreshold` | `6` | `chamberCapacityThreshold` @ 580 | mcx-chamber |
 | `crawl.enabled` | `CrawlEnabled` | `true` | `crawlEnabled` @ 304 | crawl |
 | `crawl.mode` | `CrawlMode` | `1` | `crawlMode` @ 308 | crawl |
 | `crawl.slot-1-mode` | `CrawlSlot1Mode` | `1` | `crawlSlot1Mode` @ 312 | crawl |
@@ -232,7 +233,7 @@
 | `mouse-fix.mode` | `MouseFix` | `1` | `mouseFix` @ 24 | mouse-fix |
 | `movement.shared-impact-speed-mps` | `SlideImpactSpeedMps` | `20` | `slideImpactSpeedMps` @ 172 | slide, prone-dive |
 | `movement.shared-trigger-speed-milli-mps` | `SharedTriggerSpeedMilliMps` | `5000` | `sharedTriggerSpeedMilliMps` @ 208 | slide, prone-dive |
-| `movement.sprint-direction-mode` | `DirectionMode` | `1` | `omniSprint` @ 28 | diagonal-sprint, omni-sprint |
+| `movement.sprint-direction-mode` | `DirectionMode` | `2` | `omniSprint` @ 28 | diagonal-sprint, omni-sprint |
 | `persistent-weapon-crosshair.enabled` | `PersistentWeaponCrosshairEnabled` | `true` | `persistentWeaponCrosshairEnabled` @ 656 | persistent-weapon-crosshair |
 | `prone-dive.duration-ms` | `DiveDurationMs` | `900` | `diveDurationMs` @ 216 | prone-dive |
 | `prone-dive.enabled` | `DiveEnabled` | `true` | `diveEnabled` @ 204 | prone-dive |

@@ -64,6 +64,22 @@ static bool fixedGrips(void* asset,u32 frames,u32 left,u32 right){
  }
  return true;
 }
+// Only a positive candidate needs this independent frame/time check.
+// At t=0 the motion delta must be identity. Reject mismatched anchors
+// before publishing a cached correction, never during an active blend.
+static bool sameAnchor(const PoseMatrix& a,const PoseMatrix& b){
+ for(u32 i=0;i<16;i++){
+  const float d=a.a[i]-b.a[i];
+  if(!(d>=-.001f&&d<=.001f))return false;
+ }
+ return true;
+}
+static bool startsAt(void* asset,const PoseMatrix& camera,const PoseMatrix& gun){
+ PoseMatrix c,r,g;
+ return WeaponFireRead(asset,0,0,c)&&sameAnchor(c,camera)&&
+        WeaponFireRead(asset,1,0,r)&&WeaponFireRead(asset,54,0,g)&&
+        sameAnchor(PoseMul(PoseMul(g,r),PoseInv(c)),gun);
+}
 static const Basis* reference(void* asset,const DefaultSideBasisCache& b,void* definition){
  const u32 left=FirstPersonRig::armMask(definition,FirstPersonRig::Left);
  const u32 right=FirstPersonRig::armMask(definition,FirstPersonRig::Right);
@@ -82,7 +98,7 @@ static const Basis* reference(void* asset,const DefaultSideBasisCache& b,void* d
   if(!sample(asset,frames/2,unused,middle))return nullptr;
   adjust=raised(idle,first,middle);
  }
- if(adjust)adjust=fixedGrips(asset,frames,left,right);
+ if(adjust)adjust=fixedGrips(asset,frames,left,right)&&startsAt(asset,cam,first);
  Basis& item=cache[cursor++%8];
  item={asset,storage,b.hip,hipStorage,b.context,default_side.weapon,b.generation,frames,shape,adjust,PoseInv(cam),PoseInv(first)};
  return item.adjust?&item:nullptr;
@@ -118,7 +134,7 @@ static bool build(WeaponFirePose::View& view,const Basis& basis,const DefaultSid
    out=bone==0?shownCamera:bone==1?shownRoot:b.hipPose[bone];
   }
   if(!PoseRigid(out))return false;
-  const PoseQuat q=PoseFromMatrix(out);float rotation[]={q.x,q.y,q.z,q.w};
+  float rotation[4];BafLocalPose::rotation(out,rotation);
   if(!WeaponFirePose::Encode(view,tracks,rotation,out.a+12,14))return false;
   view.ids[tracks]=(unsigned short)bone;view.map[bone]=(unsigned short)tracks++;
  }

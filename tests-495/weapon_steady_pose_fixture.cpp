@@ -75,7 +75,9 @@ static bool DefaultSideQueueCount(void* skeleton,u32& count){u8* b=field<u8*>(sk
 static u32 calls=0;
 static void __fastcall MockBone(void* header,void*,u32 bone,float time,void* q,void* position,float){
  Asset* a=Asset::registry()[field<u32>(header,0x4c)];u32 n=a->map[bone];
- PoseMatrix m=a->pose[n];m.a[12]+=a->motion*time;*(PoseQuat*)q=PoseFromMatrix(m);
+ PoseMatrix m=a->pose[n];m.a[12]+=a->motion*time;
+ // Native track stores the conjugate of the skeleton rotation.
+ PoseQuat unit=PoseFromMatrix(m);*(PoseQuat*)q={-unit.x,-unit.y,-unit.z,unit.w};
  if(a->zeroSamples&(1u<<n))*(PoseQuat*)q=PoseQuat{};
  for(u32 j=0;j<3;j++)((float*)position)[j]=m.a[12+j];
  if(changeVariantOnBone){changeVariantOnBone=false;++currentVariant;}
@@ -122,7 +124,7 @@ static PoseMatrix decoded(u32 bone){
  unsigned short* map=field<unsigned short*>(viewAsset,0x30);u32 track=map[bone];check(track<6);
  WeaponFirePose::View* view=0;for(u32 i=0;i<WeaponFirePose::Capacity;i++)if(WeaponFirePose::views[i].asset==viewAsset)view=&WeaponFirePose::views[i];check(view!=0);
  float values[7];for(u32 c=0;c<7;c++)values[c]=(short)view->samples[track][c*2+1]/(float)(c<4?32767u:((1u<<field<u8>(viewAsset,0x3f))-1u));
- PoseQuat q={values[0],values[1],values[2],values[3]};PoseMatrix m=PoseFromQuat(PoseUnit(q));for(u32 j=0;j<3;j++)m.a[12+j]=values[j+4];return m;
+ PoseQuat q={-values[0],-values[1],-values[2],values[3]};PoseMatrix m=PoseFromQuat(PoseUnit(q));for(u32 j=0;j<3;j++)m.a[12+j]=values[j+4];return m;
 }
 int main(){
  check(sizeof(void*)==4);
@@ -155,6 +157,35 @@ int main(){
  check(WeaponFireIdle(testContext,WeaponProfile::IdleSide,0,"zoom_still")==bs.data);
  check(WeaponFireIdle(testContext,WeaponProfile::IdleMain,0,"zoom_normal_still")==bm.data);
 
+ // Mirror basis comes from native local matrices, while the sampled source
+ // and the queued result cross the BAF boundary in opposite directions.
+ {
+  reset(bsr);
+  auto* view=WeaponFirePose::Acquire(testSkeleton);check(view!=0);
+  const PoseMatrix saved=move.pose[3];
+  move.pose[3]=PoseFromQuat(PoseUnit({.7f,-.1f,.4f,.2f}));move.pose[3].a[13]=.25f;
+  PoseMatrix basis=PoseFromQuat(PoseUnit({.1f,.3f,0,.9f}));basis.a[14]=-.125f;
+  check(WeaponFireBuildView(*view,move.header,hip.header,side.header,0,true,&basis));
+  field<void*>(queueData,4)=view->asset;
+  const PoseMatrix expected=PoseMul(move.pose[3],basis),actual=decoded(57);
+  for(u32 j=0;j<16;j++)close(actual.a[j],expected.a[j]);
+  move.pose[3]=saved;WeaponFirePose::Cancel(view);
+ }
+ // Preserve authored offsets relative to the parent rest frame.
+ // Recover the same parent-axis swing even with noncommuting rest frames.
+ {
+  PoseMatrix rest=PoseFromQuat(PoseUnit({.2f,.6f,.1f,.7f}));
+  PoseMatrix swing=PoseFromQuat(PoseUnit({.8f,.1f,.3f,-.2f}));
+  PoseMatrix target=PoseFromQuat(PoseUnit({0,.3f,.4f,.6f}));
+  PoseMatrix raw=PoseMul(rest,swing),expected=PoseMul(target,swing);
+  rest.a[12]=.03f;target.a[12]=-.02f;raw.a[12]=.03f;expected.a[12]=-.02f;
+  const PoseMatrix result=WeaponFireLocalDelta(raw,rest,target);
+  for(u32 j=0;j<16;j++)close(result.a[j],expected.a[j]);
+  rest=PoseIdentity();rest.a[12]=.1f;raw=rest;raw.a[12]+=.25f;
+  target=PoseFromQuat(PoseUnit({0,0,1,1}));target.a[13]=-.5f;
+  const PoseMatrix part=WeaponFireLocalDelta(raw,rest,target);
+  close(part.a[12],0);close(part.a[13],-.75f);close(part.a[14],0);
+ }
  // Noncommuting target rotations: a zero source delta must exactly recover
  // each independently authored target, including camera-relative root space.
  PoseMatrix saved[3];for(u32 n=0;n<3;n++)saved[n]=side.pose[n];

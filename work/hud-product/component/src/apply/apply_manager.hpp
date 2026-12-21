@@ -11,6 +11,7 @@ struct Outcome {
     Disposition disposition=Disposition::NativeFallback;
     HRESULT draw=E_FAIL,restore=S_OK; bool submitted=false,applied=false;
     ProtectionReason protection=ProtectionReason::Count;
+    uintptr_t primaryTarget=0;
     const char* reason="disabled";
     // Diagnostic-only static stage label; never stores an exception pointer.
     const char* setupStage="not-started";
@@ -158,6 +159,7 @@ public:
         // Fresh post-Commit policy receipt. It is not cached with shader identity.
         out.setupStage="protection";
         const auto protection=captureProtection(device);out.protection=protection.reason;
+        if(protection.admitted)out.primaryTarget=protection.primaryTarget;
         if(!protection.admitted){
             out.reason="protection_receipt_rejected";
             if(protection.reason==ProtectionReason::DriverFault){quarantine();out.disposition=Disposition::RestorationFailed;out.restore=E_FAIL;}

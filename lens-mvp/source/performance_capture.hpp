@@ -1,4 +1,5 @@
 #pragma once
+#include "scene_receipt.hpp"
 #include "mark_notice.hpp"
 #include <array>
 #include <atomic>
@@ -78,6 +79,13 @@ struct Diagnostic {
         unsigned ordinaryQueued=0,wornSeen=0,wornQueued=0,vehicleQueued=0;
         bool highlightRequested=false,highlightSubmitted=false,maskReady=false;
         bool requested=false, compositeSubmitted=false, postCopyFailed=false, postRestoreFailed=false;
+        bool worldMaskSubmitted=false,paletteOnlySubmitted=false;
+        void note_submission(bool thermal,bool highlight,bool palette) noexcept {
+            compositeSubmitted|=thermal;
+            highlightSubmitted|=highlight;
+            worldMaskSubmitted|=(thermal&&!palette)||highlight;
+            paletteOnlySubmitted|=thermal&&palette;
+        }
     } thermal;
     unsigned mcxOpticState=0,mcxLensRole=0,mcxSelectedRole=0,mcxSelectionRetirements=0,mcxRoleDeferrals=0;
     unsigned mcxDrawVertices=0,mcxDrawPrimitives=0,mcxRoleMatches=0,mcxUnknownShapes=0,mcxUnknownVertices=0,mcxUnknownPrimitives=0;
@@ -180,6 +188,7 @@ struct CandidateLog {
     const Candidate& at(unsigned i)const{return i<local.size()?local[i]:(*extra)[i-local.size()];}
 };
 struct Frame {
+    bf2oe_scene::Frame sceneReceipt{};
     std::uint64_t serial=0,intervalTicks=0,previousPresentTicks=0;
     CandidateLog candidates;
     unsigned mode=0;bool f7Active=false;Diagnostic diagnostic{};
@@ -237,7 +246,7 @@ inline std::string json(const Job& j){
     bf2oe_manual_capture::quoted(s,j.completion);s<<",\"timingMeaning\":\"CPU elapsed ticks including API waits; not GPU execution time; Present intervals are not proven world-frame identities\",\"imageReadbacksByF6\":0,\"imagesRequested\":false,\"evidenceSemantics\":{\"version\":1,\"submittedLensRatio\":\"CPU_compositor_attempt_input_not_draw_success\",\"actualCamera\":\"last_verified_CPU_camera_at_finish_frame_not_selected_draw\",\"candidateProbeWords\":\"Sample116_owner_read_before_region_work_independent_camera_and_receiver_traces\",\"receiverIdentity\":\"borrowed_address_tuple_not_dereferenced_or_content_hashed\",\"firstLatchSeed\":\"not_instrumented\",\"finalVisiblePixels\":\"not_read_back\",\"commonRenderFrameKnown\":false,\"angleUnitKnown\":false,\"projectionAxisKnown\":false},\"stageNames\":[";
     for(unsigned i=0;i<StageCount;++i){if(i)s<<',';bf2oe_manual_capture::quoted(s,stage_name(i));}s<<"],\"counterNames\":[";
     for(unsigned i=0;i<CounterCount;++i){if(i)s<<',';bf2oe_manual_capture::quoted(s,counter_name(i));}s<<"],\"frames\":[";
-    for(size_t i=0;i<j.frames.size();++i){if(i)s<<',';const auto& f=j.frames[i];s<<"{\"serial\":"<<f.serial<<",\"intervalTicks\":"<<f.intervalTicks<<",\"previousPresentTicks\":"<<f.previousPresentTicks<<",\"mode\":"<<f.mode<<",\"f7Active\":"<<(f.f7Active?"true":"false")<<",\"cost\":[";
+    for(size_t i=0;i<j.frames.size();++i){if(i)s<<',';const auto& f=j.frames[i];s<<"{\"serial\":"<<f.serial<<",\"sceneReceipt\":";f.sceneReceipt.json(s);s<<",\"intervalTicks\":"<<f.intervalTicks<<",\"previousPresentTicks\":"<<f.previousPresentTicks<<",\"mode\":"<<f.mode<<",\"f7Active\":"<<(f.f7Active?"true":"false")<<",\"cost\":[";
         for(unsigned n=0;n<StageCount;++n){if(n)s<<',';s<<'['<<f.cost[n].calls<<','<<f.cost[n].ticks<<']';}s<<"],\"counts\":[";
         for(unsigned n=0;n<CounterCount;++n){if(n)s<<',';s<<f.count[n];}s<<"],\"selectedMaskKey\":[";
         for(size_t n=0;n<f.selectedKey.size();++n){if(n)s<<',';s<<f.selectedKey[n];}
@@ -317,6 +326,8 @@ inline std::string json(const Job& j){
         const auto& heat=d.thermal;
         s<<",\"thermal\":{\"requested\":"<<(heat.requested?"true":"false")
          <<",\"compositeSubmitted\":"<<(heat.compositeSubmitted?"true":"false")
+         <<",\"worldMaskSubmitted\":"<<(heat.worldMaskSubmitted?"true":"false")
+         <<",\"paletteOnlySubmitted\":"<<(heat.paletteOnlySubmitted?"true":"false")
          <<",\"nativePostFlags\":"<<heat.nativePostFlags
          <<",\"sameTargetRestores\":"<<heat.sameTargetRestores
          <<",\"finalTargetRestores\":"<<heat.finalTargetRestores
@@ -444,6 +455,7 @@ class Capture {
     }
 public:
     Frame& frame(){return frame_;}
+    bool recording()const{return bool(job_);}
     void present_return(std::uint64_t ticks){present_=ticks;}
     bool check_thermal_gap() const {
         return thermalStable_>=ThermalStableFrames&&thermalGaps_<ThermalGapLimit&&
@@ -476,6 +488,7 @@ public:
         if(!allowed){bf2oe_notice::require_force(6);return;}
         start(false,GetTickCount());
     }
+    void reset_interval(){frame_=Frame{};last_=present_=0;}
     void cancel(const char* reason="device_reset"){thermalStable_=0;seal(reason);}
     ~Capture(){cancel("device_destroy");}
 };

@@ -195,8 +195,8 @@ class Relations(unittest.TestCase):
         self.assertNotEqual(f.layout_digest(registry),self.manifest['preservedLayoutSHA256'])
     def test_approved_native_tail_append(self):
         registry=f.reviewed_smoke_host_additions(f.read(f.ROOT/'work/bf2-native/settings-registry.json'))
-        self.assertEqual(f.approved_layout_append(registry,self.manifest),28)
-        self.assertEqual(registry['runtimeAbi'],dict(configVersion=142,configBytes=772,configWords=193))
+        self.assertEqual(f.approved_layout_append(registry,self.manifest),29)
+        self.assertEqual(registry['runtimeAbi'],dict(configVersion=143,configBytes=776,configWords=194))
 
     def test_hud_layout_renderer_and_crosshair_impact(self):
         nodes={n['id']:n for n in self.manifest['nodes']}

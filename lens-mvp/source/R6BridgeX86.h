@@ -46,6 +46,9 @@ void InvalidateAll();
 bool Current(Token& out);
 bool Consume(const Token&, const DipTuple&, DrawRole, MaterialSnapshot&);
 bool ConsumedCurrent(const Token&);
+bool DisplayedOpticLod(const Token&,uintptr_t weapon,uintptr_t& instance,uintptr_t& meshTemplate,unsigned& lod);
+bool MatchesOpticSegment(const Token& token,uintptr_t instance,uintptr_t meshTemplate,unsigned lod,unsigned slot,
+                         unsigned base,unsigned vertices,unsigned primitives,unsigned first,bool solid=false);
 bool ScheduleHandDraw(const Token&,uintptr_t actor,uintptr_t mesh,uintptr_t palette,
                       unsigned& subset,unsigned& tableSlots);
 bf2oe_texture_marker::Result ReadTextureMarker(const Token&,uint32_t currentTexture);

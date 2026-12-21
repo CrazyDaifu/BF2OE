@@ -26,6 +26,7 @@ JumpFireWeaponHook
     CollisionBatchMetricsEndHook
     CollisionCandidateMetrics DATA
     CollisionCandidateMetricsExitHook
+    OrderedBotRoot
     FarBotCollisionPrecisionHook
     CustomKitP349CursorClipTrace DATA
     MouseInputProbeTrace DATA

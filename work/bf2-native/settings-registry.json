@@ -14,9 +14,9 @@
   "counts": {
     "inventoryRows": 94,
     "extraDerivedRows": 4,
-    "allRows": 208,
-    "persistedCanonicalKeys": 204,
-    "nativeConfigFields": 193,
+    "allRows": 209,
+    "persistedCanonicalKeys": 205,
+    "nativeConfigFields": 194,
     "nativeConfigMappedInventoryFields": 92,
     "staticInventoryFields": 6,
     "hostOnlyPersistentFields": 10
@@ -5087,8 +5087,8 @@
       "type": "int",
       "valueKind": "enum",
       "unit": "enum",
-      "default": 1,
-      "sourceDefault": 1,
+      "default": 2,
+      "sourceDefault": 2,
       "minimum": 0,
       "maximum": 2,
       "step": 1,
@@ -5096,7 +5096,7 @@
       "disabledRetention": true,
       "canonicalRole": "stored-shared",
       "persist": true,
-      "status": "D59 semantics19 default; semantics1..18 recovered old default migrates once",
+      "status": "R176 defaults to omnidirectional; D59 default and older migration remain historical",
       "inventoryIndex": 46,
       "nativeEncoding": {
         "configVersion": 90,
@@ -5104,7 +5104,7 @@
         "bytes": 4,
         "member": "omniSprint",
         "kind": "u32-le",
-        "sourceInitializer": 1,
+        "sourceInitializer": 2,
         "transform": "identity"
       },
       "legacyRead": {
@@ -5152,7 +5152,7 @@
         "currentLegacyClassification": "preserve",
         "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
         "equalSourceDefault": "preserve; equality does not prove user intent",
-        "missingDefault": 1,
+        "missingDefault": 2,
         "d59OldDefault": 0
       },
       "sourceRefs": [
@@ -10512,8 +10512,8 @@
       "type": "bool",
       "valueKind": "bool",
       "unit": "boolean",
-      "default": false,
-      "sourceDefault": false,
+      "default": true,
+      "sourceDefault": true,
       "minimum": 0,
       "maximum": 1,
       "step": 1,
@@ -13441,8 +13441,8 @@
       "type": "int",
       "valueKind": "integer",
       "unit": "rounds",
-      "default": 3,
-      "sourceDefault": 3,
+      "default": 6,
+      "sourceDefault": 6,
       "minimum": 0,
       "maximum": 1000,
       "step": 1,
@@ -13458,7 +13458,7 @@
         "bytes": 4,
         "member": "chamberCapacityThreshold",
         "kind": "u32-le",
-        "sourceInitializer": 3,
+        "sourceInitializer": 6,
         "transform": "identity"
       },
       "legacyRead": {
@@ -13473,7 +13473,7 @@
         "currentLegacyClassification": "preserve",
         "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
         "equalSourceDefault": "preserve; equality does not prove user intent",
-        "missingDefault": 3,
+        "missingDefault": 6,
         "u12FeatureRevision": "Source ABI <121: initialize this field to current default; current ABI explicit values retained.",
         "u13FeatureRevision": "Source ABI <122: initialize threshold to revised default 3; current CV122 explicit values retained."
       },
@@ -13487,7 +13487,7 @@
           "symbol": "McxChamberMode"
         }
       ],
-      "notes": "Only supported magazine weapons with native capacity strictly greater than this threshold may retain a chamber round. Default 3 excludes capacities 1, 2 and 3. Retained when disabled; old stable enable key is unchanged."
+      "notes": "Automatic chamber retention accepts capacities strictly above this threshold and within the configured inclusive maximum. The default range is 7 to 75 rounds. Explicit weapon INI settings override the automatic capacity range."
     },
     {
       "stableKey": "handheld-ammo.counting-mode",
@@ -16080,6 +16080,48 @@
           "symbol": "LensThermalEnemyOnly"
         }
       ]
+    },
+    {
+      "stableKey": "chamber.capacity-maximum",
+      "featureId": "mcx-chamber",
+      "featureIds": [
+        "mcx-chamber"
+      ],
+      "currentProperty": "ChamberCapacityMaximum",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "rounds",
+      "default": 75,
+      "sourceDefault": 75,
+      "minimum": 1,
+      "maximum": 10000,
+      "step": 1,
+      "allowZero": false,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "current",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 143,
+        "offset": 772,
+        "bytes": 4,
+        "member": "chamberCapacityMaximum",
+        "kind": "u32-le",
+        "sourceInitializer": 75,
+        "transform": "identity"
+      },
+      "sourceRefs": [
+        {
+          "path": "bf2-native/WeaponActionsDialog.cs",
+          "symbol": "ChamberCapacityMaximum"
+        },
+        {
+          "path": "native/action_core/McxChamber.h",
+          "symbol": "chamberCapacityMaximum"
+        }
+      ],
+      "notes": "Inclusive maximum for automatic chamber retention. Explicit weapon INI settings override the automatic capacity range."
     }
   ],
   "featurePredicates": {
@@ -17884,9 +17926,9 @@
     ]
   },
   "runtimeAbi": {
-    "configVersion": 142,
-    "configBytes": 772,
-    "configWords": 193
+    "configVersion": 143,
+    "configBytes": 776,
+    "configWords": 194
   },
   "reservedNativeSlots": [
     {
