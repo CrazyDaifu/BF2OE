@@ -88,7 +88,7 @@ class ReleaseTests(unittest.TestCase):
             args.exe = self.root/'BF2OE_R900.exe'
             args.exe.write_bytes(b'fixture')
             args.report = self.root/'result.json'
-            args.report.write_text(json.dumps(self.report))
+            args.report.write_text(json.dumps(dict(self.report, sourceCommit=None)))
             args.out = self.root/'with-exe'
             with patch.object(repo, 'git', return_value=json.dumps({'NativeSHA256': self.report['nativeSha256']})):
                 gate.prepare(args, self.revision, self.commit, notes)
@@ -104,8 +104,28 @@ class ReleaseTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'identity mismatch'):
                     gate.prepare(args, self.revision, self.commit, notes)
             args.player = self.player
+            args.exe = None
             with self.assertRaisesRegex(ValueError, 'Unexpected'):
                 gate.prepare(args, self.revision, self.commit, notes)
+
+    def test_public_clean_build(self):
+        self.notes = '# BF2OE R900\n\n## 本版改动\n\nSummary\n'
+        self.data['更新说明.md'] = self.notes
+        self.package()
+        args = SimpleNamespace(source=self.source, player=self.player, report=self.root/'result.json',
+                               exe=self.root/'BF2OE_R900.exe', out=self.root/'clean')
+        args.exe.write_bytes(b'fixture')
+        args.report.write_text(json.dumps(self.report))
+        with patch.object(repo, 'tree', return_value={'PUBLIC_BUILD.md': 'blob'}), patch.object(repo, 'verify'), \
+                patch.object(repo, 'git', return_value=json.dumps({'NativeSHA256': '0'*64})), \
+                patch.object(gate, 'check_embedded_build') as check:
+            gate.prepare(args, self.revision, self.commit, self.notes)
+            check.assert_called_once()
+            self.assertEqual({f.name for f in (args.out/'assets').iterdir()}, {args.exe.name, self.source.name})
+            for commit in (None, 'b'*40):
+                args.report.write_text(json.dumps(dict(self.report, sourceCommit=commit)))
+                with self.assertRaisesRegex(ValueError, 'clean source commit'):
+                    gate.prepare(args, self.revision, self.commit, self.notes)
 
     def test_missing_public_build_inputs(self):
         v = repo.verifier

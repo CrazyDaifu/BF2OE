@@ -18,6 +18,12 @@ spec.loader.exec_module(build)
 
 
 class BuildReleaseReport(unittest.TestCase):
+    def test_vc_environment_does_not_reapply_empty_git_config(self):
+        raw = 'PATH=tools\r\nINCLUDE=headers\r\nGIT_CONFIG_COUNT=1\r\ngit_config_value_0=\r\n'
+        result = mock.Mock(returncode=0, stdout=raw.encode('utf-16-le'))
+        with mock.patch.object(build.subprocess, 'run', return_value=result):
+            self.assertEqual(build.capture_vc_environment('vcvars.bat'), {'PATH': 'tools', 'INCLUDE': 'headers'})
+
     def test_target_matches_the_requested_identity(self):
         project = ROOT / 'work/bf2-native/project.json'
         name, label = build.read_build_target(project)

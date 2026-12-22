@@ -92,8 +92,10 @@ R168 保留已发布的完整工程名 `BF2OE_R168_Standalone_Hotfix.zip`。R167
 
 ```cmd
 python -X utf8 -B build-tools/source_package.py export --output-dir ../source-R177
-python -X utf8 -B build-tools/release_gate.py --tag R177 --source ../source-R177/BF2OE_R177_Source.zip --exe ../BF2OE_R177.exe --report ../result.json --out ../release-R177
+python -X utf8 -B build-tools/release_gate.py --tag R177 --source ../source-R177/BF2OE_R177_Source.zip --exe ../BF2OE_R177.exe --player ../BF2OE_R177_Full.zip --report ../result.json --out ../release-R177
 ```
+
+干净构建须提供同轮本地 Full ZIP 作为 `--player` 校验输入。脚本核对构建报告及包内提交号、主程序、实际内嵌组件、原生指纹、布局和静态资源。构建会重新生成原生指纹，提交前的历史指纹不代表新编译结果。Full ZIP 不上传。历史无提交号的工作区成品只能按原有指纹核对流程处理，省略 `--player`。
 
 2. 仅上传生成的 `assets/` 目录里的 EXE 和工程 ZIP。用外层 `RELEASE.md` 作为正文，保留两条 SHA-256。中英文同步说明主要更新和验证边界。构建报告缺少 `sourceCommit` 时，保留原值并披露。另行比对实际构建输入、公开工程和成品内嵌资源，无法确认配对时停止发布。不要附加校验文件、说明、补丁、运行库、内部 Full ZIP、构建报告或诊断包。缺件时修复完整工程，依照版本规则交付。工作流的 `--source-check-only` 只做本地演练。
 3. 在草稿和发布后各核对一次附件数量、名称与正文哈希。可运行 `gh release view R177 --json assets,body`。下载回验，完整工程单独解压运行 `VERIFY.cmd`，不得借用其他版本的文件。

@@ -188,22 +188,45 @@ def identity(tag):
     return revision, commit, notes
 
 
+def check_embedded_build(exe, report, revision, project):
+    # Import only on Windows when checking a real clean build. CI rehearses without PE dependencies.
+    from verify_embedded import embedded
+    resources = embedded(exe)
+    identity = json.loads(resources['build-identity'])
+    if (identity['CandidateRevision'] != revision or identity['RuntimeSHA256'] != report['nativeSha256']
+            or identity['ConfigVersion'] != project['NativeConfigVersion']
+            or identity['ConfigBytes'] != project['NativeConfigBytes']):
+        raise ValueError('Embedded native identity mismatch')
+    for member, field in [('BF2OE.HudCorrective.dll', 'hudDllSha256'),
+                          ('BF2OE.HudCorrectiveLoader.exe', 'hudLoaderSha256'),
+                          ('BF2OE.LensMVP.dll', 'lensSha256'),
+                          ('AIService.runtime.zip', 'aiServiceArchiveSHA256'),
+                          ('BF2OE.ProfileCheck.exe', 'profileCheckSha256')]:
+        if hashlib.sha256(resources[member]).hexdigest() != report[field]:
+            raise ValueError('Embedded component mismatch: ' + member)
+
+
 def prepare(args, revision, commit, notes):
     public_checkout = 'PUBLIC_BUILD.md' in repo.tree(commit)
     exe = getattr(args, 'exe', None)
     rehearsal = getattr(args, 'source_check_only', False)
     if public_checkout:
-        if args.player or (rehearsal and (exe or args.report)):
+        if (args.player and not exe) or (rehearsal and (exe or args.report or args.player)):
             raise ValueError('Unexpected public release inputs')
         if not rehearsal:
             if not exe or not args.report:
                 raise ValueError('Public release requires --exe and --report')
             report = json.loads(args.report.read_bytes().decode('utf-8-sig'))
-            check_components(report)
+            if report.get('sourceCommit') or args.player:
+                check_report(report, revision, commit)
+                if not args.player:
+                    raise ValueError('Clean release requires --player for local verification')
+            else:
+                check_components(report)
             prefix = 'BF2OE_' + revision
             project = json.loads(repo.git('show', commit + ':' + meta.PROJECT))
             if (report['buildRound'] != revision or report['outputSubdirectory'] != prefix
-                    or report['nativeSha256'] != project['NativeSHA256']
+                    or (not args.player and report['nativeSha256'] != project['NativeSHA256'])
                     or exe.name != prefix + '.exe' or digest(exe) != report['hostSha256']):
                 raise ValueError('Executable or build identity mismatch')
     else:
@@ -220,6 +243,12 @@ def prepare(args, revision, commit, notes):
             raise ValueError('Source ZIP commit or root mismatch')
     repo.verify(args.source, commit)
     if public_checkout:
+        if args.player:
+            # The clean compiler regenerates project.json and the layout after HEAD is captured.
+            # Match the installed bytes to the build receipt, EXE and local Full ZIP.
+            with ZipFile(args.source) as source:
+                check_player(args.player, report, revision, commit, notes, player_inputs(source))
+            check_embedded_build(exe, report, revision, project)
         assets = (args.source,) if rehearsal else (exe, args.source)
         body = notes.split('## 此前版本', 1)[0].partition('## 本版改动')[2].strip() + '\n'
         if not body.strip():

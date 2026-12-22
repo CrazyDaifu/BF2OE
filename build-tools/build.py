@@ -174,7 +174,8 @@ def capture_vc_environment(vcvars):
         if '=' not in line or line.startswith('='):
             continue
         key, value = line.split('=', 1)
-        if key and not key.startswith('BF2OE_VCVARS'):
+        # cmd's SET cannot round-trip empty Git config values. Preserve the caller's Git environment.
+        if key and not key.upper().startswith(('BF2OE_VCVARS', 'GIT_')):
             result[key] = value
     # Reject an empty/partial capture rather than inheriting unrelated compilers.
     if not any(key.upper() == 'PATH' for key in result) or not any(key.upper() == 'INCLUDE' for key in result):
