@@ -303,9 +303,121 @@ static int suite(IDirect3DDevice9* d,int w,int h){
     }
     c.reset();return 0;
 }
+static int wide_suite(IDirect3DDevice9* d,UINT w,UINT h){
+    constexpr DWORD sceneColor=0xff303030u;
+    const DWORD sceneRgb=sceneColor&0xffffffu;
+    const LONG x=LONG(w/2),y=LONG(h/2),r=192;
+    const RECT lens{x-r,y-r,x+r,y+r};
+    const D3DRECT walls[]={{lens.left-4,lens.top-4,lens.right+4,lens.top},
+        {lens.left-4,lens.bottom,lens.right+4,lens.bottom+4},
+        {lens.left-4,lens.top,lens.left,lens.bottom},
+        {lens.right,lens.top,lens.right+4,lens.bottom}};
+
+    Ref<IDirect3DSurface9> color,depth,pixels,heatSurface,readBound;
+    Ref<IDirect3DTexture9> heat;
+    CHECK(d->GetRenderTarget(0,color.out())==S_OK&&d->GetDepthStencilSurface(depth.out())==S_OK);
+    D3DSURFACE_DESC desc{};
+    CHECK(color.p->GetDesc(&desc)==S_OK&&desc.Width==w&&desc.Height==h&&desc.MultiSampleType==D3DMULTISAMPLE_NONE);
+    CHECK(d->CreateOffscreenPlainSurface(w,h,desc.Format,D3DPOOL_SYSTEMMEM,pixels.out(),nullptr)==S_OK);
+    CHECK(d->CreateOffscreenPlainSurface(1,1,D3DFMT_A32B32G32R32F,D3DPOOL_SYSTEMMEM,readBound.out(),nullptr)==S_OK);
+    CHECK(d->CreateTexture(w,h,1,D3DUSAGE_RENDERTARGET,D3DFMT_A8R8G8B8,D3DPOOL_DEFAULT,heat.out(),nullptr)==S_OK);
+    CHECK(heat.p->GetSurfaceLevel(0,heatSurface.out())==S_OK);
+    CHECK(d->ColorFill(heatSurface.p,nullptr,0xff000000)==S_OK);
+    CHECK(d->ColorFill(heatSurface.p,&lens,0xffc40000)==S_OK);
+
+    bf2oe_model::Pass pass;
+    masked_zoom::Context zoom;
+    live_mask_capture::Context live;
+    live_mask_bounds::Context bounds;
+    CHECK(pass.prepare(d,color.p,zoom,&live,&bounds)==S_OK);
+    CHECK(live.width==w&&live.height==h&&pass.geometry.width==w&&pass.geometry.height==h);
+    CHECK(d->ColorFill(live.target.p,nullptr,0)==S_OK);
+    CHECK(d->ColorFill(live.target.p,&lens,0xff010000)==S_OK);
+    const D3DVIEWPORT9 viewport{0,0,w,h,0,1};
+    const masked_zoom::Domain domain{color.p,depth.p,viewport,true};
+    const bf2oe_region::Bounds rect{UINT(lens.left),UINT(lens.top),UINT(lens.right),UINT(lens.bottom)};
+    const bf2oe_aperture::Input in{color.p,depth.p,viewport,UINT(x),UINT(y),80};
+    const auto verifyBounds=[&](IDirect3DTexture9* texture){
+        Ref<IDirect3DSurface9> result;
+        CHECK(texture&&texture->GetSurfaceLevel(0,result.out())==S_OK);
+        CHECK(d->GetRenderTargetData(result.p,readBound.p)==S_OK);
+        D3DLOCKED_RECT lock{};
+        CHECK(readBound.p->LockRect(&lock,nullptr,D3DLOCK_READONLY)==S_OK);
+        const auto* actual=static_cast<const float*>(lock.pBits);
+        const bool exact=actual[0]==lens.left&&actual[1]==lens.top&&actual[2]==lens.right&&actual[3]==lens.bottom;
+        CHECK(readBound.p->UnlockRect()==S_OK);
+        CHECK(exact);
+        return 0;
+    };
+    for(bool seedRows:{true,false}){
+        CHECK(d->Clear(0,nullptr,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,sceneColor,1,0)==S_OK);
+        CHECK(d->Clear(UINT(std::size(walls)),walls,D3DCLEAR_ZBUFFER,0,.3f,0)==S_OK);
+        CHECK(d->BeginScene()==S_OK);
+        IDirect3DTexture9 *mask=nullptr,*edge=nullptr;
+        if(seedRows){
+            const auto aperture=bf2oe_aperture::evaluate(d,pass.geometry,in);
+            CHECK(aperture.hr==S_OK&&aperture.restored&&aperture.rows&&aperture.bounds);
+            mask=aperture.rows;edge=aperture.bounds;
+        }else{
+            const auto scaled=live_mask_bounds::evaluate(d,bounds,live.texture.p,w,h);
+            CHECK(scaled.hr==S_OK&&scaled.restored&&scaled.eligible&&scaled.texture);
+            mask=live.texture.p;edge=scaled.texture;
+        }
+        masked_zoom::Settings settings{};
+        settings.centerX=float(x);
+        settings.centerY=float(y);
+        settings.ratio=seedRows?1.5f:1.f;
+        settings.seedRows=seedRows;
+        settings.liveBounds=edge;
+        settings.spatialPercent=25;
+        settings.heat=heat.p;
+        settings.thermal=seedRows;
+        settings.enemyHighlight=!seedRows;
+        settings.enemyColor=0x00ff2700u;
+        const auto result=masked_zoom::render_gpu_data(d,zoom,mask,w,h,rect,domain,settings,0,
+            masked_zoom::FailPoint::none,nullptr);
+        CHECK(result.hr==S_OK&&result.drawn&&result.restored);
+        CHECK(d->EndScene()==S_OK);
+        CHECK(verifyBounds(edge)==0);
+        CHECK(d->GetRenderTargetData(color.p,pixels.p)==S_OK);
+        D3DLOCKED_RECT lock{};
+        CHECK(pixels.p->LockRect(&lock,nullptr,D3DLOCK_READONLY)==S_OK);
+        unsigned inside=0,outside=0;
+        for(UINT row=0;row<h;++row){
+            const auto* colors=reinterpret_cast<const DWORD*>(
+                static_cast<const BYTE*>(lock.pBits)+std::size_t(row)*lock.Pitch);
+            for(UINT col=0;col<w;++col){
+                if((colors[col]&0xffffffu)==sceneRgb)continue;
+                if(LONG(row)>=lens.top&&LONG(row)<lens.bottom&&LONG(col)>=lens.left&&LONG(col)<lens.right)
+                    ++inside;
+                else
+                    ++outside;
+            }
+        }
+        CHECK(pixels.p->UnlockRect()==S_OK);
+        fprintf(logFile,"wide %ux%u %s ratio=%.1f inside=%u outside=%u\n",w,h,
+            seedRows?"float4-rows thermal":"BGRA8-live highlight",settings.ratio,inside,outside);
+        CHECK(inside!=0&&outside==0);
+    }
+
+    auto excessive=desc;excessive.Width=8192;
+    CHECK(pass.geometry.prepare(d,excessive.Width,h)==D3DERR_NOTAVAILABLE);
+    CHECK(live_mask_capture::prepare(d,live,excessive)==D3DERR_NOTAVAILABLE);
+    CHECK(live_mask_bounds::prepare(d,bounds,excessive.Width,h).hr==D3DERR_NOTAVAILABLE);
+    const D3DSURFACE_DESC oneRow{D3DFMT_A32B32G32R32F,D3DRTYPE_SURFACE,0,D3DPOOL_DEFAULT,
+        D3DMULTISAMPLE_NONE,0,1,h};
+    const auto* original=zoom.gpu.scene.p;
+    HRESULT reason=S_OK;
+    CHECK(!zoom.gpu.prepare_surfaces(d,excessive,oneRow,1,[&](HRESULT hr,const char*){
+        reason=hr;return SUCCEEDED(hr);
+    }));
+    CHECK(reason==D3DERR_NOTAVAILABLE&&zoom.gpu.scene.p==original);
+    return 0;
+}
 #ifdef TEST_MODEL_BINDING
 extern "C" int model_binding(IDirect3D9*,IDirect3DDevice9*,const bf2oe_model::Anchor&,const bf2oe_model::Anchor&,const bf2oe_model::Anchor&,FILE*);
 #endif
+int thermal_native_capture(IDirect3D9*,HWND,FILE*);
 extern "C" void __stdcall Run(HWND,HINSTANCE,char*,int){
     logFile=fopen("report.txt","w");setvbuf(logFile,nullptr,_IONBF,0);
     if(models()||tubes())return;
@@ -314,6 +426,8 @@ extern "C" void __stdcall Run(HWND,HINSTANCE,char*,int){
     auto create=(IDirect3D9*(WINAPI*)(UINT))GetProcAddress(dll,"Direct3DCreate9");
     Ref<IDirect3D9> api;api.p=create?create(D3D_SDK_VERSION):nullptr;
     if(!api.p||!window){fprintf(logFile,"no device factory\n");return;}
+    const auto heat=thermal_native_capture(api.p,window,logFile);
+    if(heat){fprintf(logFile,"native heat fixture line=%d\n",heat);return;}
     Ref<IDirect3DDevice9> dev;
     for(int width:{320,1600}){
         D3DPRESENT_PARAMETERS pp{};pp.Windowed=TRUE;pp.hDeviceWindow=window;pp.SwapEffect=D3DSWAPEFFECT_DISCARD;
@@ -330,6 +444,14 @@ extern "C" void __stdcall Run(HWND,HINSTANCE,char*,int){
             if(line)return;
         }
 #endif
+    }
+    for(const auto w:{3440u,3840u}){
+        const UINT h=w==3440?1440u:2160u;
+        D3DPRESENT_PARAMETERS pp{};
+        pp.Windowed=TRUE;pp.hDeviceWindow=window;pp.SwapEffect=D3DSWAPEFFECT_DISCARD;
+        pp.BackBufferWidth=w;pp.BackBufferHeight=h;
+        pp.EnableAutoDepthStencil=TRUE;pp.AutoDepthStencilFormat=D3DFMT_D24S8;
+        if(FAILED(dev.p->Reset(&pp))||wide_suite(dev.p,w,h))return;
     }
     dev.reset();api.reset();DestroyWindow(window);
     fprintf(logFile,"PASS\n");fclose(logFile);

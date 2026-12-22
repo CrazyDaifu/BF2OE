@@ -61,9 +61,35 @@ int main(){
     j.frames[2].diagnostic.independentCandidates=3;j.frames[2].diagnostic.independentAttempts=1;
     j.frames[2].diagnostic.pairedLodCandidates=2;j.frames[2].diagnostic.pairedLodAttempts=1;
     j.frames[2].diagnostic.hudPublished=1;j.frames[2].diagnostic.hudScoped=2;j.frames[2].diagnostic.hudSubmitted=1;j.frames[2].diagnostic.hudIndexMismatch=1;
+    auto& coldHeat=j.frames[1].diagnostic.thermal;
+    coldHeat.requested=coldHeat.maskReady=true;
+    coldHeat.boundarySource="stock";coldHeat.boundaryOutcome="confirmed";coldHeat.maskState="cold";
+    coldHeat.worldSoldierRejected=29;coldHeat.worldWornRejected=2;coldHeat.worldVehicleRejected=1;
+    coldHeat.note_queue_rejection("world_heat_depth_shader_unproven");
+    coldHeat.note_queue_rejection("later_rejection");
+    coldHeat.note_consumer_denial("no_enemy_draw_queued");
+    coldHeat.note_consumer_denial("later_denial");
+    coldHeat.note_submission(true,false,true);
     auto& heat=j.frames[3].diagnostic.thermal;
-    heat.highlightRequested=heat.highlightSubmitted=heat.maskReady=true;
-    heat.wornQueued=3;heat.vehicleQueued=4;
+    heat.highlightRequested=heat.maskReady=true;
+    heat.boundarySource="v1";heat.boundaryOutcome="confirmed";heat.maskState="world";
+    heat.wornQueued=3;heat.vehicleQueued=4;heat.worldSoldierQueued=5;
+    heat.note_submission(false,true,false);
+    auto& failedHeat=j.frames[4].diagnostic.thermal;
+    failedHeat.highlightRequested=true;
+    failedHeat.boundarySource="v1";failedHeat.boundaryOutcome="clear_failed";
+    failedHeat.note_consumer_denial("world_boundary_unconfirmed");
+    auto& replayFailed=j.frames[6].diagnostic.thermal;
+    replayFailed.highlightRequested=true;
+    replayFailed.boundarySource="v1";replayFailed.boundaryOutcome="confirmed";
+    replayFailed.replayFailure="world_heat_depth_format_or_size";
+    replayFailed.note_consumer_denial("world_heat_no_published_frame");
+    auto& changedTarget=j.frames[5].diagnostic.thermal;
+    changedTarget.requested=changedTarget.maskReady=true;
+    changedTarget.boundarySource="stock";changedTarget.boundaryOutcome="confirmed";
+    changedTarget.maskState="world";
+    changedTarget.note_consumer_denial("world_heat_lens_color_target_changed");
+    changedTarget.note_submission(true,false,true);
     j.frames[2].diagnostic.summaryReadTicks=765;
     j.frames[2].diagnostic.overlayRaster=432;
     bf2oe_fov_probe::Sample p{};p.player=100;p.actor=200;p.weapon=300;p.zoom=400;
@@ -141,8 +167,30 @@ assert reject['draw']==[10,0,18,42,16] and reject['projectionWords']==[0,0,10653
 assert 'firstProjectionReject' not in frames[1]['diagnostic']
 heat=frames[3]['diagnostic']['thermal']
 assert heat['highlightRequested'] and heat['highlightSubmitted'] and heat['maskReady']
-assert heat['worldWornQueued']==3 and heat['worldVehicleQueued']==4
-assert not frames[0]['diagnostic']['thermal']['highlightRequested']
+assert heat['worldWornQueued']==3 and heat['worldVehicleQueued']==4 and heat['worldSoldierQueued']==5
+assert heat['boundarySource']=='v1' and heat['boundaryOutcome']=='confirmed' and heat['maskState']=='world'
+assert heat['worldMaskSubmitted'] and not heat['paletteOnlySubmitted'] and heat['consumerDenial'] is None
+idle = frames[0]['diagnostic']['thermal']
+assert not idle['highlightRequested'] and not idle['maskReady']
+assert idle['boundarySource']=='none' and idle['boundaryOutcome']=='not_entered' and idle['maskState']=='none'
+assert idle['firstQueueRejection'] is None and idle['replayFailure'] is None and idle['consumerDenial'] is None
+cold = frames[1]['diagnostic']['thermal']
+assert cold['requested'] and cold['maskReady'] and cold['maskState']=='cold'
+assert cold['boundarySource']=='stock' and cold['boundaryOutcome']=='confirmed'
+assert cold['worldSoldierRejected']==29 and cold['worldWornRejected']==2 and cold['worldVehicleRejected']==1
+assert cold['firstQueueRejection']=='world_heat_depth_shader_unproven' and cold['consumerDenial']=='no_enemy_draw_queued'
+assert cold['compositeSubmitted'] and cold['paletteOnlySubmitted'] and not cold['worldMaskSubmitted']
+failed = frames[4]['diagnostic']['thermal']
+assert failed['boundarySource']=='v1' and failed['boundaryOutcome']=='clear_failed'
+assert failed['maskState']=='none' and not failed['maskReady'] and not failed['highlightSubmitted']
+assert failed['replayFailure'] is None and failed['consumerDenial']=='world_boundary_unconfirmed'
+replay_failed = frames[6]['diagnostic']['thermal']
+assert replay_failed['boundaryOutcome']=='confirmed' and replay_failed['maskState']=='none'
+assert replay_failed['replayFailure']=='world_heat_depth_format_or_size'
+assert replay_failed['consumerDenial']=='world_heat_no_published_frame'
+changed = frames[5]['diagnostic']['thermal']
+assert changed['maskReady'] and changed['maskState']=='world' and changed['paletteOnlySubmitted']
+assert changed['consumerDenial']=='world_heat_lens_color_target_changed' and not changed['worldMaskSubmitted']
 assert frames[0]['diagnostic']['summaryRowReadbacks'] == 2
 assert frames[1]['diagnostic']['gpuGlassDecisions'] == 1
 assert frames[1]['diagnostic']['summaryRowReadbacks'] == 0

@@ -1,11 +1,14 @@
 sampler2D WorldHeat : register(s3);
 float4 ThermalStyle : register(c12); // thermal style, or enemy highlight RGB in mode 2
 
-float3 lensThermalGrade(float3 scene, float2 sourceUV, float2 dimensions) {
+// Matches ColdColor in world_thermal_mask.hpp. Solid coverage zeros its
+// category channel, preserving fire's direct heat value in green.
+static const float3 SolidCold = float3(196, 163, 186) / 255.0;
+
+float3 lensThermalGrade(float3 scene, float2 sourceUV, float2 dimensions, float worldHeat) {
     const float3 lumaWeights = float3(.30, .59, .11);
     float luma = dot(scene, lumaWeights);
-    float2 sources = tex2Dlod(WorldHeat, float4(sourceUV, 0, 0)).rg;
-    float heat = saturate(max(sources.x, sources.y) * ThermalStyle.z);
+    float heat = saturate(worldHeat * ThermalStyle.z);
     float ambient = clamp(.30 + (luma - .5) * ThermalStyle.y * .46, .06, .56);
     // Gentle shoulder keeps moderate sources distinct while the hottest ones
     // approach white. The solid band stays separate from the cool background.
@@ -42,13 +45,18 @@ float4 lensCompositeColor(float2 uv, float2 sourceUV, float2 dimensions, float w
     float4 ordinary = source;
     [branch] if (!radial && Zoom.z != 1)
         ordinary = tex2Dlod(Scene, float4(uv, 0, 0));
-    [branch] if (postCoverage && Zoom.w > 1.5) {
-        // Sample the same warped scene locations as the lens. Keep the
-        // four-pixel scan pattern stable on screen as magnification changes.
-        float visibleEnemy = step(.25, tex2Dlod(WorldHeat, float4(sourceUV, 0, 0)).r);
-        float scan = .48 + .52 * step(.75, frac(uv.y * dimensions.y * .25));
-        source.rgb = lerp(source.rgb, ThermalStyle.rgb * scan, visibleEnemy);
-    } else [branch] if (postCoverage && Zoom.w > .5)
-        source.rgb = lensThermalGrade(source.rgb, sourceUV, dimensions);
+    [branch] if (postCoverage && Zoom.w > .5) {
+        float4 sources = tex2Dlod(WorldHeat, float4(sourceUV, 0, 0));
+        float2 infantry = SolidCold.xy - sources.rb;
+        float infantryHeat = max(infantry.x, infantry.y);
+        [branch] if (Zoom.w > 1.5) {
+            // Keep the four-pixel scan pattern stable as magnification changes.
+            float visibleEnemy = step(.25, infantryHeat);
+            float scan = .48 + .52 * step(.75, frac(uv.y * dimensions.y * .25));
+            source.rgb = lerp(source.rgb, ThermalStyle.rgb * scan, visibleEnemy);
+        } else
+            source.rgb = lensThermalGrade(source.rgb, sourceUV, dimensions,
+                max(infantryHeat, max(SolidCold.z - sources.a, sources.g)));
+    }
     return lerp(ordinary, source, weight);
 }

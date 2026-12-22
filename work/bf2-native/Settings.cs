@@ -10,7 +10,8 @@ namespace BF2Patcher {
 
     public sealed partial class Settings {
         static readonly SettingDefinition[] LensParameters=SettingsRegistry.Fields.Where(field=>
-            field.Feature=="lens-magnification-prototype"&&field.Key!="lens-magnification-prototype.enabled"&&field.Key!="lens.fov-transition-ms").ToArray();
+            field.Feature=="lens-magnification-prototype"&&field.Key!="lens-magnification-prototype.enabled"&&
+            field.Key!="lens.fov-transition-ms"&&field.Key!="lens.mask-refresh-frames"&&field.Key!="lens.mask-resolution-mode").ToArray();
         static readonly SettingDefinition[] LensMagnificationParameters=LensParameters.Where(field=>!IsLensThermalParameter(field)&&!IsLensRegionParameter(field)&&
             !IsLensEnemyHighlightParameter(field)).ToArray();
         static readonly SettingDefinition[] LensRegionParameters=LensParameters.Where(IsLensRegionParameter).ToArray();
@@ -40,8 +41,7 @@ namespace BF2Patcher {
         internal static bool IsLensRegionParameter(SettingDefinition field){
             switch(field.PropertyName){
                 case "LensRegionRecognitionEnabled":case "LensAdsReticleClipEnabled":case "LensMaximumComponentExtentPercent":
-                case "LensMaskRefreshFrames":
-                case "LensMaskResolutionMode":case "LensPreserveDetailsEnabled":return true;
+                case "LensPreserveDetailsEnabled":return true;
                 default:return false;
             }
         }

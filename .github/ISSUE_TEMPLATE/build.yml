@@ -9,7 +9,7 @@ body:
     attributes:
       label: 工程来源 / Project source
       description: 完整 ZIP 文件名或 Git 提交号。 / Archive name or commit ID.
-      placeholder: BF2OE_R176_Source.zip
+      placeholder: BF2OE_R177_Source.zip
     validations:
       required: true
   - type: dropdown

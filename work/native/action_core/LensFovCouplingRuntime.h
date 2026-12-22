@@ -334,12 +334,10 @@ extern "C" int __cdecl BF2OELensEffectControl(int request,u32 player,u32 actor,u
         return team>=1&&team<=2?int(team):0;
     }
     if(request==bf2oe_lens_effect::AdsHudReferenceRequest||request==bf2oe_lens_effect::AdsReticleSightRequest){
-        // The optical branch is also a read-only cue for an opaque scope.
-        // Only the actual HUD reference continues to require clipping.
+        // Both reads identify the current optical draw. The renderer decides
+        // separately whether to crop that HUD draw.
         const bool sightRequest=request==bf2oe_lens_effect::AdsReticleSightRequest;
-        const unsigned required=bf2oe_lens_effect::AdsReticleClip|
-            (sightRequest?bf2oe_lens_effect::Magnification:0u);
-        if(!(BF2OELensComponentFlags()&required))return 0;
+        if(!BF2OELensComponentFlags())return 0;
         void* localPlayer=LocalInfantryAccess::currentLocalPlayer();void* who=local_actor();
         if(sightRequest&&((u32)localPlayer!=player||(u32)who!=actor||!weapon))return 0;
         void* gun=nullptr;void* zoom=nullptr;

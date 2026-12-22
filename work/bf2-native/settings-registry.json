@@ -17981,6 +17981,13 @@
       "installation": "existing build/preflight and apply validation; consumer-gated runtime binding",
       "consumers": "已登记功能、配置和专用武器资源；已启用按子弹计数的 HUD、补给和换弹消费者",
       "setting": "校验无关闭按钮；不自动开启可选功能"
+    },
+    {
+      "name": "ShaderRedux Vulkan 后处理通信",
+      "role": "使用提供 V1 渲染回调的 ShaderRedux Vulkan（DXVK）时，修改器在游戏内按需建立连接。HUD 绘制前的回调用于潜水和出水画面；成对的世界深度清除回调用于确认镜片视图，并为热成像和敌人高亮提供当帧热源。连接以游戏运行时核验为准。原版 DX9 使用自身渲染入口。",
+      "installation": "Lens MVP optional ShaderReduxRegisterRenderCallbackV1; validate the negotiated stages and current render view in-game",
+      "consumers": "潜水、出水、镜片识别、镜内热成像和敌人高亮",
+      "setting": "只读说明；按各功能的设置自动连接"
     }
   ],
   "prerequisitePolicy": {

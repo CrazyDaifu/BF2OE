@@ -63,7 +63,6 @@ static bool configuredThermalEnemyOnly=false;
 static bool reticleScopeInstalled=false;
 static bool thermal_available(){return (configuredEffects&bf2oe_lens_effect::Thermal)!=0;}
 static bool world_mask_available(){return (configuredEffects&bf2oe_lens_effect::PostProcessing)!=0;}
-static std::atomic<unsigned> configuredMaskRefreshFrames{2};
 static std::int32_t configuredRegionScalePercent=0;
 struct Totals{std::atomic<unsigned long>factories{0},devices{0},liveFactories{0},liveDevices{0},liveSwaps{0},resets{0},nativeDraws{0},replacementDraws{0};};
 static Totals totals;
@@ -184,7 +183,7 @@ static unsigned effect_scalar(int request,unsigned value=0,unsigned actor=0,unsi
 static unsigned __cdecl ads_reticle_active() noexcept {
     // Native HUD selection can intentionally reference the hip GUI while the
     // weapon's ADS level stays nonzero (side sights and profile overrides).
-    return (configuredEffects&bf2oe_lens_effect::AdsReticleClip)?effect_scalar(bf2oe_lens_effect::AdsHudReferenceRequest):0;
+    return (configuredEffects&bf2oe_lens_effect::ComponentFlags)?effect_scalar(bf2oe_lens_effect::AdsHudReferenceRequest):0;
 }
 static unsigned ads_reticle_sight(const bf2oe_fov_probe::Sample& owner) noexcept {
     return effect_scalar(bf2oe_lens_effect::AdsReticleSightRequest,owner.player,owner.actor,owner.weapon);
@@ -326,7 +325,7 @@ void Device::gate(const char* reason,HRESULT hr){
     auto& receipt=performance.frame().sceneReceipt;
     if(!receipt.firstGate)receipt.firstGate=reason;
     if(currentTextureMarker.status==bf2oe_texture_marker::Status::Marked){auto& d=performance.frame().diagnostic;++d.markerRejected;d.markerReason=reason?reason:"unknown_gate";}manualCapture.note_reason(reason);++gates[reason?reason:"unknown_gate"];if(FAILED(hr))lastError=hr;if(rejectReports++<8)report(reason?reason:"unknown_gate",hr);}
-void Device::report_mode(const char* stage,HRESULT hr){char line[256];_snprintf_s(line,sizeof(line),_TRUNCATE,"mode=%s detail_redraws=%llu cpu_display_divisor=%u spatial_percent=%u radial_valid=%u radii_px=%.3f,%.3f %s",mode==LensMode::Normal?"Normal":mode==LensMode::Force?"Force":"Off",detailRedraws,displayDivisor,spatialTransitionPercent,cachedRadial.valid?1u:0u,cachedRadial.radiusX,cachedRadial.radiusY,stage);report(line,hr,candidates,selected,replacements,adsSkipped,adsErrors);}
+void Device::report_mode(const char* stage,HRESULT hr){char line[256];_snprintf_s(line,sizeof(line),_TRUNCATE,"mode=%s detail_redraws=%llu spatial_percent=%u radial_valid=%u radii_px=%.3f,%.3f %s",mode==LensMode::Normal?"Normal":mode==LensMode::Force?"Force":"Off",detailRedraws,spatialTransitionPercent,cachedRadial.valid?1u:0u,cachedRadial.radiusX,cachedRadial.radiusY,stage);report(line,hr,candidates,selected,replacements,adsSkipped,adsErrors);}
 void Device::report_gates(){for(const auto& item:gates){char line[192];_snprintf_s(line,sizeof(line),_TRUNCATE,"gate_total_%s=%llu",item.first.c_str(),item.second);report_mode(line);}report_mode("N4_session_summary",lastError);}
 Device::~Device(){
     motionSchedule.stop(effect_scalar,"device_destroyed");
@@ -368,7 +367,7 @@ void Device::tick(){
     manualCapture.key((GetAsyncKeyState(VK_F7)&0x8000)!=0,pid==GetCurrentProcessId(),allowMark);manualCapture.begin_frame();
     if(manualCapture.active())seal_scene();
     performance.key((GetAsyncKeyState(VK_F6)&0x8000)!=0,pid==GetCurrentProcessId(),true); // CPU-only F6 also permits Off/Normal AB.
-    auto callback=effectControlCallback.load();if(callback){try{bool failed=false;const int frames=effect_query_seh(callback,7,0,0,0,&failed);if(!failed&&frames>=1&&frames<=30)configuredMaskRefreshFrames=unsigned(frames);}catch(...){report_mode("mask_refresh_callback_failed",E_FAIL);}}
+    auto callback=effectControlCallback.load();
     bf2oe_lens_display::Parameters display;
     if(callback){try{bool failed=false;const int raw=effect_query_seh(callback,8,0,0,0,&failed);
         if(!failed)bf2oe_lens_display::decode(unsigned(raw),display);
@@ -377,12 +376,12 @@ void Device::tick(){
     if(callback){try{bool failed=false;const int raw=effect_query_seh(callback,32,0,0,0,&failed);
         if(!failed)extentPercent=bf2oe_component_extent::sanitize(unsigned(raw));
     }catch(...){report_mode("maximum_extent_callback_failed_default",E_FAIL);}}
-    if(displayDivisor!=display.divisor||spatialTransitionPercent!=display.percent||maximumExtentPercent!=extentPercent){
+    if(spatialTransitionPercent!=display.percent||maximumExtentPercent!=extentPercent){
         if(maximumExtentPercent!=extentPercent){
             textureMarkers.clear();selectedMarked=false;extentResetPending=true;extentResetAcknowledged=false;clear_effect();
         }
         maximumExtentPercent=extentPercent;
-        displayDivisor=display.divisor;spatialTransitionPercent=display.percent;
+        spatialTransitionPercent=display.percent;
         clear_probe();zoom.reset_default();
         report_mode("display_settings_changed_mask_and_replay_invalidated");
     }
@@ -516,7 +515,7 @@ void Device::finish_frame(){
     auto& diag=performance.frame().diagnostic;
     diag.configuredLensRatio=configuredRatio;diag.configuredMinimumMagnification=configuredMinimum;
     diag.sampled=(frameSerial%64u)==0;diag.searchTimedOut=searchTimedOut;diag.hadAds=hadAds;diag.acceptedEver=acceptedEver;
-    diag.maximumExtentPercent=maximumExtentPercent;diag.divisor=displayDivisor;diag.spatialPercent=spatialTransitionPercent;diag.refreshFrames=configuredMaskRefreshFrames.load();
+    diag.maximumExtentPercent=maximumExtentPercent;diag.divisor=1;diag.spatialPercent=spatialTransitionPercent;diag.refreshFrames=1;
     diag.radialValid=cachedRadial.valid;diag.radialReason=cachedRadial.reason;
     diag.currentMaskReady=currentLiveMask;diag.currentMaskFrame=currentLiveMask?currentLiveFrame:0;
     diag.actualMaskDivisor=currentLiveMask?1u:0u;
@@ -555,7 +554,7 @@ HRESULT Device::BeginScene() {
             bf2oe_sight_pose::interval={uintptr_t(this),resetTrace.device,resetTrace.generation,frameSerial,{}};
         const bool worldV1=shaderReduxWorldRegistered.load();
         if(swimSceneCallback.load()||worldV1)primarySceneDevice=this;
-        if(worldV1&&shaderReduxClear.owned()&&shaderReduxVerifiedFrame!=frameSerial&&
+        if(worldV1&&world_mask_available()&&shaderReduxClear.owned()&&shaderReduxVerifiedFrame!=frameSerial&&
            !r6bridge::WorldThermalSupported()&&bf2oe_world_thermal_layout::matches(attachedRenderer,mainModule)){
             r6bridge::ConfigureWorldThermal(reinterpret_cast<uintptr_t>(attachedRenderer),
                 reinterpret_cast<uintptr_t>(mainModule),bf2oe_world_thermal_layout::worn_kit_matches(mainModule));
@@ -708,11 +707,12 @@ void Device::draw_shaderredux_swim(IDirect3DDevice9* device,std::uint64_t frame)
     std::lock_guard<std::recursive_mutex> lock(mutex);
     if(!gameSceneBegun||resetPending||frame<=shaderReduxSwimFrame||
        (device!=real&&device!=auxiliary&&device!=static_cast<IDirect3DDevice9*>(this)))return;
-    const bool first=shaderReduxSwimFrame==0;
-    shaderReduxSwimFrame=frame;
-    if(first)report("swim_postprocess_shaderredux_prehud_observed");
     bf2oe_swim_entry_boundary::finish();
     draw_swim_postprocess();
+    if(underwater.frame==frameSerial){
+        if(!shaderReduxSwimFrame)report("swim_postprocess_shaderredux_prehud_observed");
+        shaderReduxSwimFrame=frame;
+    }
 }
 
 static void __cdecl shaderredux_swim_stage(unsigned stage,IDirect3DDevice9* device,
@@ -731,49 +731,65 @@ static void __cdecl shaderredux_swim_stage(unsigned stage,IDirect3DDevice9* devi
     catch(...){report("swim_postprocess_shaderredux_dispatch_failed",E_FAIL);}
 }
 
-// The same device can be presented through Device or Swap. Count the
-// outermost main chain return; auxiliary swap chains cannot qualify a draw.
-struct MotionPresentScope {
+// Only the outer primary presentation owns the shared render interval.
+struct PresentScope {
     static thread_local unsigned depth;
     Device& device;
-    bool pending=false;
-    MotionPresentScope(Device& d,IDirect3DSwapChain9* swap):device(d){
-        if(depth++!=0)return;
-        bool down=(GetAsyncKeyState(VK_F10)&0x8000)&&(GetAsyncKeyState(VK_CONTROL)&0x8000);
-        if(!d.motionSchedule.needsPresent(down))return;
-        std::lock_guard<std::recursive_mutex> lock(d.mutex);
+    bool entered=false,primary=false,motionPending=false;
+    uint64_t began=0;
+    PresentScope(Device& d,IDirect3DSwapChain9* swap=nullptr):device(d){
         if(swap){
-            coverage::Ref<IDirect3DSwapChain9> primary;
-            if(FAILED(d.real->GetSwapChain(0,primary.out()))||primary.p!=swap){
-                if(d.motionSchedule.active())d.motionSchedule.discardScope();
-                return;
+            coverage::Ref<IDirect3DSwapChain9> main;
+            if(FAILED(d.real->GetSwapChain(0,main.out()))||!main.p)return;
+            if(main.p!=swap){
+                coverage::Ref<IUnknown> actual,expected;
+                if(FAILED(swap->QueryInterface(IID_IUnknown,reinterpret_cast<void**>(actual.out())))||
+                   FAILED(main.p->QueryInterface(IID_IUnknown,reinterpret_cast<void**>(expected.out())))||
+                   !actual.p||actual.p!=expected.p)return;
             }
         }
-        pending=d.motionSchedule.before(effect_scalar);
-        if(down){DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);down=pid==GetCurrentProcessId();}
-        d.motionSchedule.key(down,effect_scalar);
+        entered=true;
+        primary=depth++==0;
     }
-    ~MotionPresentScope(){--depth;}
-    void after(HRESULT hr){
-        if(!pending)return;
-        std::lock_guard<std::recursive_mutex> lock(device.mutex);
-        device.motionSchedule.after(hr,effect_scalar);
+    void before(){
+        if(!primary)return;
+        auto& d=device;
+        bool down=(GetAsyncKeyState(VK_F10)&0x8000)&&(GetAsyncKeyState(VK_CONTROL)&0x8000);
+        if(d.motionSchedule.needsPresent(down)){
+            std::lock_guard<std::recursive_mutex> lock(d.mutex);
+            motionPending=d.motionSchedule.before(effect_scalar);
+            if(down){DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);down=pid==GetCurrentProcessId();}
+            d.motionSchedule.key(down,effect_scalar);
+        }
+        d.finish_frame();d.tick();
+        coverage::Ref<IDirect3DSurface9> back;
+        if(SUCCEEDED(d.real->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,back.out())))d.draw_marker(back.p);
+        began=bf2oe_perf::clock();
+    }
+    ~PresentScope(){if(entered)--depth;}
+    HRESULT after(HRESULT hr){
+        if(primary){
+            device.performance.present_return(bf2oe_perf::clock()-began);
+            if(motionPending){
+                std::lock_guard<std::recursive_mutex> lock(device.mutex);
+                device.motionSchedule.after(hr,effect_scalar);
+            }
+        }
+        return hr;
     }
 };
-thread_local unsigned MotionPresentScope::depth=0;
+thread_local unsigned PresentScope::depth=0;
 
 HRESULT Device::Present(const RECT* source,const RECT* destination,HWND window,const RGNDATA* region){
-    MotionPresentScope motion(*this,nullptr);
-    finish_frame();tick();coverage::Ref<IDirect3DSurface9> back;
-    if(SUCCEEDED(real->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,back.out())))draw_marker(back.p);
-    const auto began=bf2oe_perf::clock();const HRESULT hr=real->Present(source,destination,window,region);performance.present_return(bf2oe_perf::clock()-began);motion.after(hr);return hr;
+    PresentScope present(*this);
+    present.before();
+    return present.after(real->Present(source,destination,window,region));
 }
 HRESULT Device::PresentEx(const RECT* source,const RECT* destination,HWND window,const RGNDATA* region,DWORD flags){
     if(!ext)return D3DERR_NOTAVAILABLE;
-    MotionPresentScope motion(*this,nullptr);
-    finish_frame();tick();coverage::Ref<IDirect3DSurface9> back;
-    if(SUCCEEDED(real->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,back.out())))draw_marker(back.p);
-    const auto began=bf2oe_perf::clock();const HRESULT hr=ext->PresentEx(source,destination,window,region,flags);performance.present_return(bf2oe_perf::clock()-began);motion.after(hr);return hr;
+    PresentScope present(*this);
+    present.before();
+    return present.after(ext->PresentEx(source,destination,window,region,flags));
 }
 void Device::scene_event(const char* event,unsigned id,HRESULT hr,const bf2oe_scene::Snapshot& x,
                          const D3DPRESENT_PARAMETERS* request){
@@ -936,34 +952,46 @@ void Device::shaderredux_world_clear(unsigned stage,IDirect3DDevice9* device,std
     if(!shaderReduxClear.before(frame,hr,domain)||shaderReduxHeatBoundary||
        !world_heat_device()||!r6bridge::WorldThermalSupported()||!world_heat_requested()||
        !worldHeat.pending()||(worldMaskEffect!=bf2oe_lens_effect::Thermal&&!worldEnemyDrawn))return;
-    struct ReplayGuard {
-        bool& replacing;
-        explicit ReplayGuard(bool& flag):replacing(flag){replacing=true;}
-        ~ReplayGuard(){replacing=false;}
-    };
-    const auto result=[&](){ReplayGuard guard(replacing);return worldHeat.before_world_clear(auxiliary);}();
-    if(!result.restored){
-        shaderReduxClear.reject();
-        captureDisabled=true;mode=LensMode::Off;clear_effect();clear_gpu();
-        gate("shaderredux_world_heat_restore_failed",result.hr);
-        return;
-    }
-    shaderReduxHeatStaged=result.ready;
-    if(++gates[result.stage]==1)report_mode(result.stage,result.hr);
+    shaderReduxHeatStaged=prepare_world_heat();
+    if(captureDisabled)shaderReduxClear.reject();
 }
 
-void Device::finish_shaderredux_world_clear(HRESULT hr,const bf2oe_v1_clear::Domain& entered) {
+bool Device::prepare_world_heat(){
+    replacing=true;
+    const auto result=worldHeat.before_world_clear(auxiliary);
+    replacing=false;
+    auto& diag=performance.frame().diagnostic.thermal;
+    if(!result.restored){
+        captureDisabled=true;mode=LensMode::Off;clear_effect();clear_gpu();gate(result.stage,result.hr);
+    }else if(++gates[result.stage]==1){
+        report_mode(result.stage,result.hr);
+    }
+    if(!result.ready||!result.restored){diag.replayFailure=result.stage;return false;}
+    diag.maskState=!std::strcmp(result.stage,"world_heat_cold_frame_ready")?"cold":
+        !std::strcmp(result.stage,"world_heat_fire_frame_ready")?"fire_only":
+        !std::strcmp(result.stage,"world_heat_partial_frame_ready")?"world_partial":"world";
+    return true;
+}
+
+bool Device::finish_shaderredux_world_clear(HRESULT hr,const bf2oe_v1_clear::Domain& entered) {
     using bf2oe_v1_clear::Finish;
     const bool seen=shaderReduxClear.seen();
     const auto returned=seen&&hr==S_OK?shaderredux_clear_domain(real):bf2oe_v1_clear::Domain{};
     const auto outcome=shaderReduxClear.finish(hr,returned);
-    auto& diag=performance.frame().diagnostic.thermal;
-    if(outcome==Finish::OwnerVerified){
-        shaderReduxVerifiedFrame=frameSerial;
-        report("shaderredux_world_device_verified_via_forwarded_clear");
-    }else if(outcome==Finish::Ready){
+    auto& frame=performance.frame();
+    auto& diag=frame.diagnostic.thermal;
+    const bool verified=outcome!=Finish::Rejected;
+    if(verified){
         shaderReduxHeatBoundary=true;
-        if(shaderReduxHeatStaged){
+        nearViewActive=true;
+        diag.boundarySource="v1";
+        diag.boundaryOutcome=outcome==Finish::OwnerVerified?"owner_verified":"confirmed";
+        const bf2oe_scene::Domain proved{returned.color,returned.depth,returned.viewport};
+        frame.sceneReceipt.boundary(hr,bf2oe_scene::Snapshot::read(auxiliary,&proved));
+        if(outcome==Finish::OwnerVerified){
+            shaderReduxVerifiedFrame=frameSerial;
+            report("shaderredux_world_device_verified_via_forwarded_clear");
+        }else if(shaderReduxHeatStaged){
             shaderReduxMaskDomain=returned;
             diag.maskReady=true;
             if(++gates["shaderredux_world_heat_confirmed"]==1)report_mode("shaderredux_world_heat_confirmed");
@@ -976,21 +1004,26 @@ void Device::finish_shaderredux_world_clear(HRESULT hr,const bf2oe_v1_clear::Dom
         shaderReduxMaskDomain={};
         worldHeat.discard_frame();
         diag.maskReady=false;
+        diag.maskState="none";
+        diag.boundarySource="v1";
+        diag.boundaryOutcome=hr==S_OK?"rejected":"failed";
+        frame.sceneReceipt.boundary(hr==S_OK?S_FALSE:hr,{});
     }else if(worldHeatAds){
         worldHeat.other_depth_clear(auxiliary);
     }
     shaderReduxHeatStaged=false;
+    return verified;
 }
 
 HRESULT Device::Clear(DWORD count,const D3DRECT* rects,DWORD flags,D3DCOLOR color,float depth,DWORD stencil){
     if(!(flags&(D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER)))
         return real->Clear(count,rects,flags,color,depth,stencil);
     std::lock_guard<std::recursive_mutex> lock(mutex);
-    if(!replacing&&modelPass.thread)modelPass.boundary(auxiliary,S_FALSE);
-    if(flags&D3DCLEAR_ZBUFFER)nearViewActive=false;
+    const bool modelClear=!replacing&&modelPass.invalidate_on_clear(auxiliary,flags);
+    if((flags&D3DCLEAR_ZBUFFER)&&(modelClear||!modelPass.ready()))nearViewActive=false;
     auto& receipt=performance.frame().sceneReceipt;
     if(!r6bridge::InWorldDepthClear()||count||rects||flags!=D3DCLEAR_ZBUFFER||depth!=1.f){
-        if(!replacing)receipt.sceneValid=false;
+        if(!replacing&&(modelClear||!modelPass.ready()))receipt.sceneValid=false;
         if(!replacing&&(flags&D3DCLEAR_TARGET)){
             if(sceneColor.p){
                 coverage::Ref<IDirect3DSurface9> bound;
@@ -1001,55 +1034,57 @@ HRESULT Device::Clear(DWORD count,const D3DRECT* rects,DWORD flags,D3DCOLOR colo
         const bool fullDepth=!count&&!rects&&flags==D3DCLEAR_ZBUFFER&&depth==1.f;
         bf2oe_v1_clear::Domain entered{};
         bool trackV1=false;
-        if(fullDepth&&shaderReduxWorldRegistered.load()&&!shaderReduxClear.active()&&
-           (!shaderReduxClear.owned()||worldHeatAds||shaderReduxHeatBoundary)){
+        if(fullDepth&&mode!=LensMode::Off&&!replacing&&shaderReduxWorldRegistered.load()&&
+           !shaderReduxClear.active()&&(!shaderReduxHeatBoundary||shaderReduxMaskDomain.color)){
             entered=shaderredux_clear_domain(real);
-            trackV1=shaderReduxClear.begin(frameSerial,entered);
+            if(entered.device)trackV1=shaderReduxClear.begin(frameSerial,entered);
         }
-        if(!trackV1&&worldHeatAds&&!replacing){
-            if((flags&D3DCLEAR_TARGET)&&worldHeat.other_color_clear(auxiliary)&&shaderReduxMaskDomain.color){
+        if(!replacing&&worldHeatAds){
+            if((flags&D3DCLEAR_TARGET)&&worldHeat.other_color_clear(auxiliary)){
                 shaderReduxMaskDomain={};
-                performance.frame().diagnostic.thermal.maskReady=false;
+                auto& heat=performance.frame().diagnostic.thermal;
+                heat.maskReady=false;heat.maskState="none";
             }
-            if(flags&D3DCLEAR_ZBUFFER)worldHeat.other_depth_clear(auxiliary);
+            if(!trackV1&&(flags&D3DCLEAR_ZBUFFER))worldHeat.other_depth_clear(auxiliary);
         }
         const HRESULT native=real->Clear(count,rects,flags,color,depth,stencil);
-        if(trackV1)finish_shaderredux_world_clear(native,entered);
-        if(fullDepth&&!replacing&&mode!=LensMode::Off&&gameSceneBegun&&!resetPending)
-            modelPass.boundary(auxiliary,native);
+        const bool verifiedWorld=trackV1&&finish_shaderredux_world_clear(native,entered);
+        if(fullDepth&&!replacing&&mode!=LensMode::Off&&gameSceneBegun&&!resetPending&&
+           (verifiedWorld||!modelPass.ready()))
+            modelPass.boundary(auxiliary,native,verifiedWorld);
         if(!replacing&&manualCapture.active()&&(flags&D3DCLEAR_ZBUFFER))
-            manualCapture.aperture_clear(auxiliary,native,fullDepth,false);
+            manualCapture.aperture_clear(auxiliary,native,fullDepth,verifiedWorld);
         return native;
     }
-    if(worldBoundarySeen){sceneColor.reset();mcxWorld.invalidate_bound(auxiliary);worldHeat.discard_frame();}
+    auto& heat=performance.frame().diagnostic.thermal;
+    heat.boundarySource="stock";
+    if(worldBoundarySeen){
+        sceneColor.reset();mcxWorld.invalidate_bound(auxiliary);worldHeat.discard_frame();
+        heat.maskReady=false;heat.maskState="none";
+    }
     else if(mode!=LensMode::Off&&gameSceneBegun&&!replacing&&!shaderReduxWorldRegistered.load()&&
             world_heat_device()&&r6bridge::WorldThermalSupported()&&
             worldHeat.pending()&&world_heat_requested()&&
             (worldMaskEffect==bf2oe_lens_effect::Thermal||worldEnemyDrawn)){
-        replacing=true;
-        const auto result=worldHeat.before_world_clear(auxiliary);
-        performance.frame().diagnostic.thermal.maskReady=result.ready&&result.restored;
-        replacing=false;
-        ++gates[result.stage];
-        if(!result.restored){captureDisabled=true;mode=LensMode::Off;clear_effect();clear_gpu();gate("world_heat_restore_failed",result.hr);}
-        else if(gates[result.stage]==1)report_mode(result.stage,result.hr);
+        heat.maskReady=prepare_world_heat();
     }
     const bool firstWorldBoundary=!worldBoundarySeen;
     worldBoundarySeen=true;
     const HRESULT hr=real->Clear(count,rects,flags,color,depth,stencil);
+    heat.boundaryOutcome=hr!=S_OK?"failed":firstWorldBoundary?"confirmed":"duplicate";
     if(firstWorldBoundary&&!replacing&&mode!=LensMode::Off&&gameSceneBegun&&!resetPending)
         modelPass.boundary(auxiliary,hr,true);
     if(!replacing&&manualCapture.active())manualCapture.aperture_clear(auxiliary,hr,true,firstWorldBoundary);
     if(motionSchedule.active()&&gameSceneBegun&&!replacing&&auxiliaryNative)
         motionSchedule.boundary(auxiliary,hr,effect_scalar);
-    if(FAILED(hr)){
+    if(hr!=S_OK){
         // RendDX9 can keep drawing after this clear fails. Discard the staged
         // world evidence and keep collection closed for the rest of this frame.
         sceneColor.reset();
         mcxWorld.done=true;
         mcxWorld.valid=mcxWorld.capturedAtBoundary=false;
         worldHeat.discard_frame();
-        performance.frame().diagnostic.thermal.maskReady=false;
+        heat.maskReady=false;heat.maskState="none";
     }else if(firstWorldBoundary){
         nearViewActive=gameSceneBegun&&!replacing&&auxiliaryNative;
         // Record the live main-view target even without thermal. This is only
@@ -1225,10 +1260,16 @@ bool Device::consume_aperture(const bf2oe_model::Aperture& mask,const bf2oe_scen
     if(thermal||highlight){
         const bool enemyOnly=highlight||configuredThermalEnemyOnly;
         const char* why=nullptr;
-        if(worldMaskEffect==(thermal?bf2oe_lens_effect::Thermal:bf2oe_lens_effect::EnemyHighlight)&&
-           world_heat_mask_ready()&&(!enemyOnly||(worldEnemyDrawn&&worldEnemyTeam&&
-           worldEnemyTeam==effect_scalar(bf2oe_lens_effect::EnemyTeamRequest,current.player,current.actor,current.weapon))))
-            settings.heat=worldHeat.texture(target,v,why);
+        if(worldMaskEffect!=(thermal?bf2oe_lens_effect::Thermal:bf2oe_lens_effect::EnemyHighlight))
+            why="world_heat_view_effect_unavailable";
+        else if(enemyOnly&&!worldEnemyTeam)why="world_heat_local_team_unverified";
+        else if(!world_heat_mask_ready())why="world_heat_no_confirmed_boundary";
+        else if(enemyOnly&&!worldEnemyDrawn)why="world_heat_no_enemy_draw";
+        else if(enemyOnly&&worldEnemyTeam!=
+                effect_scalar(bf2oe_lens_effect::EnemyTeamRequest,current.player,current.actor,current.weapon))
+            why="world_heat_team_changed";
+        else settings.heat=worldHeat.texture(target,v,why);
+        if(!settings.heat)diag.thermal.note_consumer_denial(why);
         if(thermal&&!settings.heat){
             settings.heat=worldHeat.neutral_texture(auxiliary);
             neutral=settings.heat!=nullptr;
@@ -1474,7 +1515,10 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type,INT base,UINT minimum
         const char* wornRejection=nullptr;
         const auto heat=r6bridge::ClassifyWorldDraw(token,worldEnemyTeam,
             worldMaskEffect==bf2oe_lens_effect::Thermal,wornRejection);
-        if(wornRejection&&++gates[wornRejection]==1)report_mode(wornRejection);
+        if(wornRejection){
+            wrapperDiag.thermal.note_queue_rejection(wornRejection);
+            if(++gates[wornRejection]==1)report_mode(wornRejection);
+        }
         if(heat!=r6bridge::HeatSource::None){
             const bool wornKit=heat==r6bridge::HeatSource::WornGear;
             const bool vehicleDraw=heat==r6bridge::HeatSource::Vehicle;
@@ -1482,6 +1526,7 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type,INT base,UINT minimum
             using bf2oe_world_heat::Source;
             const Source source=wornKit?Source::WornGear:vehicleDraw?Source::Vehicle:Source::Soldier;
             const auto queued=worldHeat.record(auxiliary,{type,base,minimum,vertices,first,primitives},source);
+            if(queued.hr!=S_OK)wrapperDiag.thermal.note_queue_rejection(queued.stage);
             if(worldEnemyTeam&&queued.hr==S_OK)worldEnemyDrawn=true;
             if(queued.hr==S_OK&&!std::strcmp(queued.stage,"world_heat_draw_queued"))
                 ++wrapperDiag.thermal.ordinaryQueued;
@@ -1493,13 +1538,19 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type,INT base,UINT minimum
                 if(queued.hr==S_OK)++wrapperDiag.thermal.worldSoldierQueued;
                 else ++wrapperDiag.thermal.worldSoldierRejected;
             }
-            if(vehicleDraw&&queued.hr==S_OK)++wrapperDiag.thermal.vehicleQueued;
+            if(vehicleDraw){
+                if(queued.hr==S_OK)++wrapperDiag.thermal.vehicleQueued;
+                else ++wrapperDiag.thermal.worldVehicleRejected;
+            }
             if(wornKit){
                 if(queued.hr==S_OK){
                     ++wrapperDiag.thermal.wornQueued;
-                }else if(++gates["world_worn_kit_heat_not_queued"]==1){
-                    char stage[108];_snprintf_s(stage,sizeof(stage),_TRUNCATE,"world_worn_kit_heat_not_queued reason=%s",queued.stage);
-                    report_mode(stage,queued.hr);
+                }else{
+                    ++wrapperDiag.thermal.worldWornRejected;
+                    if(++gates["world_worn_kit_heat_not_queued"]==1){
+                        char stage[108];_snprintf_s(stage,sizeof(stage),_TRUNCATE,"world_worn_kit_heat_not_queued reason=%s",queued.stage);
+                        report_mode(stage,queued.hr);
+                    }
                 }
             }
         }
@@ -1749,11 +1800,9 @@ HRESULT Swap::QueryInterface(REFIID id,void** output){if(!output)return E_POINTE
 ULONG Swap::AddRef(){return ++refs;}ULONG Swap::Release(){Device* device=owner;device->AddRef();ULONG count;{std::lock_guard<std::recursive_mutex> lock(device->mutex);count=--refs;if(!count)delete this;}device->Release();return count;}
 HRESULT Swap::GetDevice(IDirect3DDevice9** output){if(!output)return D3DERR_INVALIDCALL;*output=owner;owner->AddRef();return S_OK;}
 HRESULT Swap::Present(const RECT* source,const RECT* destination,HWND window,const RGNDATA* region,DWORD flags){
-    MotionPresentScope motion(*owner,real);
-    owner->finish_frame();owner->tick();coverage::Ref<IDirect3DSurface9> back;
-    if(SUCCEEDED(real->GetBackBuffer(0,D3DBACKBUFFER_TYPE_MONO,back.out())))owner->draw_marker(back.p);
-    const auto began=bf2oe_perf::clock();const HRESULT hr=real->Present(source,destination,window,region,flags);
-    owner->performance.present_return(bf2oe_perf::clock()-began);motion.after(hr);return hr;
+    PresentScope present(*owner,real);
+    present.before();
+    return present.after(real->Present(source,destination,window,region,flags));
 }
 
 static IDirect3D9* WINAPI create9(UINT version){Create9 original;{std::lock_guard<std::mutex> lock(installMutex);original=originalCreate9;}if(!original)return nullptr;IDirect3D9* real=original(version);if(!real)return nullptr;try{return new Factory(real);}catch(...){report("factory_wrapper_failed_original_factory_retained",E_OUTOFMEMORY);return real;}}
@@ -1807,7 +1856,6 @@ extern "C" BOOL __cdecl BF2OELensMVPInitialize(HMODULE rendererModule,HMODULE ma
             configuredThermalStyle=bf2oe_lens_thermal::decode(effect_scalar(bf2oe_lens_thermal::Request));
             configuredThermalEnemyOnly=effect_scalar(bf2oe_lens_effect::ThermalEnemyOnlyRequest)==1u;
         }
-        bool materialInstalled=false;
         if(effects){
             DWORD materialError=ERROR_SUCCESS;const auto materialInstall=bf2oe_material_install::install(rendererModule,world_mask_available(),materialError);
             if(materialInstall==bf2oe_material_install::Result::PatchFailure){installationError=materialError;report("R6_material_bridge_install_failed_original_call_restore_attempted",HRESULT_FROM_WIN32(materialError));SetLastError(materialError);return FALSE;}
@@ -1815,8 +1863,6 @@ extern "C" BOOL __cdecl BF2OELensMVPInitialize(HMODULE rendererModule,HMODULE ma
                 "material_bridge_failed_original_call_restored_d3d9_fallback":
                 materialInstall==bf2oe_material_install::Result::UnknownRenderer?
                 "material_scope_unknown_renderer_d3d9_fallback":"renderer_draw_scope_installed_original_wrapper_retained");
-            materialInstalled=materialInstall==bf2oe_material_install::Result::Installed||
-                materialInstall==bf2oe_material_install::Result::AlreadyInstalled;
             if(world_mask_available()){
                 const bool heatAvailable=r6bridge::WorldThermalSupported();
                 report(heatAvailable?"world_soldier_heat_binding_verified":"world_soldier_heat_binding_unavailable");
@@ -1828,13 +1874,13 @@ extern "C" BOOL __cdecl BF2OELensMVPInitialize(HMODULE rendererModule,HMODULE ma
             }
         }
         bool okay=patch_slot(baseSlot,reinterpret_cast<void*>(&create9),reinterpret_cast<void*&>(originalCreate9));if(okay&&exSlot)okay=patch_slot(exSlot,reinterpret_cast<void*>(&create9ex),reinterpret_cast<void*&>(originalCreate9Ex));
-        if(okay&&(effects&bf2oe_lens_effect::AdsReticleClip)){
+        if(okay&&(effects&bf2oe_lens_effect::ComponentFlags)){
             reticleScopeInstalled=bf2oe_hud_reticle::install(GetModuleHandleW(nullptr),rendererModule,&ads_reticle_active);
             report(reticleScopeInstalled?"ads_reticle_scope_installed":"ads_reticle_scope_unavailable");
         }
         using namespace bf2oe_shaderredux_stage;
         const unsigned requested=(swimRead?BeforeHud:0u)|
-            (world_mask_available()&&materialInstalled&&!r6bridge::WorldDepthClearSupported()?WorldPair:0u);
+            ((effects&bf2oe_lens_effect::ComponentFlags)&&!r6bridge::WorldDepthClearSupported()?WorldPair:0u);
         const unsigned accepted=okay&&requested?install(reinterpret_cast<const void*>(originalCreate9),
             reinterpret_cast<const void*>(originalCreate9Ex),requested,&shaderredux_swim_stage):0u;
         if((accepted&WorldPair)==WorldPair){

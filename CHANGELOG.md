@@ -1,5 +1,19 @@
 # 更新记录
 
+## R177
+
+- 「前置特性」新增 ShaderRedux Vulkan 后处理通信说明，列出 V1 回调所支持的功能和原版 DX9 的接入方式。
+  Prerequisites now lists the ShaderRedux Vulkan post-processing bridge, the effects supported by its V1 callbacks, and the stock Direct3D 9 path.
+
+- 士兵、装备和载具沿用游戏原着色器生成镜内热源遮罩。扩展 PS2、透明裁切和自定义深度由原生绘制处理，遮挡仍按当帧场景深度判断。
+  Soldiers, gear, and vehicles use the game's original shaders to produce the in-lens heat mask. This retains native extended PS2 behavior, alpha cutouts, custom depth, and scene occlusion.
+
+- 镜片识别复用原版和 ShaderRedux V1 已验证的世界清深。关闭准星裁剪时，无玻璃镜口仍可通过 HUD 识别。副交换链保留主画面的帧状态，F6 可分别查看清深、热源入队、遮罩生成和合成结果。
+  Optic detection uses verified world depth clears from stock rendering and ShaderRedux V1. Glassless apertures can still be detected through the HUD with reticle clipping off. Secondary swap chains preserve main-frame state, and F6 reports clear, queue, mask, and composite outcomes separately.
+
+- 镜片和热源 GPU 目标按设备能力和资源预算分配，支持符合条件的 3440×1440 和 4K 画面。界面已移除旧 CPU 遮罩刷新间隔和分辨率。
+  GPU resources for optics and heat masks are allocated according to device support and memory usage, including eligible 3440×1440 and 4K views. The obsolete CPU mask interval and resolution controls were removed.
+
 ## R176
 
 - 奔跑方向默认设为全向奔跑。恢复该项默认设置时也会选中全向奔跑。

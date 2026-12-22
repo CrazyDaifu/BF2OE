@@ -611,7 +611,7 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
             const char* why=nullptr;
             auto* heat=wrapped->worldHeat.texture(back.p,vp,why);VERIFY(heat);
             coverage::Ref<IDirect3DSurface9> hot;VERIFY(heat->GetSurfaceLevel(0,hot.out())==S_OK);
-            VERIFY(d->ColorFill(hot.p,nullptr,0xffffffff)==S_OK);
+            VERIFY(d->ColorFill(hot.p,nullptr,bf2oe_world_heat::ColdColor&0xff00ffffu)==S_OK);
             wrapped->worldBoundarySeen=true;wrapped->worldEnemyTeam=1;wrapped->worldEnemyDrawn=true;
             wrapped->worldMaskEffect=bf2oe_lens_effect::EnemyHighlight;
         }
@@ -641,13 +641,16 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         if(k==6)VERIFY(pixel(171,127)==0xeeeeee);
         VERIFY(readSurface.p->UnlockRect()==S_OK);
     }
-    // Glassless fallback: no tagged draw, no zoom, first HUD primitive must
-    // already use its freshly computed aperture, even with thermal disabled.
+    // Glassless fallback: the first HUD primitive can identify the aperture
+    // for either clipping or thermal separately.
     pairedMode=applied=false;
-    for(bool thermal:{false,true}){
+    constexpr auto clipFlag=bf2oe_lens_effect::AdsReticleClip;
+    constexpr auto thermalFlag=bf2oe_lens_effect::Thermal;
+    for(unsigned effects:{clipFlag,clipFlag|thermalFlag,thermalFlag}){
+        const bool thermal=(effects&thermalFlag)!=0,clipping=(effects&clipFlag)!=0;
         ++wrapped->frameSerial;wrapped->frameComposited=false;
         wrapped->clear_probe();wrapped->worldHeat.begin_frame();
-        configuredEffects=bf2oe_lens_effect::AdsReticleClip|(thermal?bf2oe_lens_effect::Thermal:0);
+        configuredEffects=effects;
         VERIFY(wrapped->BeginScene()==S_OK);
         VERIFY(wrapped->Clear(0,nullptr,D3DCLEAR_ZBUFFER,0,1,0)==S_OK);
         VERIFY(d->Clear(0,nullptr,D3DCLEAR_TARGET,0xff204080,1,0)==S_OK);
@@ -655,15 +658,16 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         bf2oe_hud_reticle::insideReticleFlush=3620;
         VERIFY(wrapped->DrawPrimitive(D3DPT_TRIANGLELIST,4,1)==S_OK);
         bf2oe_hud_reticle::insideReticleFlush=0;
-        VERIFY(wrapped->frameComposited==thermal&&wrapped->reticleClip.frame==wrapped->frameSerial);
+        VERIFY(wrapped->frameComposited==thermal&&
+               (wrapped->reticleClip.frame==wrapped->frameSerial)==clipping);
         VERIFY(wrapped->EndScene()==S_OK);
         VERIFY(d->GetRenderTargetData(back.p,readSurface.p)==S_OK);
         VERIFY(readSurface.p->LockRect(&data,nullptr,D3DLOCK_READONLY)==S_OK);
         auto pixel=[&](int x,int y){return ((DWORD*)((BYTE*)data.pBits+y*data.Pitch))[x]&0xffffff;};
-        VERIFY(pixel(160,120)==0x00ff00&&pixel(100,119)==0x204080);
+        VERIFY(pixel(160,120)==0x00ff00&&pixel(100,119)==(clipping?0x204080:0x00ff00));
         VERIFY((pixel(160,130)!=0x204080)==thermal);
         VERIFY(readSurface.p->UnlockRect()==S_OK);
-        fprintf(output,"surface shared HUD-only thermal=%d PASS\n",thermal);
+        fprintf(output,"surface shared HUD-only thermal=%d clipping=%d PASS\n",thermal,clipping);
     }
     reticleScopeInstalled=false;
     configuredEffects&=~bf2oe_lens_effect::AdsReticleClip;

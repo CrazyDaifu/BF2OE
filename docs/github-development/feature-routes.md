@@ -97,7 +97,7 @@ python -X utf8 -B build-tools/test_feature_relations.py
 | 功能与 ID | 实现路径 | 验证重点 |
 | --- | --- | --- |
 | 大内存声明 `large-address` | [SettingsRegistry.cs](../../work/bf2-native/Host/Settings/SettingsRegistry.cs) 归一化为固定开启，[CurrentPeBuilder.cs](../../work/bf2-native/Host/Build/CurrentPeBuilder.cs) 的 `RuntimeProjection` 设置 PE 特征位 0x20。此设置无原生配置槽。 | 核对固定项归一化，成品另核对 PE 标志。Windows 下 [test_fixed_native_policy.py](../../tests-495/test_fixed_native_policy.py) 的 POSIX 夹具跳过。 |
-| 四组共享机制 | [设置注册表](../../work/bf2-native/settings-registry.json) 的 `prerequisiteMechanisms` 生成 `PrerequisiteInfo.Mechanisms`。[主窗](../../work/bf2-native/MainForm.WorkspaceCatalog.cs) 的 `ChooseWorkspaceTask` 插入只读说明行，消费者仍按各功能自己的开关和资格判定。 | 切到前置特性应显示四组说明，应用前后不新增持久开关。 |
+| 共用机制 | [设置注册表](../../work/bf2-native/settings-registry.json) 的 `prerequisiteMechanisms` 生成 `PrerequisiteInfo.Mechanisms`。[主窗](../../work/bf2-native/MainForm.WorkspaceCatalog.cs) 的 `ChooseWorkspaceTask` 插入只读说明行。 | 切到前置特性核对五项说明，包括 ShaderRedux Vulkan 后处理通信。接入由 [V1 渲染阶段](../../lens-mvp/source/shaderredux_render_stage.hpp) 在游戏中验证。 |
 
 ## 游戏实时观测
 

@@ -4,11 +4,10 @@
 #include <array>
 #include <new>
 
-// Observation-only PS2/3 transform. Keep every original instruction (including
-// oDepth and texkill); PS3 overwrites COLOR0 at the sole final END. PS2 only
-// substitutes the source of its unique full-mask MOV oC0 (output writes once).
-// For already-identified cutout geometry the PS3 RGB-only variant leaves the
-// original alpha output available to the captured native alpha test.
+// Observation-only PS2/3 transform. Keep oDepth and texkill. PS3 overwrites
+// COLOR0 at the sole final END. PS2 uses the existing full-mask MOV oC0.
+// For cutout geometry, preserve alpha. PS2 can update RGB before that MOV
+// when the final output reads an unmodified temporary.
 namespace bf2oe_ps_id {
 using coverage::Ref;
 struct Plan {
@@ -21,8 +20,7 @@ inline Plan rewrite(const DWORD* words,size_t count,UINT maxSlots,bool preserveA
     Plan p;auto reject=[&](const char* reason){p.stage=reason;return p;};
     if(!words||count<2||count>262144||!maxSlots)return reject("retained_ps_input");
     const bool sm3=words[0]==D3DPS_VERSION(3,0);
-    if(!sm3&&words[0]!=D3DPS_VERSION(2,0))return reject("retained_ps_model");
-    if(preserveAlpha&&!sm3)return reject("retained_ps_alpha_model");
+    if(!sm3&&!bf2oe_shader_depth::ps2_profile(words[0]))return reject("retained_ps_model");
     const UINT constants=sm3?224u:32u;
     std::array<bool,224> used{};bool executable=false,color=false;DWORD colorMask=0;UINT arithmetic=0,texture=0;size_t colorAt=0;
     for(size_t at=1;at<count;){
@@ -30,7 +28,14 @@ inline Plan rewrite(const DWORD* words,size_t count,UINT maxSlots,bool preserveA
         if(op==D3DSIO_END){
             if(instruction!=D3DSIO_END||at+1!=count||!color)return reject("retained_ps_end_or_color");
             if(preserveAlpha&&!(colorMask&D3DSP_WRITEMASK_3))return reject("retained_ps_alpha_unwritten");
-            const UINT added=sm3?1u:0u;
+            DWORD finalTemp=0;
+            if(preserveAlpha&&!sm3){
+                const DWORD source=words[colorAt+2];
+                finalTemp=source&D3DSP_REGNUM_MASK;
+                if(colorAt+3!=at||source!=(0x80e40000u|finalTemp))
+                    return reject("retained_ps_sm2_alpha_shape");
+            }
+            const UINT added=(sm3||preserveAlpha)?1u:0u;
             if(p.slots+added>maxSlots||(!sm3&&maxSlots<=96&&arithmetic+added>64))return reject("retained_ps_slot_limit");
             UINT free=constants;while(free&&used[free-1])--free;
             if(!free)return reject("retained_ps_no_free_constant");
@@ -39,6 +44,11 @@ inline Plan rewrite(const DWORD* words,size_t count,UINT maxSlots,bool preserveA
                 p.code.push_back((2u<<D3DSI_INSTLENGTH_SHIFT)|D3DSIO_MOV);
                 p.code.push_back(preserveAlpha?0x80070800u:0x800f0800u); // oC0, RGB or RGBA
                 p.code.push_back(0xa0e40000u|p.constant); // cN, identity swizzle
+            }else if(preserveAlpha){
+                // The existing MOV still writes the original alpha once.
+                const DWORD rgb[]{(2u<<D3DSI_INSTLENGTH_SHIFT)|D3DSIO_MOV,
+                    0x80070000u|finalTemp,0xa0e40000u|p.constant};
+                p.code.insert(p.code.begin()+colorAt,rgb,rgb+3);
             }else{
                 p.code[colorAt+1]=0x800f0800u;p.code[colorAt+2]=0xa0e40000u|p.constant;
             }

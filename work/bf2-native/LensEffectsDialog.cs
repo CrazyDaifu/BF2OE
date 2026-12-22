@@ -29,8 +29,6 @@ namespace BF2Patcher {
         readonly NumericUpDown extent=Number("lensMaximumComponentExtent",1,85,0,1);
         readonly NumericUpDown region=Number("lensRegionScale",-50,50,0,1);
         readonly NumericUpDown edge=Number("lensSpatialTransition",0,100,0,1);
-        readonly NumericUpDown refresh=Number("lensMaskRefresh",1,30,0,1);
-        readonly ComboBox resolution=Choice("lensMaskResolution",new[]{"原分辨率","半分辨率（默认）","四分之一分辨率"});
         readonly CheckBox preserve=new CheckBox{Name="lensPreserveDetails",Text="用于放大和镜片后处理",AutoSize=true};
         readonly CheckBox disableMod=new CheckBox{Name="lensDisableModPostProcessZoom",Text="屏蔽",AutoSize=true};
 
@@ -152,10 +150,9 @@ namespace BF2Patcher {
             var display=Group(page,"遮罩与显示");
             Row(display,"镜片尺寸上限（%）",extent);
             tooltips.SetToolTip(extent,UiLanguage.Translate("原始镜片宽高都须在游戏视口短边的此比例内。默认 80%，可设至 85%。"));
-            Row(display,"CPU 遮罩刷新间隔（帧）",refresh);Row(display,"CPU 显示遮罩分辨率",resolution);
             Row(display,"保留原镜片细节",preserve);
             tooltips.SetToolTip(preserve,UiLanguage.Translate("保留镜片贴图上的刻线与纹理。激光和枪口火焰由场景效果处理。"));
-            Note(display,"CPU 回退默认每 2 帧更新半分辨率遮罩，GPU 路径按当前帧更新。");
+            Note(display,"GPU 根据当前帧的镜片生成遮罩。");
             Note(display,"ADS 准星裁剪只作用于当前瞄准准星。没有识别到镜片时，沿用原显示。");
         }
 
@@ -352,8 +349,7 @@ namespace BF2Patcher {
                 recognition.Checked=draft.LensRegionRecognitionEnabled;
                 clip.Checked=draft.LensAdsReticleClipEnabled;
                 extent.Value=draft.LensMaximumComponentExtentPercent;
-                refresh.Value=draft.LensMaskRefreshFrames;
-                resolution.SelectedIndex=draft.LensMaskResolutionMode;preserve.Checked=draft.LensPreserveDetailsEnabled;
+                preserve.Checked=draft.LensPreserveDetailsEnabled;
             } else if(section==Section.Magnification) {
                 region.Value=draft.LensRegionScalePercent;edge.Value=draft.LensSpatialEdgeTransitionPercent;
                 magnify.Checked=draft.LensMagnificationPrototypeEnabled;
@@ -377,8 +373,7 @@ namespace BF2Patcher {
                 draft.LensRegionRecognitionEnabled=recognition.Checked;
                 draft.LensAdsReticleClipEnabled=clip.Checked;
                 draft.LensMaximumComponentExtentPercent=(int)extent.Value;
-                draft.LensMaskRefreshFrames=(int)refresh.Value;
-                draft.LensMaskResolutionMode=resolution.SelectedIndex;draft.LensPreserveDetailsEnabled=preserve.Checked;
+                draft.LensPreserveDetailsEnabled=preserve.Checked;
             } else if(section==Section.Magnification) {
                 draft.LensRegionScalePercent=(int)region.Value;draft.LensSpatialEdgeTransitionPercent=(int)edge.Value;
                 draft.LensMagnificationPrototypeEnabled=magnify.Checked;

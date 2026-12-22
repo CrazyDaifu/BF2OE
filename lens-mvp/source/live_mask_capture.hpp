@@ -1,5 +1,6 @@
 #pragma once
 #include "coverage.hpp"
+#include "gpu_surface_budget.hpp"
 
 
 // D4 already-proven Legacy whole-draw follow capture. Exact ID1 geometry,
@@ -21,6 +22,8 @@ struct Context {
 };
 inline HRESULT prepare(IDirect3DDevice9* d,Context& c,const D3DSURFACE_DESC& desc){
     if(c.texture.p&&c.width==desc.Width&&c.height==desc.Height)return S_OK;
+    if(!bf2oe_gpu_surface::allows(d,desc.Width,desc.Height,4,0,bf2oe_gpu_surface::ColorTargetBudget))
+        return D3DERR_NOTAVAILABLE;
     c.reset_default();c.width=desc.Width;c.height=desc.Height;
     HRESULT hr=d->CreateTexture(c.width,c.height,1,D3DUSAGE_RENDERTARGET,D3DFMT_A8R8G8B8,D3DPOOL_DEFAULT,c.texture.out(),nullptr);
     if(SUCCEEDED(hr))hr=c.texture.p->GetSurfaceLevel(0,c.target.out());
@@ -49,7 +52,7 @@ inline Result capture(IDirect3DDevice9* d,Context& ctx,const DrawArgs& args,bool
     if(!depth.p||!targets[0].p||depth.p!=expectedDepth||targets[0].p!=expectedTarget){r.hr=S_FALSE;r.stage="live_capture_missing_current_surface";return r;}
     if(!check(targets[0].p->GetDesc(&td),"live_capture_target_desc")||!check(depth.p->GetDesc(&dd),"live_capture_depth_desc")||
        !check(d->GetViewport(&viewport),"live_capture_viewport")||!check(d->GetScissorRect(&scissor),"live_capture_scissor"))return r;
-    if(!td.Width||!td.Height||uint64_t(td.Width)*td.Height>4194304u||
+    if(!td.Width||!td.Height||
        td.Width!=dd.Width||td.Height!=dd.Height||td.MultiSampleType!=dd.MultiSampleType||td.MultiSampleQuality!=dd.MultiSampleQuality||
        td.MultiSampleType!=D3DMULTISAMPLE_NONE){
         r.hr=S_FALSE;r.stage="live_capture_current_depth_contract_unavailable";return r;

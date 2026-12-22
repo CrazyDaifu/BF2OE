@@ -1,5 +1,6 @@
 #pragma once
 #include "coverage.hpp"
+#include "gpu_surface_budget.hpp"
 #include <algorithm>
 #include "aperture_open_shader.hpp"
 #include "aperture_origin_shader.hpp"
@@ -36,7 +37,11 @@ struct Context {
         device=nullptr;
     }
     HRESULT prepare(IDirect3DDevice9* d,UINT w,UINT h){
-        if(device==d&&width==w&&height==h)return S_OK;
+        if(device==d&&width==w&&height==h&&open.tex.p)return S_OK;
+        // One full BGRA8 plane, two 1-by-height float4 planes and three small targets.
+        const std::uint64_t scratch=16u*(2ull*h+51u);
+        if(!bf2oe_gpu_surface::allows(d,w,h,4,scratch,bf2oe_gpu_surface::ColorTargetBudget))
+            return D3DERR_NOTAVAILABLE;
         if(device!=d)reset();else release_targets();
         device=d;
         HRESULT hr=open.init(d,w,h,D3DFMT_A8R8G8B8);
@@ -68,7 +73,7 @@ enum class Purpose { Effect, DiagnosticOnly };
 inline Result evaluate(IDirect3DDevice9* d,Context& c,const Input& in,Purpose purpose=Purpose::Effect){
     const UINT w=in.view.Width,h=in.view.Height;
     if(!d||!in.color||!in.depth||in.view.X||in.view.Y||in.view.MinZ!=0||in.view.MaxZ!=1||
-       !w||!h||uint64_t(w)*h>4194304||in.x>=w||in.y>=h||!in.maxPercent||in.maxPercent>85)return {};
+       !w||!h||in.x>=w||in.y>=h||!in.maxPercent||in.maxPercent>85)return {};
     Ref<IDirect3DSurface9> rt,ds;
     Ref<IDirect3DVertexDeclaration9> decl;
     D3DVIEWPORT9 vp{};RECT sc{};D3DSURFACE_DESC td{},dd{};D3DCAPS9 caps{};

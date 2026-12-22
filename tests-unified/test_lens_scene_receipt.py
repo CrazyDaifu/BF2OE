@@ -9,10 +9,19 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests-495"))
-from test_default_side_crosshair import vc_environment
+from test_default_side_crosshair import function, vc_environment
 
 
 def main():
+    source = (ROOT / "lens-mvp/source/component.cpp").read_text(encoding="utf-8-sig")
+    initialize = function(source, 'BOOL __cdecl BF2OELensMVPInitialize(')
+    hud_gate = r'if\s*\(okay\s*&&\s*\(effects\s*&\s*bf2oe_lens_effect::ComponentFlags\)\)\s*\{'
+    assert re.search(hud_gate + r'\s*reticleScopeInstalled\s*=\s*bf2oe_hud_reticle::install', initialize)
+    consume = function(source, 'bool Device::consume_aperture(')
+    assert '(configuredEffects&bf2oe_lens_effect::AdsReticleClip)' in consume
+    clear = function(source, 'HRESULT Device::Clear(')
+    assert 'finish_shaderredux_world_clear(native,entered)' in clear
+    assert 'modelPass.boundary(auxiliary,native,verifiedWorld)' in clear
     temp = ROOT.parents[3] / "temp" if ROOT.parent.name == "BF2OE-5.2.0" else ROOT / "temp"
     temp.mkdir(exist_ok=True)
     env, compiler = vc_environment()
@@ -27,7 +36,7 @@ def main():
         subprocess.run([Path(os.environ["WINDIR"]) / "SysWOW64/rundll32.exe", str(d / "scene.dll")+",Run"],
                        cwd=d, env=env, check=True, timeout=45)
         result = (d / "scene-test.txt").read_text().splitlines()
-        assert result == ["policy=0", "Reset=0", "ResetEx=0"], result
+        assert result == ["policy=0", "stockHeatShader=0", "Reset=0", "ResetEx=0"], result
         events = [dict(re.findall(r"(\w+)=(\S+)", line)) for line in
                   (d / "BF2OE/logs/BF2OE.LensMVP.log").read_text().splitlines() if "stage=lens_Reset" in line]
         assert len(events) == 16
@@ -58,7 +67,8 @@ def main():
         assert f6["waterPhase"]=="unknown" and f6["fireBeforeBoundary"]==1 and f6["fireAfterBoundary"]==2
         lights=next(v for v in f7.values() if isinstance(v,list) and v and "clearCountAtDraw" in v[0])
         assert lights[0]["lastClearHrAtDraw"] is None and lights[1]["lastClearHrAtDraw"]==0x80004005
-        print("PASS: 5 Reset (including failure/retry), 3 ResetEx, generation gates, F6/F7")
+        print("PASS: stock PS2 heat selection, 5 Reset (including failure/retry), 3 ResetEx, "
+              "primary and auxiliary Present, V1 optical offscreen proof, HUD scope, ultrawide/4K budget, F6/F7")
 
 
 if __name__=="__main__":

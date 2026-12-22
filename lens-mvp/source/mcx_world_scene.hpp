@@ -1,6 +1,6 @@
 #pragma once
 #include "coverage.hpp"
-#include "region_selection.hpp"
+#include "gpu_surface_budget.hpp"
 #include "fov_probe.hpp"
 #include <array>
 
@@ -37,9 +37,11 @@ struct Context {
            FAILED(d->GetDepthStencilSurface(depth.out()))||!depth.p||
            FAILED(d->GetViewport(&viewport))||!viewport.Width||!viewport.Height||
            FAILED(target.p->GetDesc(&desc))||!desc.Width||!desc.Height||
-           uint64_t(desc.Width)*desc.Height>bf2oe_region::MaxPixels||
+           (desc.Format!=D3DFMT_A8R8G8B8&&desc.Format!=D3DFMT_X8R8G8B8)||
            uint64_t(viewport.X)+viewport.Width>desc.Width||uint64_t(viewport.Y)+viewport.Height>desc.Height)return false;
         if(!surface.p||desc.Format!=storage.Format||desc.Width!=storage.Width||desc.Height!=storage.Height){
+            if(!bf2oe_gpu_surface::allows(d,desc.Width,desc.Height,4,0,bf2oe_gpu_surface::ColorTargetBudget))
+                return false;
             surface.reset();texture.reset();
             if(FAILED(d->CreateTexture(desc.Width,desc.Height,1,D3DUSAGE_RENDERTARGET,desc.Format,D3DPOOL_DEFAULT,texture.out(),nullptr))||
                FAILED(texture.p->GetSurfaceLevel(0,surface.out())))return false;

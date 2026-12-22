@@ -77,9 +77,24 @@ struct Diagnostic {
         unsigned nativePostFlags=0, sameTargetRestores=0, finalTargetRestores=0, unprotectedFinalDraws=0;
         unsigned worldSoldierQueued=0, worldSoldierRejected=0;
         unsigned ordinaryQueued=0,wornSeen=0,wornQueued=0,vehicleQueued=0;
+        unsigned worldWornRejected=0,worldVehicleRejected=0;
+        // Static stage labels only. Frames can outlive their source draw and device.
+        const char* boundarySource="none";
+        const char* boundaryOutcome="not_entered";
+        const char* maskState="none";
+        const char* firstQueueRejection=nullptr;
+        const char* replayFailure=nullptr;
+        const char* consumerDenial=nullptr;
+        // A confirmed mask can be empty; this flag describes its trust, not pixels.
         bool highlightRequested=false,highlightSubmitted=false,maskReady=false;
         bool requested=false, compositeSubmitted=false, postCopyFailed=false, postRestoreFailed=false;
         bool worldMaskSubmitted=false,paletteOnlySubmitted=false;
+        void note_queue_rejection(const char* stage) noexcept {
+            if(!firstQueueRejection)firstQueueRejection=stage;
+        }
+        void note_consumer_denial(const char* stage) noexcept {
+            if(!consumerDenial)consumerDenial=stage;
+        }
         void note_submission(bool thermal,bool highlight,bool palette) noexcept {
             compositeSubmitted|=thermal;
             highlightSubmitted|=highlight;
@@ -338,8 +353,21 @@ inline std::string json(const Job& j){
          <<",\"worldWornQueued\":"<<heat.wornQueued<<",\"worldVehicleQueued\":"<<heat.vehicleQueued
          <<",\"worldSoldierQueued\":"<<heat.worldSoldierQueued
          <<",\"worldSoldierRejected\":"<<heat.worldSoldierRejected
+         <<",\"worldWornRejected\":"<<heat.worldWornRejected
+         <<",\"worldVehicleRejected\":"<<heat.worldVehicleRejected
          <<",\"postCopyFailed\":"<<(heat.postCopyFailed?"true":"false")
-         <<",\"postRestoreFailed\":"<<(heat.postRestoreFailed?"true":"false")<<'}';
+         <<",\"postRestoreFailed\":"<<(heat.postRestoreFailed?"true":"false")
+         <<",\"boundarySource\":";
+        bf2oe_manual_capture::quoted(s,heat.boundarySource);
+        s<<",\"boundaryOutcome\":";bf2oe_manual_capture::quoted(s,heat.boundaryOutcome);
+        s<<",\"maskState\":";bf2oe_manual_capture::quoted(s,heat.maskState);
+        s<<",\"firstQueueRejection\":";
+        if(heat.firstQueueRejection)bf2oe_manual_capture::quoted(s,heat.firstQueueRejection);else s<<"null";
+        s<<",\"replayFailure\":";
+        if(heat.replayFailure)bf2oe_manual_capture::quoted(s,heat.replayFailure);else s<<"null";
+        s<<",\"consumerDenial\":";
+        if(heat.consumerDenial)bf2oe_manual_capture::quoted(s,heat.consumerDenial);else s<<"null";
+        s<<'}';
         const auto& c=d.lastComposite;
         s<<",\"lastComposite\":{\"version\":1,\"attempts\":"<<c.attempts;
         if(c.attempts){

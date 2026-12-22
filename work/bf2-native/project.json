@@ -1,13 +1,13 @@
 {
   "ProgramVersion": "5.2.0",
-  "BuildOutputSubdirectory": "BF2OE_R176",
+  "BuildOutputSubdirectory": "BF2OE_R177",
   "ArchitectureGeneration": 3,
   "SourceEntry": ".",
   "ActiveBuildEntry": "build_current.py",
   "OutputDirectory": "../artifacts/architecture-current/build",
   "CatalogFormatVersion": 2,
   "NativeConfigVersion": 143,
-  "NativeSHA256": "72eaf124fa29096fc3776a5861bb89b982977d23513662d2967d4df15e8a303e",
+  "NativeSHA256": "6d9b260d2f46e141ace1bce72cbc422ead3dec222813cf252aaad8dd07148116",
   "NativeInputs": {
     "Runtime": "../artifacts/bf2-native-v440/runtime-template.exe",
     "Baseline": "../artifacts/bf2-native-v440/baseline.exe",
@@ -15,7 +15,7 @@
     "RuntimeMetadata": "../artifacts/bf2-native-v440/runtime.json"
   },
   "NativeSourceEntry": "../native",
-  "DevelopmentStage": "V520_R176_CANDIDATE",
+  "DevelopmentStage": "V520_R177_CANDIDATE",
   "ReleaseEnabled": false,
   "GameDeployment": false,
   "NativeConfigWords": 194,

@@ -18,6 +18,7 @@
 #include <cstring>
 #include <cmath>
 #include "gpu_summary.hpp"
+#include "gpu_surface_budget.hpp"
 #include "gpu_mask_zoom_shader.hpp"
 #include "display_mask_resolution.hpp"
 #include "radial_transition_geometry.hpp"
@@ -101,19 +102,28 @@ struct Context {
     UINT width = 0, height = 0; // Scene/output dimensions remain full resolution.
     UINT maskDivisor = 1;
     UINT maskWidth = 0, maskHeight = 0; // Private replay-mask dimensions.
-    D3DFORMAT format = D3DFMT_UNKNOWN;
+    D3DFORMAT format = D3DFMT_UNKNOWN, maskFormat = D3DFMT_UNKNOWN;
     uint64_t snapshotSerial = 0;
     bool replayReady = false;
     void reset_default() {
         sceneSurface.reset(); maskSurface.reset(); scene.reset(); mask.reset();
-        width = height = maskWidth = maskHeight = 0; maskDivisor=1; format = D3DFMT_UNKNOWN;
+        width = height = maskWidth = maskHeight = 0; maskDivisor=1; format = maskFormat = D3DFMT_UNKNOWN;
         ++snapshotSerial;replayReady=false;
     }
     void reset_all() { reset_default(); scaled.reset();raw.reset();recoveryPixel.reset(); }
     template<class Check>
     bool prepare_surfaces(IDirect3DDevice9* d,const D3DSURFACE_DESC& desc,
                           const D3DSURFACE_DESC& maskDesc,UINT divisor,Check check){
-        if (width != desc.Width || height != desc.Height || format != desc.Format || maskDivisor!=divisor||maskWidth!=maskDesc.Width || maskHeight!=maskDesc.Height || !scene.p || !mask.p) {
+        if (width != desc.Width || height != desc.Height || format != desc.Format || maskDivisor!=divisor||
+            maskWidth!=maskDesc.Width||maskHeight!=maskDesc.Height||maskFormat!=maskDesc.Format||!scene.p||!mask.p) {
+            D3DCAPS9 caps{};
+            if(!d||!check(d->GetDeviceCaps(&caps),"gpu_surface_caps"))return false;
+            using namespace bf2oe_gpu_surface;
+            const bool color=desc.Format==D3DFMT_A8R8G8B8||desc.Format==D3DFMT_X8R8G8B8;
+            const UINT maskBytes=maskDesc.Format==D3DFMT_A32B32G32R32F?16u:maskDesc.Format==D3DFMT_A8R8G8B8?4u:0u;
+            if(!color||!allows(caps,desc.Width,desc.Height,4,0,ColorTargetBudget)||
+               !allows(caps,maskDesc.Width,maskDesc.Height,maskBytes,0,ColorTargetBudget))
+                return check(D3DERR_NOTAVAILABLE,"gpu_scene_or_mask_budget");
             // Row masks and native glass masks share a scene, never a replay ticket.
             if(width!=desc.Width||height!=desc.Height||format!=desc.Format||!scene.p||!sceneSurface.p){
                 reset_default();
@@ -131,7 +141,7 @@ struct Context {
                 reset_default(); return false;
             }
             width = desc.Width; height = desc.Height; format = desc.Format;
-            maskWidth=maskDesc.Width;maskHeight=maskDesc.Height;maskDivisor=divisor;
+            maskWidth=maskDesc.Width;maskHeight=maskDesc.Height;maskFormat=maskDesc.Format;maskDivisor=divisor;
         }
         return true;
     }
@@ -211,7 +221,7 @@ inline Result render_impl(IDirect3DDevice9* d, Context& ctx, const MaskView& mas
     auto reject = [&](const char* stage) { result.hr = E_INVALIDARG; result.stage = stage; };
     const uint64_t count = uint64_t(mask.width) * mask.height;
     if (!d || !domain.target || !mask.texture || !mask.width || !mask.height ||
-        count > 4194304u || mask.bytes != count) { reject("mask_input"); return result; }
+        mask.bytes != count) { reject("mask_input"); return result; }
     if(replay&&(replay->owner!=&ctx||replay->serial!=ctx.snapshotSerial||!ctx.scene.p||!ctx.mask.p)){
         reject("snapshot_ticket");return result;
     }
@@ -281,7 +291,7 @@ inline Result render_impl(IDirect3DDevice9* d, Context& ctx, const MaskView& mas
 
     ++ctx.snapshotSerial;
     if (fail == FailPoint::after_snapshot) { result.hr = E_FAIL; result.stage = "injected_after_snapshot"; return result; }
-    }else if(ctx.width!=desc.Width||ctx.height!=desc.Height||ctx.format!=desc.Format||ctx.maskDivisor!=mask.displayDivisor||ctx.maskWidth!=maskDesc.Width||ctx.maskHeight!=maskDesc.Height){
+    }else if(ctx.width!=desc.Width||ctx.height!=desc.Height||ctx.format!=desc.Format||ctx.maskDivisor!=mask.displayDivisor||ctx.maskWidth!=maskDesc.Width||ctx.maskHeight!=maskDesc.Height||ctx.maskFormat!=maskDesc.Format){
         reject("snapshot_domain_changed");return result;
     }
     // Create only the compositor consumed by this draw. Replay can switch

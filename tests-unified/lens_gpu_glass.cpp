@@ -318,7 +318,7 @@ int main(){
         CHECK(SUCCEEDED(d->CreateTexture(1,1,1,0,D3DFMT_A8R8G8B8,D3DPOOL_MANAGED,heat.out(),nullptr)));
         D3DLOCKED_RECT data{};
         CHECK(SUCCEEDED(heat.p->LockRect(0,&data,nullptr,0)));
-        *static_cast<DWORD*>(data.pBits)=0xffffffff;
+        *static_cast<DWORD*>(data.pBits)=0xba0000a3u; // Soldier channel covered. Other categories are cold.
         CHECK(SUCCEEDED(heat.p->UnlockRect(0)));
         CHECK(SUCCEEDED(d->CreateTexture(w,h,1,D3DUSAGE_RENDERTARGET,D3DFMT_A8R8G8B8,D3DPOOL_DEFAULT,mask.out(),nullptr)));
         CHECK(SUCCEEDED(mask.p->GetSurfaceLevel(0,maskSurface.out())));

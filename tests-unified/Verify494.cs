@@ -84,14 +84,18 @@ class Verify494 {
   Check(invalidRejected,"a malformed same-version record with fixed features disabled is rejected");
  
   var prerequisites=((IEnumerable)registry["prerequisiteMechanisms"]).Cast<object>().Select(v=>(Dictionary<string,object>)v).ToArray();
-  string[] prerequisiteNames={"蹲卧起身与奔跑衔接","输入与装备基础支持","对象状态与随机记录维护","配置、资源与关联校验"};
-  Check(prerequisites.Length==prerequisiteNames.Length,"registry has four prerequisite categories");
+  string[] prerequisiteNames={"蹲卧起身与奔跑衔接","输入与装备基础支持","对象状态与随机记录维护","配置、资源与关联校验","ShaderRedux Vulkan 后处理通信"};
+  Check(prerequisites.Length==prerequisiteNames.Length,"registry has five prerequisite categories");
   Check(prerequisites.All(v=>v.ContainsKey("name")&&v["name"] is string&&v.ContainsKey("role")&&v["role"] is string&&!String.IsNullOrWhiteSpace((string)v["role"])),"prerequisite names and roles are populated strings");
   Check(prerequisites.Select(v=>(string)v["name"]).SequenceEqual(prerequisiteNames),"registry prerequisite categories and order match UI contract");
   var prerequisitePolicy=(Dictionary<string,object>)registry["prerequisitePolicy"];
   Check(prerequisitePolicy["persistedSwitches"] is bool&&!(bool)prerequisitePolicy["persistedSwitches"],"registry prerequisite policy remains read-only");
   var mechanisms=(KeyValuePair<string,string>[])T("PrerequisiteInfo").GetField("Mechanisms",F).GetValue(null);
   Check(mechanisms.SequenceEqual(prerequisites.Select(v=>new KeyValuePair<string,string>((string)v["name"],(string)v["role"]))),"compiled prerequisite list exactly matches registry name-role projection");
+  var bridge=mechanisms.Last();
+  var bridgeHelp=(string)Static("EnglishText","Translate",bridge.Value);
+  Check((string)Static("EnglishText","Translate",bridge.Key)=="ShaderRedux Vulkan post-processing bridge"
+   &&bridgeHelp.Contains("V1 render callbacks")&&bridgeHelp.Contains("Stock Direct3D 9"),"ShaderRedux prerequisite has English compatibility guidance");
   string profile=Path.GetFullPath(args[1]);string report=(string)Static("ApplyService","CheckWeaponProfile",profile,(object)null);
   Check(report.Contains("[PROFILE PASS]")&&report.Contains("[REGISTERED]")&&report.Contains("[GAME BINDING NOT TESTED]")&&report.Contains("[SOUND RUNTIME NOT CHECKED]"),"actual ApplyService to embedded production text-parser helper, with runtime boundaries");
   string prefix=Path.Combine(Path.GetTempPath(),"bf2oe-profile-"+Guid.NewGuid().ToString("N"));

@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <vector>
 #include "coverage.hpp"
+#include "gpu_surface_budget.hpp"
 #include "live_bounds_first_shader.hpp"
 #include "live_bounds_merge_shader.hpp"
 
@@ -44,11 +45,28 @@ inline Result prepare(IDirect3DDevice9* d,Context& ctx,UINT fullWidth,UINT fullH
     if(ctx.device&&ctx.device!=d)ctx.reset_all();
     auto check=[&](HRESULT hr,const char* stage){if(FAILED(hr)){out.hr=hr;out.stage=stage;return false;}return true;};
     if(ctx.width!=fullWidth||ctx.height!=fullHeight||ctx.levels.empty()){
+        D3DCAPS9 caps{};
+        using namespace bf2oe_gpu_surface;
+        if(!d||FAILED(d->GetDeviceCaps(&caps))||!allows(caps,fullWidth,fullHeight,4,0,ColorTargetBudget)){
+            out.hr=D3DERR_NOTAVAILABLE;out.stage="live_bounds_texture_limits";return out;
+        }
+        // Count the actual float4 reduction targets rather than the dimensions
+        // of the input texture, which this context does not allocate.
+        constexpr std::uint64_t boundsBudget=12*MiB;
+        std::uint64_t allocated=0;
+        UINT w=fullWidth,hgt=fullHeight;
+        do{
+            w=(w-1)/4+1;hgt=(hgt-1)/4+1;
+            if(!allows(caps,w,hgt,16,allocated,boundsBudget)){
+                out.hr=D3DERR_NOTAVAILABLE;out.stage="live_bounds_target_budget";return out;
+            }
+            allocated+=std::uint64_t(w)*hgt*16;
+        }while(w>1||hgt>1);
         ctx.reset_default();ctx.device=d;
         try{
-            UINT w=fullWidth,hgt=fullHeight;
+            w=fullWidth;hgt=fullHeight;
             do{
-                w=(w+3)/4;hgt=(hgt+3)/4;
+                w=(w-1)/4+1;hgt=(hgt-1)/4+1;
                 auto* l=new Context::Level;
                 try{ctx.levels.push_back(l);}catch(...){delete l;throw;}
                 l->width=w;l->height=hgt;
@@ -67,7 +85,7 @@ inline Result evaluate(IDirect3DDevice9* d,Context& ctx,IDirect3DTexture9* sourc
     Result out;
     auto check=[&](HRESULT hr,const char* stage){if(FAILED(hr)){out.hr=hr;out.stage=stage;return false;}return true;};
     auto reject=[&](const char* stage){out.hr=D3DERR_NOTAVAILABLE;out.stage=stage;};
-    if(!d||!source||!fullWidth||!fullHeight||uint64_t(fullWidth)*fullHeight>4194304u){out.hr=E_INVALIDARG;out.stage="live_bounds_input";return out;}
+    if(!d||!source||!fullWidth||!fullHeight){out.hr=E_INVALIDARG;out.stage="live_bounds_input";return out;}
     if(ctx.device&&ctx.device!=d)ctx.reset_all();
     for(auto* l:ctx.levels)if(l->texture.p==source){out.hr=E_INVALIDARG;out.stage="live_bounds_source_alias";return out;}
     coverage::Ref<IDirect3DSurface9> input,targets[4],depth;

@@ -77,7 +77,7 @@ RendDX9 兼容性按功能核对已加载模块。全屏镜检查网格加载、
 设备变化诊断由 [`device_trace.hpp`](../../work/hud-product/component/src/device_trace.hpp) 记录主色面、视口和首个可信提交。手头没有实际 Reset 代次时保留为未知。离线回执对照工具用同一运行和线程的 Lens Reset 请求及返回辅助定位。 [回执对照](../../work/hud-product/component/tests/compare_reset_receipts.py)
 
 - **镜内效果**。[Lens MVP 入口](../../lens-mvp/source/component.cpp) 通过 [R6BridgeX86.cpp](../../lens-mvp/source/R6BridgeX86.cpp) 接收原生相机、瞄具和材质数据。普通模式用已核实的模型表面、闭孔或手动标记生成当帧遮罩。准星裁剪用原始遮罩，镜内放大还需满足相机条件。逐武器 `Lens.PostProcess` 填 1 选择热成像、填 2 选择敌人高亮，留空或填 0 关闭后处理。后处理根据当帧遮罩和热源独立判断。设备重置时清理私有资源。 [当前识别路径](lens-gpu-aperture-p0-p3.md#r175-实测后的入口替换) · [世界遮罩](../../lens-mvp/source/world_thermal_mask.hpp)
-- **水下和出水渲染**。游泳也使用 Lens MVP。由 [水下场景样本](../../lens-mvp/source/swim_scene_sample.hpp) 与 [出水后处理](../../lens-mvp/source/underwater_postprocess.hpp) 接通实际下潜、出水状态和镜头污渍。原版沿用已核验的 HUD 前入口。搭配 ShaderRedux + DXVK 时，从 D3D9 工厂模块可选注册 [V1 阶段回调](../../lens-mvp/source/shaderredux_render_stage.hpp)，由游戏渲染线程在主画面完成后通知。两条路径共用合成代码，ShaderRedux 阶段需要匹配当前设备，主背缓冲和单次提交检查在合成入口执行。热成像和敌人高亮尚未使用这条回调。
+- **水下和出水渲染**。游泳也使用 Lens MVP。由 [水下场景样本](../../lens-mvp/source/swim_scene_sample.hpp) 与 [出水后处理](../../lens-mvp/source/underwater_postprocess.hpp) 接通实际下潜、出水状态和镜头污渍。原版沿用已核验的 HUD 前入口。搭配 ShaderRedux Vulkan（DXVK）时，可按需注册 [V1 阶段回调](../../lens-mvp/source/shaderredux_render_stage.hpp)。水效消费 HUD 前阶段，在合成入口核对设备和主背缓冲。世界清深前后回调用于镜片视图和热源遮罩。
 - **水下音频与电台**。[SwimAudioMix.h](../../work/native/action_core/SwimAudioMix.h) 与 [swim_audio_filter.hpp](../../work/native/missing_texture_startup/swim_audio_filter.hpp) 使用有效水下视点调节音色，[audio_route.hpp](../../work/native/missing_texture_startup/audio_route.hpp) 管理 AudioRedux 组件的选择与验证。潜水时的阵营无线电与近身播报由 [SwimCommandGate.h](../../work/native/action_core/SwimCommandGate.h)、[SwimRadioPlayback.h](../../work/native/action_core/SwimRadioPlayback.h) 处理，离开水下恢复原生播放路由，轮盘文字与语音有各自的边界。改滤镜须分别验证原版音频、AudioRedux 和离水后的原声恢复。
 - **武器激光与烟雾**。[HandheldLaserLifetime.h](../../work/native/action_core/HandheldLaserLifetime.h) 管理 `e_Laser+` 随本地武器选择启停，视觉参数来自模组特效。独立烟雾遮蔽走 [SmokeIndependent.cs](../../work/native/smoke_occlusion/host/SmokeIndependent.cs) 和 [原生烟雾控制器](../../work/native/smoke_occlusion/runtime.hpp)。[挂载入口](../../work/native/smoke_occlusion/mount.hpp) 将公共 `Smoke.zip` 映射到虚拟目录 `bf2oe_fog_v1`。手持烟失效或换图后异常时，先查 `BF2OE/logs/BF2OE.Smoke.log` 的模板登记与代理创建记录。控制器按直接效果模板或当前模组内唯一匹配的别名，结合已核实的主烟层和有效寿命选择公共网格。嵌套深度有上限，支持子层旋转；实例创建及清退跟随模拟步。公共资源含 11 档网格，最大遮蔽时长默认 90 秒，已保存的自定义上限继续生效。详见[烟雾遮蔽](../../work/native/smoke_occlusion/README.md)。原生可见性和查询边界见 [particle_gas/live.hpp](../../work/native/particle_gas/live.hpp)。
 - **资源容错与全屏报错**。界面把全屏报错与缺失贴图容错投影到同一方案。受支持的缺图路径使用替代纹理并报告缺图名称。全屏报错包装在显示原生错误框前尝试最小化游戏窗口。 [缺图实现](../../work/native/missing_texture/missing_texture_runtime.cpp) · [报错包装源码](../../work/native-error-wrapper/source/)
@@ -93,6 +93,14 @@ RendDX9 兼容性按功能核对已加载模块。全屏镜检查网格加载、
 两种效果共用世界热源遮罩。CPU 根据当前绘制的归属确定热源，再记录和提交绘制状态。GPU 用场景深度绘制遮罩，并在镜口内合成热成像或高亮。热成像开启「只显示敌方」时，队伍过滤在记录绘制状态前执行。F6 的热源绘制计数可以比较过滤前后的提交量，包含其他镜片工作的计时不能直接作为热源耗时。
 
 效果一致且总耗时接近时，优先选减轻 BF2 渲染线程负担的 GPU 路径。比较方案时把驱动等待和 GPU 到 CPU 的读回同步计入耗时。
+
+R176 的原版 DX9 日志记录 `world_heat_depth_shader_unproven`。同版 F6 的 PID 26008 样本内，180 帧均请求热成像，士兵绘制被拒 5,451 笔，138 帧只提交调色，世界热源遮罩提交为零。PID 13900 检出同类装备拒绝。原版可选 `ps_2_a` 和 `ps_2_b` 都输出 `0xffff0201`，此前校验只接收普通 PS2 的 `0xffff0200`。新实现接收两种标记并复用原深度、遮挡检查。带原生 alpha test 的 PS2 仅在末笔为从完整临时寄存器输出时用一个 MOV 替换 RGB，保留原 alpha、深度和裁切。新版需在原版 DX9 实测热成像、敌人高亮和遮挡，并可用同机 DXVK 复测。
+
+原版 PS2 兼容补丁以 24 个重编的原版材质变体和系统 D3D9 HAL 为对照。同一夹具中，24 个遮罩测试从旧版 8 个同帧提交增至 24 个。此为故障定位证据。
+
+当前普通热源回放沿用捕获的原生像素着色器，在私有目标用零混合因子标记通过深度与透明裁切的像素。RGB 的 R、B 和 Alpha 分别记录士兵、装备与载具，镜内取覆盖范围内的最大热量。绿色通道保留火焰。在精确等深的热源重叠处，最终强度由最高热源决定。原生 D3D9 与独立 DXVK 用 0× 和 4× 多重采样复测了扩展 PS2 裁切、PS3 自定义深度、火焰、遮挡与状态归还。[热源回放夹具](../../tests-unified/thermal_native_capture.cpp)
+
+F6 的 `diagnostic.thermal` 可分别查看 `boundarySource`、`boundaryOutcome`、`maskState`、`firstQueueRejection`、`replayFailure`、`consumerDenial`。空的可信遮罩也允许 `maskReady=true`，用 `maskState` 区分 `cold` 与 `world`。`worldMaskSubmitted` 表示合成提交，结合画面确认最终效果。世界清深使用原生入口或 V1 的前后配对；游泳使用独立的 HUD 前阶段。[帧诊断夹具](../../tests-unified/test_lens_scene_receipt.py)
 
 ### 第一人称投影
 

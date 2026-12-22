@@ -4,6 +4,10 @@
 #include <cstddef>
 
 namespace bf2oe_shader_depth {
+inline bool ps2_profile(DWORD version) noexcept {
+    // FXC and the legacy D3DX compilers use the 2.1 token for ps_2_a/ps_2_b.
+    return version == D3DPS_VERSION(2, 0) || version == D3DPS_VERSION(2, 1);
+}
 inline DWORD register_type(DWORD parameter) noexcept {
     return ((parameter&D3DSP_REGTYPE_MASK)>>D3DSP_REGTYPE_SHIFT)|
         ((parameter&D3DSP_REGTYPE_MASK2)>>D3DSP_REGTYPE_SHIFT2);
@@ -98,7 +102,7 @@ inline bool uses_clip_depth(const DWORD* words,std::size_t count) noexcept {
     if(!words||count<2||count>262144)return false;
     for(unsigned minor=1;minor<=4;++minor)
         if(words[0]==D3DPS_VERSION(1,minor))return ps1_uses_clip_depth(words,count,minor);
-    if(words[0]!=D3DPS_VERSION(2,0)&&words[0]!=D3DPS_VERSION(3,0))return false;
+    if(!ps2_profile(words[0])&&words[0]!=D3DPS_VERSION(3,0))return false;
     for(std::size_t at=1;at<count;){
         const DWORD instruction=words[at],opcode=instruction&D3DSI_OPCODE_MASK;
         if(opcode==D3DSIO_END)return instruction==D3DSIO_END&&at+1==count;

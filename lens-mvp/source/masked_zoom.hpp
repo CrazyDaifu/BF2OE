@@ -11,6 +11,7 @@
 #include <cmath>
 #include "masked_zoom_shader.hpp"
 #include "gpu_mask_composite.hpp"
+#include "gpu_surface_budget.hpp"
 #include "display_mask_resolution.hpp"
 #include "display_mask_upload.hpp"
 #include "radial_transition_geometry.hpp"
@@ -367,10 +368,13 @@ inline bool configure_display_divisor(MaskCache& cache,Context& ctx,UINT& active
 struct CacheResult {bool eligible=false,restored=true;HRESULT hr=S_FALSE;const char* stage="not_started";};
 inline CacheResult prepare_cache(IDirect3DDevice9* d,MaskCache& cache,UINT width,UINT height,UINT divisor=1){
     CacheResult result;cache.clear();auto check=[&](HRESULT h,const char* stage){if(FAILED(h)){result.hr=h;result.stage=stage;return false;}return true;};
-    if(!d||!width||!height||uint64_t(width)*height>4194304u){result.hr=E_INVALIDARG;result.stage="cache_dimensions";return result;}
+    if(!d||!width||!height){result.hr=E_INVALIDARG;result.stage="cache_dimensions";return result;}
     divisor=bf2oe_display_mask::sanitize_divisor(divisor);
     const UINT dw=bf2oe_display_mask::extent(width,divisor),dh=bf2oe_display_mask::extent(height,divisor);
     if(cache.displayDivisor!=divisor||cache.width!=width||cache.height!=height||cache.displayWidth!=dw||cache.displayHeight!=dh||!cache.texture.p||!cache.surface.p){
+        if(!bf2oe_gpu_surface::allows(d,dw,dh,4,0,bf2oe_gpu_surface::ColorTargetBudget)){
+            result.hr=D3DERR_NOTAVAILABLE;result.stage="cache_target_budget";return result;
+        }
         cache.reset_default();if(!check(d->CreateTexture(dw,dh,1,D3DUSAGE_RENDERTARGET,D3DFMT_A8R8G8B8,D3DPOOL_DEFAULT,cache.texture.out(),nullptr),"create_mask_cache")||
             !check(cache.texture.p->GetSurfaceLevel(0,cache.surface.out()),"mask_cache_surface")){cache.reset_default();return result;}
         cache.width=width;cache.height=height;cache.displayWidth=dw;cache.displayHeight=dh;cache.displayDivisor=divisor;
@@ -390,7 +394,8 @@ inline CacheResult cache_gpu(IDirect3DDevice9* d,MaskCache& cache,const gpu_summ
 // SYSTEMMEM upload is used because a MANAGED texture is not StretchRect input.
 inline CacheResult cache_cpu(IDirect3DDevice9* d,MaskCache& cache,const MaskView& selected,UINT divisor=bf2oe_display_mask::DefaultDivisor){
     cache.clear();CacheResult result;
-    if(!selected.pixels||selected.bytes!=uint64_t(selected.width)*selected.height){result.hr=E_INVALIDARG;result.stage="cache_cpu_mask";return result;}
+    const uint64_t pixels=uint64_t(selected.width)*selected.height;
+    if(!selected.pixels||pixels>bf2oe_region::MaxPixels||selected.bytes!=pixels){result.hr=E_INVALIDARG;result.stage="cache_cpu_mask";return result;}
     result=prepare_cache(d,cache,selected.width,selected.height,divisor);if(FAILED(result.hr))return result;
     bf2oe_display_upload::Plan uploadPlan;
     size_t area=0;bf2oe_region::Bounds footprint{selected.width,selected.height,0,0};

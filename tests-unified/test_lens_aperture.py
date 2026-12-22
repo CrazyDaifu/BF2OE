@@ -2,6 +2,7 @@
 from pathlib import Path
 import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -11,6 +12,8 @@ ROOT=Path(__file__).resolve().parents[1]
 SRC=ROOT/'lens-mvp/source'
 sys.path.insert(0,str(ROOT/'tests-495'))
 from test_default_side_crosshair import vc_environment
+sys.path.insert(0,str(ROOT/'build-tools'))
+from release_metadata import RAW_SHADERS
 
 
 def main():
@@ -38,12 +41,41 @@ def main():
         tests=d/'tests-unified'
         shutil.copytree(SRC,source)
         tests.mkdir()
-        for name in ('lens_aperture.cpp','lens_model_binding.cpp','model_optic_fixture.hpp','model_tube_fixture.hpp'):
+        for name in ('lens_aperture.cpp','lens_model_binding.cpp','model_optic_fixture.hpp','model_tube_fixture.hpp',
+                     'thermal_native_capture.cpp'):
             shutil.copy2(Path(__file__).with_name(name),tests)
-        for name in ['open','scan','validate','bounds','origin']:
-            stem='aperture_'+name+'_shader'
-            subprocess.run([fxc,'/nologo','/T','ps_3_0','/E','main','/O3','/Fh',source/(stem+'.hpp'),
-                            '/Vn','Aperture'+name+'PS',source/(stem+'.hlsl')],check=True,cwd=d,env=env)
+        recipe=(ROOT/'build-tools/build.py').read_text(encoding='utf-8')
+        for name,header,symbol in re.findall(r"\('([^']+\.hlsl)', '([^']+\.hpp)', '([^']+)'\)",recipe):
+            # Both the lens aperture and heat decoder need their current kernels.
+            if not name.startswith('aperture_') and b'lens_thermal_grade.hlsli' not in (source/name).read_bytes():
+                continue
+            variants=[(header,symbol,[])]
+            if symbol in RAW_SHADERS:
+                variants.append((header.replace('.hpp','_raw.hpp'),symbol+'Raw',['/D','BF2OE_UNSCALED=1']))
+            for output,program,defines in variants:
+                subprocess.run([fxc,'/nologo','/T','ps_3_0','/E','main','/O3',*defines,'/Fh',source/output,
+                                '/Vn',program,source/name],check=True,cwd=d,env=env)
+        heat=d/'thermal_fixture.hlsl'
+        heat.write_text("""
+float4 Offset : register(c0);
+struct Vertex {float4 position:POSITION; float2 uv:TEXCOORD0;};
+Vertex vs(float3 p:POSITION,float2 uv:TEXCOORD0) {
+    Vertex v; v.position=float4(p.xy,p.z+Offset.x,1); v.uv=uv; return v;
+}
+float4 ps(float2 uv:TEXCOORD0):COLOR0 {return float4(.3,.5,.7,step(.5,uv.x));}
+struct DepthColor {float4 color:COLOR0; float depth:DEPTH;};
+DepthColor depthPS(float2 uv:TEXCOORD0) {
+    DepthColor value; value.color=ps(uv); value.depth=.5; return value;
+}
+""",encoding='ascii')
+        for profile,entry,output,program in (
+            ('vs_2_0','vs','test_heat_vs.hpp','TestHeatVS'),
+            ('ps_2_0','ps','test_heat_ps2.hpp','TestHeatPS2'),
+            ('ps_2_a','ps','test_heat_ps2x.hpp','TestHeatPS2x'),
+            ('ps_3_0','depthPS','test_heat_depth.hpp','TestHeatDepth'),
+        ):
+            subprocess.run([fxc,'/nologo','/T',profile,'/E',entry,'/O3','/Fh',source/output,
+                            '/Vn',program,heat],check=True,cwd=d,env=env)
         if args.mod:
             marker=d/'marker.hlsl'
             marker.write_text('sampler2D SampleDiffuseMap:register(s3); float4 main(float2 p:VPOS):COLOR0 {return tex2Dlod(SampleDiffuseMap,float4(p*.001,0,0));}')
@@ -52,6 +84,7 @@ def main():
         extra=[tests/'lens_model_binding.cpp'] if args.mod else []
         subprocess.run([cl,'/nologo','/LD','/MT','/O2','/EHsc','/std:c++17','/utf-8','/I'+td,
                         *(['/DTEST_MODEL_BINDING'] if args.mod else []),'/I'+str(source),tests/'lens_aperture.cpp',
+                        tests/'thermal_native_capture.cpp',
                         *extra,'/Fe:aperture.dll','/link','/EXPORT:Run=_Run@16','user32.lib','windowscodecs.lib','ole32.lib'],cwd=d,env=env,check=True)
         if args.mod:
             from model_optic_assets import prepare as prepare_models
@@ -78,7 +111,7 @@ def main():
             if proc.returncode or not body.endswith('PASS\n'):
                 raise RuntimeError(str(backend or 'system')+' '+str(proc.returncode)+'\n'+body[-600:])
             print(backend or 'system',body.count('case='),'cases PASS')
-            print(*[x for x in body.splitlines() if x.startswith(('900p ','replay ','assets ','binding ','opaque ','prewarm','solid ','surface ','feedback '))],sep='\n')
+            print(*[x for x in body.splitlines() if x.startswith(('900p ','replay ','assets ','binding ','opaque ','prewarm','solid ','surface ','feedback ','native heat ','wide '))],sep='\n')
 
 
 if __name__=='__main__':

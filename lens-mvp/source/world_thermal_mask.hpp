@@ -20,43 +20,30 @@ struct Result {
 
 enum class Source { Soldier, WornGear, Vehicle };
 
+// R, B and A store the cold values of solid sources. G stores positive fire.
+// A covered solid pixel zeros only its category; overlap is idempotent.
+inline constexpr DWORD ColdColor = D3DCOLOR_ARGB(186, 196, 0, 163);
+inline constexpr DWORD solid_channel(Source source) noexcept {
+    return source == Source::Soldier ? D3DCOLORWRITEENABLE_RED :
+        source == Source::WornGear ? D3DCOLORWRITEENABLE_BLUE : D3DCOLORWRITEENABLE_ALPHA;
+}
+
+inline bool output_within_budget(UINT width, UINT height, D3DMULTISAMPLE_TYPE samples) noexcept {
+    // A8R8G8B8 resolve texture plus, for MSAA, the full sample surface.
+    // Keep one output under 192 MiB in the x86 process (4K 4x uses 158 MiB).
+    // NONMASKABLE does not expose its sample count, so budget the D3D9 maximum.
+    constexpr uint64_t budget = 192ull * 1024 * 1024;
+    const unsigned multisamples = samples == D3DMULTISAMPLE_NONMASKABLE ? 16u : unsigned(samples);
+    return width && height && multisamples <= 16u &&
+        uint64_t(width) * height <= budget / (4u * (1u + multisamples));
+}
+
 inline bool same_screen_area(const D3DVIEWPORT9& a, const D3DVIEWPORT9& b) noexcept {
     return a.X == b.X && a.Y == b.Y && a.Width == b.Width && a.Height == b.Height;
 }
 
 inline bool same_viewport(const D3DVIEWPORT9& a, const D3DVIEWPORT9& b) noexcept {
     return same_screen_area(a, b) && a.MinZ == b.MinZ && a.MaxZ == b.MaxZ;
-}
-
-// The cheap constant-output shader is eligible only where the original PS
-// writes ordinary clip depth and has no per-pixel discard.
-inline bool constant_output_safe(const DWORD* words, size_t count, bool& legacy) noexcept {
-    if (!words || count < 2 || count > 262144) return false;
-    for (unsigned minor = 1; minor <= 4; ++minor) {
-        if (words[0] != D3DPS_VERSION(1, minor)) continue;
-        legacy = true;
-        return bf2oe_shader_depth::ps1_uses_clip_depth(words, count, minor, false);
-    }
-    if (!bf2oe_shader_depth::uses_clip_depth(words, count) ||
-        (words[0] != D3DPS_VERSION(2, 0) && words[0] != D3DPS_VERSION(3, 0))) return false;
-    bool writesColor = false;
-    for (size_t at = 1; at < count;) {
-        const DWORD token = words[at];
-        const DWORD opcode = token & D3DSI_OPCODE_MASK;
-        if (opcode == D3DSIO_END) return writesColor;
-        if (opcode == D3DSIO_TEXKILL) return false;
-        const UINT length = opcode == D3DSIO_COMMENT
-            ? (token & D3DSI_COMMENTSIZE_MASK) >> D3DSI_COMMENTSIZE_SHIFT
-            : (token & D3DSI_INSTLENGTH_MASK) >> D3DSI_INSTLENGTH_SHIFT;
-        if (opcode != D3DSIO_COMMENT && length != 0) {
-            const DWORD destination = words[at + 1];
-            writesColor |= (destination & 0x80000000u) &&
-                bf2oe_shader_depth::register_type(destination) == D3DSPR_COLOROUT &&
-                (destination & D3DSP_REGNUM_MASK) == 0;
-        }
-        at += size_t(length) + 1;
-    }
-    return false;
 }
 
 class Capture {
@@ -68,10 +55,8 @@ class Capture {
         RECT scissor{};
         DWORD scissorEnabled = FALSE;
         Ref<IDirect3DStateBlock9> state;
-        Ref<IDirect3DPixelShader9> shader;
-        UINT constant = 0;
         D3DCMPFUNC depthCompare = D3DCMP_EQUAL;
-        float heat = 0.f;
+        DWORD channel = 0;
     };
     // Only immutable resource facts are reused. Bindings, offsets, stride
     // and frequency are checked on each draw. Release all pins with the view.
@@ -103,8 +88,7 @@ class Capture {
     struct Program {
         Ref<IDirect3DPixelShader9> original, shader;
         UINT constant = 0;
-        bool preserveAlpha = false, legacy = false;
-        void clear() noexcept { original.reset(); shader.reset(); constant = 0; preserveAlpha = legacy = false; }
+        void clear() noexcept { original.reset(); shader.reset(); constant = 0; }
     };
     struct Output {
         Ref<IDirect3DTexture9> texture;
@@ -134,7 +118,6 @@ class Capture {
     std::array<Domain, NoDomain> domains_{};
     std::array<Program, MaxPrograms> programs_{};
     unsigned nextProgram_ = 0, drawOrder_ = 0;
-    Ref<IDirect3DPixelShader9> constantShader_;
     Output output_;
     Ref<IDirect3DTexture9> neutral_;
     Ref<IDirect3DSurface9> fireColor_, fireDepth_;
@@ -161,13 +144,17 @@ class Capture {
             !check(depth->GetDesc(&depthDesc), "world_heat_depth_desc") ||
             !check(device->GetDeviceCaps(&caps), "world_heat_caps")) return false;
         if ((colorDesc.Format != D3DFMT_A8R8G8B8 && colorDesc.Format != D3DFMT_X8R8G8B8) ||
-            !colorDesc.Width || !colorDesc.Height || uint64_t(colorDesc.Width) * colorDesc.Height > 4194304u ||
+            !colorDesc.Width || !colorDesc.Height ||
             !viewport.Width || !viewport.Height || uint64_t(viewport.X) + viewport.Width > colorDesc.Width ||
             uint64_t(viewport.Y) + viewport.Height > colorDesc.Height ||
             colorDesc.Width != depthDesc.Width || colorDesc.Height != depthDesc.Height ||
             colorDesc.MultiSampleType != depthDesc.MultiSampleType ||
             colorDesc.MultiSampleQuality != depthDesc.MultiSampleQuality) {
             result.stage = "world_heat_depth_format_or_size"; return false;
+        }
+        if (colorDesc.Width > caps.MaxTextureWidth || colorDesc.Height > caps.MaxTextureHeight ||
+            !output_within_budget(colorDesc.Width, colorDesc.Height, colorDesc.MultiSampleType)) {
+            result.stage = "world_heat_output_budget"; return false;
         }
         // A private heat target must not modify any of the native MRTs.
         for (UINT slot = 1; slot < caps.NumSimultaneousRTs && slot < 4; ++slot) {
@@ -229,19 +216,16 @@ class Capture {
 
     struct HeatPass {
         D3DCMPFUNC depthCompare = D3DCMP_EQUAL;
-        bool alphaTest = false;
         const char* queuedStage = "world_heat_draw_queued";
     };
     static bool heat_pass(IDirect3DDevice9* device, Source source, HeatPass& pass) noexcept {
-        DWORD z = 0, write = 0, function = 0, blend = 0, alpha = 0, color = 0;
+        DWORD z = 0, write = 0, function = 0, blend = 0, color = 0;
         if (FAILED(device->GetRenderState(D3DRS_ZENABLE, &z)) || z!=D3DZB_TRUE ||
             FAILED(device->GetRenderState(D3DRS_ALPHABLENDENABLE, &blend)) || blend ||
             FAILED(device->GetRenderState(D3DRS_ZWRITEENABLE, &write)) ||
             FAILED(device->GetRenderState(D3DRS_ZFUNC, &function)) ||
-            FAILED(device->GetRenderState(D3DRS_ALPHATESTENABLE, &alpha)) ||
             FAILED(device->GetRenderState(D3DRS_COLORWRITEENABLE, &color))) return false;
         constexpr DWORD rgb = D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE;
-        pass.alphaTest = alpha != FALSE;
         const bool ordinaryDepth = function == D3DCMP_LESS || function == D3DCMP_LESSEQUAL;
         const bool writesRgb = (color & rgb) == rgb;
         if (write && ordinaryDepth && writesRgb) return true;
@@ -306,13 +290,12 @@ class Capture {
         return facts.streams!=0;
     }
 
-    Program* program(IDirect3DDevice9* device,bool preserveAlpha) noexcept {
+    Program* fire_program(IDirect3DDevice9* device) noexcept {
         Ref<IDirect3DPixelShader9> original;
         if (FAILED(device->GetPixelShader(original.out())) || !original.p) return nullptr;
-        for (auto& entry : programs_) if (entry.original.p == original.p && entry.preserveAlpha==preserveAlpha) return &entry;
+        for (auto& entry : programs_) if (entry.original.p == original.p) return &entry;
         auto& entry = programs_[nextProgram_++ % MaxPrograms];
         entry.clear(); entry.original.p = original.p; original.p = nullptr;
-        entry.preserveAlpha=preserveAlpha;
         try {
             UINT bytes = 0;
             if (FAILED(entry.original.p->GetFunction(nullptr, &bytes)) || bytes < 8 ||
@@ -320,17 +303,11 @@ class Capture {
             std::vector<DWORD> code(bytes / sizeof(DWORD));
             if (FAILED(entry.original.p->GetFunction(code.data(), &bytes)) || bytes != code.size() * sizeof(DWORD))
                 return &entry;
-            if (!preserveAlpha && constant_output_safe(code.data(), code.size(), entry.legacy)) {
-                if (!constantShader_.p && FAILED(device->CreatePixelShader(
-                    reinterpret_cast<const DWORD*>(CoverageIDPS), constantShader_.out()))) return &entry;
-                constantShader_.p->AddRef(); entry.shader.p = constantShader_.p;
-                return &entry;
-            }
             D3DCAPS9 caps{};
             if (FAILED(device->GetDeviceCaps(&caps))) return &entry;
             const UINT limit = code[0] == D3DPS_VERSION(3, 0) ? caps.MaxPixelShader30InstructionSlots
                                                             : UINT(caps.PS20Caps.NumInstructionSlots);
-            const auto rewrite = bf2oe_ps_id::rewrite(code.data(), code.size(), limit, preserveAlpha);
+            const auto rewrite = bf2oe_ps_id::rewrite(code.data(), code.size(), limit, true);
             if (rewrite.eligible && SUCCEEDED(device->CreatePixelShader(rewrite.code.data(), entry.shader.out())))
                 entry.constant = rewrite.constant;
         } catch (const std::bad_alloc&) {
@@ -346,7 +323,7 @@ public:
     }
     void discard_frame() noexcept { begin_frame(); open_ = false; }
     void reset() noexcept {
-        discard_frame(); output_.clear(); neutral_.reset(); constantShader_.reset();
+        discard_frame(); output_.clear(); neutral_.reset();
         for (auto& entry : programs_) entry.clear();
         nextProgram_ = 0; device_ = nullptr;
     }
@@ -392,9 +369,6 @@ public:
         Geometry first;
         if(!stable_geometry(device,existing==NoDomain?first:domains_[existing].geometry))
             return {true,S_FALSE,"world_heat_geometry_unstable"};
-        Program* prepared = program(device,pass.alphaTest);
-        if (!prepared || !prepared->shader.p || (prepared->legacy && source != Source::Soldier))
-            return {true, S_FALSE, "world_heat_depth_shader_unproven"};
         const unsigned domain = register_domain(color, depth, viewport, existing);
         if (domain == NoDomain)
             return {true, S_FALSE, "world_heat_domain_capacity"};
@@ -429,10 +403,9 @@ public:
             view.failed = true;
             return {true, h, "world_heat_record_state"};
         }
-        draw.args = args; draw.constant = prepared->constant;
+        draw.args = args;
         draw.depthCompare = pass.depthCompare;
-        draw.heat = source == Source::Soldier ? .77f : (source == Source::WornGear ? .64f : .73f);
-        prepared->shader.p->AddRef(); draw.shader.p = prepared->shader.p;
+        draw.channel = solid_channel(source);
         return {true, S_OK, pass.queuedStage};
     }
 
@@ -445,7 +418,7 @@ public:
         if (FAILED(device->CreateTexture(1, 1, 1, D3DUSAGE_RENDERTARGET,
                 D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, neutral_.out(), nullptr)) ||
             FAILED(neutral_.p->GetSurfaceLevel(0, surface.out())) ||
-            FAILED(device->ColorFill(surface.p, nullptr, 0))) {
+            FAILED(device->ColorFill(surface.p, nullptr, ColdColor))) {
             neutral_.reset();
         }
         if (neutral_.p) device_ = device;
@@ -488,7 +461,7 @@ inline Result Capture::paint_fire(IDirect3DDevice9* device,D3DPRIMITIVETYPE type
         (values[5]!=D3DBLEND_ONE && values[5]!=D3DBLEND_INVSRCALPHA) ||
         values[6]!=D3DBLENDOP_ADD || (values[7]&rgb)!=rgb)
         return {true, S_FALSE, "world_heat_fire_state_unproved"};
-    Program* shader = program(device,true);
+    Program* shader = fire_program(device);
     if (!shader || !shader->shader.p)
         return {true, S_FALSE, "world_heat_fire_alpha_shader_unproved"};
 
@@ -516,14 +489,13 @@ inline Result Capture::paint_fire(IDirect3DDevice9* device,D3DPRIMITIVETYPE type
     // the renderer reuses it; the native Z test and alpha coverage stay active.
     clear_fire();
     const D3DVIEWPORT9 full{0,0,colorDesc.Width,colorDesc.Height,0.f,1.f};
-    // Preserve fire in G until the same final-depth pass writes solid heat
-    // in R. The lens shader takes their maximum from one texture sample.
+    // Preserve fire in G while the final-depth pass records solid categories.
     const float hot[4]{0.f,.96f,0.f,1.f};
     bool ready=check(device->SetRenderTarget(0,output_.render_surface()),"world_heat_fire_set_target");
     if (ready && !reuse) ready=
         check(device->SetViewport(&full),"world_heat_fire_clear_viewport") &&
         check(device->SetRenderState(D3DRS_SCISSORTESTENABLE,FALSE),"world_heat_fire_clear_scissor") &&
-        check(device->Clear(0,nullptr,D3DCLEAR_TARGET,0,1.f,0),"world_heat_fire_clear_color");
+        check(device->Clear(0,nullptr,D3DCLEAR_TARGET,ColdColor,1.f,0),"world_heat_fire_clear_color");
     ready=ready &&
         check(device->SetViewport(&viewport),"world_heat_fire_set_viewport") &&
         check(device->SetScissorRect(&scissor),"world_heat_fire_set_scissor") &&
@@ -590,7 +562,7 @@ inline Result Capture::before_world_clear(IDirect3DDevice9* device) noexcept {
 
     if (domain == NoDomain) {
         // A valid world view may show only flame, or no visible heat source.
-        if (keepFire ? !resolve() : !check(device->ColorFill(output_.surface.p,nullptr,0),
+        if (keepFire ? !resolve() : !check(device->ColorFill(output_.surface.p,nullptr,ColdColor),
                                              "world_heat_clear_cold_frame")) return result;
         publishedColor_.p = color.p; color.p = nullptr;
         publishedViewport_ = viewport;
@@ -608,32 +580,28 @@ inline Result Capture::before_world_clear(IDirect3DDevice9* device) noexcept {
         !check(device->GetScissorRect(&originalScissor), "world_heat_get_scissor") ||
         !check(device->GetRenderState(D3DRS_SCISSORTESTENABLE, &originalScissorEnabled),
             "world_heat_get_scissor_state")) return result;
-    struct Constant { bool valid = false; float values[4]{}; };
-    std::array<Constant, 224> constants{};
     const auto& view = domains_[domain];
-    for (const auto& draw : view.draws) {
-        auto& constant = constants[draw.constant];
-        if (!constant.valid && !check(device->GetPixelShaderConstantF(draw.constant, constant.values, 1),
-            "world_heat_save_ps_constant")) return result;
-        constant.valid = true;
-    }
 
     const D3DVIEWPORT9 full{0, 0, colorDesc.Width, colorDesc.Height, 0.f, 1.f};
     bool ready = check(device->SetRenderTarget(0, output_.render_surface()), "world_heat_set_target");
     if (ready && !keepFire) ready =
         check(device->SetViewport(&full), "world_heat_set_clear_viewport") &&
         check(device->SetRenderState(D3DRS_SCISSORTESTENABLE, FALSE), "world_heat_disable_clear_scissor") &&
-        check(device->Clear(0, nullptr, D3DCLEAR_TARGET, 0, 1.f, 0), "world_heat_clear_color_only");
+        check(device->Clear(0, nullptr, D3DCLEAR_TARGET, ColdColor, 1.f, 0), "world_heat_clear_color_only");
     for (const auto& draw : view.draws) {
         if (!ready) break;
-        const float hot[4]{draw.heat, 0.f, 0.f, 1.f};
+        // Use the captured native shader and alpha test. Zero/zero blending
+        // affects only surviving fragments, regardless of the shader's RGB.
         ready = check(draw.state.p->Apply(), "world_heat_apply_draw_state") &&
             check(device->SetViewport(&viewport), "world_heat_set_viewport") &&
             (!draw.scissorEnabled||check(device->SetScissorRect(&draw.scissor), "world_heat_set_scissor")) &&
             check(device->SetRenderState(D3DRS_SCISSORTESTENABLE, draw.scissorEnabled), "world_heat_set_scissor_state") &&
-            check(device->SetPixelShader(draw.shader.p), "world_heat_set_shader") &&
-            check(device->SetPixelShaderConstantF(draw.constant, hot, 1), "world_heat_set_color") &&
-            check(device->SetRenderState(D3DRS_COLORWRITEENABLE, D3DCOLORWRITEENABLE_RED), "world_heat_solid_red_only") &&
+            check(device->SetRenderState(D3DRS_COLORWRITEENABLE, draw.channel), "world_heat_solid_channel") &&
+            check(device->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE), "world_heat_solid_blend") &&
+            check(device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ZERO), "world_heat_solid_source_zero") &&
+            check(device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ZERO), "world_heat_solid_dest_zero") &&
+            check(device->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD), "world_heat_solid_blend_add") &&
+            check(device->SetRenderState(D3DRS_SEPARATEALPHABLENDENABLE, FALSE), "world_heat_solid_blend_alpha") &&
             check(device->SetRenderState(D3DRS_FOGENABLE, FALSE), "world_heat_disable_fog") &&
             check(device->SetRenderState(D3DRS_SRGBWRITEENABLE, FALSE), "world_heat_linear_write") &&
             check(device->SetRenderState(D3DRS_DITHERENABLE, FALSE), "world_heat_disable_dither") &&
@@ -650,8 +618,6 @@ inline Result Capture::before_world_clear(IDirect3DDevice9* device) noexcept {
     restore(original.p->Apply());
     // A state block may leave a replay declaration bound if the original slot was empty.
     if (!originalDeclaration.p) restore(device->SetVertexDeclaration(nullptr));
-    for (UINT slot = 0; slot < constants.size(); ++slot) if (constants[slot].valid)
-        restore(device->SetPixelShaderConstantF(slot, constants[slot].values, 1));
     restore(device->SetViewport(&viewport));
     restore(device->SetScissorRect(&originalScissor));
     restore(device->SetRenderState(D3DRS_SCISSORTESTENABLE, originalScissorEnabled));

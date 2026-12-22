@@ -1,8 +1,138 @@
 // Isolated x86 DLL only. No BF2 install, scene injection, or visible window.
 #include "../lens-mvp/source/component.cpp"
+#include "../lens-mvp/source/gpu_surface_budget.hpp"
 #include <fstream>
 #include <thread>
 #define CHECK(x) do{if(!(x))return __LINE__;}while(false)
+static int presentation(Device& dev,const D3DPRESENT_PARAMETERS& params){
+    coverage::Ref<IDirect3DSwapChain9> primary,secondary;
+    CHECK(dev.GetSwapChain(0,primary.out())==S_OK&&primary.p);
+    auto extra=params;
+    extra.EnableAutoDepthStencil=FALSE;
+    extra.BackBufferWidth=80;
+    extra.BackBufferHeight=60;
+    CHECK(dev.CreateAdditionalSwapChain(&extra,secondary.out())==S_OK&&
+          secondary.p&&secondary.p!=primary.p);
+
+    const auto first=dev.frameSerial;
+    dev.worldBoundarySeen=true;
+    dev.frameComposited=true;
+    dev.worldHeat.discard_frame();
+    CHECK(SUCCEEDED(secondary.p->Present(nullptr,nullptr,nullptr,nullptr,0)));
+    CHECK(dev.frameSerial==first&&dev.worldBoundarySeen&&dev.frameComposited&&
+          !dev.worldHeat.pending());
+
+    CHECK(SUCCEEDED(primary.p->Present(nullptr,nullptr,nullptr,nullptr,0)));
+    CHECK(dev.frameSerial==first+1&&!dev.worldBoundarySeen&&!dev.frameComposited&&
+          dev.worldHeat.pending());
+    const HRESULT direct=dev.ext?dev.PresentEx(nullptr,nullptr,nullptr,nullptr,0):
+                                 dev.Present(nullptr,nullptr,nullptr,nullptr);
+    CHECK(SUCCEEDED(direct)&&dev.frameSerial==first+2);
+
+    // Presenting while a scene is still active forwards the native failure,
+    // then the next primary attempt must still own its own retirement.
+    CHECK(dev.real->BeginScene()==S_OK);
+    const HRESULT failed=dev.Present(nullptr,nullptr,nullptr,nullptr);
+    CHECK(dev.real->EndScene()==S_OK);
+    CHECK(FAILED(failed)&&dev.frameSerial==first+3);
+    CHECK(SUCCEEDED(primary.p->Present(nullptr,nullptr,nullptr,nullptr,0))&&
+          dev.frameSerial==first+4);
+
+    // A device wrapper can forward into its primary swap wrapper. The nested
+    // successful call may reach D3D, but cannot retire the outer frame again.
+    {
+        PresentScope outer(dev);
+        outer.before();
+        CHECK(dev.frameSerial==first+5);
+        const HRESULT hr=primary.p->Present(nullptr,nullptr,nullptr,nullptr,0);
+        CHECK(SUCCEEDED(hr)&&outer.after(hr)==hr&&dev.frameSerial==first+5);
+    }
+    CHECK(SUCCEEDED(primary.p->Present(nullptr,nullptr,nullptr,nullptr,0))&&
+          dev.frameSerial==first+6);
+    return 0;
+}
+static int v1_optical_boundary(Device& dev){
+    coverage::Ref<IDirect3DSurface9> primary,offscreen,other;
+    D3DSURFACE_DESC desc{};
+    CHECK(dev.real->GetRenderTarget(0,primary.out())==S_OK&&primary.p&&primary.p->GetDesc(&desc)==S_OK);
+    CHECK(dev.real->CreateRenderTarget(desc.Width,desc.Height,desc.Format,desc.MultiSampleType,
+          desc.MultiSampleQuality,FALSE,offscreen.out(),nullptr)==S_OK);
+    CHECK(dev.real->CreateRenderTarget(desc.Width,desc.Height,desc.Format,desc.MultiSampleType,
+          desc.MultiSampleQuality,FALSE,other.out(),nullptr)==S_OK);
+    CHECK(dev.real->SetRenderTarget(0,offscreen.p)==S_OK);
+    struct RestoreRegistration {
+        bool previous=shaderReduxWorldRegistered.exchange(true);
+        ~RestoreRegistration(){shaderReduxWorldRegistered.store(previous);}
+    } restoreRegistration;
+    dev.gameSceneBegun=true;
+    primarySceneDevice=&dev;
+    D3DVIEWPORT9 full{};
+    CHECK(dev.real->GetViewport(&full)==S_OK);
+
+    // V1-only optical demand. No world-heat staging is required for an optic
+    // to observe a proved offscreen world boundary, including the ownership
+    // handshake. Merely matching the same dimensions is insufficient.
+    for(unsigned seq=1;seq<=4;++seq){
+        ++dev.frameSerial;
+        auto& receipt=dev.performance.frame().sceneReceipt;
+        receipt={};
+        dev.modelPass.retire();
+        CHECK(dev.real->SetViewport(&full)==S_OK);
+        const auto entered=dev.shaderredux_clear_domain(dev.real);
+        CHECK(entered.color==uintptr_t(offscreen.p)&&entered.depth&&
+              dev.shaderReduxClear.begin(dev.frameSerial,entered));
+        dev.shaderredux_world_clear(bf2oe_shaderredux_stage::BeforeWorldClear,dev.real,seq,S_OK);
+        const HRESULT native=dev.real->Clear(0,nullptr,D3DCLEAR_ZBUFFER,0,1.f,0);
+        CHECK(native==S_OK);
+        dev.shaderredux_world_clear(bf2oe_shaderredux_stage::AfterWorldClear,dev.real,seq,S_OK);
+        if(seq==3){
+            auto different=full;
+            --different.Width;
+            CHECK(dev.real->SetViewport(&different)==S_OK);
+        }
+        const HRESULT observed=seq==4?E_FAIL:native;
+        const bool verified=dev.finish_shaderredux_world_clear(observed,entered);
+        const bool shouldAccept=seq<=2;
+        CHECK(verified==shouldAccept&&!dev.shaderReduxMaskDomain.color);
+        dev.modelPass.boundary(dev.auxiliary,observed,verified);
+        const auto view=bf2oe_scene::Snapshot::read(dev.auxiliary);
+        CHECK(receipt.sceneValid==shouldAccept&&
+              (!shouldAccept||(receipt.back==view.back&&receipt.scene.matches(view.bound))));
+        CHECK(view.bound.full()&&view.bound.color!=view.back&&
+              dev.modelPass.owns(view)==shouldAccept);
+        if(seq==2){
+            CHECK(dev.real->SetRenderTarget(0,other.p)==S_OK);
+            CHECK(dev.Clear(0,nullptr,D3DCLEAR_TARGET,0,1.f,0)==S_OK);
+            CHECK(dev.real->SetRenderTarget(0,offscreen.p)==S_OK);
+            CHECK(dev.modelPass.owns(bf2oe_scene::Snapshot::read(dev.auxiliary))&&receipt.sceneValid);
+            CHECK(dev.Clear(0,nullptr,D3DCLEAR_TARGET,0,1.f,0)==S_OK);
+            CHECK(!dev.modelPass.owns(bf2oe_scene::Snapshot::read(dev.auxiliary))&&!receipt.sceneValid);
+        }
+    }
+    CHECK(dev.real->SetRenderTarget(0,primary.p)==S_OK);
+    dev.gameSceneBegun=false;
+    primarySceneDevice=nullptr;
+    return 0;
+}
+static int large_view_budget(IDirect3DDevice9* device){
+    using namespace bf2oe_gpu_surface;
+    D3DCAPS9 caps{};
+    CHECK(device->GetDeviceCaps(&caps)==S_OK);
+    for(const auto size:{std::array<UINT,2>{3440,1440},std::array<UINT,2>{3840,2160}}){
+        const auto w=size[0],h=size[1];
+        CHECK(allows(caps,w,h,4,0,ColorTargetBudget));
+        coverage::Ref<IDirect3DSurface9> rt;
+        CHECK(device->CreateRenderTarget(w,h,D3DFMT_A8R8G8B8,D3DMULTISAMPLE_NONE,
+              0,FALSE,rt.out(),nullptr)==S_OK);
+        bf2oe_model::Pass aperture;
+        masked_zoom::Context zoom;
+        CHECK(aperture.prepare(device,rt.p,zoom)==S_OK&&aperture.geometry.width==w&&
+              aperture.geometry.height==h&&zoom.gpu.width==w&&zoom.gpu.height==h);
+    }
+    CHECK(!allows(caps,3840,2160,4,16*MiB,ColorTargetBudget));
+    CHECK(!allows(caps,caps.MaxTextureWidth+1,1,4,0,ColorTargetBudget));
+    return 0;
+}
 static int exercise(bool ex){
     using namespace bf2oe_scene;
     auto window=CreateWindowW(L"STATIC",L"",WS_POPUP,0,0,320,240,nullptr,nullptr,selfModule,nullptr);
@@ -84,8 +214,11 @@ static int exercise(bool ex){
         std::ofstream("f6.json")<<bf2oe_perf::json(j);
         std::ofstream("f7.json")<<bf2oe_manual_capture::summary(k,{});
     }
+    int result=presentation(*dev,pp);
+    if(!result&&!ex)result=v1_optical_boundary(*dev);
+    if(!result&&!ex)result=large_view_budget(raw);
     dev->Release();DestroyWindow(window);
-    return 0;
+    return result;
 }
 static int synthetic(){
     bf2oe_scene::Reset r;
@@ -95,9 +228,31 @@ static int synthetic(){
     r.begin();r.finish(S_OK);CHECK(r.waiting&&r.attempt==5);
     return 0;
 }
+static int stock_heat_shader_policy(){
+    constexpr DWORD move=(2u<<D3DSI_INSTLENGTH_SHIFT)|D3DSIO_MOV;
+    DWORD code[]{0,move,0x800f0001u,0xa0e40000u,
+        move,0x802f0800u,0x80e40001u,D3DSIO_END};
+    for(DWORD version:{D3DPS_VERSION(2,0),D3DPS_VERSION(2,1)}){
+        code[0]=version;
+        CHECK(bf2oe_shader_depth::uses_clip_depth(code,std::size(code)));
+        const auto rgb=bf2oe_ps_id::rewrite(code,std::size(code),96,true);
+        CHECK(rgb.eligible&&rgb.slots==3&&rgb.code.size()==std::size(code)+3);
+        CHECK(std::equal(code,code+4,rgb.code.begin())&&rgb.code[4]==move&&
+              rgb.code[5]==0x80070001u&&rgb.code[6]==(0xa0e40000u|rgb.constant)&&
+              std::equal(code+4,code+8,rgb.code.begin()+7));
+        CHECK(!bf2oe_ps_id::rewrite(code,std::size(code),2,true).eligible);
+        code[6]=0x80000001u;
+        CHECK(!bf2oe_ps_id::rewrite(code,std::size(code),96,true).eligible);
+        code[6]=0x80e40001u;
+    }
+    code[0]=D3DPS_VERSION(2,2);
+    CHECK(!bf2oe_shader_depth::uses_clip_depth(code,std::size(code)));
+    return 0;
+}
 extern "C" void __stdcall Run(HWND,HINSTANCE,char*,int){
     std::ofstream result("scene-test.txt");
     result<<"policy="<<synthetic()<<std::endl;
+    result<<"stockHeatShader="<<stock_heat_shader_policy()<<std::endl;
     result<<"Reset="<<exercise(false)<<std::endl;
     result<<"ResetEx="<<exercise(true)<<std::endl;
 }

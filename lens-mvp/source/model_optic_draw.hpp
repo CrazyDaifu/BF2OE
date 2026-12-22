@@ -55,7 +55,7 @@ struct Pass {
                     live_mask_capture::Context* raster=nullptr,live_mask_bounds::Context* bounds=nullptr){
         D3DSURFACE_DESC desc{};
         if(!d||!back||FAILED(back->GetDesc(&desc))||!desc.Width||!desc.Height||
-           desc.MultiSampleType!=D3DMULTISAMPLE_NONE||uint64_t(desc.Width)*desc.Height>4194304||
+           desc.MultiSampleType!=D3DMULTISAMPLE_NONE||
            (desc.Format!=D3DFMT_A8R8G8B8&&desc.Format!=D3DFMT_X8R8G8B8))return S_FALSE;
         preparePending=false;
         auto hr=geometry.prepare(d,desc.Width,desc.Height);
@@ -96,6 +96,21 @@ struct Pass {
         const auto x=bf2oe_scene::Snapshot::read(d);
         if(!x.bound.full()||!x.back||(!world&&x.bound.color!=x.back))return;
         clear=x;device=d;thread=GetCurrentThreadId();
+    }
+    bool invalidate_on_clear(IDirect3DDevice9* current,DWORD flags){
+        if(!thread||!(flags&(D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER)))return false;
+        const auto affects=[&](bool color){
+            if(!current)return true;
+            coverage::Ref<IDirect3DSurface9> bound;
+            const HRESULT hr=color?current->GetRenderTarget(0,bound.out()):
+                current->GetDepthStencilSurface(bound.out());
+            return hr!=S_OK||!bound.p||uintptr_t(bound.p)==(color?clear.bound.color:clear.bound.depth);
+        };
+        if(((flags&D3DCLEAR_TARGET)&&affects(true))||((flags&D3DCLEAR_ZBUFFER)&&affects(false))){
+            boundary(current,S_FALSE);
+            return true;
+        }
+        return false;
     }
     bool owns(const bf2oe_scene::Snapshot& x)const{
         return x.bound.full()&&x.back&&(x.bound.color==x.back||

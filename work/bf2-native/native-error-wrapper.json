@@ -1,8 +1,8 @@
 {
   "Schema": 1,
-  "SourceTemplateSHA256": "5caf409ed972a8f38be4d67f87ecaa8cebd230bd66155c3431fe0ab296a829e3",
-  "PreHudTemplateSHA256": "46d50070015a3b2328941e0f14e4a6fe344a8d35adb29aed593dd2a269c63113",
-  "TemplateSHA256": "72eaf124fa29096fc3776a5861bb89b982977d23513662d2967d4df15e8a303e",
+  "SourceTemplateSHA256": "867b27dc03762fac2836a0381f250e9414e91e2aa43793576f44b2badb8bb6e9",
+  "PreHudTemplateSHA256": "cb368719b9e1f0c127fd7591d9c054e09556ba52270ff804578246b2dc58c7eb",
+  "TemplateSHA256": "6d9b260d2f46e141ace1bce72cbc422ead3dec222813cf252aaad8dd07148116",
   "BlobRva": 7920304,
   "BlobRawOffset": 7173296,
   "BlobBytes": 449,
