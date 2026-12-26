@@ -27,7 +27,7 @@ namespace BF2Patcher {
         };
         static readonly string[][] WorkspaceFeatureKeys={
             new[]{"aim",WeaponActionModule.Key,"ads-fov-timing","ads-speed","direct-switch","two-weapon",QuickEquipmentDialog.Key},
-            new[]{"mouse-fix","ads-mouse","radial-gestures","sprint","crouch","direction","first-person-transition","slide","prone-dive","crawl","infantry-vault","infantry-swim"},
+            new[]{"mouse-fix","ads-mouse","radial-gestures","sprint","crouch","direction","infinite-sprint-stamina","first-person-transition","slide","prone-dive","crawl","infantry-vault","infantry-swim"},
             new[]{"weapon-unlock","custom-kit","handheld-ammo-counting","real-equipment-drop","health-regen","jetpack"},
             new[]{"hud-widescreen","dynamic-crosshair","persistent-weapon-crosshair",WorkspaceLensRegionKey,WorkspaceLensMagnificationKey,WorkspaceLensPostProcessKey},
             new[]{"ai-enhancement","ai-commander","vehicle-ai-spawn","smoke"},

@@ -23,12 +23,12 @@ struct Plane {
     }
 };
 struct Context {
-    Plane open,axis,rows,checked,bounds,origins;
+    Plane open,axis,rows,verified,choices,checked,bounds,origins;
     Ref<IDirect3DPixelShader9> ps[5];
     IDirect3DDevice9* device=nullptr;
     UINT width=0,height=0;
     void release_targets(){
-        for(auto* p:{&open,&axis,&rows,&checked,&bounds,&origins})p->reset();
+        for(auto* p:{&open,&axis,&rows,&verified,&choices,&checked,&bounds,&origins})p->reset();
         width=height=0;
     }
     void reset(){
@@ -38,15 +38,16 @@ struct Context {
     }
     HRESULT prepare(IDirect3DDevice9* d,UINT w,UINT h){
         if(device==d&&width==w&&height==h&&open.tex.p)return S_OK;
-        // One full BGRA8 plane, two 1-by-height float4 planes and three small targets.
-        const std::uint64_t scratch=16u*(2ull*h+51u);
+        // Two scan directions share one depth observation and output mask.
+        const std::uint64_t scratch=16u*(5ull*h+54u);
         if(!bf2oe_gpu_surface::allows(d,w,h,4,scratch,bf2oe_gpu_surface::ColorTargetBudget))
             return D3DERR_NOTAVAILABLE;
         if(device!=d)reset();else release_targets();
         device=d;
         HRESULT hr=open.init(d,w,h,D3DFMT_A8R8G8B8);
-        for(auto* p:{&axis,&rows,&checked,&bounds})if(SUCCEEDED(hr))
-            hr=p->init(d,1,p==&rows||p==&checked?h:1,D3DFMT_A32B32G32R32F);
+        for(auto* p:{&axis,&rows,&verified,&choices,&checked,&bounds})if(SUCCEEDED(hr))
+            hr=p->init(d,p==&checked||p==&bounds?1:2,
+                p==&rows||p==&verified||p==&checked?h:1,D3DFMT_A32B32G32R32F);
         if(SUCCEEDED(hr))hr=origins.init(d,7,7,D3DFMT_A32B32G32R32F);
         const BYTE* code[]={ApertureopenPS,AperturescanPS,AperturevalidatePS,ApertureboundsPS,ApertureoriginPS};
         for(int i=0;i<5&&SUCCEEDED(hr);++i)
@@ -60,7 +61,7 @@ struct Input {
     IDirect3DSurface9* depth;
     D3DVIEWPORT9 view;
     UINT x,y,maxPercent;
-    float expected[4]{}; // Optional current model pixel envelope, never historical.
+    bool modelSeed=false; // Position only. No projected size enters validation.
     bool locate=false;
     IDirect3DTexture9* support=nullptr; // Optional geometry, never an output mask.
 };
@@ -142,8 +143,8 @@ inline Result evaluate(IDirect3DDevice9* d,Context& c,const Input& in,Purpose pu
         AP_TRY(draw(w,h,0));
         AP_TRY(d->SetRenderState(D3DRS_ZENABLE,D3DZB_FALSE));
         AP_TRY(d->SetPixelShaderConstantF(0,size,1));
-        const bool locate=in.locate&&in.expected[2]<=in.expected[0];
-        float mode[]={0,diameter,locate?1.f:0.f,in.support?1.f:0.f};
+        const bool locate=in.locate||in.modelSeed;
+        float mode[]={0,diameter,in.modelSeed?2.f:locate?1.f:0.f,in.support?1.f:0.f};
         AP_TRY(d->SetPixelShaderConstantF(1,mode,1));
         AP_TRY(d->SetRenderTarget(0,locate?c.origins.rt.p:c.axis.rt.p));
         AP_TRY(d->SetTexture(0,c.open.tex.p));
@@ -153,18 +154,26 @@ inline Result evaluate(IDirect3DDevice9* d,Context& c,const Input& in,Purpose pu
             AP_TRY(d->SetRenderTarget(0,c.axis.rt.p));
             AP_TRY(d->SetTexture(1,c.origins.tex.p));
         }
-        AP_TRY(draw(1,1,1));
+        AP_TRY(draw(2,1,1));
         mode[0]=1;
         AP_TRY(d->SetRenderTarget(0,c.rows.rt.p));
         AP_TRY(d->SetTexture(1,c.axis.tex.p));
         AP_TRY(d->SetPixelShaderConstantF(1,mode,1));
-        AP_TRY(draw(1,h,1));
-        AP_TRY(d->SetRenderTarget(0,c.checked.rt.p));
+        AP_TRY(draw(2,h,1));
+        AP_TRY(d->SetRenderTarget(0,c.verified.rt.p));
         AP_TRY(d->SetTexture(2,c.rows.tex.p));
-        AP_TRY(draw(1,h,2));
+        AP_TRY(draw(2,h,2));
+        AP_TRY(d->SetRenderTarget(0,c.choices.rt.p));
+        AP_TRY(d->SetTexture(0,c.verified.tex.p));
+        AP_TRY(draw(2,1,3));
+        AP_TRY(d->SetRenderTarget(0,c.checked.rt.p));
+        AP_TRY(d->SetTexture(1,c.choices.tex.p));
+        mode[0]=3;
+        AP_TRY(d->SetPixelShaderConstantF(1,mode,1));
+        AP_TRY(draw(1,h,3));
         AP_TRY(d->SetRenderTarget(0,c.bounds.rt.p));
-        AP_TRY(d->SetTexture(0,c.checked.tex.p));
-        AP_TRY(d->SetPixelShaderConstantF(2,in.expected,1));
+        mode[0]=2;
+        AP_TRY(d->SetPixelShaderConstantF(1,mode,1));
         return draw(1,1,3);
 #undef AP_TRY
     };

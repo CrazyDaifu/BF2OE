@@ -14,6 +14,7 @@ struct Trial {
     bf2oe_model::Observation model{};
     bool modelSeed=false,search=false,transparentHint=false;
     bool agrees=false;
+    const char* scanDirection="not_evaluated";
     bf2oe_scene::Snapshot input{};
     uintptr_t device=0;
     unsigned clears=0,tid=0;
@@ -88,40 +89,40 @@ struct Trial {
         const auto& v=live.bound.vp;
         Context local;
         Context& ctx=shared?*shared:local;
-        // A model seed changes only where the existing single GPU search starts.
+        // The projection provides the seed, never an expected aperture diameter.
         if(inspect)inspect(model,p,wrapper,v.Width,v.Height);
         modelSeed=model.seed()&&model.width==v.Width&&model.height==v.Height;
         const UINT x=modelSeed?UINT(model.pixel.x):v.Width/2;
         const UINT y=modelSeed?UINT(model.pixel.y):v.Height/2;
-        search=!modelSeed;transparentHint=search&&support!=nullptr;
+        search=true;transparentHint=support!=nullptr;
         auto r=evaluate(d,ctx,{reinterpret_cast<IDirect3DSurface9*>(live.bound.color),
-            reinterpret_cast<IDirect3DSurface9*>(live.bound.depth),v,x,y,maximum,{},!modelSeed,support},Purpose::DiagnosticOnly);
+            reinterpret_cast<IDirect3DSurface9*>(live.bound.depth),v,x,y,maximum,modelSeed,!modelSeed,support},Purpose::DiagnosticOnly);
         restored=r.restored;hr=r.hr;
         if(!restored){status="restore_failed";return;}
         if(!r.bounds){status=FAILED(hr)?"probe_failed":"unsupported_domain";return;}
-        // Explicit F7 only. This 16-byte result never gates camera or rendering.
+        // F7 only. Read both decisions together, never feed them back to the renderer.
         Ref<IDirect3DSurface9> system;
         status="diagnostic_read_failed";
-        hr=d->CreateOffscreenPlainSurface(1,1,D3DFMT_A32B32G32R32F,D3DPOOL_SYSTEMMEM,system.out(),nullptr);
+        hr=d->CreateOffscreenPlainSurface(2,1,D3DFMT_A32B32G32R32F,D3DPOOL_SYSTEMMEM,system.out(),nullptr);
         if(FAILED(hr))return;
-        hr=d->GetRenderTargetData(ctx.bounds.rt.p,system.p);
+        hr=d->GetRenderTargetData(ctx.choices.rt.p,system.p);
         if(FAILED(hr))return;
         D3DLOCKED_RECT data{};
         hr=system.p->LockRect(&data,nullptr,D3DLOCK_READONLY);
         if(FAILED(hr))return;
-        std::memcpy(box,data.pBits,sizeof(box));
+        const auto* decisions=static_cast<const float*>(data.pBits);
+        const bool horizontal=decisions[2]>decisions[0];
+        const bool vertical=decisions[6]>decisions[4];
+        std::memcpy(box,decisions+(horizontal?0:4),sizeof(box));
         hr=system.p->UnlockRect();
         if(FAILED(hr))return;
         read=true;
+        scanDirection=horizontal?"horizontal":vertical?"vertical_recovery":"rejected";
         const bool closed=box[2]>box[0]&&box[3]>box[1];
         const auto& projected=model.pixel;
-        const float w=projected.right-projected.left,h=projected.bottom-projected.top;
+        // Diagnostic only: did the chosen opening contain the optional seed?
         agrees=closed&&modelSeed&&projected.x>=box[0]&&projected.x<box[2]&&
-            projected.y>=box[1]&&projected.y<box[3]&&
-            box[2]-box[0]<=1.10f*w&&box[3]-box[1]<=1.10f*h&&
-            box[2]-box[0]>=.65f*w&&box[3]-box[1]>=.65f*h&&
-            std::fabs(.5f*(box[0]+box[2])-float(x))<=.16f*w&&
-            std::fabs(.5f*(box[1]+box[3])-float(y))<=.16f*h;
+            projected.y>=box[1]&&projected.y<box[3];
         withinExtent=closed&&(std::max)(box[2]-box[0],box[3]-box[1])*100<=(std::min)(v.Width,v.Height)*maximum;
         status=!closed?"no_certified_hole":withinExtent?"closed_candidate":"closed_over_limit";
     }
@@ -129,6 +130,7 @@ struct Trial {
         s<<"{\"hudIndex\":"<<hudIndex<<",\"hudSight\":"<<hudSight<<",\"hudMismatch\":"<<hudMismatch
          <<",\"association\":\""<<evidence()<<"\",\"materialEvidence\":\""<<material<<"\",\"opticConfirmed\":false,\"clearance\":\""<<clearance
          <<"\",\"clearHr\":"<<uint32_t(clearHr)<<",\"status\":\""<<status<<"\",\"source\":\""<<source<<"\",\"ordinal\":"<<ordinal
+         <<",\"scanDirection\":\""<<scanDirection<<"\""
          <<",\"gpuOriginSearch\":"<<search<<",\"transparentHint\":"<<transparentHint
          <<",\"primaryClears\":"<<clears<<",\"verifiedWorldClear\":"<<verified
          <<",\"device\":"<<device<<",\"tid\":"<<tid<<",\"domain\":";

@@ -11,7 +11,7 @@ internal static class WeaponActionModule {
  internal const string FastReloadReuseHint="默认 1.50 倍。仅快换借用非空仓动作时按此倍率播放，时长随倍率缩短；专用快换动作按配置时长或动作自身时长播放。";
  internal static readonly WeaponActionCapability[] Capabilities={
   new WeaponActionCapability("force-recoil-return","强制原生后座回中","默认开启；对正常原生后座曲线固定回中标志为1，使用原有反向曲线补偿，不保证绝对像素回中。关闭遵循模组原配置，不强制为0。"),
-  new WeaponActionCapability("sprint-fire","允许奔跑开火","默认开启；放开原生奔跑开火消息门并协调切换／混合奔跑输入。保留方向、体力、姿态及换弹／无弹限制；关闭恢复原生门和开火取消奔跑规则。武器 INI 可填 Fire.sprint on 或 off，留空跟随全局。"),
+  new WeaponActionCapability("sprint-fire","允许奔跑开火","默认开启；放开原生奔跑开火消息门并协调切换／混合奔跑输入。保留方向、姿态及换弹／无弹限制；关闭恢复原生门和开火取消奔跑规则。武器 INI 可填 Fire.sprint on 或 off，留空跟随全局。"),
   new WeaponActionCapability("jump-fire","允许跳跃开火","默认开启；仅取消已受理跳跃后的专用禁火等待，不清除其它姿态、换弹或组件限制。关闭使用原生实时等待值。武器 INI 可填 Fire.jump on 或 off，留空跟随全局。"),
   new WeaponActionCapability("mcx-chamber","膛内留弹","支持的本地弹匣武器非空仓换弹保留一发。Ammo.chamber 留空按下方两项容量设置判断，默认 7–75 发，含两端。填 off 关闭。填 on 可跳过容量范围，仍需满足原生弹匣和装填条件。"),
   new WeaponActionCapability("equipment-lifecycle","手持装备首次部署动作","优先使用武器的首次部署动作。可选择仅出生部署触发，或出生部署和捡起兵种装备都触发。普通切枪只走普通拿出动作。"),

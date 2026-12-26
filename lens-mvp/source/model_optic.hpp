@@ -90,6 +90,12 @@ struct Selection {
     U eyeFaces=0;
     uint16_t eyeIndices[3*eyeLimit]{};
     Anchor alternate{};
+    bool sharedSegment=false;
+    // Four independent color channels in the private D3D9 target.
+    U lanes=0,extraFaces[2]{};
+    uint16_t extraIndices[2][3*eyeLimit]{};
+    U laneFaces(U lane)const{return lane==0?eyeFaces:lane==1?otherFaces:extraFaces[lane-2];}
+    const uint16_t* laneIndices(U lane)const{return lane==0?eyeIndices:lane==1?otherIndices:extraIndices[lane-2];}
     U otherFaces=0;
     uint16_t otherIndices[3*eyeLimit]{};
     void use_alternate(){
@@ -155,6 +161,102 @@ inline bool split_panes(const Borrowed& mesh,const Segment& s,U slot,Selection& 
     std::memcpy(out.eyeIndices,eye,6*out.eyeFaces);
     return true;
 }
+// Upload only. Recover independent axes sharing one alpha material.
+// Each axis must have two independently connected, opposing filled surfaces.
+inline bool split_axes(const Borrowed& mesh,const Segment& s,U slot,Selection& out){
+    if(!mesh.vb||!mesh.ib||mesh.stride!=48||s.alpha!=1||s.n<12||s.n>vertexLimit||s.faces<8||
+       s.faces>faceLimit||mesh.vcount>2000000||mesh.icount>10000000||
+       s.first>mesh.vcount||s.n>mesh.vcount-s.first||s.index>mesh.icount||
+       s.faces>(mesh.icount-s.index)/3)return false;
+    uint16_t ix[3*faceLimit],parent[vertexLimit];
+    std::memcpy(ix,mesh.ib+2*s.index,6*s.faces);
+    for(U k=0;k<s.n;++k)parent[k]=uint16_t(k);
+    auto root=[&](uint16_t k){
+        while(parent[k]!=k){parent[k]=parent[parent[k]];k=parent[k];}
+        return k;
+    };
+    for(U k=0;k<3*s.faces;++k){
+        if(ix[k]>=s.n)return false;
+        if(k%3)parent[root(ix[k])]=root(ix[k-1]);
+    }
+    struct Sheet {
+        uint16_t id=0;
+        Point lo{100,100,100},hi{-100,-100,-100};
+        float area=0;
+        U faces=0,part=MaxParts;
+        Anchor a{};
+        bool candidate=false;
+    } sheets[32];
+    U count=0;
+    for(U k=0;k<3*s.faces;k+=3){
+        const auto id=root(ix[k]);
+        U j=0;while(j<count&&sheets[j].id!=id)++j;
+        if(j==count){if(count==32)return false;sheets[count++].id=id;}
+        auto& q=sheets[j];Point p[3];
+        for(U n=0;n<3;++n){
+            auto src=mesh.vb+48*(s.first+ix[k+n]);
+            if(q.part==MaxParts)q.part=src[24];
+            if(q.part>=MaxParts||src[24]!=q.part)return false;
+            auto& v=p[n];std::memcpy(&v,src,sizeof v);
+            if(!(std::fabs(v.x)<100&&std::fabs(v.y)<100&&std::fabs(v.z)<100))return false;
+            q.lo={(std::min)(v.x,q.lo.x),(std::min)(v.y,q.lo.y),(std::min)(v.z,q.lo.z)};
+            q.hi={(std::max)(v.x,q.hi.x),(std::max)(v.y,q.hi.y),(std::max)(v.z,q.hi.z)};
+        }
+        ++q.faces;q.area+=cross(p[0],p[1],p[2])*.5f;
+    }
+    if(count<4)return false;
+    for(U i=0;i<count;++i){
+        auto& q=sheets[i];
+        float w=q.hi.x-q.lo.x,h=q.hi.y-q.lo.y,d=q.hi.z-q.lo.z;
+        if(q.faces<2||(std::min)(w,h)<.004f||(std::max)(w,h)>.20f||
+           (std::max)(w,h)>3*(std::min)(w,h)||d>.35f*(std::min)(w,h)||
+           std::fabs(q.area)<.55f*w*h||std::fabs(q.area)>1.05f*w*h)continue;
+        q.candidate=true;
+        q.a={Role::Dual,q.part,slot,s.first,s.n,s.faces,(q.lo.x+q.hi.x)*.5f,
+             (q.lo.y+q.hi.y)*.5f,(q.lo.z+q.hi.z)*.5f,w*.5f,h*.5f,d*.5f,true};
+    }
+    U used=0,chosen[4]{},lanes=0;
+    for(U i=0;i<count;++i)for(U j=i+1;j<count;++j){
+        const auto& a=sheets[i].a;const auto& b=sheets[j].a;
+        if(!sheets[i].candidate||!sheets[j].candidate||a.part!=b.part)continue;
+        if(sheets[i].area*sheets[j].area>=0||std::fabs(a.x-b.x)>.25f*a.rx||
+           std::fabs(a.y-b.y)>.25f*a.ry||std::fabs(a.rx-b.rx)>.3f*a.rx||
+           std::fabs(a.ry-b.ry)>.3f*a.ry||std::fabs(a.z-b.z)<=a.rz+b.rz+.0005f||
+           std::fabs(a.z-b.z)>.35f)continue;
+        const U bits=(1u<<i)|(1u<<j);
+        if(used&bits)return false;
+        if(lanes==4)return false;
+        chosen[lanes++]=a.z<b.z?i:j;
+        used|=bits;
+    }
+    if(lanes<2)return false;
+    std::sort(chosen,chosen+lanes,[&](U i,U j){
+        const auto& a=sheets[i].a;const auto& b=sheets[j].a;
+        if(a.part!=b.part)return a.part<b.part;
+        if(a.x!=b.x)return a.x<b.x;
+        if(a.y!=b.y)return a.y<b.y;
+        return a.z<b.z;
+    });
+    for(U i=0;i<lanes;++i){
+        const auto& q=sheets[chosen[i]];
+        if(q.faces>eyeLimit)return false;
+        for(U j=0;j<i;++j){
+            const auto& a=q.a;const auto& b=sheets[chosen[j]].a;
+            if(a.part==b.part&&std::fabs(a.x-b.x)<a.rx+b.rx&&std::fabs(a.y-b.y)<a.ry+b.ry)return false;
+        }
+    }
+    for(U i=0;i<lanes;++i){
+        const auto& q=sheets[chosen[i]];
+        auto* dst=i==0?out.eyeIndices:i==1?out.otherIndices:out.extraIndices[i-2];
+        if(i==0){out.anchor=q.a;out.eyeFaces=q.faces;}
+        else if(i==1){out.alternate=q.a;out.otherFaces=q.faces;}
+        else out.extraFaces[i-2]=q.faces;
+        for(U k=0;k<3*s.faces;k+=3)if(root(ix[k])==q.id){
+            std::memcpy(dst,ix+k,6);dst+=3;
+        }
+    }
+    out.lanes=lanes;out.curved=1;out.sharedSegment=true;return true;
+}
 inline Selection select(const Borrowed& mesh,U lod){
     Selection result{};
     if(mesh.count>MaxLods||lod>=mesh.count)return result;
@@ -182,13 +284,23 @@ inline Selection select(const Borrowed& mesh,U lod){
             }
             a=dual.anchor;
         }
-        if(a.role==Role::None)continue;
+        if(a.role==Role::None){
+            if(!split_axes(mesh,s,i,dual))continue;
+            if(result.curved||result.rings||result.sharedSegment)return {};
+            result=dual;
+            continue;
+        }
+        if(result.sharedSegment){
+            if(a.role==Role::Flat)continue; // Separate reticle decals are not competing glass.
+            return {};
+        }
         if(count==16)return {};
         hints[count++]=a;
         if(a.role==Role::Curved||a.role==Role::Dual)++result.curved;
         if(a.role==Role::Ring)++result.rings;
         if(a.role==Role::Flat)++result.flat;
     }
+    if(result.sharedSegment)return result;
     // Coaxial two-stage optics. Order by eye-side Z, independent of slot,
     // triangle count or asset name. The current sight state chooses the stage.
     if(result.otherFaces){
@@ -241,6 +353,7 @@ struct Screen {
 inline Screen project(const Anchor& a,const Matrix& matrix,float sx,float sy,float nearZ,U w,U h){
     if(a.role==Role::None||!w||!h||w>16384||h>16384||!(sx>0&&sy>0&&nearZ>0))return {};
     Screen out{};
+    const bool hole=a.role==Role::Tube||a.role==Role::Ring;
     out.left=float(w);out.top=float(h);
     for(unsigned i=0;i<=8;++i){
         const bool center=i==8;
@@ -248,12 +361,15 @@ inline Screen project(const Anchor& a,const Matrix& matrix,float sx,float sy,flo
             a.y+(center?0:(i&2?a.ry:-a.ry)),a.z+(center?0:(i&4?a.rz:-a.rz)),a.part},matrix);
         if(!(p.z>nearZ&&p.z<10000))return {};
         const float x=w*.5f*(1+sx*p.x/p.z),y=h*.5f*(1-sy*p.y/p.z);
-        if(!(x>=1&&x<w-1&&y>=1&&y<h-1))return {};
+        // A projected tube corner can leave the viewport while the actual
+        // aperture remains completely visible. Only the seed must be on screen.
+        if(!std::isfinite(x)||!std::isfinite(y))return {};
+        if((center||!hole)&&!(x>=1&&x<w-1&&y>=1&&y<h-1))return {};
         if(center){out.x=x;out.y=y;}
         out.left=(std::min)(out.left,x);out.right=(std::max)(out.right,x);
         out.top=(std::min)(out.top,y);out.bottom=(std::max)(out.bottom,y);
     }
-    out.valid=out.right-out.left>=4&&out.bottom-out.top>=4;
+    out.valid=hole||(out.right-out.left>=4&&out.bottom-out.top>=4);
     return out;
 }
 }

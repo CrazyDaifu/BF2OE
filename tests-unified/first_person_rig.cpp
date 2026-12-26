@@ -111,8 +111,44 @@ static bool RootReadAssetFrame(void* asset,u32 slot,u32,PoseMatrix* out){
  return true;
 }
 #include "root.inc"
+#include "ArmRetarget.h"
+template<class T>T Field(void* p,u32 off){return field<T>(p,off);}
+#include "../work/crawl/crawl_rig.hpp"
 static int verify(){
  makeProfiles();
+ for(int left:{4,5,6})for(int right:{30,31,32}){
+  init(bf2_31);field<unsigned short>(defs,7*36+6)=left;field<unsigned short>(defs,33*36+6)=right;
+  CHECK(fixedNative(sk,true));
+  CHECK(ClassifyCrawlRig(sk)==(left==6&&right==32?CrawlRig::Standard:CrawlRig::ShortWrist));
+  for(u32 first:{2u,28u}){
+   const u32 mask=FirstPersonRig::armMask(defs,first);
+   PoseMatrix input[26],target[26],out[26];u8 native[26*72];
+   for(auto& m:input)m=PoseIdentity();
+   input[2].a[13]=.304f;input[5].a[13]=.29f;
+   for(int i=0;i<26;i++)field<PoseMatrix>(native,i*72)=target[i]=input[i];
+   target[2].a[13]=0;target[2].a[12]=.196f;
+   target[5].a[13]=0;target[5].a[14]=.24f;
+   for(int k=0;k<=10;k++){
+    memcpy(out,target,sizeof(out));
+    CHECK(ArmRetarget::apply(out,native,mask,k*.1f));
+    if(mask==63){CHECK(!memcmp(out,target,sizeof(out)));continue;}
+    if(!k)CHECK(!memcmp(input,out,sizeof(out)));
+    CHECK(!memcmp(input+3,out+3,23*sizeof(PoseMatrix)));
+    CHECK(out[2].a[13]==.304f&&PoseRigid(out[2]));
+    if(k==10){
+     PoseMatrix upper=PoseMul(out[1],out[0]),elbow=PoseMul(out[2],upper),hand=PoseMul(out[5],elbow);
+     CHECK(elbow.a[12]>.3039f&&hand.a[14]>.2899f);
+    }
+   }
+   if(mask!=63){
+    target[2].a[12]=0;CHECK(!ArmRetarget::apply(target,native,mask,1.f));
+    target[2].a[13]=-.2f;CHECK(!ArmRetarget::apply(target,native,mask,1.f));
+   }
+  }
+ }
+ init(bf2_31);field<unsigned short>(defs,7*36+6)=3;
+ CHECK(!fixedNative(sk,true)&&ClassifyCrawlRig(sk)==CrawlRig::Invalid);
+
  Layout l={};auto cold=[&](){clear();return observe(actor,sk,l);};auto hot=[&](){return cached(actor,sk,l);};
  for(auto s:{bf2_31,bf2_55,bf2_111,cnd_31}){
   for(bool flip:{false,true}){

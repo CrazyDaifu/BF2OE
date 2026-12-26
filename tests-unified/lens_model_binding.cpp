@@ -287,7 +287,7 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         for(auto plane:{&ctx.axis,&ctx.bounds,&ctx.rows,&ctx.checked}){
             bool one=plane==&ctx.axis||plane==&ctx.bounds;
             coverage::Ref<IDirect3DSurface9> r;
-            VERIFY(d->CreateOffscreenPlainSurface(1,one?1:240,D3DFMT_A32B32G32R32F,D3DPOOL_SYSTEMMEM,r.out(),nullptr)==S_OK);
+            VERIFY(d->CreateOffscreenPlainSurface(plane==&ctx.axis||plane==&ctx.rows?2:1,one?1:240,D3DFMT_A32B32G32R32F,D3DPOOL_SYSTEMMEM,r.out(),nullptr)==S_OK);
             VERIFY(d->GetRenderTargetData(plane->rt.p,r.p)==S_OK);
             VERIFY(r.p->LockRect(&data,nullptr,D3DLOCK_READONLY)==S_OK);
             for(int j=0;j<(one?1:240);j++){
@@ -364,6 +364,55 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         }
         fclose(f);VERIFY(count==12);
     }
+    // Independent paired sheets on several bones plus a loose triangle.
+    for(unsigned axes:{2u,3u,4u,5u}){
+        Borrowed b{};b.stride=48;b.count=1;b.lod[0].n=1;
+        b.vcount=8*axes+3;b.icount=12*axes+3;
+        std::vector<Byte> v(48*b.vcount);
+        std::vector<WORD> ids;
+        for(unsigned sheet=0;sheet<2*axes;++sheet){
+            WORD start=WORD(sheet*4);
+            for(int k=0;k<4;++k){
+                Point pt{(k&1)*.02f,(k>>1)*.02f,(sheet%2)*.02f};
+                memcpy(&v[48*(start+k)],&pt,sizeof pt);
+                v[48*(start+k)+24]=Byte(sheet/2);
+            }
+            for(int k:{0,1,2,2,1,3})ids.push_back(start+(sheet%2?3-k:k));
+            if(sheet%2){std::swap(ids[ids.size()-1],ids[ids.size()-2]);std::swap(ids[ids.size()-4],ids[ids.size()-5]);}
+        }
+        for(unsigned k=b.vcount-3;k<b.vcount;++k)ids.push_back(WORD(k));
+        b.vb=v.data();b.ib=(Byte*)ids.data();
+        b.lod[0].segments[0]={0,0,b.vcount,b.icount/3,1};
+        auto multi=select(b,0);
+        VERIFY(axes==5?!multi.unique():multi.sharedSegment&&multi.lanes==axes);
+    }
+    // Known channel coverage: the previous winner may win a near tie but
+    // cannot authorize an empty or oversized candidate.
+    {
+        live_mask_capture::Context input,outputMask;
+        live_mask_bounds::Context reduction;
+        VERIFY(live_mask_capture::prepare(d,input,desc)==S_OK);
+        VERIFY(live_mask_capture::prepare(d,outputMask,desc)==S_OK);
+        coverage::Ref<IDirect3DSurface9> readBox;
+        VERIFY(d->CreateOffscreenPlainSurface(1,1,D3DFMT_A32B32G32R32F,D3DPOOL_SYSTEMMEM,readBox.out(),nullptr)==S_OK);
+        for(int step=0;step<6;++step){
+            VERIFY(d->ColorFill(input.target.p,nullptr,0)==S_OK);
+            RECT left{130,110,150,130},right{169,110,189,130},oversize{5,2,315,80},last{230,110,250,130};
+            if(step<3)VERIFY(d->ColorFill(input.target.p,&left,0x00ff0000)==S_OK);
+            if(step>0&&step<4)VERIFY(d->ColorFill(input.target.p,&right,0x0000ff00)==S_OK);
+            if(step<5)VERIFY(d->ColorFill(input.target.p,&last,0x000000ff)==S_OK);
+            VERIFY(d->ColorFill(input.target.p,&oversize,0xff000000)==S_OK);
+            VERIFY(d->BeginScene()==S_OK);
+            auto b=live_mask_bounds::evaluate(d,reduction,input.texture.p,320,240,4,80,step!=0&&step!=2,outputMask.target.p);
+            VERIFY(b.eligible&&b.restored&&d->EndScene()==S_OK);
+            VERIFY(d->GetRenderTargetData(reduction.selected.surface.p,readBox.p)==S_OK);
+            D3DLOCKED_RECT lock{};VERIFY(readBox.p->LockRect(&lock,nullptr,D3DLOCK_READONLY)==S_OK);
+            auto x=static_cast<float*>(lock.pBits)[0];
+            VERIFY(readBox.p->UnlockRect()==S_OK);
+            fprintf(output,"surface competition step=%d x=%g\n",step,x);
+            VERIFY(x==(step<2?130:step<4?169:step==4?230:0));
+        }
+    }
     // Real material topology, controlled screen projection and no near view.
     material={MaterialClass::KnownReject,MaterialReason::TechniqueMismatch,10,1};
     material.techniqueLength=11;memcpy(material.technique,"AlphaEnvMap",11);
@@ -373,6 +422,8 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
     std::vector<const char*> cases={"m24_pro.bin","bocw_xm4_holoscout.bin","bf4_g18_delta.bin","bf4_m16a4_m145.bin"};
     if(GetFileAttributesA("usrif_m4eotech.bin")!=INVALID_FILE_ATTRIBUTES)
         cases.insert(cases.end(),{"usrif_m4eotech.bin","insrg_sig552_okp.bin","insrg_nagantzf.bin"});
+    cases.insert(cases.end(),{"mw_scare.bin","mw_scare.bin"});
+    bool secondAxis=false;
     for(auto name:cases){
         FILE* f=fopen(name,"rb");VERIFY(f);
         U h[6];VERIFY(fread(h,sizeof h,1,f)==1);
@@ -390,6 +441,30 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         }
         fclose(f);b.vb=vtx.data();b.ib=idx.data();
         auto chosen=bf2oe_model::tube::for_lod(b,level,false,true);
+        const bool shared=!strcmp(name,"mw_scare.bin");
+        if(shared){
+            VERIFY(chosen.sharedSegment&&chosen.otherFaces&&chosen.eyeFaces);
+            auto shuffled=idx;
+            auto& raw=layer.segments[chosen.anchor.slot];
+            auto first=shuffled.begin()+2*raw.index;
+            std::rotate(first,first+6*(raw.faces/2),first+6*raw.faces);
+            b.ib=shuffled.data();
+            auto reordered=bf2oe_model::select(b,level);
+            VERIFY(reordered.sharedSegment&&reordered.anchor.x==chosen.anchor.x&&
+                   reordered.alternate.x==chosen.alternate.x&&reordered.eyeFaces==chosen.eyeFaces);
+            first[0]=first[1]=255;
+            VERIFY(!bf2oe_model::select(b,level).unique());
+            b.ib=idx.data();
+            const auto oldPart=vtx[48*raw.first+24];
+            vtx[48*raw.first+24]=oldPart+1;
+            VERIFY(!bf2oe_model::select(b,level).unique());
+            vtx[48*raw.first+24]=oldPart;
+            chosen.alternate.base=base;
+            put(levels,0,1u);memcpy(instance+0x84,projection,sizeof projection);
+            material={MaterialClass::Eligible,MaterialReason::None,10,1};
+            const auto& aim=secondAxis?chosen.alternate:chosen.anchor;
+            world[12]=-aim.x;world[13]=-aim.y;world[14]=.28f-aim.z;
+        }
         auto& lens=chosen.anchor;
         fprintf(output,"surface %s role=%u v=%u faces=%u eye=%u\n",name,U(lens.role),lens.vertices,lens.faces,chosen.eyeFaces);
         VERIFY(chosen.unique()&&lens.vertices==nv&&lens.faces==nf);
@@ -401,6 +476,12 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         memcpy(slots+16*level,materials,16);put(list,4*lens.slot,g);
         put(g,0x164,base);put(g,0x168,start);put(g,0x16c,nf);put(g,0x170,nv);
         put(definition,0xb8,start+3*nf);
+        if(shared){
+            lookup();
+            VERIFY(proof.selection.sharedSegment&&proof.selection.lanes==2);
+            if(secondAxis)chosen.use_alternate();
+            secondAxis=!secondAxis;
+        }
         VERIFY(d->CreateVertexBuffer((base+nv)*sizeof(V),D3DUSAGE_WRITEONLY,fvf,D3DPOOL_DEFAULT,vb.out(),nullptr)==S_OK);
         VERIFY(d->CreateIndexBuffer(2*(start+nf*3),D3DUSAGE_WRITEONLY,D3DFMT_INDEX16,D3DPOOL_DEFAULT,ib.out(),nullptr)==S_OK);
         VERIFY(vb.p->Lock(0,0,(void**)&vs,0)==S_OK&&ib.p->Lock(0,0,(void**)&is,0)==S_OK);
@@ -415,24 +496,60 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         VERIFY(d->SetStreamSource(0,vb.p,0,sizeof(V))==S_OK&&d->SetIndices(ib.p)==S_OK);
         tuple={uintptr_t(wrapped),D3DPT_TRIANGLELIST,INT(base),0,nv,start,nf};
         draw={D3DPT_TRIANGLELIST,INT(base),0,nv,start,nf};
-        for(UINT cap:{80u,10u}){
+        coverage::Ref<IDirect3DSurface9> intermediate;
+        if(shared)VERIFY(d->CreateRenderTarget(320,240,desc.Format,D3DMULTISAMPLE_NONE,0,FALSE,intermediate.out(),nullptr)==S_OK);
+        for(UINT scenario=0;scenario<(shared?5u:2u);++scenario){
+            const UINT cap=scenario==1?10:80;
+            const bool post=shared&&scenario>=2&&scenario<=3;
+            auto* outputTarget=post?intermediate.p:back.p;
+            VERIFY(d->SetRenderTarget(0,outputTarget)==S_OK);
             wrapped->mode=cap==80?LensMode::Normal:LensMode::Force;
             wrapped->maximumExtentPercent=cap;
             ++wrapped->frameSerial;wrapped->frameComposited=false;
             VERIFY(wrapped->BeginScene()==S_OK);
             VERIFY(d->Clear(0,nullptr,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,0xff181818,1,0)==S_OK);
+            if(shared){
+                reticleScopeInstalled=true;
+                configuredEffects|=bf2oe_lens_effect::AdsReticleClip;
+                if(post){
+                    wrapped->modelPass.boundary(d,S_OK,false);
+                    VERIFY(!wrapped->modelPass.ready());
+                }
+                wrapped->modelPass.boundary(d,S_OK,true);
+                VERIFY(d->SetRenderState(D3DRS_CULLMODE,D3DCULL_CW)==S_OK);
+            }
             D3DRECT marks[]={dot,{255,117,259,124}};
             VERIFY(d->Clear(2,marks,D3DCLEAR_TARGET,0xffeeeeee,1,0)==S_OK);
             scopes_.Begin(scope,GetCurrentThreadId(),42,tuple,material,uintptr_t(g),uintptr_t(record));
             VERIFY(Current(token)&&Consume(token,tuple,DrawRole::Original,material));
             VERIFY(wrapped->try_lens(draw,nullptr,material,&token,false)==S_OK);
-            VERIFY(!strcmp(wrapped->performance.frame().sceneReceipt.mask,chosen.eyeFaces?"model_eye_pane":"model_native_glass"));
+            if(shared)VERIFY(wrapped->performance.frame().sceneReceipt.composite.color==uintptr_t(outputTarget));
+            VERIFY(!strcmp(wrapped->performance.frame().sceneReceipt.mask,shared?"model_shared_pane":chosen.eyeFaces?"model_eye_pane":"model_native_glass"));
             coverage::Ref<IDirect3DIndexBuffer9> original;
             VERIFY(d->GetIndices(original.out())==S_OK&&original.p==ib.p);
             VERIFY(wrapped->zoom.gpu.scene.p==scene);
+            if(shared){
+                DWORD cull=0;VERIFY(d->GetRenderState(D3DRS_CULLMODE,&cull)==S_OK&&cull==D3DCULL_CW);
+                VERIFY(d->SetRenderState(D3DRS_CULLMODE,D3DCULL_NONE)==S_OK);
+            }
             scopes_.End(scope,false);
+            if(shared&&post){
+                // Transfer only the published mask to the real HUD target.
+                VERIFY(wrapped->reticleClip.valid&&wrapped->clipModel.mesh==key);
+                VERIFY(d->SetRenderTarget(0,back.p)==S_OK);
+                VERIFY(d->SetRenderState(D3DRS_COLORWRITEENABLE,0)==S_OK);
+                auto& diag=wrapped->performance.frame().diagnostic;
+                unsigned before=diag.hudSubmitted;
+                if(scenario==3)put(instance,0x290,level+1);
+                bf2oe_hud_reticle::insideReticleFlush=3620;
+                VERIFY(wrapped->DrawPrimitive(D3DPT_TRIANGLELIST,0,1)==S_OK);
+                bf2oe_hud_reticle::insideReticleFlush=0;
+                VERIFY(diag.hudSubmitted==before+(scenario==2));
+                put(instance,0x290,level);
+                VERIFY(d->SetRenderState(D3DRS_COLORWRITEENABLE,15)==S_OK);
+            }
             VERIFY(wrapped->EndScene()==S_OK);
-            VERIFY(d->GetRenderTargetData(back.p,readSurface.p)==S_OK);
+            VERIFY(d->GetRenderTargetData(outputTarget,readSurface.p)==S_OK);
             VERIFY(readSurface.p->LockRect(&data,nullptr,D3DLOCK_READONLY)==S_OK);
             int changes=0;
             for(int y=0;y<240;++y)for(int x=0;x<320;++x){
@@ -442,6 +559,7 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
             }
             VERIFY(readSurface.p->UnlockRect()==S_OK);
             fprintf(output,"surface cap=%u changed=%d\n",cap,changes);
+            if(shared)fprintf(output,"surface shared-axis depth=%f post=%d changed=%d\n",lens.z,post,changes);
             VERIFY((cap==80)==(changes>0));
         }
     }

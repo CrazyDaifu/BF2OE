@@ -81,6 +81,7 @@ def prepare(mod,dest):
     # R174 F7 range checks (base vertex, vertices, first index, primitive count).
     draws={'m24_pro':(1,19172,53,50412,52),'bocw_xm4_holoscout':(1,80917,16,206565,12),
            'bf4_g18_delta':(0,4396,50,15204,48),'bf4_m16a4_m145':(1,18011,43,51081,60)}
+    draws['mw_scare']=(0,69196,119,210846,128)
     required=positive|negative|{'mw_scarse'}|set(draws)
     found=set()
     with (dest/'models.bin').open('wb') as out:

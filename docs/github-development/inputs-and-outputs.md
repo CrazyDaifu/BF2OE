@@ -61,3 +61,4 @@ python -X utf8 -B build-tools/check_development.py ai-diff work/artifacts/archit
 - 在完整工程中运行 `python -X utf8 -B build-tools/test_feature_relations.py` 和 `python -X utf8 -B tests-495/test_lod_shared_dependency.py`。只查 R24 可运行 `python -X utf8 -B build-tools/verify_resource_pack.py`。旧 [迁移资料](../../build-tools/history/fire-migration/README.md) 只用于追溯。
 - 在 Windows 上，[宿主行和回读](../../tests-495/test_host_row_policy.py)、[暂存事务](../../tests-495/test_transaction_stage_reads.py) 和 [音频宿主](../../tests-495/test_audio_host_fixture.py) 编译隔离 DLL。音频使用导入步骤生成的 AudioRedux ZIP。给事务夹具传 `--stock-exe <原版路径>` 可补测恢复与重复恢复。 [原生自动回切](../../tests-495/test_equipment_return_identity.py) 和 [启动选择](../../tests-495/test_native_selection.py) 使用 x86 DLL。
 - 组件配对、宿主资源、安装回读与实机效果需要后续分层复核。试用 CPU Sets 的固定映像限制属于运行条件，不能用作构建路径。
+- AI 视线和姿态取样的开发诊断包含 WPR 栈拆分、动画预解码、资源退役回放，以及已录制的 WinDbg TTD 日志入口。游戏运行时继续使用原生视线和姿态取样。 [复现命令与适用范围](../../diagnostics/README.md#ai-视线诊断与离线旁路)

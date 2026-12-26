@@ -16,7 +16,7 @@
 在下载目录打开 PowerShell，按实际文件名计算 SHA-256，与同一条 Release 正文核对。校验不一致时重新下载。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -Path .\BF2OE_R177.exe
+Get-FileHash -Algorithm SHA256 -Path .\BF2OE_R178.exe
 ```
 
 若拿到的是本地交付的 `BF2OE_R编号_Full.zip`，请完整解压到单独目录并运行同名主程序。`BF2OE.ProfileCheck.exe` 用于核对武器配置。

@@ -47,7 +47,7 @@ def main():
         recipe=(ROOT/'build-tools/build.py').read_text(encoding='utf-8')
         for name,header,symbol in re.findall(r"\('([^']+\.hlsl)', '([^']+\.hpp)', '([^']+)'\)",recipe):
             # Both the lens aperture and heat decoder need their current kernels.
-            if not name.startswith('aperture_') and b'lens_thermal_grade.hlsli' not in (source/name).read_bytes():
+            if name!='ads_reticle_clip.hlsl' and not name.startswith('aperture_') and b'lens_thermal_grade.hlsli' not in (source/name).read_bytes():
                 continue
             variants=[(header,symbol,[])]
             if symbol in RAW_SHADERS:

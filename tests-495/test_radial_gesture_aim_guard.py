@@ -56,7 +56,8 @@ def fixture_source():
             definition = extract(root, 'static u32 RootBytesHash(') + '\n' + definition
         fixture = fixture.replace(f'@@{key}@@', definition)
     fixture = fixture.replace('@@SKELETON@@',
-                              (NATIVE / 'FirstPersonRig.h').read_text(encoding='utf-8') + '\n' +
+                              (NATIVE / 'FirstPersonRig.h').read_text(encoding='utf-8').replace(
+                                  '#include "ArmChainPolicy.h"', (NATIVE / 'ArmChainPolicy.h').read_text(encoding='utf-8')) + '\n' +
                               extract(root, 'static bool RootSkeletonProfile(void* skeleton,') + '\n' +
                               extract(source, 'static bool GestureSkeletonProfile('))
     side_graph = (NATIVE / 'DefaultSideGraph.h').read_text(encoding='utf-8-sig')

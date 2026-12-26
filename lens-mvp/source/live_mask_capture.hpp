@@ -30,7 +30,7 @@ inline HRESULT prepare(IDirect3DDevice9* d,Context& c,const D3DSURFACE_DESC& des
     if(FAILED(hr))c.reset_default();return hr;
 }
 // Only after synchronous model, owner and material verification.
-struct ModelDraw {IDirect3DIndexBuffer9* eye=nullptr;};
+struct ModelDraw {IDirect3DIndexBuffer9* eye=nullptr;bool isolatedSheet=false;UINT lanes=0,counts[4]{};};
 inline Result capture(IDirect3DDevice9* d,Context& ctx,const DrawArgs& args,bool directNativeDevice,IDirect3DSurface9* expectedTarget,IDirect3DSurface9* expectedDepth,UINT id=1,FailPoint fail=FailPoint::none,const ModelDraw* model=nullptr){
     Result r;
     auto check=[&](HRESULT h,const char* stage){if(FAILED(h)){r.hr=h;r.stage=stage;return false;}return true;};
@@ -93,9 +93,22 @@ inline Result capture(IDirect3DDevice9* d,Context& ctx,const DrawArgs& args,bool
     for(auto rs:{D3DRS_STENCILFAIL,D3DRS_STENCILZFAIL,D3DRS_STENCILPASS,D3DRS_CCW_STENCILFAIL,D3DRS_CCW_STENCILZFAIL,D3DRS_CCW_STENCILPASS})
         if(ready)ready=check(d->SetRenderState(rs,D3DSTENCILOP_KEEP),"live_capture_stencil_keep");
     // Current viewport/scissor, VS/constants/declaration/streams/cull stay native.
+    if(ready&&model&&model->isolatedSheet)
+        ready=check(d->SetRenderState(D3DRS_CULLMODE,D3DCULL_NONE),"isolated_sheet_winding");
     if(ready&&model&&model->eye)ready=check(d->SetIndices(model->eye),"model_eye_indices");
     if(ready&&fail==FailPoint::before_draw){ready=false;r.hr=E_FAIL;r.stage="live_capture_injected_before_draw";}
-    if(ready){r.captured=check(d->DrawIndexedPrimitive(args.type,args.base,args.minimum,args.vertices,args.first,args.primitives),"live_capture_draw");
+    if(ready&&model&&model->lanes){
+        UINT first=0;
+        const float white[]={1,1,1,1};
+        ready=check(d->SetPixelShaderConstantF(idConstant,white,1),"component_id");
+        for(UINT i=0;ready&&i<model->lanes;++i){
+            ready=check(d->SetRenderState(D3DRS_COLORWRITEENABLE,1u<<i),"component_channel")&&
+                check(d->DrawIndexedPrimitive(args.type,args.base,args.minimum,args.vertices,first,model->counts[i]),"component_sheet");
+            first+=3*model->counts[i];
+        }
+        r.captured=ready;
+        if(ready){r.stage="component_capture";r.hr=S_OK;}
+    }else if(ready){r.captured=check(d->DrawIndexedPrimitive(args.type,args.base,args.minimum,args.vertices,args.first,args.primitives),"live_capture_draw");
         if(r.captured){r.stage="live_capture_captured";if(fail==FailPoint::after_draw){r.hr=E_FAIL;r.stage="live_capture_injected_after_draw";}}}
     HRESULT restored=S_OK;auto restore=[&](HRESULT h){if(FAILED(h)&&SUCCEEDED(restored))restored=h;};
     for(UINT i=1;i<slots;++i)restore(d->SetRenderTarget(i,nullptr));

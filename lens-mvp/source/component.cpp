@@ -266,7 +266,7 @@ bool Device::current_tail(float* ratio){
     float value=0;if(!effect_ratio(probe,value))return false;if(ratio)*ratio=value;probeRead=true;return true;
 }
 void Device::clear_probe(bool){
-    modelPass.retire();reticleClip.invalidate();textureMarkers.clear();selectedMarked=false;
+    modelPass.retire();modelPass.forget();reticleClip.invalidate();textureMarkers.clear();selectedMarked=false;
     mcxQueryFrame=~uint64_t(0);probe={};probeRead=false;zoom.replayReady=false;
     currentLiveMask=false;thermalPostReplay.clear();
 }
@@ -530,13 +530,17 @@ void Device::finish_frame(){
 }
 void Device::draw_marker(IDirect3DSurface9* backbuffer){
     std::lock_guard<std::recursive_mutex> lock(mutex);const auto view=bf2oe_notice::snapshot();const auto modeView=bf2oe_notice::mode_snapshot();
-    if(mode!=LensMode::Off&&modelPass.preparePending&&!resetPending&&!captureDisabled&&
+    const bool warmShared=modelPass.componentsPending&&bf2oe_model::catalog.hasShared.load(std::memory_order_relaxed);
+    if(mode!=LensMode::Off&&(modelPass.preparePending||warmShared)&&!resetPending&&!captureDisabled&&
        (configuredEffects&bf2oe_lens_effect::ComponentFlags)){
-        modelPass.preparePending=false;
         coverage::Ref<IDirect3DSurface9> primary;
-        if(auxiliary->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,primary.out())==S_OK&&primary.p==backbuffer)
-            modelPass.prepare(auxiliary,primary.p,zoom,&liveCapture,&liveBounds);
-        else modelPass.preparePending=true;
+        if(auxiliary->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,primary.out())==S_OK&&primary.p==backbuffer){
+            if(modelPass.preparePending){
+                modelPass.preparePending=false;
+                modelPass.prepare(auxiliary,primary.p,zoom,&liveCapture,&liveBounds);
+            }
+            if(warmShared)modelPass.warm_components(auxiliary,primary.p);
+        }
     }
     if(view.phase==bf2oe_notice::Phase::Hidden&&!modeView.visible)return;
     bf2oe_perf::Timer timing(performance.frame(),bf2oe_perf::Overlay);
@@ -1130,7 +1134,7 @@ bool Device::draw_model_optic(const coverage::DrawArgs& draw,const r6bridge::Tok
     }
     const auto& v=domain.bound.vp;
     bf2oe_model::observe(proof,current,uintptr_t(this),v.Width,v.Height);
-    if(proof.selection.otherFaces&&current_mcx_optic(current)==bf2oe_mcx_optic::Base)
+    if(!proof.selection.sharedSegment&&proof.selection.otherFaces&&current_mcx_optic(current)==bf2oe_mcx_optic::Base)
         proof.selection.use_alternate();
     const auto& a=proof.selection.anchor;
     // The current vertex shader is the projection for an identified glass
@@ -1163,11 +1167,9 @@ bool Device::draw_model_optic(const coverage::DrawArgs& draw,const r6bridge::Tok
     }
     const auto sight=ads_reticle_sight(current);
     if(solid||a.role==bf2oe_model::Role::Ring){
-        // A barrel or peep sight can also be tubular. Require an independent
-        // optical HUD branch and a useful opening rather than any closed hole.
-        const float shortSide=float((std::min)(v.Width,v.Height));
-        if((sight!=bf2oe_hud_gui::NativeAim&&sight!=bf2oe_hud_gui::DedicatedMain)||
-           (std::min)(proof.pixel.right-proof.pixel.left,proof.pixel.bottom-proof.pixel.top)<.035f*shortSide){
+        // Require independent sight identity. Only the observed aperture
+        // sets the pixel extent, never the diameter of the model.
+        if(sight!=bf2oe_hud_gui::NativeAim&&sight!=bf2oe_hud_gui::DedicatedMain){
             manualCapture.model_stage("frame_needs_optical_sight");return false;
         }
     }
@@ -1179,12 +1181,12 @@ bool Device::draw_model_optic(const coverage::DrawArgs& draw,const r6bridge::Tok
     manualCapture.model_stage("matched_current_segment");
     replacing=true;
     const auto mask=surface?
-        modelPass.surface(auxiliary,proof,draw,domain.bound,liveCapture,liveBounds,maximumExtentPercent,opticalMaterial):
+        modelPass.surface(auxiliary,proof,draw,domain.bound,liveCapture,liveBounds,maximumExtentPercent,opticalMaterial,current,sight,frameSerial):
         modelPass.draw(auxiliary,proof,maximumExtentPercent);
     replacing=false;
     auto& receipt=performance.frame().sceneReceipt;
     receipt.blend=blend;receipt.zwrite=zwrite;
-    const char* path=solid?"model_opaque_tube":a.role==bf2oe_model::Role::Ring?"model_open_ring":
+    const char* path=proof.selection.sharedSegment?"model_shared_pane":solid?"model_opaque_tube":a.role==bf2oe_model::Role::Ring?"model_open_ring":
         a.role==bf2oe_model::Role::Dual?"model_eye_pane":pairedOpening?"model_curved_gpu_guarded":"model_native_glass";
     if(!consume_aperture(mask,domain.bound,current,sight,path,replay,&draw))return false;
     timing.submitQpc=bf2oe_scene::now();
@@ -1223,6 +1225,11 @@ bool Device::consume_aperture(const bf2oe_model::Aperture& mask,const bf2oe_scen
        reticleClip.publish(auxiliary,key,frameSerial,v.Width,v.Height,v,maximumExtentPercent,
                            {},mask.pixels,mask.bounds,mask.rows,{})){
         ++diag.hudPublished;reticleClip.sight=sight;reticleClip.level=current.level;
+        clipModel={};
+        if(mask.competition){
+            const auto& h=modelPass.history;
+            clipModel={h.instance,h.mesh,h.lod,h.revision};
+        }else if(mask.rows&&modelPass.binding.sight)clipModel=modelPass.displayed;
         reticleClip.alone=true;
     }
     bool magnify=(effects&bf2oe_lens_effect::Magnification)!=0;
@@ -1237,7 +1244,7 @@ bool Device::consume_aperture(const bf2oe_model::Aperture& mask,const bf2oe_scen
         else if(magnify&&camera==1){
             // An inferred hole can be empty on the GPU. It may use the
             // original field of view but must never arm the camera by itself.
-            if(!mask.rows&&effect_query(1,&current)){
+            if(!mask.rows&&!mask.competition&&effect_query(1,&current)){
                 effectArmed=true;effectPlayer=current.player;effectActor=current.actor;
                 effectWeapon=current.weapon;pairedZoom=current.zoom;pairedLevel=current.level;
                 paired=effect_query(2,&current)&&effect_ratio(current,ratio);
@@ -1352,7 +1359,12 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
         bf2oe_model::Observation markedProof{};
         auto& shape=markedProof.selection;
         bf2oe_model::catalog.get(live.mesh,bf2oe_sight::Revision(live.mesh),live.lod,shape);
-        if(shape.otherFaces&&optic==bf2oe_mcx_optic::Base)shape.use_alternate();
+        if(shape.sharedSegment){
+            const auto view=bf2oe_scene::Snapshot::read(auxiliary);
+            if(!modelPass.owns(view))return S_FALSE;
+            bf2oe_model::observe(markedProof,current,uintptr_t(this),view.bound.vp.Width,view.bound.vp.Height);
+            if(!shape.sharedSegment||!markedProof.width)return S_FALSE;
+        }else if(shape.otherFaces&&optic==bf2oe_mcx_optic::Base)shape.use_alternate();
         const auto& pane=shape.anchor;
         const bool matchesPane=pane.role==bf2oe_model::Role::Dual&&pane.base==UINT(draw.base)&&
             pane.vertices==draw.vertices&&pane.faces==draw.primitives&&
@@ -1362,7 +1374,7 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
            (role==OpticRole::Main&&optic==bf2oe_mcx_optic::Combined)||
            (role!=OpticRole::None&&sight&&!bf2oe_hud_gui::primary_optic(sight,optic))||
            optic==bf2oe_mcx_optic::Transition||
-           (role==OpticRole::None&&shape.otherFaces&&!matchesPane)){
+           ((shape.sharedSegment||(role==OpticRole::None&&shape.otherFaces))&&!matchesPane)){
             ++frame.diagnostic.markerRejected;return S_FALSE;
         }
         if(frameComposited||modelPass.attempted){
@@ -1379,7 +1391,7 @@ HRESULT Device::try_lens(const coverage::DrawArgs& draw,masked_zoom::Replay* pre
         replacing=true;
         if(!matchesPane)shape={};
         const auto mask=modelPass.surface(auxiliary,markedProof,draw,snapshot.bound,liveCapture,liveBounds,
-                                          maximumExtentPercent,false,true);
+                                          maximumExtentPercent,false,current,sight,frameSerial,true);
         replacing=false;
         if(mask.ready){
             selectedMarked=true;++frame.diagnostic.markerSelected;
@@ -1606,7 +1618,10 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type,INT base,UINT minimum
                     manualCapture.model_stage("transparent_support_only");
                     // Without a later scoped HUD draw, complete now, before
                     // the original reticle color. Do not preempt known glass.
-                    if(!reticleScopeInstalled||!ads_reticle_active()){
+                    // A verified world intermediate is consumed before HUD
+                    // switches to the backbuffer. Never borrow its depth later.
+                    if(modelPass.clear.bound.color!=modelPass.clear.back||
+                       !reticleScopeInstalled||!ads_reticle_active()){
                         bf2oe_model::Selection shape{};
                         if(!bf2oe_model::catalog.get(live.mesh,live.revision,live.lod,shape)||!shape.curved)
                             composedThisDraw=complete_aperture(current,branch,false);
@@ -1726,7 +1741,8 @@ HRESULT Device::DrawPrimitive(D3DPRIMITIVETYPE type,UINT first,UINT primitives){
             if(!fov_query(owner)||!owner.ads||owner.level!=reticleClip.level||
                owner.player!=reticleClip.key[0]||owner.actor!=reticleClip.key[1]||
                owner.weapon!=reticleClip.key[2]||owner.zoom!=reticleClip.key[3]||
-               ads_reticle_sight(owner)!=reticleClip.sight){
+               ads_reticle_sight(owner)!=reticleClip.sight||
+               (clipModel.instance&&!bf2oe_model::still_displayed(clipModel,owner))){
                 ++hud.hudOwnerMismatch;reticleClip.invalidate();
                 return real->DrawPrimitive(type,first,primitives);
             }

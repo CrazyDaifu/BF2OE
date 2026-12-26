@@ -1,7 +1,7 @@
 {
   "Schema": 1,
-  "ConfigVersion": 143,
-  "ConfigBytes": 776,
+  "ConfigVersion": 144,
+  "ConfigBytes": 780,
   "FeatureIds": [
     "slide",
     "prone-dive",
@@ -56,7 +56,8 @@
     "persistent-weapon-crosshair",
     "hud-widescreen",
     "infantry-vault",
-    "infantry-swim"
+    "infantry-swim",
+    "infinite-sprint-stamina"
   ],
   "Groups": {
     "*": {
@@ -2118,6 +2119,14 @@
       ]
     },
     {
+      "Name": "InfiniteSprintStamina",
+      "Offset": 776,
+      "Bytes": 4,
+      "Owners": [
+        "infinite-sprint-stamina"
+      ]
+    },
+    {
       "Name": "reservedFirstPersonTransitionFadeThreshold",
       "Offset": 488,
       "Bytes": 4,
@@ -2187,47 +2196,47 @@
   "AppendToggleSites": [
     {
       "Group": "aim-mode-hud",
-      "Offset": 14812042,
+      "Offset": 14816650,
       "Length": 2
     },
     {
       "Group": "ads",
-      "Offset": 14812032,
+      "Offset": 14816640,
       "Length": 2
     },
     {
       "Group": "ads",
-      "Offset": 14811904,
+      "Offset": 14816512,
       "Length": 2
     },
     {
       "Group": "ads",
-      "Offset": 14812668,
+      "Offset": 14817276,
       "Length": 2
     },
     {
       "Group": "jetpack-skydive",
-      "Offset": 14812612,
+      "Offset": 14817220,
       "Length": 2
     },
     {
       "Group": "smoke-mount",
-      "Offset": 17163924,
+      "Offset": 17172636,
       "Length": 4
     },
     {
       "Group": "custom-kit",
-      "Offset": 11076512,
+      "Offset": 11081200,
       "Length": 4
     },
     {
       "Group": "fullscreen-native-error",
-      "Offset": 17750898,
+      "Offset": 18263410,
       "Length": 2
     },
     {
       "Group": "first-person-transition",
-      "Offset": 11074860,
+      "Offset": 11079748,
       "Length": 4
     }
   ],

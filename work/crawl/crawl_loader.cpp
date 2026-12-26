@@ -1,6 +1,7 @@
 extern "C" __declspec(dllexport) void SyncCrawlConfig();
 extern "C" __declspec(dllexport) unsigned int CrawlMode;
 static void NoteOriginalAnimation(void*,unsigned int);
+static void InvalidateCrawlClip(void*);
 static bool EnsureExtrasAt(unsigned int);
 static bool UniversalReady();
 typedef unsigned int u32;
@@ -60,9 +61,12 @@ extern "C" __declspec(naked) bool OriginalLoader(){__asm {
 typedef bool (__thiscall *Loader)(void*,const EngineString*);
 extern "C" __declspec(dllexport) bool __fastcall CrawlLoader(void* animation,void*,const EngineString* original){
  SyncCrawlConfig(); ++CrawlStats.visits;
- if(!CrawlEnabled||CrawlMode!=1||!animation)return ((Loader)OriginalLoader)(animation,original);
+ if(!animation)return ((Loader)OriginalLoader)(animation,original);
+ const bool fresh=*(unsigned char*)animation==0;
+ const bool prepare=CrawlEnabled&&CrawlMode==1;
  // Original animations always load unchanged; one verified arm-only set serves every eligible slot.
  bool result=((Loader)OriginalLoader)(animation,original);
- if(result&&!UniversalReady()){++CrawlStats.matched;++CrawlStats.parsed;CrawlStats.lastManager=(u32)animation;CrawlStats.boneCount=*(u32*)((char*)animation+0x28);CrawlStats.frameCount=*(unsigned short*)((char*)animation+0x3c);NoteOriginalAnimation(animation,0);if(!EnsureExtrasAt(0))++CrawlStats.fallback;}
+ if(result&&fresh)InvalidateCrawlClip(animation);
+ if(result&&prepare&&!UniversalReady()){++CrawlStats.matched;++CrawlStats.parsed;CrawlStats.lastManager=(u32)animation;CrawlStats.boneCount=*(u32*)((char*)animation+0x28);CrawlStats.frameCount=*(unsigned short*)((char*)animation+0x3c);NoteOriginalAnimation(animation,0);if(!EnsureExtrasAt(0))++CrawlStats.fallback;}
  return result;
 }

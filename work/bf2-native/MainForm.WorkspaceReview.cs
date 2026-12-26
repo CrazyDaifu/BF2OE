@@ -305,6 +305,7 @@ namespace BF2Patcher {
             if(field.Key=="lens.region-recognition-enabled")return UiLanguage.Translate(WorkspaceLensRegionName);
             if(field.Key=="lens.ads-reticle-clip-enabled")return UiLanguage.Translate(WorkspaceLensRegionName)+UiLanguage.Translate(" · 瞄准时 HUD 准星仅在镜片内显示");
             if(field.Key=="handheld-ammo.counting-mode")return UiLanguage.Translate(row.Name);
+            if(field.Key=="movement.infinite-sprint-stamina")return UiLanguage.Translate(row.Name);
             if(field.Key=="ads-fov-timing.delay-percent")return UiLanguage.Translate(row.Name)+UiLanguage.Translate(" · 入瞄延后比例");
             if(Settings.IsLensEnemyHighlightParameter(field))return UiLanguage.Translate(WorkspaceLensPostProcessName)+UiLanguage.Translate(" · 敌人高亮颜色");
             string name=Settings.IsLensRegionParameter(field)?UiLanguage.Translate(WorkspaceLensRegionName):Settings.IsLensThermalParameter(field)?UiLanguage.Translate(WorkspaceLensPostProcessName)+UiLanguage.Translate(" · 热成像"):row==null?field.Feature:UiLanguage.Translate(row.Name);

@@ -47,12 +47,13 @@ static bool GestureDenseSample(u32 bone,u32 frame,PoseMatrix* out){
 #include "GestureDynamicArchive.h"
 static bool GestureOverlap(void* a,u32 an,void* b,u32 bn){u32 x=(u32)a,y=(u32)b;return x<=y?y-x<an:x-y<bn;}
 // Gesture tracks address fixed bone slots, not global registration IDs.
-// Canonical topology only; CND direct-hand graph remains outside this candidate.
-static bool GestureSkeletonProfile(void* skeleton){
- return RootSkeletonProfile(skeleton,false);
+// Callers accepting short wrists must keep native locals or retarget
+// the authored arm before publishing.
+static bool GestureSkeletonProfile(void* skeleton,bool allowDirectHands=false){
+ return RootSkeletonProfile(skeleton,allowDirectHands);
 }
-static bool GestureLocalSkeletonProfile(void* actor,void* skeleton,bool observe){
- if(!actor||!skeleton||field<u32>(actor,0x2b8)||field<void*>(actor,0x288)!=skeleton||!GestureSkeletonProfile(skeleton))return false;
+static bool GestureLocalSkeletonProfile(void* actor,void* skeleton,bool observe,bool allowDirectHands=false){
+ if(!actor||!skeleton||field<u32>(actor,0x2b8)||field<void*>(actor,0x288)!=skeleton||!GestureSkeletonProfile(skeleton,allowDirectHands))return false;
  void* templ=field<void*>(actor,0x164);void* source=templ?field<void*>(templ,0x2e0):0;
  void* pose=field<void*>(skeleton,4);void* palette=field<void*>(skeleton,0x10);void* defs=field<void*>(skeleton,8);
  if(observe){
@@ -67,8 +68,8 @@ static bool GestureLocalSkeletonProfile(void* actor,void* skeleton,bool observe)
  // Global name IDs are checked for uniqueness by GestureSkeletonProfile.
  return true;
 }
-static bool GestureOwnerProfile(void* actor,void* weapon,void* skeleton,bool observe=true){
- return actor&&skeleton&&weapon&&field<u8>(weapon,0x1cc)&&GestureLocalSkeletonProfile(actor,skeleton,observe);
+static bool GestureOwnerProfile(void* actor,void* weapon,void* skeleton,bool observe=true,bool allowDirectHands=false){
+ return actor&&skeleton&&weapon&&field<u8>(weapon,0x1cc)&&GestureLocalSkeletonProfile(actor,skeleton,observe,allowDirectHands);
 }
 static bool GestureSameMessage(const volatile char* s,const char* wanted){for(u32 i=0;i<64;i++){if(s[i]!=wanted[i])return false;if(!wanted[i])return true;}return false;}
 static u32 GestureMessageAsset(const RadialFollowRow* row){
@@ -146,6 +147,7 @@ static bool GestureAimBlocked(void* actor,void* weapon){
  return false;
 }
 static float GestureEase(float t){float v=t*t*t*(10+t*(-15+6*t));return v<0?0:v>1?1:v;}
+#include "ArmRetarget.h"
 #include "VaultPresentation.h"
 static void* GestureContext(void* weapon){return GenericHolsterEquipmentContext(weapon);}
 static bool GestureOwnerLive(void* player,void* actor,void* weapon){
@@ -255,7 +257,7 @@ static void GestureOnDispatch(const RadialFollowRow* row){
   ++RadialGestureDebug.ignored;RadialGestureDebug.reason=14;return;
  }
  if(!GestureCanHold(actor,weapon,context)){++RadialGestureDebug.ignored;RadialGestureDebug.reason=15;return;}
- if(!GestureOwnerProfile(actor,weapon,skeleton)){++RadialGestureDebug.ignored;RadialGestureDebug.reason=3;return;}
+ if(!GestureOwnerProfile(actor,weapon,skeleton,true,true)){++RadialGestureDebug.ignored;RadialGestureDebug.reason=3;return;}
  u32 now=clock_ms();
  if(gesture_session.active&&(!GestureOwnerLive(player,actor,weapon)||GestureExpired(now)))GestureCancel(8);
  if(gesture_session.active||(gesture_session.player==player&&gesture_session.lastStart&&now-gesture_session.lastStart<1100)){++RadialGestureDebug.ignored;RadialGestureDebug.reason=4;return;}
@@ -340,7 +342,7 @@ static bool GesturePrepareFrame(void* skeleton,void* actor,u32 caller,u32 now){
  if(GestureExpired(now)){GestureCancel(s.playing?0:8);return false;}
  // A different callback does not revoke a still-live local gesture owner.
  if(actor!=current||skeleton!=s.skeleton)return false;
- if(field<void*>(skeleton,8)!=s.definition||!GestureOwnerProfile(actor,weapon,skeleton)||
+ if(field<void*>(skeleton,8)!=s.definition||!GestureOwnerProfile(actor,weapon,skeleton,true,true)||
     (u32)s.source!=RadialGestureDebug.sourceSkeleton){GestureCancel(7);return false;}
  if(GestureAimBlocked(current,weapon)){GestureCancel(14);return false;}
  if(!GestureCanHold(current,weapon,s.context)){GestureCancel(15);return false;}
@@ -383,19 +385,23 @@ static void GesturePostBlend(void* skeleton,void* actor,u32 caller){
  PoseMatrix camera,root;for(u32 j=0;j<16;j++){camera.a[j]=*(float*)(pose+j*4);root.a[j]=*(float*)(pose+72+j*4);}
  if(!PoseRigid(camera)||!PoseRigid(root)){GestureCancel(9);return;}
  PoseMatrix parentCompensation=PoseMul(camera,PoseInv(root));
- for(u32 bone=0;bone<26;bone++){
+ const u32 mask=FirstPersonRig::armMask(gesture_session.definition,FirstPersonRig::Left);
+ const bool shortArm=mask!=FirstPersonRig::FullArm;
+ for(u32 bone=0;bone<(shortArm?6u:26u);bone++){
   PoseMatrix raw,a,b;for(u32 j=0;j<16;j++)raw.a[j]=*(float*)(pose+(bone+2)*72+j*4);
-  if(!GestureBafPresent(bone)){output[bone]=raw;continue;}
+  if(!GestureBafPresent(bone)){if(shortArm){GestureCancel(9);return;}output[bone]=raw;continue;}
   if(!PoseRigid(raw)||!GestureDenseSample(bone,low,&a)||!GestureDenseSample(bone,high,&b)){GestureCancel(9);return;}
   PoseMatrix sample=PoseFromQuat(PoseSlerp(PoseFromMatrix(a),PoseFromMatrix(b),f));for(u32 j=0;j<3;j++)sample.a[12+j]=a.a[12+j]+f*(b.a[12+j]-a.a[12+j]);
   if(bone==0){
    int offset[3]={(int)RuntimeConfig.radialGestureOffsetXMm,(int)RuntimeConfig.radialGestureOffsetYMm,(int)RuntimeConfig.radialGestureOffsetZMm};
    for(u32 axis=0;axis<3;axis++){if(offset[axis]<-300||offset[axis]>300){GestureCancel(9);return;}sample.a[12+axis]+=(float)offset[axis]*0.001f;}
    sample=PoseMul(sample,parentCompensation);if(!PoseRigid(sample)){GestureCancel(9);return;}}
+  if(shortArm){output[bone]=sample;continue;}
   output[bone]=PoseFromQuat(PoseSlerp(PoseFromMatrix(raw),PoseFromMatrix(sample),alpha));for(u32 j=0;j<3;j++)output[bone].a[12+j]=raw.a[12+j]+alpha*(sample.a[12+j]-raw.a[12+j]);
   if(!PoseRigid(output[bone])){GestureCancel(9);return;}
  }
- if(field<void*>(skeleton,4)!=pose||!GestureOwnerProfile(actor,gesture_session.weapon,skeleton)||GestureHash(pose,70*72)!=rawHash||gesture_scope_depth!=1){GestureCancel(13);return;}
+ if(shortArm&&!ArmRetarget::apply(output,pose+2*72,mask,alpha)){GestureCancel(9);return;}
+ if(field<void*>(skeleton,4)!=pose||!GestureOwnerProfile(actor,gesture_session.weapon,skeleton,true,true)||GestureHash(pose,70*72)!=rawHash||gesture_scope_depth!=1){GestureCancel(13);return;}
  if(!GestureWriteBorrow(skeleton,pose,output))return;
  ++RadialGestureDebug.applied;RadialGestureDebug.reason=0;
 }
@@ -426,7 +432,7 @@ static void GestureDispatchRaw(u32 kind,const u8* frame){
 }
 // Candidate-private helper exports support execution of the actual compiled
 // guards/sampler/borrow in isolated offline fixtures, not a formal API.
-extern "C" bool __cdecl RadialGestureOwner(void* a,void* w,void* s){return GestureOwnerProfile(a,w,s);}
+extern "C" bool __cdecl RadialGestureOwner(void* a,void* w,void* s){return GestureOwnerProfile(a,w,s,true,true);}
 extern "C" void __cdecl RadialGestureBegin(void* s){GestureBegin(s);}
 extern "C" void __cdecl RadialGestureEnd(void* s){GestureEnd(s);}
 extern "C" void __cdecl RadialGesturePostBlend(void* s,void* a,u32 c){GesturePostBlend(s,a,c);}

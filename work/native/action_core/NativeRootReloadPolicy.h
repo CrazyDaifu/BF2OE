@@ -584,11 +584,9 @@ static bool RootReloadEvent(void* zoom,u32 event){return (event==7||event==8)&&R
 static bool RootSkeletonProfile(void* skeleton,bool allowDirectHands){
  if(!skeleton||field<u32>(skeleton,0x14)!=FirstPersonRig::Bones)return false;
  u8* defs=field<u8*>(skeleton,8);u8* pose=field<u8*>(skeleton,4);if(!defs||!pose||FirstPersonRig::remapped(defs))return false;
- static const unsigned short parents[FirstPersonRig::Bones]={65535,65535,1,2,3,4,5,6,7,8,9,10,7,12,13,14,7,16,17,18,7,20,21,22,7,24,25,26,1,28,29,30,31,32,33,34,35,36,33,38,39,40,33,42,43,44,33,46,47,48,33,50,51,52,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1};
- // Only wrist parentage varies. Gesture and vault clips require the
- // complete authored chain, even when the other arm is conventional.
+ // Only wrist parentage varies. Each writer decides whether it can adapt.
  for(u32 i=0;i<FirstPersonRig::Bones;i++){
-   if(field<unsigned short>(defs,i*36+6)!=parents[i]){
+   if(field<short>(defs,i*36+6)!=ArmChainPolicy::Parents[i]){
     if(!allowDirectHands||i<FirstPersonRig::Wrist||!FirstPersonRig::armMask(defs,i-FirstPersonRig::Wrist))return false;
    }
    if(field<u32>(defs,i*36)!=i||

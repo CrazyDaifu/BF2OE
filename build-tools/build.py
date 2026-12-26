@@ -550,6 +550,7 @@ def compile_lens_shaders(folder):
         ('initial_scale_display_shader.hlsl', 'initial_scale_display_shader.hpp', 'InitialScaleDisplayPS'),
         ('initial_scale_summary_first_shader.hlsl', 'initial_scale_summary_first_shader.hpp', 'InitialScaleSummaryFirstPS'),
         ('initial_scale_summary_merge_shader.hlsl', 'initial_scale_summary_merge_shader.hpp', 'InitialScaleSummaryMergePS'),
+        ('aperture_components_shader.hlsl', 'aperture_components_shader.hpp', 'AperturecomponentsPS'),
         ('aperture_open_shader.hlsl', 'aperture_open_shader.hpp', 'ApertureopenPS'),
         ('aperture_origin_shader.hlsl', 'aperture_origin_shader.hpp', 'ApertureoriginPS'),
         ('aperture_scan_shader.hlsl', 'aperture_scan_shader.hpp', 'AperturescanPS'),

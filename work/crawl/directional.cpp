@@ -1,6 +1,8 @@
 #include "crawl_loader.cpp"
 #include "profile.hpp"
 template<class T>static T Field(void* p,u32 off){return *(T*)((unsigned char*)p+off);}
+#include "crawl_rig.hpp"
+#include "crawl_camera.hpp"
 struct DirectionStats{char magic[8];u32 visits,eligible,redirected,fallback,extraAttempts,extraParsed,extraFailed,cloneCreated,cloneFull,directionMask,lastTrigger,lastContext,lastBundle,lastClone,lastInstance,lastA,lastB,lastAlphaBits,epoch,scopeDenied,lastScopeReason,lastExpectedContext,lastThread,threadDenied,sourcePass,sourceFail;};
 extern "C" long __cdecl _InterlockedCompareExchange(long volatile*,long,long);
 #pragma intrinsic(_InterlockedCompareExchange)
@@ -56,24 +58,99 @@ static bool EnsureExtrasAt(u32 profile){
  }
  ProfileTelemetry.readyMask|=1u<<profile;if(profile)extraProfiles[profile-1].ready=true;else{extrasReady=true;CrawlStats.parsedMask=1;}return true;
 }
-struct Clone{u32 originalTrigger,originalBundle,context,epoch,profile,originalClip;u32 sourceTrigger[14],sourceBundle[12],trigger[14],bundle[12],nodes[5][4],bundleVector[1],records[4][20];};
+struct ClipSource {
+ u32 animation, mapping, tracks, format, length, inverseLength, loop, firstBone;
+};
+struct Clone {
+ u32 originalTrigger,originalBundle,context,epoch,profile;
+ ClipSource sourceClips[4];
+ u32 sourceTrigger[14],sourceBundle[12],trigger[14],bundle[12],nodes[5][4],bundleVector[1],records[4][20];
+ CrawlCamera::Storage camera[4];
+ volatile long sourceState; // 0 unpublished, 1 current, 2 reloaded.
+ bool ready;
+};
 static const u32 CloneCapacity=64;
 static Clone clones[CloneCapacity];
+static volatile long anyCloneSources;
 static void Copy(u32* dst,const u32* src,u32 words){volatile u32* d=dst;for(u32 i=0;i<words;++i)d[i]=src[i];}
 static bool SameWords(const u32* a,const u32* b,u32 words){for(u32 i=0;i<words;++i)if(a[i]!=b[i])return false;return true;}
+
+static void InvalidateCrawlClip(void* animation){
+ if(!anyCloneSources)return;
+ // Existing native instances may still hold these records. Only retire cache reuse.
+ for(auto& clone:clones){
+  if(clone.sourceState!=1)continue;
+  for(const auto& clip:clone.sourceClips)if(clip.animation==(u32)animation){
+   _InterlockedCompareExchange(&clone.sourceState,2,1);
+   break;
+  }
+ }
+}
+
+static bool ReadClipSources(void* bundle, ClipSource (&sources)[4]) {
+ const u32 count=Field<u32>(bundle,8);
+ if(count!=1&&count!=4)return false;
+ auto* head=Field<u32*>(bundle,4);
+ if(!head)return false;
+ auto* previous=head;
+ auto* node=Field<u32*>(head,0);
+ for(u32 i=0;i<count;++i){
+  if(!node||node==head||Field<u32*>(node,4)!=previous)return false;
+  void* animation=Field<void*>(node,12);
+  if(!animation||!Field<unsigned char>(animation,0))return false;
+  sources[i]={(u32)animation,Field<u32>(animation,0x30),Field<u32>(animation,0x40),Field<u32>(animation,0x3c),
+              Field<u32>(animation,8),Field<u32>(animation,12),Field<unsigned char>(animation,1),Field<u32>(animation,0x24)};
+  previous=node;
+  node=Field<u32*>(node,0);
+ }
+ if(node!=head||Field<u32*>(head,4)!=previous)return false;
+ if(count==1)for(u32 i=1;i<4;++i)sources[i]=sources[0];
+ return true;
+}
+
 static Clone* MakeClone(void* trigger,void* bundle,void* context,u32 profile=0){
- u32* originalHead=Field<u32*>(bundle,4);void* selectedPrimary=originalHead&&originalHead[0]?(void*)((u32*)originalHead[0])[3]:0;if(!selectedPrimary)return 0;u32 (*records)[20]=RecordsAt(profile);u32 selectedEpoch=EpochAt(profile);
- for(u32 i=0;i<CloneCapacity;++i)if(clones[i].originalTrigger==(u32)trigger&&clones[i].originalBundle==(u32)bundle&&clones[i].context==(u32)context&&clones[i].epoch==selectedEpoch&&clones[i].profile==profile&&clones[i].originalClip==(u32)selectedPrimary&&SameWords(clones[i].sourceTrigger,(u32*)trigger,14)&&SameWords(clones[i].sourceBundle,(u32*)bundle,12))return &clones[i];
+ ClipSource sources[4];
+ if(!ReadClipSources(bundle,sources))return 0;
+ const ClipSource& primary=sources[0];
+ u32 (*records)[20]=RecordsAt(profile);
+ const u32 selectedEpoch=EpochAt(profile);
+ for(auto& clone:clones)if(clone.sourceState==1&&clone.originalTrigger==(u32)trigger&&clone.originalBundle==(u32)bundle&&
+    clone.context==(u32)context&&clone.epoch==selectedEpoch&&clone.profile==profile&&
+    SameWords(clone.sourceTrigger,(u32*)trigger,14)&&SameWords(clone.sourceBundle,(u32*)bundle,12)&&
+    SameWords((const u32*)clone.sourceClips,(const u32*)sources,sizeof(sources)/sizeof(u32)))
+    return clone.ready?&clone:0;
  Clone* c=0;for(u32 i=0;i<CloneCapacity;++i)if(!clones[i].originalTrigger){c=&clones[i];break;}if(!c){++DirectionTelemetry.cloneFull;return 0;}
- c->originalTrigger=(u32)trigger;c->originalBundle=(u32)bundle;c->context=(u32)context;c->epoch=selectedEpoch;c->profile=profile;c->originalClip=(u32)selectedPrimary;
+ c->originalTrigger=(u32)trigger;c->originalBundle=(u32)bundle;c->context=(u32)context;c->epoch=selectedEpoch;c->profile=profile;
  Copy(c->sourceTrigger,(u32*)trigger,14);Copy(c->sourceBundle,(u32*)bundle,12);
+ for(u32 i=0;i<4;++i)c->sourceClips[i]=sources[i];
+ _InterlockedCompareExchange(&c->sourceState,1,0);
+ if(!anyCloneSources)_InterlockedCompareExchange(&anyCloneSources,1,0);
  Copy(c->trigger,(u32*)trigger,14);Copy(c->bundle,(u32*)bundle,12);
  u32* head=Field<u32*>(bundle,4);u32* first=(u32*)head[0];
  c->nodes[0][0]=(u32)c->nodes[1];c->nodes[0][1]=(u32)c->nodes[4];
- for(u32 i=0;i<4;++i){Copy(c->nodes[i+1],first,4);c->nodes[i+1][0]=(u32)c->nodes[i==3?0:i+2];c->nodes[i+1][1]=(u32)c->nodes[i];Copy(c->records[i],records[NativeClipOrder[i]],20);c->records[i][5]=0xbf800000;c->records[i][2]=Field<u32>(selectedPrimary,8);c->records[i][3]=Field<u32>(selectedPrimary,12);((unsigned char*)c->records[i])[1]=Field<unsigned char>(selectedPrimary,1);c->nodes[i+1][3]=(u32)c->records[i];}
+ u32 cameras=0;
+ for(u32 i=0;i<4;++i){
+  Copy(c->nodes[i+1],first,4);
+  c->nodes[i+1][0]=(u32)c->nodes[i==3?0:i+2];
+  c->nodes[i+1][1]=(u32)c->nodes[i];
+  u32* record=c->records[i];
+  Copy(record,records[NativeClipOrder[i]],20);
+  record[5]=0xbf800000;
+  record[2]=primary.length;
+  record[3]=primary.inverseLength;
+  reinterpret_cast<unsigned char*>(record)[1]=(unsigned char)primary.loop;
+  // The original list and the clone share native directional indices.
+  if(!CrawlCamera::merge((void*)sources[i].animation,record,c->camera[i],(CrawlCamera::Sample)0x7fcd10))return 0;
+  if(record[0x28/4]==CrawlCamera::Tracks)++cameras;
+  c->nodes[i+1][3]=(u32)record;
+ }
+ // The native mixer enumerates A's tracks before sampling B. A split camera
+ // bundle must stay native so that changing the direction cannot add identity blends.
+ if((cameras&&cameras!=4)||c->sourceState!=1)return 0;
  c->bundle[1]=(u32)c->nodes[0];c->bundle[2]=4;c->bundleVector[0]=(u32)c->bundle;
  c->trigger[2]=(u32)c->bundleVector;c->trigger[3]=(u32)(c->bundleVector+1);c->trigger[4]=(u32)(c->bundleVector+1);
  // Each clone owns duration and cache words; parsed arm-track storage remains process-owned.
+ c->ready=true;
  ++DirectionTelemetry.cloneCreated;return c;
 }
 static inline void* LocalActor(){void* m=*(void**)0xa08f60;if(!m)return 0;void* p=((void*(__thiscall*)(void*))(*(u32**)m)[12])(m);if(!p)return 0;
@@ -93,8 +170,8 @@ static bool Scoped(void* context){DirectionTelemetry.lastScopeReason=1;void* act
  DirectionTelemetry.lastScopeReason=4;void* component=Field<void*>(weapon,0x1a4);if(!component)return false;
  
  DirectionTelemetry.lastExpectedContext=(u32)Field<void*>(component,4);DirectionTelemetry.lastScopeReason=5;if(Field<void*>(component,4)!=context)return false;
- DirectionTelemetry.lastScopeReason=6;void* skeleton=Field<void*>(actor,0x288);if(!skeleton||Field<u32>(skeleton,0x14)!=70)return false;
- void* definition=Field<void*>(skeleton,8);if(!definition)return false;for(u32 i=0;i<70;++i)if(Field<short>(definition,i*36+6)!=RootParents[i])return false;
+ DirectionTelemetry.lastScopeReason=6;
+ if(ClassifyCrawlRig(Field<void*>(actor,0x288))!=CrawlRig::Standard)return false;
  DirectionTelemetry.lastScopeReason=7;if(!ReplacementReady(actor,weapon,context))return false;
  DirectionTelemetry.lastScopeReason=0;return true;}
 #endif

@@ -315,6 +315,33 @@ static bool EquipmentTargetMember(void* iface,void* target,u32 slot){
  u32 begin=field<u32>(iface,0xa0),end=field<u32>(iface,0xa4);
  return begin&&end>=begin&&end-begin<=1024&&slot<(end-begin)/4&&((void**)begin)[slot]==target;
 }
+// B420 registers HudItemSelect+0x0C directly as ItemSelectActive. The
+// selector method also refreshes preview timers and row alpha, which this
+// display-only correction does not own.
+static void EquipmentRefreshStaleSelector(void* actor,void* target,const NativeIdentityCell& owner,u32 previousSlot,u32 slot){
+ if(!actor||!target||!previousSlot||previousSlot>=128||previousSlot==slot||actor!=local_actor()||
+    !LocalInfantryAccess::aliveAndControlled(actor)||!NativeIdentityLive(equipment_lifecycle.actorOwner,actor)||
+    !NativeIdentityLive(owner,target)||field<void*>(actor,0x28)||field<void*>(actor,0x1f4)||
+    field<u32>(actor,0x1e0)!=slot||!field<u8>(target,0x1cc)||
+    !EquipmentTargetMember((u8*)actor+0x15c,target,slot))return;
+ void* hud=*engine<void**>(0xa10890);
+ if(!hud||field<void*>(hud,0)!=engine<void*>(0x926130))return;
+ void* selector=field<void*>(hud,0x148);
+ if(!selector||field<void*>(selector,0)!=engine<void*>(0x933748))return;
+ const u32 count=field<u32>(selector,0x14),selected=field<u32>(selector,0xc);
+ if(!count||count>10||selected>=count||
+    field<u32>(selector,0x34+selected*0x14)!=previousSlot||
+    !field<u8>(selector,0x38+selected*0x14))return;
+ u32 row=count;
+ for(u32 i=0;i<count;++i){
+  const u32 item=field<u32>(selector,0x34+i*0x14);
+  if(item==previousSlot&&i!=selected)return;
+  if(item!=slot)continue;
+  if(row!=count||!field<u8>(selector,0x38+i*0x14))return;
+  row=i;
+ }
+ if(row!=count)*(u32*)((u8*)selector+0xc)=row;
+}
 #include "EquipmentAdsExit.h"
 // The hook decides only whether it owns a deferred holster. Native switching
 // stays at the original call boundary, with its original register/stack inputs.
@@ -426,17 +453,24 @@ extern "C" void __cdecl EquipmentMaintain(void* packet){
  if(h.done&&packet&&other_selection(packet,equipment_lifecycle.slot+13))return;
  if(h.done||lost||timeout){
   void* actor=equipment_lifecycle.actor;void* target=equipment_lifecycle.target;
+  const bool refreshSelector=h.done&&!lost&&!timeout&&
+   (quick_equip.actor!=actor||quick_equip.weapon!=target);
   if(h.done)++EquipmentLifecycleDebug.holsterDone;else ++EquipmentLifecycleDebug.fallback;
   // Release presentation ownership before native re-entry; retain target
   // until return. A rejected asynchronous commit disables this epoch's delay.
   NativeIdentityCell retained=equipment_lifecycle.targetOwner;equipment_lifecycle.targetOwner.object=equipment_lifecycle.targetOwner.proxy=0;equipment_lifecycle.targetOwner.id=0;
   u32 slot=equipment_lifecycle.slot;EquipmentClearPending();
   ++EquipmentCommitDebug.attempts;EquipmentCommitDebug.actor=(u32)actor;EquipmentCommitDebug.target=(u32)target;EquipmentCommitDebug.slot=slot;
-  EquipmentCommitDebug.busyBefore=field<u32>(actor,0x254);EquipmentCommitDebug.slotBefore=field<u32>(actor,0x1e0);EquipmentCommitDebug.lost=lost;EquipmentCommitDebug.timeout=timeout;
+  const u32 previousSlot=field<u32>(actor,0x1e0);
+  EquipmentCommitDebug.busyBefore=field<u32>(actor,0x254);EquipmentCommitDebug.slotBefore=previousSlot;EquipmentCommitDebug.lost=lost;EquipmentCommitDebug.timeout=timeout;
   equipment_lifecycle.replaying=1;typedef void (__thiscall* Select)(void*,void*,u32);
   engine<Select>(0x5a9280)((u8*)actor+0x154,target,0);equipment_lifecycle.replaying=0;
-  EquipmentCommitDebug.busyAfter=field<u32>(actor,0x254);EquipmentCommitDebug.slotAfter=field<u32>(actor,0x1e0);EquipmentCommitDebug.currentAfter=(u32)inspect_weapon(actor);
-  if(inspect_weapon(actor)==target)++EquipmentLifecycleDebug.commits;
+  void* current=inspect_weapon(actor);
+  EquipmentCommitDebug.busyAfter=field<u32>(actor,0x254);EquipmentCommitDebug.slotAfter=field<u32>(actor,0x1e0);EquipmentCommitDebug.currentAfter=(u32)current;
+  if(current==target){
+   ++EquipmentLifecycleDebug.commits;
+   if(refreshSelector)EquipmentRefreshStaleSelector(actor,target,retained,previousSlot,slot);
+  }
   else {++EquipmentCommitDebug.rejected;equipment_lifecycle.holsterRejected=1;}
   NativeIdentityClear(retained);return;
  }

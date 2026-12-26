@@ -61,6 +61,7 @@ new FeatureUiRow("generic-holster","手持装备通用收起动作",new[]{"关�
 new FeatureUiRow("infantry-vault","步兵翻越",new[]{"关闭","开启"},new[]{"infantry-vault","infantry-vault"},v=>v.InfantryVaultEnabled?1:0),
 new FeatureUiRow("infantry-swim","步兵游泳",new[]{"关闭","开启"},new[]{"infantry-swim","infantry-swim"},v=>v.InfantrySwimEnabled?1:0),
 new FeatureUiRow("handheld-ammo-counting","手持武器弹药计数方式",new[]{"原版弹匣计数","子弹总数计数"},new[]{"modern-reload","modern-reload"},v=>v.HandheldAmmoCountingMode),
+new FeatureUiRow("infinite-sprint-stamina","无限奔跑耐力",new[]{"关闭","开启"},new[]{"infinite-sprint-stamina","infinite-sprint-stamina"},v=>v.InfiniteSprintStamina?1:0),
 };
 internal static int Index(string key){int found=Array.FindIndex(All,x=>x.Key==key);if(found<0)throw new InvalidDataException("Unknown UI row: "+key);return found;}
 internal static bool IsAudio(int row){return All[row].Key=="audio-enhancement";}

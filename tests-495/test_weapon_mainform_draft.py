@@ -99,7 +99,8 @@ class WeaponMainformDraft(unittest.TestCase):
         validate_workspace_projection(keys,self.main,catalog or self.catalog,self.module,quick)
     def test_complete_append_only_read_write_mapping(self):
         keys=validate_rows(self.rows,self.main,self.module)
-        self.assertEqual(keys[49:],["smoke","generic-holster","infantry-vault","infantry-swim","handheld-ammo-counting"])
+        self.assertEqual(keys[49:],["smoke","generic-holster","infantry-vault","infantry-swim","handheld-ammo-counting",
+                                    "infinite-sprint-stamina"])
     def test_catalog_module_coverage(self):
         modules=set()
         for line in self.rows.splitlines():

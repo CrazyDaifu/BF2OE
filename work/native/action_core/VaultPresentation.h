@@ -46,14 +46,16 @@ static bool binding(void* actor,void* weapon,Session& out){
     void* view=firstPersonView(player,actor);
     if(!view)return false;
     void* skeleton=field<void*>(actor,0x288);
-    if(!GestureOwnerProfile(actor,weapon,skeleton,false))return false;
+    if(!GestureOwnerProfile(actor,weapon,skeleton,false,true))return false;
     void* pose=field<void*>(skeleton,4);
     if(!PoseRigid(*static_cast<PoseMatrix*>(pose))||!PoseRigid(field<PoseMatrix>(pose,72)))return false;
     out.actor=actor;out.weapon=weapon;out.player=player;out.view=view;
     out.kit=field<void*>(actor,0x1f0);out.component=field<void*>(weapon,0x1a4);out.context=field<void*>(out.component,4);
     out.skeleton=skeleton;out.pose=pose;out.definition=field<void*>(skeleton,8);
     out.actorId=field<u32>(actor,0x10);out.weaponId=field<u32>(weapon,0x10);
-    out.leftPose=chooseLeftPose(weapon);
+    // Only the left arm is solved; the right arm follows the equipment.
+    const auto left=FirstPersonRig::armMask(out.definition,FirstPersonRig::Left);
+    out.leftPose=left==FirstPersonRig::FullArm?chooseLeftPose(weapon):LeftPose::Native;
     return true;
 }
 
@@ -84,11 +86,12 @@ static bool usesThrowEquipment(void* weapon){
 
 enum class HandPose { InView, Parked, Unavailable };
 
-static HandPose handPose(u8* pose,const PoseMatrix& rootInCamera,u32 firstBone){
+static HandPose handPose(u8* pose,const PoseMatrix& rootInCamera,u32 firstBone,u32 mask=FirstPersonRig::FullArm){
     PoseMatrix wrist=rootInCamera;
-    // GestureOwnerProfile has validated the canonical chains: 2–7 and 28–33.
+    if(!mask)return HandPose::Unavailable;
     const u32 wristBone=firstBone+5;
     for(u32 bone=firstBone;bone<=wristBone;++bone){
+        if(!(mask&(1u<<(bone-firstBone))))continue;
         const PoseMatrix local=field<PoseMatrix>(pose,bone*72);
         if(!PoseRigid(local))return HandPose::Unavailable;
         wrist=PoseMul(local,wrist);
@@ -205,7 +208,7 @@ static bool stillCurrent(const Session& s){
        field<u32>(s.actor,0x10)!=s.actorId||inspect_weapon(s.actor)!=s.weapon||field<u32>(s.weapon,0x10)!=s.weaponId||
        !GestureEquipment(s.weapon)||field<void*>(s.weapon,0x1a4)!=s.component||field<void*>(s.component,4)!=s.context||
        field<void*>(s.actor,0x288)!=s.skeleton||field<void*>(s.skeleton,4)!=s.pose||
-       field<void*>(s.skeleton,8)!=s.definition||field<u32>(s.skeleton,0x14)!=70)return false;
+       field<void*>(s.skeleton,8)!=s.definition||FirstPersonRig::remapped(s.definition)||field<u32>(s.skeleton,0x14)!=70)return false;
     return firstPersonView(s.player,s.actor)==s.view&&hip(s.actor,s.weapon)&&s.generation==vaultPresentationGeneration;
 }
 
@@ -472,17 +475,17 @@ static bool equipmentPose(const PoseMatrix& camera,const PoseMatrix& root,float 
     return PoseRigid(output);
 }
 
-static LeftPose evaluatedLeftPose(u8* pose){
+static LeftPose evaluatedLeftPose(u8* pose,void* definition=nullptr){
     const PoseMatrix camera=field<PoseMatrix>(pose,0),root=field<PoseMatrix>(pose,72);
     if(!PoseRigid(camera)||!PoseRigid(root))return LeftPose::Native;
     const PoseMatrix rootInCamera=PoseMul(root,PoseInv(camera));
-    return handPose(pose,rootInCamera,2)==HandPose::InView && handPose(pose,rootInCamera,28)==HandPose::InView ?
+    return handPose(pose,rootInCamera,2)==HandPose::InView && handPose(pose,rootInCamera,28,definition?FirstPersonRig::armMask(definition,28):FirstPersonRig::FullArm)==HandPose::InView ?
         LeftPose::Brace : LeftPose::Native;
 }
 
 static bool resolveLeftPose(Session& s,u8* pose){
     if(s.leftPose!=LeftPose::CheckHands)return s.leftPose!=LeftPose::Native;
-    const LeftPose evaluated=evaluatedLeftPose(pose);
+    const LeftPose evaluated=evaluatedLeftPose(pose,s.definition);
     if(!acquire())return false;
     const bool current=session.generation==s.generation&&s.generation==vaultPresentationGeneration;
     if(current){

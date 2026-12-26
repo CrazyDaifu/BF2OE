@@ -11,6 +11,9 @@ typedef bool (__thiscall* BoolMethod)(void*);
 typedef bool (__thiscall* BusyMethod)(void*,void*,bool);
 static u8 actorBytes[0x400],sourceBytes[0x300],targetBytes[0x300],otherBytes[0x300],contextBytes[0x100],playerBytes[0x200],viewBytes[0x100],zoomBytes[0x80],kitBytes[0x80],fireBytes[0x20],fireVtable[0x80],playerVtable[0x200],ammoBytes[0x80];
 static u8 listHead[16],listNode[16],instanceBytes[0x50],triggerBytes[0x40],bundleBytes[0x40];
+static u8 hudBytes[0x200],selectorBytes[0x200];
+static void* currentHud;
+static bool nativeWritesSlot;
 static void* actor=actorBytes;static void* source=sourceBytes;static void* target=targetBytes;static void* other=otherBytes;static void* context=contextBytes;static void* player=playerBytes;static void* view=viewBytes;static void* zoom=zoomBytes+0x10;
 static void* selected;static void* inventory[8];static bool actorAlive,sourceAlive,targetAlive,otherAlive,playerValid,fireBusy,holsterAllowed,holsterReady,holsterLost,holsterLive,zoomAccept,invalidateOnExit,selectionAccept,synchronous;
 static unsigned cases,exitCalls,holsterCalls,nativeCalls,reentered,resetCalls;static u32 fixtureNow;
@@ -55,12 +58,12 @@ static bool __fastcall nativeFireBusy(void*){return fireBusy;}
 static bool __fastcall nativeBusy(void*,void*,bool){return fireBusy;}
 static bool __fastcall nativeZoomActive(void*){return true;}
 static bool EquipmentSwitchDefer(void*,void*,u32,u32);
-static void __fastcall nativeSelect(void*,void*,void* w,u32){++nativeCalls;const u32 slot=w==target?2u:3u;if(!EquipmentSwitchDefer((u8*)actor+0x15c,w,slot,0))++reentered;else assert(false);if(selectionAccept)selected=w;}
-template<class T> static T engine(u32 address){if(address==0x5a9280)return (T)nativeSelect;if(address==0x5e0510)return (T)nativeBusy;if(address==0x606830)return (T)nativeZoomActive;return (T)(std::uintptr_t)address;}
+static void __fastcall nativeSelect(void*,void*,void* w,u32){++nativeCalls;const u32 slot=w==target?2u:3u;if(!EquipmentSwitchDefer((u8*)actor+0x15c,w,slot,0))++reentered;else assert(false);if(selectionAccept){selected=w;if(nativeWritesSlot)field<u32>(actor,0x1e0)=slot;}}
+template<class T> static T engine(u32 address){if(address==0x5a9280)return (T)nativeSelect;if(address==0x5e0510)return (T)nativeBusy;if(address==0x606830)return (T)nativeZoomActive;if(address==0xa10890)return (T)&currentHud;return (T)(std::uintptr_t)address;}
 #include "GenericHolsterFireIdle.h"
 static struct {void* actor;void* weapon;u32 animationUsed,delayUsed,returning;} quick_equip={};
 static struct {u32 launched;void* fire;} quick_attack={};
-static bool quick_equip_valid(){return false;}static bool quick_attack_valid(){return false;}
+static bool quick_equip_valid(){return quick_equip.actor!=0;}static bool quick_attack_valid(){return false;}
 static bool EquipmentSelectingSynchronously(void*){return synchronous;}
 static void EquipmentClearPending();
 static void EquipmentCancelOwned(EquipmentPhase& p){if(p.generic)GenericHolsterCancel();}
@@ -89,6 +92,7 @@ static void clean(){AdsFovTiming::clear(AdsFovTiming::None);EquipmentClearPendin
 static void setup(){clean();++cases;
  std::memset(actorBytes,0,sizeof(actorBytes));std::memset(sourceBytes,0,sizeof(sourceBytes));std::memset(targetBytes,0,sizeof(targetBytes));std::memset(otherBytes,0,sizeof(otherBytes));std::memset(contextBytes,0,sizeof(contextBytes));std::memset(playerBytes,0,sizeof(playerBytes));std::memset(viewBytes,0,sizeof(viewBytes));std::memset(zoomBytes,0,sizeof(zoomBytes));std::memset(fireBytes,0,sizeof(fireBytes));std::memset(fireVtable,0,sizeof(fireVtable));std::memset(playerVtable,0,sizeof(playerVtable));std::memset(ammoBytes,0x35,sizeof(ammoBytes));
  actorAlive=sourceAlive=targetAlive=otherAlive=playerValid=holsterAllowed=zoomAccept=selectionAccept=true;fireBusy=holsterReady=holsterLost=holsterLive=invalidateOnExit=synchronous=false;
+ currentHud=nullptr;nativeWritesSlot=false;quick_equip={};
  exitCalls=holsterCalls=nativeCalls=reentered=resetCalls=0;fixtureNow=1000;selected=source;RuntimeConfig.equipmentLifecycle=1;RuntimeConfig.adsFovTimingEnabled=1;RuntimeConfig.genericHolsterEnabled=1;raw_aim=aim_held=1;aim_state.latched=1;generic_holster.stage=0;ActionCoreFrame.facts.inputBlocked=0;useTimingPhase=false;timingStartPhase=1;holsterDepartingSide=false;
  EquipmentLifecycleDebug={};EquipmentFirstDebug={};EquipmentSwitchDebug={};EquipmentCommitDebug={};
  field<u32>(actor,0x10)=11;field<u32>(source,0x10)=12;field<u32>(target,0x10)=13;field<u32>(other,0x10)=14;
@@ -100,6 +104,17 @@ static void setup(){clean();++cases;
  field<void*>(source,0x184)=fireBytes;field<void*>(source,0x194)=ammoBytes;field<void*>(fireBytes,0)=fireVtable;field<void*>(fireVtable,0x6c)=(void*)nativeFireBusy;
  equipment_lifecycle.actor=actor;equipment_lifecycle.kit=kitBytes;assert(NativeIdentityCapture(equipment_lifecycle.actorOwner,actor));}
 static bool request(void* w=target,u32 slot=2){return EquipmentSwitchDefer((u8*)actor+0x15c,w,slot,0);}
+static void fixtureSelector(){
+ std::memset(hudBytes,0x35,sizeof(hudBytes));std::memset(selectorBytes,0x69,sizeof(selectorBytes));
+ currentHud=hudBytes;nativeWritesSlot=true;
+ field<void*>(hudBytes,0)=engine<void*>(0x926130);field<void*>(hudBytes,0x148)=selectorBytes;
+ field<void*>(selectorBytes,0)=engine<void*>(0x933748);
+ field<u32>(selectorBytes,0xc)=1;field<u32>(selectorBytes,0x14)=3;
+ const u32 slots[]={2,7,3};
+ for(u32 i=0;i<3;++i){field<u32>(selectorBytes,0x34+0x14*i)=slots[i];field<u8>(selectorBytes,0x38+0x14*i)=1;}
+ field<u32>(actor,0x1e0)=7;
+ field<u32>(zoom,0xc)=0;field<float>(player,0xc0)=field<float>(player,0xc4)=1;
+}
 static void playback(bool active=true,bool looping=false,float time=.5f){
  std::memset(listHead,0,sizeof(listHead));std::memset(listNode,0,sizeof(listNode));std::memset(instanceBytes,0,sizeof(instanceBytes));std::memset(triggerBytes,0,sizeof(triggerBytes));std::memset(bundleBytes,0,sizeof(bundleBytes));
  field<void*>(context,0x60)=listHead;field<u32>(context,0x64)=1;field<void*>(listHead,0)=listNode;field<void*>(listNode,0)=listHead;field<void*>(listNode,8)=instanceBytes;field<void*>(instanceBytes,8)=bundleBytes;field<void*>(instanceBytes,0xc)=triggerBytes;field<float>(instanceBytes,0x10)=time;field<float>(instanceBytes,0x28)=1;field<u8>(instanceBytes,0x34)=active;field<void*>(triggerBytes,0)=engine<void*>(0x941610);field<u32>(triggerBytes,0x30)=4;field<float>(bundleBytes,0x1c)=1;field<u8>(bundleBytes,0x2b)=looping;}
@@ -252,5 +267,33 @@ int main(){u32 packet[70]{};u8 ammoSnapshot[sizeof(ammoBytes)];
  setup();useTimingPhase=true;assert(request());float deniedPhase=-1;assert(!AdsFovTiming::exitPhase(actor,other,player,view,zoom,deniedPhase)&&deniedPhase==-1);
  AdsFovTiming::state.aiming=1;assert(!AdsFovTiming::exitPhase(actor,source,player,view,zoom,deniedPhase));AdsFovTiming::state.aiming=0;
  field<float>(player,0xc4)=.8f;assert(!AdsFovTiming::exitPhase(actor,source,player,view,zoom,deniedPhase));packetInput(packet,true);assert(!holsterCalls); // stale displayed output cannot grant half progress
- clean();std::printf("PASS %u production ADS switch scenarios: half-phase/actual-angle overlap, native HIP plus finite mechanical safe gate, readonly phase owner, reverse/receipt loss, single visual start, replace/cancel/ADS edge, busy/owner/input faults, old flags/loops, native fallback, no Ammo changes\n",cases);
+ // A successful ordinary holster may repair the stale row only. Skip previews,
+ // uncertain layouts or selection, native rejection, quick and fallback routes.
+ for(u32 scenario=0;scenario<13;++scenario){
+  setup();fixtureSelector();
+  switch(scenario){
+   case 1:field<u32>(selectorBytes,0xc)=0;break;
+   case 2:field<u32>(selectorBytes,0xc)=2;break;
+   case 3:field<u32>(selectorBytes,0x34+2*0x14)=2;break;
+   case 4:field<u8>(selectorBytes,0x38)=0;break;
+   case 5:field<u32>(selectorBytes,0x34)=4;break;
+   case 6:field<void*>(selectorBytes,0)=nullptr;break;
+   case 7:selectionAccept=false;break;
+   case 8:nativeWritesSlot=false;break;
+   case 9:quick_equip.actor=actor;quick_equip.weapon=target;break;
+   case 10:holsterLost=true;break;
+   case 11:field<u8>(target,0x1cc)=0;break;
+   case 12:field<u32>(selectorBytes,0x34+2*0x14)=7;break;
+  }
+  u8 expected[sizeof(selectorBytes)],hudSnapshot[sizeof(hudBytes)];
+  std::memcpy(expected,selectorBytes,sizeof(expected));std::memcpy(hudSnapshot,hudBytes,sizeof(hudSnapshot));
+  if(!scenario)field<u32>(expected,0xc)=0;
+  assert(request()&&!nativeCalls);
+  holsterReady=true;packetInput(packet);
+  assert(nativeCalls==1&&!equipment_lifecycle.holster.weapon);
+  assert(std::memcmp(expected,selectorBytes,sizeof(expected))==0);
+  assert(std::memcmp(hudSnapshot,hudBytes,sizeof(hudSnapshot))==0);
+ }
+ clean();std::printf("PASS %u production equipment switch scenarios including stale HUD row-only correction\n",cases);
+ return 0;
 }

@@ -430,6 +430,7 @@ namespace BF2Patcher {
                 case "mouse-fix":settingsDraft.MouseFix=choice;break;
                 case "large-address":settingsDraft.LargeAddressAware=choice==1;break;
                 case "direction":settingsDraft.DirectionMode=choice;break;
+                case "infinite-sprint-stamina":settingsDraft.InfiniteSprintStamina=choice==1;break;
                 case "ads-speed":settingsDraft.AdsMode=choice;break;
                 case "prone-reload":settingsDraft.ProneReload=choice==1;break;
                 case "direct-switch":settingsDraft.DirectSwitch=choice==1;break;
@@ -718,7 +719,7 @@ namespace BF2Patcher {
             SettingsRegistry.NormalizeFixedFeatures(settingsDraft);
             settingsDraft.SetFullscreenErrorHandling(settingsDraft.FullscreenErrorHandlingEnabled);
         }
-        bool RequestedDefaultRow(int row){return row>=0&&new[]{"aim","sprint","crouch","mouse-fix","direction","ads-speed","quick-grenade","fine-rpm","vehicle-ai-spawn","ai-commander","weapon-unlock","ads-mouse","slide","prone-dive","health-regen","real-equipment-drop","crawl","radial-gestures","fullscreen-native-error","ai-enhancement","first-person-transition","hold-reload-idle","prone-reload","hud-widescreen","handheld-ammo-counting"}.Contains(uiRows[row].Key);}
+        bool RequestedDefaultRow(int row){return row>=0&&new[]{"aim","sprint","crouch","mouse-fix","direction","infinite-sprint-stamina","ads-speed","quick-grenade","fine-rpm","vehicle-ai-spawn","ai-commander","weapon-unlock","ads-mouse","slide","prone-dive","health-regen","real-equipment-drop","crawl","radial-gestures","fullscreen-native-error","ai-enhancement","first-person-transition","hold-reload-idle","prone-reload","hud-widescreen","handheld-ammo-counting"}.Contains(uiRows[row].Key);}
         bool CompatibleChoice(int row,int choice){
             if(row==FeatureUiRows.Index("hud-widescreen"))return HudWidescreenReadiness.CanSelectUi(choice);
             return !FeatureUiRows.IsAudio(row)||choice==0||AudioEnhancementReadiness.CanSelectOn;
@@ -1157,7 +1158,7 @@ namespace BF2Patcher {
             if(reloadReuse)parameterHint.Text=WeaponActionModule.FastReloadReuseHint;
             if(fovTiming)parameterHint.Text="默认 40%，范围 0–75%。";
             if(nativeError)parameterHint.Text="应用后持续生效，无需修改器常驻。";
-            if(swim)parameterHint.Text="眼睛入水后开始消耗体力，可潜时间随剩余体力按比例缩短。浮出水面后恢复体力，从零恢复至满约需 2 秒；奔跑时沿用原版体力规则。本地模拟中体力耗尽后每秒扣一次 10 HP。";
+            if(swim)parameterHint.Text="眼睛入水后开始消耗体力，可潜时间随剩余体力按比例缩短。浮出水面后恢复体力，从零恢复至满约需 2 秒。本地模拟中体力耗尽后每秒扣一次 10 HP。";
             if(lens)parameterHint.Text=String.Format(UiLanguage.Translate("当前草稿：内镜 {0:0.0}× · 触发 {1:0.0}× · FOV {2}\r\n在设置窗口确认后，仍需点击主窗口应用保存。"),settingsDraft.LensMagnificationPermille/1000m,settingsDraft.LensMinimumMagnificationPermille/1000m,UiLanguage.Translate(settingsDraft.LensFovCouplingEnabled?(settingsDraft.LensMinimumMagnificationPermille<settingsDraft.LensMagnificationPermille?"停用（触发值较低）":"开启"):"关闭"));
             if(ai)parameterHint.Text="AI \u589e\u5f3a\u9ed8\u8ba4\u5f00\u542f\uff1bAI \u8fd0\u7b97\u5206\u79bb\u9ed8\u8ba4\u5173\u95ed\uff0cAI \u591a\u6838\u5f02\u6b65\u6cbf\u7528\u73b0\u6709\u9ed8\u8ba4\u5173\u95ed\u3002\u4e24\u79cd\u8ba1\u7b97\u6a21\u5f0f\u4e92\u65a5\uff0c\u5f00\u542f\u4e00\u79cd\u4f1a\u81ea\u52a8\u5173\u95ed\u53e6\u4e00\u79cd\uff1b\u5207\u6362 AI \u589e\u5f3a\u603b\u5f00\u5173\u4e0d\u4f1a\u81ea\u52a8\u5f00\u542f\u5176\u4ed6\u6a21\u5f0f\u3002";
             syncing=false;

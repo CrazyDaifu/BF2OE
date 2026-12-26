@@ -145,6 +145,7 @@ public static bool CrawlParametersEqual(Settings a,Settings b){return a.CrawlMod
                 VaultHandRollMilliDegrees==other.VaultHandRollMilliDegrees;
         }
         public void Set(string id,bool on) {
+            if(id=="infinite-sprint-stamina"){InfiniteSprintStamina=on;return;}
             if(id=="infantry-swim"){InfantrySwimEnabled=on;return;}
             if(id=="infantry-vault"){InfantryVaultEnabled=on;return;}
             if(SettingsRegistry.IsFixedFeature(id)){SettingsRegistry.NormalizeFixedFeatures(this);return;}

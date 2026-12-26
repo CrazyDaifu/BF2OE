@@ -5,7 +5,11 @@ sampler2D Open : register(s0);
 sampler2D Axis : register(s1);
 float4 Size : register(c0); // width, height, anchor x,y (pixel coordinates)
 float4 Mode : register(c1); // pass, max diameter
-float emptyAt(float2 p){return tex2Dlod(Open,float4((p+.5)/Size.xy,0,0)).a;}
+// Lane 0 walks rows. Lane 1 walks columns with identical pixel tests.
+static bool vertical;
+float emptyAt(float2 p){
+    return tex2Dlod(Open,float4(((vertical?p.yx:p)+.5)/Size.xy,0,0)).a;
+}
 // A rounded or angled end may extend one row beyond the middle column.
 // Only cross to that row through an open pixel of the connected interior.
 // A missing, disconnected or wider branch must still pass closure validation.
@@ -22,15 +26,15 @@ float capOffset(float x,float y,float side){
 }
 float2 scan(float2 p,float2 dir){
     if(emptyAt(p)<.5)return 0;
-    float center=dot(p,dir),limit=dot(Size.xy,dir);
+    float center=dot(p,dir),limit=dot(vertical?Size.yx:Size.xy,dir);
     float left=-1,right=limit;
     // A missing wall, including one beyond the work budget, never closes a run.
-    [loop]for(int block=0;block<2;++block){
+    [loop]for(int block=0;block<4;++block){
         [loop]for(int k=0;k<192;++k){
-            float start=block*768+k*4;
+            float start=block*384+k*2;
             if(start>=Mode.y)break;
             float l=5,r=5;
-            [unroll]for(int tap=1;tap<=4;++tap){
+            [unroll]for(int tap=1;tap<=2;++tap){
                 if(emptyAt(p-dir*(start+tap))<.5)l=min(l,float(tap));
                 if(emptyAt(p+dir*(start+tap))<.5)r=min(r,float(tap));
             }
@@ -38,23 +42,24 @@ float2 scan(float2 p,float2 dir){
             if(right>=limit&&r<=4)right=center+start+r;
             if(left>=0&&right<limit)break;
         }
-        if((left>=0&&right<limit)||(block+1)*768>=Mode.y)break;
+        if((left>=0&&right<limit)||(block+1)*384>=Mode.y)break;
     }
     if(left<1||right>=limit-1||right-left-1>Mode.y)return 0;
     return float2(left+1,right);
 }
 float4 main(float2 pos:VPOS):COLOR0 {
+    vertical=pos.x>=1;
     float2 p=Size.zw;
     [branch]if(Mode.x>.5){
-        float4 a=tex2Dlod(Axis,float4(.5,.5,0,0));
-        p=float2(a.w,floor(pos.y));
+        float4 a=tex2Dlod(Axis,float4(vertical?.75:.25,.5,0,0));
+        p=float2(a.w,floor(pos.y)+(vertical?a.x:0));
         if(a.z<.5||p.y<a.x||p.y>=a.y)return 0;
         float high=floor(a.z/256);
         float top=a.z-high*256-65;
         float bottom=high-65;
         p.x=a.w+(p.y==a.x?top:p.y==a.y-1?bottom:0);
     }
-    else if(Mode.z>.5){
+    else if(Mode.z>.5&&(vertical||Mode.z<1.5)){
         float best=0;
         [loop]for(int k=0;k<49;++k){
             float y=floor(float(k)/7);
@@ -63,16 +68,21 @@ float4 main(float2 pos:VPOS):COLOR0 {
             if(candidate.z>best){p=candidate.xy;best=candidate.z;}
         }
     }
+    if(vertical&&Mode.x<.5)p=p.yx;
     float2 chord=scan(p,float2(1,0));
     if(chord.y<=chord.x)return 0;
     [branch]if(Mode.x>.5)return float4(chord,1,0);
     if(chord.y-chord.x<12)return 0;
-    p.x=floor((chord.x+chord.y-1)*.5);
+    // A hand entering from below moves the midpoint of the vertical
+    // chord away from the wide part of the aperture. Keep the projected
+    // scanline if it still lies inside that chord.
+    p.x=vertical&&Mode.z>1.5&&Size.w>=chord.x&&Size.w<chord.y?
+        Size.w:floor((chord.x+chord.y-1)*.5);
     float2 span=scan(p,float2(0,1));
     if(span.y-span.x<12)return 0;
     float above=capOffset(p.x,span.x,-1);
     float below=capOffset(p.x,span.y-1,1);
     float lo=span.x-(above!=0?1:0),hi=span.y+(below!=0?1:0);
-    if(lo<2||hi>=Size.y-1)return 0;
+    if(lo<2||hi>=(vertical?Size.x:Size.y)-1||hi-lo>Mode.y)return 0;
     return float4(lo,hi,(above+65)+(below+65)*256,p.x);
 }

@@ -56,7 +56,8 @@ assert data[far_at]==0xe9
 far_overlaps=[s for s in c['OwnedSites'] if max(far_at,s['Offset'])<min(far_at+6,s['Offset']+s['Length'])]
 assert not far_overlaps, ('far-bot collision ownership overlap',far_overlaps)
 c['OwnedSites'].append(dict(Offset=far_at,Length=6,Group='*'))
-# Swim entry points stay installed across setting changes and pass through when inactive.
+# Swim entry points and the shared Soldier stamina call stay installed.
+# Each runtime consumer checks its own setting and passes through when inactive.
 for site in meta['infantrySwim']['sites']:
  at=site['offset'];length=len(bytes.fromhex(site['before']))
  assert base[at:at+length]==bytes.fromhex(site['before']) and data[at:at+length]==bytes.fromhex(site['after']),site

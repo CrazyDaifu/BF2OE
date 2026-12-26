@@ -52,6 +52,12 @@ static void observe(Observation& result,const bf2oe_fov_probe::Sample& owner,
         const auto& anchor=result.selection.anchor;
         const auto* view=pose::current_view();
         pose::Projection lens{};
+        if(result.selection.sharedSegment){
+            // The live vertex shader projects every part. Do not choose
+            // from a CPU approximation or require an independent camera.
+            result.width=width;result.height=height;
+            result.status="gpu_component_selection";return;
+        }
         const bool currentView=view&&pose::view_projection(view,lens);
         if(currentView){
             const auto* vp=reinterpret_cast<const float*>(view+8);
@@ -83,7 +89,8 @@ static void observe(Observation& result,const bf2oe_fov_probe::Sample& owner,
             const float* m=part+i*4;
             matrix.a[i][j]=m[0]*queued[col]+m[1]*queued[4+col]+m[2]*queued[8+col]+m[3]*queued[12+col];
         }
-        const auto screen=project(anchor,matrix,1.f,1.f,currentView?lens.nearZ:1.e-5f,width,height);
+        const float nearPlane=currentView?lens.nearZ:1.e-5f;
+        auto screen=project(anchor,matrix,1.f,1.f,nearPlane,width,height);
         if(result.revision!=bf2oe_sight::Revision(result.mesh)||pose::current_view()!=view||
            pose::field<const float* const*>(mesh,0x1d8)!=bones||bones[anchor.part]!=part||
            pose::field<const BYTE*>(weapon,0x38)!=mesh||pose::displayed_lod(mesh,viewOwner)!=lod||

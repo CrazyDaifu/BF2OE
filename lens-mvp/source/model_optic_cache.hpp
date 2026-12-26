@@ -8,6 +8,8 @@ namespace bf2oe_model {
 // The sight service supplies monotonic revisions, including after address reuse.
 struct Catalog {
     struct Item {uintptr_t mesh;U revision,lod;Selection shape;};
+    // A hint for deferred resource preparation, never permission to draw.
+    std::atomic<bool> hasShared{false};
     SRWLOCK lock=SRWLOCK_INIT;
     Item table[256][4]{};
     // Exact (vertex count, primitive count) negative filter built on upload.
@@ -37,6 +39,7 @@ struct Catalog {
         const bool publish=revision>=slot->revision;
         if(publish){
             *slot={mesh,revision,lod,value};
+            if(value.sharedSegment)hasShared.store(true,std::memory_order_relaxed);
             const auto& alt=value.alternate;
             if(value.otherFaces&&alt.vertices<=vertexLimit&&alt.faces&&alt.faces<=faceLimit)
                 shapes[alt.vertices][(alt.faces-1)/32].fetch_or(1u<<((alt.faces-1)%32),std::memory_order_relaxed);

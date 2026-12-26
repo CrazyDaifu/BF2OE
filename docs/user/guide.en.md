@@ -11,7 +11,7 @@ Use a working Windows installation of Battlefield 2 1.5 B420 x86 for single-play
 Download the player EXE from GitHub Releases. Compare its SHA-256 with the release notes using the exact file name. Download it again if the hash differs. The standalone project ZIP is for development.
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -Path .\BF2OE_R177.exe
+Get-FileHash -Algorithm SHA256 -Path .\BF2OE_R178.exe
 ```
 
 1. Close the game and run BF2OE. The tool requests administrator rights to update game files. On first launch it starts in Chinese. Select **English** in the upper-right corner. The app remembers your choice.

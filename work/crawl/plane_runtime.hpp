@@ -1,3 +1,4 @@
+#include "crawl_rig.hpp"
 #include "plane_kernel.hpp"
 #include "grip_references.hpp"
 #include "canonical_grip.hpp"
@@ -10,7 +11,7 @@ extern "C" void* __cdecl memcpy(void* a,const void* b,u32 n){volatile unsigned c
 struct PlaneStats{char magic[8];u32 preCalls,postCalls,off,scopeDenied,rigDenied,matrixDenied,poolFull,staged,restored,bindings,mismatched,reason,lastOwner,lastWeapon,lastSkeleton,lastRenderer,lastSource,lastDisplay,lastTick,thread;};
 extern "C" __declspec(dllexport) PlaneStats PlaneTelemetry={{'P','L','A','N','E','0','1','0'}};
 static_assert(sizeof(PlaneStats)==88,"plane stats ABI");
-struct PlaneSlot{u32 owner,weapon,skeleton,renderer,source,pending,thread,tick;LV planeNormal;u32 lastGround;LV filteredTarget;u32 partCount;LM world;LM saved[69];LM grip,fingerLocal[20],replacement[70];u32 gripValid,gripTemplate,gripContext,gripPadding[1];LM previousLocal[54],anchorLocal[54],pose[70];float gain;u32 poseReady,directionA,directionB,directionMs,wasProne,posePadding[1],partMask;LM* display;};
+struct PlaneSlot{u32 owner,weapon,skeleton,renderer,source,pending,thread,tick;LV planeNormal;u32 lastGround;LV filteredTarget;u32 partCount;LM world;LM saved[69];LM grip,fingerLocal[20],replacement[70];u32 gripValid,gripTemplate,gripContext,gripPadding[1];LM previousLocal[54],anchorLocal[54],pose[70];float gain;u32 poseReady,directionA,directionB,directionMs,definition,posePadding[1],partMask;LM* display;};
 static_assert(sizeof(PlaneSlot)==21812,"plane slot ABI");
 // Scratch owner state is reusable; renderer-borrowed palettes have process lifetime.
 // Never dereference a retired owner/renderer and never overwrite its retained palette.
@@ -118,7 +119,7 @@ static void DirectionPose(PlaneSlot* slot,const LM* source,void* weapon,u32 ms,b
 }
 static bool ReplacementReady(void* owner,void* weapon,void* context){
  void* held=0;u32 mode=0;if(!PlaneEligible(owner,held,mode)||held!=weapon||PlaneActionReleased(weapon)||mode!=1)return false;void* comp=Field<void*>(weapon,0x1a4);
- if(!comp||Field<void*>(comp,4)!=context)return false;PlaneSlot* slot=PlaneFind(owner);return slot&&slot->weapon==(u32)weapon&&slot->gripTemplate==(u32)Field<void*>(weapon,0x14)&&slot->skeleton==(u32)Field<void*>(owner,0x288)&&slot->gripContext==(u32)context&&slot->gripValid;
+ if(!comp||Field<void*>(comp,4)!=context)return false;PlaneSlot* slot=PlaneFind(owner);return slot&&slot->weapon==(u32)weapon&&slot->gripTemplate==(u32)Field<void*>(weapon,0x14)&&slot->skeleton==(u32)Field<void*>(owner,0x288)&&slot->definition==Field<u32>((void*)slot->skeleton,8)&&slot->gripContext==(u32)context&&slot->gripValid;
 }
 static bool ActiveReplacement(void* weapon){
  void* comp=Field<void*>(weapon,0x1a4);void* context=comp?Field<void*>(comp,4):0;if(!context)return false;u32* sentinel=Field<u32*>(context,0x60);if(!sentinel)return false;
@@ -141,7 +142,7 @@ static void PlaneDecline(void* owner){
  PlaneSlot* slot=PlaneFind(owner);if(!slot||slot->pending)return;
  slot->gain=0;slot->poseReady=0;slot->tick=0;slot->lastGround=0;
  slot->planeNormal=slot->filteredTarget=V(0,1,0);slot->directionA=slot->directionB=0xffffffff;
- slot->directionMs=120;slot->wasProne=0;slot->posePadding[0]=0;slot->partMask=0;
+ slot->directionMs=120;slot->posePadding[0]=0;slot->partMask=0;
  void* weapon=PlaneWeapon(owner);void* skeleton=Field<void*>(owner,0x288);void* renderer=Field<void*>(owner,0x38);
  if(!weapon||!skeleton||!renderer||!slot->source||!slot->display||slot->weapon!=(u32)weapon||slot->skeleton!=(u32)skeleton||slot->renderer!=(u32)renderer)return;
  if(Field<u32>(skeleton,0x14)!=70||Field<u32>(skeleton,0x10)!=slot->source||!PlaneRenderer(renderer))return;
@@ -153,10 +154,12 @@ static void __cdecl PlanePre(void* owner){
  if(!PlaneEligible(owner,weapon,mode)){PlaneDecline(owner);if(!mode)++PlaneTelemetry.off;else ++PlaneTelemetry.scopeDenied;return;}
  void* skeleton=Field<void*>(owner,0x288);void* renderer=Field<void*>(owner,0x38);PlaneTelemetry.reason=3;
  if(!skeleton||Field<u32>(skeleton,0x14)!=70||!renderer||!PlaneRenderer(renderer)){PlaneDecline(owner);++PlaneTelemetry.rigDenied;return;}
- void* definition=Field<void*>(skeleton,8);if(!definition){PlaneDecline(owner);return;}for(u32 i=0;i<70;++i)if(Field<short>(definition,i*36+6)!=RootParents[i]){PlaneDecline(owner);return;}
+ const CrawlRig rig=ClassifyCrawlRig(skeleton);
+ if(rig==CrawlRig::Invalid){PlaneDecline(owner);++PlaneTelemetry.rigDenied;return;}
+ const bool allowReplacement=mode==1&&rig==CrawlRig::Standard;
  LM* source=Field<LM*>(skeleton,0x10);if(!source){PlaneDecline(owner);return;}u32 tid=ThreadId();if(PlaneThread&&PlaneThread!=tid)return;PlaneThread=tid;
  const bool prone=Field<u32>(owner,0x230)==2;
- if(prone&&mode==1&&!extrasReady&&ExtraRecoveryAttempts<8){
+ if(prone&&allowReplacement&&!extrasReady&&ExtraRecoveryAttempts<8){
   u32 retryNow=PlaneTick();if(!ExtraRecoveryAttempts||retryNow-ExtraRecoveryTick>=500){
    ExtraRecoveryTick=retryNow;++ExtraRecoveryAttempts;EnsureExtrasAt(0);
   }
@@ -173,11 +176,14 @@ static void __cdecl PlanePre(void* owner){
   slot->owner=(u32)owner;slot->display=display;
  }
  if(Field<u32>(renderer,0x178)!=70||(Field<u32>(renderer,0x174)!=(u32)source&&Field<u32>(renderer,0x174)!=(u32)slot->display)){PlaneDecline(owner);PlaneTelemetry.reason=4;return;}
- if(slot->weapon!=(u32)weapon||slot->skeleton!=(u32)skeleton||slot->renderer!=(u32)renderer||slot->gripTemplate!=(u32)Field<void*>(weapon,0x14)||slot->gripContext!=(u32)Field<void*>(Field<void*>(weapon,0x1a4),4)){slot->planeNormal=V(0,1,0);slot->filteredTarget=V(0,1,0);slot->lastGround=0;slot->tick=0;slot->gain=0;slot->poseReady=0;slot->directionA=slot->directionB=0xffffffff;slot->directionMs=120;slot->wasProne=0;slot->posePadding[0]=0;slot->gripValid=0;slot->gripPadding[0]=0;}
+ if(slot->definition!=Field<u32>(skeleton,8)||slot->weapon!=(u32)weapon||slot->skeleton!=(u32)skeleton||slot->renderer!=(u32)renderer||slot->gripTemplate!=(u32)Field<void*>(weapon,0x14)||slot->gripContext!=(u32)Field<void*>(Field<void*>(weapon,0x1a4),4)){slot->planeNormal=V(0,1,0);slot->filteredTarget=V(0,1,0);slot->lastGround=0;slot->tick=0;slot->gain=0;slot->poseReady=0;slot->directionA=slot->directionB=0xffffffff;slot->directionMs=120;slot->posePadding[0]=0;slot->gripValid=0;slot->gripPadding[0]=0;}
  for(u32 bone=0;bone<=54;++bone)if(!MV(source[bone])){PlaneDecline(owner);++PlaneTelemetry.matrixDenied;return;}
  // Extras are independent equipment parts. Keep invalid native entries out of our math and transaction.
  slot->partMask=0;for(u32 bone=55;bone<70;++bone)if(MV(source[bone]))slot->partMask|=1u<<(bone-55);
- if(mode==1&&extrasReady&&!slot->gripValid&&!slot->gripPadding[0]){
+ slot->definition=Field<u32>(skeleton,8);
+ // Stock wrist-local tracks cannot replace the short chain. Its native matrices can still move together.
+ if(rig==CrawlRig::ShortWrist){slot->gripValid=0;slot->gripPadding[0]=0;}
+ if(allowReplacement&&extrasReady&&!slot->gripValid&&!slot->gripPadding[0]){
   void* context=Field<void*>(Field<void*>(weapon,0x1a4),4);
   LM calibrated,fingers[20];slot->gripPadding[0]=1;
   if(CalibrateGrip(context,calibrated,fingers)){slot->grip=calibrated;for(u32 finger=0;finger<20;++finger)slot->fingerLocal[finger]=fingers[finger];slot->gripValid=1;}
@@ -198,7 +204,7 @@ static void __cdecl PlanePre(void* owner){
  slot->world=world;
  for(u32 bone=0;bone<70;++bone)if(PlanePartValid(bone,slot->partMask)&&!MV(source[bone])){PlaneDecline(owner);++PlaneTelemetry.matrixDenied;return;}
  Copy((u32*)slot->replacement,(u32*)source,70*16);
- bool replacement=mode==1&&extrasReady&&slot->gripValid&&ActiveReplacement(weapon);
+ bool replacement=allowReplacement&&extrasReady&&slot->gripValid&&ActiveReplacement(weapon);
  if(mode==1&&!replacement)++PlaneLifetimeTelemetry.fallbackFrames;
  if(replacement){
   for(u32 bone=34;bone<=53;++bone)slot->replacement[bone]=BlendRigid(source[bone],MM(slot->fingerLocal[bone-34],slot->replacement[(u32)RootParents[bone]]),easedGain);
@@ -215,9 +221,9 @@ static void __cdecl PlanePre(void* owner){
 static void __cdecl PlanePost(void* owner){
  ++PlaneTelemetry.postCalls;PlaneSlot* slot=owner?PlaneFind(owner):0;if(!slot||!slot->pending)return;
  if(slot->thread!=ThreadId()){++PlaneTelemetry.mismatched;PlaneTelemetry.reason=7;return;}
- void* skeleton=Field<void*>(owner,0x288);if(skeleton!=(void*)slot->skeleton||Field<void*>(skeleton,0x10)!=(void*)slot->source){++PlaneTelemetry.mismatched;PlaneTelemetry.reason=6;return;}
+ void* skeleton=Field<void*>(owner,0x288);if(skeleton!=(void*)slot->skeleton||Field<u32>(skeleton,0x14)!=70||Field<void*>(skeleton,0x10)!=(void*)slot->source){++PlaneTelemetry.mismatched;PlaneTelemetry.reason=6;return;}
  LM* source=(LM*)slot->source;Copy((u32*)slot->display,(u32*)source,70*16);RestorePlane(slot,source);
- void* weapon=0;u32 mode=0;void* renderer=Field<void*>(owner,0x38);if(Field<u32>(owner,0x230)!=2||!PlaneEligible(owner,weapon,mode)||weapon!=(void*)slot->weapon||renderer!=(void*)slot->renderer||!PlaneRenderer(renderer)){PlaneDecline(owner);return;}
+ void* weapon=0;u32 mode=0;void* renderer=Field<void*>(owner,0x38);if(slot->definition!=Field<u32>(skeleton,8)||Field<u32>(owner,0x230)!=2||!PlaneEligible(owner,weapon,mode)||weapon!=(void*)slot->weapon||renderer!=(void*)slot->renderer||!PlaneRenderer(renderer)){PlaneDecline(owner);return;}
  PlaneBind(renderer,slot->display);++PlaneTelemetry.bindings;PlaneTelemetry.reason=0;
 }
 

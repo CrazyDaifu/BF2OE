@@ -35,7 +35,7 @@ for name in ['EquipmentLifecycleDebugData', 'EquipmentFirstTrace', 'EquipmentDra
 (output / 'equipment_switch_types.generated.hpp').write_text('\n'.join(types), encoding='utf-8')
 functions = [function('other_selection', (root / 'work/native/runtime.cpp').read_text(encoding='utf-8-sig'))]
 functions += [function('GenericHolsterEnabled', (root / 'work/native/action_core/GenericHolsterPresentation.h').read_text(encoding='utf-8-sig'))]
-functions += [function(name) for name in ['EquipmentReleasePhase', 'EquipmentClearPending', 'EquipmentPhaseLive', 'EquipmentTargetMember']]
+functions += [function(name) for name in ['EquipmentReleasePhase', 'EquipmentClearPending', 'EquipmentPhaseLive', 'EquipmentTargetMember', 'EquipmentRefreshStaleSelector']]
 functions.append('#include "EquipmentAdsExit.h"\n')
 side = (root / 'work/native/action_core/DefaultSideInput.h').read_text(encoding='utf-8-sig')
 functions += [function(name, side) for name in ['DefaultSideZoomComponent', 'DefaultSideSwitchDisplay']]

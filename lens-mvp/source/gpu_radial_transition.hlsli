@@ -53,8 +53,18 @@ float2 radialSource(float2 uv,float2 p,float2 dimensions,float opacity RADIAL_CO
     float2 source=pivot+(uv-pivot)*lerp(1,Zoom.z,weight*opacity);
     // Reject an unsafe bilinear scene footprint, without mixing scene colors.
     float2 base=floor(source*dimensions-.5);
+#ifdef RADIAL_PACKED_RUNS
+    // One membership test per tap, shared to fit the ps_3_0 budget.
+    float4 taps=0;
+    [loop] for(int k=0;k<4;++k){
+        float row=floor(k*.5);
+        float2 q=base+float2(k-2*row,row);
+        taps=float4(taps.yzw,maskAtPixel(q));
+    }
+#else
     float4 taps=float4(maskAtPixel(base),maskAtPixel(base+float2(1,0)),
                        maskAtPixel(base+float2(0,1)),maskAtPixel(base+float2(1,1)));
+#endif
     if(all(taps>.5))return source;
     // Reuse the four coverage taps when only the nearest scene texel is safe.
     float2 nearest=floor(source*dimensions);

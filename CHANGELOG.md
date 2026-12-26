@@ -1,5 +1,28 @@
 # 更新记录
 
+## R178
+
+- 短腕骨架可按原生臂长显示轮盘手势与游泳摆臂，手腕和手指沿用角色原有姿态。仅右腕连接不同的角色也可使用左手翻越撑扶。
+  Short-wrist rigs can follow gesture and swimming motions while retaining native arm lengths and hand poses. A different right wrist attachment alone no longer disables left-hand vault support.
+
+- 匍匐动作改善兼容 CND 等使用短腕骨架的角色，保留原生动作和镜头并修正贴地。标准骨架替换匍匐动作时，按爬行方向和动画进度保留武器原有的镜头节奏。
+  Prone animation improvements now apply ground alignment on short-wrist rigs such as CND while retaining native motion and camera animation. Replacement crawls on standard rigs retain the weapon's authored camera motion by direction and animation phase.
+
+- CND 等使用直连腕骨的角色可触发步兵翻越，使用翻越位移与镜头，持握沿用原生姿态。
+  Characters with direct wrist attachments, including CND, can vault with native weapon grip and the usual vault movement and camera motion.
+
+- 「移动与操控」新增「无限奔跑耐力」，位于「奔跑方向」下方。默认开启，可关闭。单人对局中陆地奔跑不消耗耐力，跳跃和潜水照常。
+  Added Infinite Sprint Stamina below Sprint direction in Movement & controls. It is on by default and can be turned off. On-land sprinting in single-player uses no stamina. Jumping and diving follow their usual rules.
+
+- 通用收枪完成且原生确认已切到新装备时，修正仍停在旧装备栏的原生 HUD 选中行。
+  After a completed generic holster switch, synchronize the native HUD selection if it still points to the previous equipment slot.
+
+- 改善多片、偏心和部分遮挡时的镜口识别。GPU 以当前模型与实际镜口闭合证据选择区域，并让放大、准星裁剪和后处理复用同帧结果。
+  Improved aperture detection for multilayer, off-center, and partially occluded optics. Magnification, reticle clipping, and post-processing share the aperture verified from the current model and frame.
+
+- 开发诊断加入 AI 视线调用栈分析、动画取样与资源退役回放，以及已有 WinDbg TTD 轨迹的分析入口。游戏内继续使用原生视线和动画取样。
+  Developer diagnostics now include AI sight stack analysis, animation sampling and resource-lifetime replays, and analysis for recorded WinDbg TTD traces. The game continues to use native sight checks and animation sampling.
+
 ## R177
 
 - 「前置特性」新增 ShaderRedux Vulkan 后处理通信说明，列出 V1 回调所支持的功能和原版 DX9 的接入方式。

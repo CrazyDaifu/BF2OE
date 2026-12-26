@@ -19,6 +19,7 @@ void clipSeedBounds(float4 b) {
     clip(float4(b.xy-NativeViewport.xy,NativeViewport.zw-b.zw)-1);
     clip(float3(min(extent.x,extent.y)-2,longer-4,min(view.x,view.y)*LiveControl.y-longer*100));
 }
+static bool columns;
 float liveMaskAtPixel(float2 p,float4 liveBounds,float inverseScale) {
     float2 uv=(p+.5)/Pixel.xy;
     float2 valid=step(ClipBounds.xy,uv)*(1-step(ClipBounds.zw,uv));
@@ -29,8 +30,9 @@ float liveMaskAtPixel(float2 p,float4 liveBounds,float inverseScale) {
     float2 qi=floor(center+(p+.5-center)*inverseScale);
 #endif
     valid*=step(liveBounds.xy,qi)*(1-step(liveBounds.zw,qi));
-    float4 run=tex2Dlod(Mask,float4(.5,(qi.y+.5)/Pixel.y,0,0));
-    return step(run.x,qi.x)*(1-step(run.y,qi.x))*step(.5,run.z)*valid.x*valid.y;
+    float2 q=columns?float2(qi.y,qi.x-liveBounds.x):qi;
+    float2 span=tex2Dlod(Mask,float4(.5,(q.y+.5)/Pixel.y,0,0)).xy;
+    return step(span.x,q.x)*(1-step(span.y,q.x))*valid.x*valid.y;
 }
 #ifdef BF2OE_UNSCALED
 #define ZOOM_INV 1.0
@@ -40,6 +42,7 @@ float liveMaskAtPixel(float2 p,float4 liveBounds,float inverseScale) {
 #define maskAtPixel(p) liveMaskAtPixel(p,liveBounds,ZOOM_INV)
 #define RADIAL_CONTEXT_PARAMETER ,float4 liveBounds,float4 rayBounds
 #define RADIAL_BOUNDS_VALUE rayBounds
+#define RADIAL_PACKED_RUNS
 #include "gpu_radial_transition.hlsli"
 #include "lens_thermal_grade.hlsli"
 #undef maskAtPixel
@@ -65,6 +68,7 @@ float liveInwardWeight(float2 p,float radius,float4 liveBounds) {
 float4 main(float2 uv:TEXCOORD0,float2 pos:VPOS):COLOR0 {
     float4 liveBounds=tex2Dlod(CurrentBounds,float4(.5,.5,0,0));
     clipSeedBounds(liveBounds);
+    columns=tex2Dlod(Mask,float4(.5,.5/Pixel.y,0,0)).z>1.5;
     float2 p=floor(pos);
     float2 liveCenter=(liveBounds.xy+liveBounds.zw)*.5;
     // The post effect uses the physical aperture even when zoom is inset.

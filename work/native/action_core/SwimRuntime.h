@@ -4,6 +4,7 @@
 #include "SwimVerticalPolicy.h"
 #include "../../../lens-mvp/source/swim_scene_sample.hpp"
 #include "SwimBreathPolicy.h"
+#include "SprintStaminaPolicy.h"
 
 // Fast rejection at the native hooks. The matching native object is validated
 // again before use. No game-owned pointer is retained beyond this input owner.
@@ -501,12 +502,31 @@ extern "C" void __cdecl BF2OESwimDrowningVoice(void* actor, float beforeHp, floa
 
 using SwimSprintUpdate = int (__thiscall*)(void*, bool, float, float);
 
+static float DrySprintStaminaStep(void* sprint, void* actor, float dt) {
+    const bool enabled = RuntimeConfig.magic == 0x32434642u &&
+        RuntimeConfig.version == RuntimeConfigVersion && RuntimeConfig.infiniteSprintStamina == 1;
+    const bool active = field<u8>(sprint, 0x16) != 0;
+    if (!enabled || !active || field<void*>(actor, 0) != engine<void*>(0x8e80f8) ||
+        field<void*>(actor, 0x1f4) || field<void*>(actor, 0x28) || (field<u32>(actor, 4) & 0x20u) ||
+        !LocalInfantryAccess::hasLocalSimulation() || !LocalInfantryAccess::aliveAndControlled(actor))
+        return dt;
+    void* response = field<void*>(actor, 0x48);
+    if (!response || field<void*>(response, 0) != engine<void*>(0x9179f8) ||
+        field<void*>(response, 0x18) != actor)
+        return dt;
+    // Only SprintState receives the adjusted time step. Soldier physics and
+    // the separate jump stamina write still use their original inputs.
+    return SprintStaminaPolicy::updateStep(enabled, active, !PhysicsAccess::swim(actor, response),
+        field<float>(sprint, 0x10), field<float>(sprint, 0), field<float>(sprint, 0xc), dt);
+}
+
 static int __cdecl SwimStaminaUpdate(void* sprint, void* actor, u32 flags, bool blocked, float factor, float dt) {
     using namespace SwimRuntime;
     using namespace SwimBreathPolicy;
     const auto update = engine<SwimSprintUpdate>(0x66e860);
+    const auto updateDry = [&] { return update(sprint, blocked, factor, DrySprintStaminaStep(sprint, actor, dt)); };
     if (actor != swimObservedSoldier && actor != swimBreathSoldier)
-        return update(sprint, blocked, factor, dt);
+        return updateDry();
     Lock lock;
     if (!lock.held) return update(sprint, blocked, factor, dt);
     const Owner& binding = actor == owner.actor ? owner : breathOwner;
@@ -519,7 +539,7 @@ static int __cdecl SwimStaminaUpdate(void* sprint, void* actor, u32 flags, bool 
         !insideStillCurrent(binding) || field<void*>(actor, 0x1f4) || !breathLivingArmor(actor) ||
         !validGauge(stamina)) {
         clearBreath();
-        return update(sprint, blocked, factor, dt);
+        return updateDry();
     }
     const bool wet = field<u8>(binding.response, 0xfb) != 0;
     const bool diving = wet && actor == owner.actor && submergedForBreath(now, world);
@@ -529,7 +549,7 @@ static int __cdecl SwimStaminaUpdate(void* sprint, void* actor, u32 flags, bool 
                      eye.height - eye.y < EntryDepthMetres));
     if (!diving && !recovering) {
         clearBreath();
-        return update(sprint, blocked, factor, dt);
+        return updateDry();
     }
     auto* gauge = reinterpret_cast<float*>(static_cast<u8*>(sprint) + 0x10);
     // A render-only native update may still touch its stamina field.
@@ -557,7 +577,7 @@ static int __cdecl SwimStaminaUpdate(void* sprint, void* actor, u32 flags, bool 
         return result;
     }
     const bool wasSprinting = field<u8>(sprint, 0x16) != 0;
-    const int result = update(sprint, blocked, factor, dt);
+    const int result = updateDry();
     if (wasSprinting || field<u8>(sprint, 0x16)) clearBreath();
     else {
         *gauge = recover(breath, stamina, dt);
@@ -695,7 +715,7 @@ extern "C" __declspec(naked) void SwimObserveWaterHook() {
     }
 }
 
-// B420 5AB973: replace only the Soldier's SprintState::handleUpdate call.
+// B420 5AB973: shared land sprint and swim breath entry on the Soldier call.
 // ECX is Soldier+334, ESI is the Soldier, and the three arguments are stacked.
 extern "C" __declspec(naked) void SwimStaminaHook() {
     __asm {

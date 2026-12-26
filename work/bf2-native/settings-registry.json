@@ -1,6 +1,6 @@
 {
   "registryVersion": 1,
-  "settingsSemanticsVersion": 30,
+  "settingsSemanticsVersion": 31,
   "status": "4.9.5 isolated AI source-only branch; experimental settings/proof groundwork, no runtime service binding or release",
   "sourceBaseline": {
     "name": "R18",
@@ -14,9 +14,9 @@
   "counts": {
     "inventoryRows": 94,
     "extraDerivedRows": 4,
-    "allRows": 209,
-    "persistedCanonicalKeys": 205,
-    "nativeConfigFields": 194,
+    "allRows": 210,
+    "persistedCanonicalKeys": 206,
+    "nativeConfigFields": 195,
     "nativeConfigMappedInventoryFields": 92,
     "staticInventoryFields": 6,
     "hostOnlyPersistentFields": 10
@@ -14405,7 +14405,7 @@
           "symbol": "sprint-fire"
         }
       ],
-      "notes": "默认开启；放开原生奔跑开火消息门并协调切换／混合奔跑输入。保留方向、体力、姿态及换弹／无弹限制；关闭恢复原生门和开火取消奔跑规则。"
+      "notes": "默认开启；放开原生奔跑开火消息门并协调切换／混合奔跑输入。保留方向、姿态及换弹／无弹限制；关闭恢复原生门和开火取消奔跑规则。"
     },
     {
       "stableKey": "jump-fire.enabled",
@@ -16122,6 +16122,47 @@
         }
       ],
       "notes": "Inclusive maximum for automatic chamber retention. Explicit weapon INI settings override the automatic capacity range."
+    },
+    {
+      "stableKey": "movement.infinite-sprint-stamina",
+      "featureId": "infinite-sprint-stamina",
+      "featureIds": [
+        "infinite-sprint-stamina"
+      ],
+      "currentProperty": "InfiniteSprintStamina",
+      "type": "bool",
+      "valueKind": "bool",
+      "unit": "boolean",
+      "default": true,
+      "sourceDefault": true,
+      "minimum": 0,
+      "maximum": 1,
+      "step": 1,
+      "allowZero": true,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "current",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 144,
+        "offset": 776,
+        "bytes": 4,
+        "member": "infiniteSprintStamina",
+        "kind": "bool-u32-le",
+        "sourceInitializer": 1,
+        "transform": "identity"
+      },
+      "sourceRefs": [
+        {
+          "path": "bf2-native/FeatureUiRows.cs",
+          "symbol": "InfiniteSprintStamina"
+        },
+        {
+          "path": "native/action_core/SwimRuntime.h",
+          "symbol": "infiniteSprintStamina"
+        }
+      ]
     }
   ],
   "featurePredicates": {
@@ -16347,6 +16388,10 @@
     },
     "infantry-swim": {
       "key": "infantry-swim.enabled",
+      "eq": true
+    },
+    "infinite-sprint-stamina": {
+      "key": "movement.infinite-sprint-stamina",
       "eq": true
     }
   },
@@ -17926,9 +17971,9 @@
     ]
   },
   "runtimeAbi": {
-    "configVersion": 143,
-    "configBytes": 776,
-    "configWords": 194
+    "configVersion": 144,
+    "configBytes": 780,
+    "configWords": 195
   },
   "reservedNativeSlots": [
     {

@@ -73,7 +73,7 @@ static bool ownerCurrent(const Owner& o){
        field<u32>(o.actor,0x10)!=o.actorId||field<void*>(o.actor,0x28)||field<void*>(o.actor,0x1f4)||
        field<u32>(o.actor,0x2b8)||field<void*>(o.actor,0x288)!=o.skeleton||
        field<void*>(o.actor,0x48)!=o.response||sceneTerrain()!=o.terrain||
-       field<void*>(o.skeleton,4)!=o.locals||field<void*>(o.skeleton,8)!=o.definitions)return false;
+       field<void*>(o.skeleton,4)!=o.locals||field<void*>(o.skeleton,8)!=o.definitions||FirstPersonRig::remapped(o.definitions))return false;
     void* view=VaultPresentation::firstPersonView(LocalInfantryAccess::currentLocalPlayer(),o.actor);
     return view==o.view&&selected(o.actor)==o.item&&field<u32>(o.item,0x10)==o.itemId&&
         frame.revision==revision;
@@ -105,7 +105,7 @@ static void remember(void* skeleton,void* actor,u32 caller){
     if(field<void*>(actor,0x288)!=skeleton||field<u32>(actor,0x2b8)||
        field<void*>(actor,0x28)||field<void*>(actor,0x1f4)||field<u8>(actor,0x3c4)||
        !(field<u8>(actor,4)&2u)||!LocalInfantryAccess::aliveAndControlled(actor)||
-       GestureOwnsPresentation()||!GestureLocalSkeletonProfile(actor,skeleton,false)){
+       GestureOwnsPresentation()||!GestureLocalSkeletonProfile(actor,skeleton,false,true)){
         clear();
         return;
     }

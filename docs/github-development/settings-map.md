@@ -2,7 +2,7 @@
 
 从 [技术路线](feature-routes.md) 选功能，再用稳定键或 C# 属性搜索本页。生成源为 [设置注册表](../../work/bf2-native/settings-registry.json) 和 [功能合同](../../work/bf2-native/feature-contracts.json)。
 
-共 56 个启用条件，54 个目录模块，205 个持久键，10 个固定键。原生配置 CV143，偏移单位为字节。
+共 57 个启用条件，55 个目录模块，206 个持久键，10 个固定键。原生配置 CV144，偏移单位为字节。
 
 ## 功能如何启用
 
@@ -40,6 +40,7 @@
 | `hybrid-sprint` | `input.sprint.mode == 1` | 开 | — |
 | `infantry-swim` | `infantry-swim.enabled == true` | 开 | — |
 | `infantry-vault` | `infantry-vault.enabled == true` | 开 | — |
+| `infinite-sprint-stamina` | `movement.infinite-sprint-stamina == true` | 开 | — |
 | `jetpack` | `jetpack.enabled == true` | 关 | jetpack-skydive, input-binding |
 | `jump-fire` | `jump-fire.enabled == true` | 开 | jump-fire |
 | `large-address` | `large-address.enabled == true` | 固定开 | — |
@@ -231,6 +232,7 @@
 | `modern-reload.enabled` | `ModernReload` | `true` | `modernReload` @ 100 | modern-reload |
 | `modern-reload.fast-reuse-percent` | `FastReloadReusePercent` | `150` | `fastReloadReusePercent` @ 704 | modern-reload |
 | `mouse-fix.mode` | `MouseFix` | `1` | `mouseFix` @ 24 | mouse-fix |
+| `movement.infinite-sprint-stamina` | `InfiniteSprintStamina` | `true` | `infiniteSprintStamina` @ 776 | infinite-sprint-stamina |
 | `movement.shared-impact-speed-mps` | `SlideImpactSpeedMps` | `20` | `slideImpactSpeedMps` @ 172 | slide, prone-dive |
 | `movement.shared-trigger-speed-milli-mps` | `SharedTriggerSpeedMilliMps` | `5000` | `sharedTriggerSpeedMilliMps` @ 208 | slide, prone-dive |
 | `movement.sprint-direction-mode` | `DirectionMode` | `2` | `omniSprint` @ 28 | diagonal-sprint, omni-sprint |

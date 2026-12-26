@@ -18,7 +18,7 @@ struct Aperture {
     HRESULT hr=S_FALSE;
     IDirect3DTexture9* pixels=nullptr;
     IDirect3DTexture9* bounds=nullptr;
-    bool rows=false;
+    bool rows=false,competition=false;
 };
 struct Pass {
     bf2oe_aperture::Context geometry;
@@ -39,17 +39,31 @@ struct Pass {
     }
     void invalidate_hint(){binding={};displayed={};hintTried=false;}
     coverage::Ref<IDirect3DIndexBuffer9> eye;
-    uint16_t indices[3*eyeLimit]{};
+    uint16_t indices[4*3*eyeLimit]{};
+    live_mask_bounds::Context competing;
+    struct Identity {
+        Binding owner{};
+        uintptr_t instance=0,mesh=0;
+        UINT revision=0,lod=0,slot=0;
+        uint64_t frame=0;
+    } history;
+    void forget(){history={};}
     UINT faces=0;
     bf2oe_scene::Snapshot clear{};
     IDirect3DDevice9* device=nullptr;
     DWORD thread=0;
     bool attempted=false;
     void retire(){invalidate_hint();clear={};device=nullptr;thread=0;attempted=false;}
-    bool preparePending=true;
-    void reset(){retire();hint.reset_all();eye.reset();faces=0;geometry.reset();preparePending=true;}
-    void suspend(){retire();hint.reset_default();eye.reset();faces=0;geometry.release_targets();preparePending=true;}
-    // One attempt when Force is selected, before any optic has to be drawn.
+    bool preparePending=true,componentsPending=true;
+    void warm_components(IDirect3DDevice9* d,IDirect3DSurface9* back){
+        D3DSURFACE_DESC desc{};
+        if(!back||FAILED(back->GetDesc(&desc))||desc.MultiSampleType!=D3DMULTISAMPLE_NONE)return;
+        componentsPending=false;
+        live_mask_bounds::prepare(d,competing,desc.Width,desc.Height,true);
+    }
+    void reset(){retire();forget();competing.reset_all();hint.reset_all();eye.reset();faces=0;geometry.reset();preparePending=componentsPending=true;}
+    void suspend(){retire();forget();competing.reset_default();hint.reset_default();eye.reset();faces=0;geometry.release_targets();preparePending=componentsPending=true;}
+    // Warm ordinary resources independently of the first shared material.
     // No attachment changes or synthetic draw. A failure keeps lazy creation.
     HRESULT prepare(IDirect3DDevice9* d,IDirect3DSurface9* back,masked_zoom::Context& zoom,
                     live_mask_capture::Context* raster=nullptr,live_mask_bounds::Context* bounds=nullptr){
@@ -143,15 +157,27 @@ struct Pass {
     // required for a material with a complete instance and range witness.
     Aperture surface(IDirect3DDevice9* d,const Observation& proof,const coverage::DrawArgs& draw,
                        const bf2oe_scene::Domain& domain,live_mask_capture::Context& raster,
-                       live_mask_bounds::Context& reduction,UINT percent,bool opticalMaterial,bool marked=false){
+                       live_mask_bounds::Context& reduction,UINT percent,bool opticalMaterial,const bf2oe_fov_probe::Sample& owner,
+                       unsigned sight,uint64_t frame,bool marked=false){
         if(!d||attempted||!domain.full()||(!marked&&!proof.glass(opticalMaterial))||!percent||percent>85)return {};
         const auto& v=domain.vp;
         const auto& shape=proof.selection;
         auto args=draw;
         live_mask_capture::ModelDraw source{};
         if(shape.anchor.role==Role::Dual){
-            const UINT bytes=6*shape.eyeFaces;
-            if(!eye.p||faces!=shape.eyeFaces||std::memcmp(indices,shape.eyeIndices,bytes)){
+            source.lanes=shape.sharedSegment?shape.lanes:0;
+            if(source.lanes>4||(shape.sharedSegment&&source.lanes<2))return {};
+            const UINT count=source.lanes?source.lanes:1;
+            UINT total=0;bool changed=false;
+            for(UINT i=0;i<count;++i){
+                UINT n=shape.laneFaces(i);
+                if(!n||n>eyeLimit)return {};
+                source.counts[i]=n;
+                changed|=std::memcmp(indices+3*total,shape.laneIndices(i),6*n)!=0;
+                total+=n;
+            }
+            const UINT bytes=6*total;
+            if(!eye.p||faces!=total||changed){
                 eye.reset();faces=0;
                 HRESULT hr=d->CreateIndexBuffer(bytes,D3DUSAGE_WRITEONLY,D3DFMT_INDEX16,
                     D3DPOOL_DEFAULT,eye.out(),nullptr);
@@ -159,12 +185,17 @@ struct Pass {
                 void* data=nullptr;
                 hr=eye.p->Lock(0,bytes,&data,0);
                 if(FAILED(hr))return {false,true,hr};
-                std::memcpy(data,shape.eyeIndices,bytes);
+                UINT offset=0;
+                for(UINT i=0;i<count;++i){
+                    std::memcpy(indices+offset,shape.laneIndices(i),6*source.counts[i]);
+                    offset+=3*source.counts[i];
+                }
+                std::memcpy(data,indices,bytes);
                 hr=eye.p->Unlock();
                 if(FAILED(hr))return {false,true,hr};
-                std::memcpy(indices,shape.eyeIndices,bytes);faces=shape.eyeFaces;
+                faces=total;
             }
-            args.first=0;args.primitives=shape.eyeFaces;source.eye=eye.p;
+            args.first=0;args.primitives=shape.eyeFaces;source.eye=eye.p;source.isolatedSheet=shape.sharedSegment;
         }
         auto* color=reinterpret_cast<IDirect3DSurface9*>(domain.color);
         auto* depth=reinterpret_cast<IDirect3DSurface9*>(domain.depth);
@@ -172,6 +203,25 @@ struct Pass {
             live_mask_capture::FailPoint::none,&source);
         if(!captured.captured||!captured.restored||FAILED(captured.hr))
             return {false,captured.restored,captured.hr};
+        if(source.lanes){
+            D3DSURFACE_DESC desc{};desc.Width=raster.width;desc.Height=raster.height;
+            const auto hr=live_mask_capture::prepare(d,hint,desc);
+            if(FAILED(hr))return {false,true,hr};
+            invalidate_hint();
+            const auto& h=history;
+            bool prior=h.frame+1==frame&&h.owner.player==owner.player&&h.owner.actor==owner.actor&&
+                h.owner.weapon==owner.weapon&&h.owner.zoom==owner.zoom&&h.owner.level==owner.level&&
+                h.owner.sight==sight&&h.instance==proof.instance&&
+                h.mesh==proof.mesh&&h.revision==proof.revision&&h.lod==proof.lod&&h.slot==shape.anchor.slot&&
+                competing.device==d&&competing.width==raster.width&&competing.height==raster.height;
+            auto winner=live_mask_bounds::evaluate(d,competing,raster.texture.p,raster.width,raster.height,
+                source.lanes,percent,prior,hint.target.p);
+            if(!winner.eligible||!winner.restored){forget();return {false,winner.restored,winner.hr};}
+            history={{owner.player,owner.actor,owner.weapon,owner.zoom,owner.level,sight},
+                proof.instance,proof.mesh,proof.revision,proof.lod,shape.anchor.slot,frame};
+            attempted=true;
+            return {true,true,S_OK,hint.texture.p,winner.texture,false,true};
+        }
         const auto box=live_mask_bounds::evaluate(d,reduction,raster.texture.p,raster.width,raster.height);
         if(!box.eligible||!box.restored)return {false,box.restored,box.hr};
         attempted=true;
@@ -183,15 +233,16 @@ struct Pass {
            !percent||percent>85)return {};
         const auto& p=proof.pixel;
         bf2oe_aperture::Input in{reinterpret_cast<IDirect3DSurface9*>(clear.bound.color),
-            reinterpret_cast<IDirect3DSurface9*>(clear.bound.depth),v,UINT(p.x),UINT(p.y),percent,
-            {p.left,p.top,p.right,p.bottom}};
+            reinterpret_cast<IDirect3DSurface9*>(clear.bound.depth),v,UINT(p.x),UINT(p.y),percent,true};
         return opening(d,in);
     }
     Aperture opening(IDirect3DDevice9* d,const bf2oe_aperture::Input& in){
         if(!ready()||d!=device)return {};
-        attempted=true;
         const auto mask=bf2oe_aperture::evaluate(d,geometry,in);
         if(!mask.restored||!mask.bounds||!mask.rows)return {false,mask.restored,mask.hr};
+        // Both directions have been evaluated. A setup failure above must
+        // leave this interval available for a later verified draw.
+        attempted=true;
         return {true,true,S_OK,mask.rows,mask.bounds,true};
     }
 };

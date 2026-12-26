@@ -1,5 +1,6 @@
 // Test-only readback and independent reference. No game process or install.
 #include "aperture_trial.hpp"
+#include "ads_reticle_clip.hpp"
 #include "model_optic_draw.hpp"
 #include <cstdio>
 #include <cmath>
@@ -9,7 +10,7 @@ static FILE* logFile;
 #define CHECK(x) do{if(!(x)){fprintf(logFile,"FAIL %d %s\n",__LINE__,#x);return __LINE__;}}while(false)
 #include "model_optic_fixture.hpp"
 #include "model_tube_fixture.hpp"
-static void measure(IDirect3DDevice9* d,bf2oe_aperture::Context& c,const bf2oe_aperture::Input& in){
+template<class Run> static void measure(IDirect3DDevice9* d,const char* path,Run run){
     Ref<IDirect3DQuery9> start,stop,rate,disjoint;
     const bool gpu=d->CreateQuery(D3DQUERYTYPE_TIMESTAMP,start.out())==S_OK&&
         d->CreateQuery(D3DQUERYTYPE_TIMESTAMP,stop.out())==S_OK&&
@@ -31,10 +32,10 @@ static void measure(IDirect3DDevice9* d,bf2oe_aperture::Context& c,const bf2oe_a
         if(gpu&&(disjoint.p->Issue(D3DISSUE_BEGIN)!=S_OK||rate.p->Issue(D3DISSUE_END)!=S_OK||
                  start.p->Issue(D3DISSUE_END)!=S_OK))break;
         QueryPerformanceCounter(&a);
-        auto result=bf2oe_aperture::evaluate(d,c,in);
+        bool ok=run();
         QueryPerformanceCounter(&b);
         if(gpu&&(stop.p->Issue(D3DISSUE_END)!=S_OK||disjoint.p->Issue(D3DISSUE_END)!=S_OK))break;
-        if(!result.bounds)break;
+        if(!ok)break;
         if(i>=3)submit.push_back(1e6*(b.QuadPart-a.QuadPart)/freq.QuadPart);
         if(!gpu)continue;
         UINT64 hz=0,t0=0,t1=0;BOOL bad=TRUE;
@@ -44,7 +45,7 @@ static void measure(IDirect3DDevice9* d,bf2oe_aperture::Context& c,const bf2oe_a
     }
     for(auto p:{&submit,&elapsed}){
         std::sort(p->begin(),p->end());
-        fprintf(logFile,"900p %s n=%u median_us=%.2f\n",p==&submit?"cpu":"gpu",
+        fprintf(logFile,"900p %s %s n=%u median_us=%.2f\n",path,p==&submit?"cpu":"gpu",
                 unsigned(p->size()),p->empty()?-1.:(*p)[p->size()/2]);
     }
 }
@@ -61,15 +62,16 @@ static int suite(IDirect3DDevice9* d,int w,int h){
     bf2oe_aperture::Input in{color.p,ds.p,vp,UINT(w/2),UINT(h/2),80};
     const bool haveModel=sampleGlass.role==bf2oe_model::Role::Curved;
     bf2oe_model::Pass modelPass;
-    for(int kind=0;kind<(haveModel?19:15);++kind){
+    for(int kind=0;kind<(haveModel?25:15);++kind){
         bf2oe_model::Observation proof{};
         modelPass.retire();
-        in.expected[0]=in.expected[1]=in.expected[2]=in.expected[3]=0;
-        const int radius=kind>=15?h/9:kind==5?4:h/4;
-        const int cx=kind>=15?w/2+(kind==15?-2:2)*radius:kind==6?radius:w/2+(kind==2?-radius/2:kind==1?radius*2/3:0);
+        in.modelSeed=kind>=15;
+        const bool hand=kind==19||kind==21||kind==22||kind==24;
+        const int radius=kind>=19?h*14/100:kind>=15?h/9:kind==5?4:h/4;
+        const int cx=kind>=19?w/2-(hand?h/15:0):kind>=15?w/2+(kind==15?-2:2)*radius:kind==6?radius:w/2+(kind==2?-radius/2:kind==1?radius*2/3:0);
         const int cy=h/2+(kind==1?radius/4:0);
         const bool circle=kind==0||kind==1||kind==9||kind==11||kind>=15;
-        const bool accept=kind<=2||kind==9||kind==11||kind==12||kind==13||kind==15||kind==16;
+        const bool accept=kind<=2||kind==9||kind==11||kind==12||kind==13||(kind>=15&&kind!=21&&kind!=22);
         const int half=kind==2?radius*4/3:radius;
         CHECK(d->Clear(0,nullptr,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,0xff181818,1,0)==S_OK);
         if(kind>=15)modelPass.boundary(d,S_OK);
@@ -94,9 +96,22 @@ static int suite(IDirect3DDevice9* d,int w,int h){
             D3DRECT bar{cx-1,cy-1,cx+2,cy+2};
             CHECK(d->Clear(1,&bar,D3DCLEAR_ZBUFFER,0,.1f,0)==S_OK);
         }
+        const int thumb=radius/3;
+        D3DRECT arm{cx-thumb,cy+radius/4,cx+thumb+1,cy+radius+6};
+        if(hand)CHECK(d->Clear(1,&arm,D3DCLEAR_ZBUFFER,0,.05f,0)==S_OK);
+        D3DRECT extra{cx+radius/2,cy+radius/3,cx+radius*2/3,cy+radius+6};
+        if(kind==24)CHECK(d->Clear(1,&extra,D3DCLEAR_ZBUFFER,0,.05f,0)==S_OK);
+        auto uncovered=[&](int x,int y){
+            return (!hand||y<arm.y1||x<arm.x1||x>=arm.x2)&&
+                   (kind!=24||y<extra.y1||x<extra.x1||x>=extra.x2);
+        };
+        if(kind==21){
+            D3DRECT breach{cx-1,cy-radius-6,cx+2,cy-radius+1};
+            CHECK(d->Clear(1,&breach,D3DCLEAR_ZBUFFER,0,1,0)==S_OK);
+        }
         D3DRECT mark{cx+radius/3,cy-3,cx+radius/3+4,cy+4};
         CHECK(d->Clear(1,&mark,D3DCLEAR_TARGET,0xffeeeeee,1,0)==S_OK);
-        in.x=kind==6?cx:w/2;in.y=h/2;in.maxPercent=kind==10?25:80;
+        in.x=kind==6?cx:w/2;in.y=h/2;in.maxPercent=kind==10||kind==22?25:80;
         if(kind>=15){
             // Real local model, controlled camera and depth wall. The center
             // lies outside the aperture. Derive the seed only from the pose.
@@ -110,9 +125,18 @@ static int suite(IDirect3DDevice9* d,int w,int h){
             proof.selection.anchor=a;proof.width=w;proof.height=h;proof.pixel=projected;
             if(kind==17)proof.pixel.right=proof.pixel.left+.5f*radius;
             if(kind==18)proof.pixel.x+=.5f*radius;
+            if(kind>=19){
+                proof.selection.anchor.role=bf2oe_model::Role::Tube;
+                proof.selection.anchor.paired=true;proof.selection.rings=1;
+                auto wideTube=proof.selection.anchor;
+                wideTube.rx*=16;wideTube.ry*=16;wideTube.rz=0;
+                CHECK(bf2oe_model::project(wideTube,m,float(h)/w,1,.01f,w,h).valid);
+                proof.pixel.left=cx-radius*1.62f;proof.pixel.right=cx+radius*1.62f;
+                proof.pixel.top=cy-radius*1.62f;proof.pixel.bottom=cy+radius*1.62f;
+                if(hand){proof.pixel.x-=radius*.25f;proof.pixel.y+=radius*.05f;}
+                if(kind==23)proof.pixel.x+=radius+2;
+            }
             in.x=UINT(proof.pixel.x);in.y=UINT(proof.pixel.y);
-            in.expected[0]=proof.pixel.left;in.expected[1]=proof.pixel.top;
-            in.expected[2]=proof.pixel.right;in.expected[3]=proof.pixel.bottom;
         }
         RECT clip{7,9,w-7,h-9};
         CHECK(d->SetVertexDeclaration(nullptr)==S_OK);
@@ -144,7 +168,7 @@ static int suite(IDirect3DDevice9* d,int w,int h){
             trial.sample(d,p,80,1,"other");CHECK(!trial.attempted);
             CHECK(d->SetRenderTarget(0,color.p)==S_OK);
             p.ads=0;trial.sample(d,p,80,1,"hip");CHECK(!trial.attempted);
-            p.ads=1;trial.sample(d,p,80,2,"fixture");
+            p.ads=1;trial.sample(d,p,80,2,"fixture",nullptr,0,&c);
             CHECK(trial.read&&trial.restored&&trial.ordinal==2&&trial.verified==(kind==0));
             CHECK((trial.box[2]>0)==accept&&trial.withinExtent==accept);
             CHECK(!strcmp(trial.evidence(),accept?"geometry_only":"no_geometry"));
@@ -176,11 +200,33 @@ static int suite(IDirect3DDevice9* d,int w,int h){
         auto result=bf2oe_aperture::evaluate(d,c,in);
         fprintf(logFile,"%dx%d case=%d hr=%08lx restored=%d\n",w,h,kind,result.hr,result.restored);
         CHECK(result.hr==S_OK&&result.restored&&result.rows&&result.bounds);
+        if(kind==19||kind==20||kind==21){
+            bf2oe_aperture::Trial trial{};
+            bf2oe_fov_probe::Sample p{};p.ads=p.level=p.player=p.actor=p.weapon=p.zoom=1;
+            trial.observe_clear(d,S_OK,true,true);
+            trial.sample(d,p,80,1,"model_fixture",[](bf2oe_model::Observation& out,
+                const bf2oe_fov_probe::Sample&,uintptr_t ptr,unsigned,unsigned){
+                    out=*reinterpret_cast<const bf2oe_model::Observation*>(ptr);
+                },uintptr_t(&proof),&c);
+            CHECK(trial.read&&trial.restored);
+            fprintf(logFile,"surface aperture %d case %d %s\n",w,kind,trial.scanDirection);
+            CHECK(!strcmp(trial.scanDirection,kind==19?"vertical_recovery":kind==20?"horizontal":"rejected"));
+        }
         if(w==1600&&kind==9){
-            measure(d,c,in);
+            measure(d,"fixed",[&](){return bf2oe_aperture::evaluate(d,c,in).bounds!=nullptr;});
             auto moving=in;moving.locate=true;
             fprintf(logFile,"900p search enabled\n");
-            measure(d,c,moving);
+            measure(d,"search",[&](){return bf2oe_aperture::evaluate(d,c,moving).bounds!=nullptr;});
+            live_mask_capture::Context src,resolved;
+            live_mask_bounds::Context reduction;
+            CHECK(live_mask_capture::prepare(d,src,desc)==S_OK&&live_mask_capture::prepare(d,resolved,desc)==S_OK);
+            RECT pane{680,350,920,550},second{1040,360,1240,540};
+            CHECK(d->ColorFill(src.target.p,nullptr,0)==S_OK);
+            CHECK(d->ColorFill(src.target.p,&pane,0xff010000)==S_OK);
+            measure(d,"single_bounds",[&](){return live_mask_bounds::evaluate(d,reduction,src.texture.p,w,h).eligible;});
+            CHECK(d->ColorFill(src.target.p,&pane,0x00ff0000)==S_OK&&d->ColorFill(src.target.p,&second,0x0000ff00)==S_OK);
+            CHECK(live_mask_bounds::evaluate(d,reduction,src.texture.p,w,h,2,80,false,resolved.target.p).eligible);
+            measure(d,"multi_bounds_resolve",[&](){return live_mask_bounds::evaluate(d,reduction,src.texture.p,w,h,2,80,true,resolved.target.p).eligible;});
         }
         Ref<IDirect3DVertexDeclaration9> declaration;
         CHECK(d->GetVertexDeclaration(declaration.out())==S_OK&&!declaration.p);
@@ -200,9 +246,9 @@ static int suite(IDirect3DDevice9* d,int w,int h){
         if(kind>=15){
             auto wrong=proof;wrong.selection.anchor.role=bf2oe_model::Role::Flat;
             CHECK(!modelPass.draw(d,wrong,80).ready);
-            const auto pilot=modelPass.draw(d,proof,80);
+            const auto pilot=modelPass.draw(d,proof,in.maxPercent);
             CHECK(pilot.ready&&pilot.restored&&pilot.hr==S_OK&&pilot.rows);
-            CHECK(!modelPass.draw(d,proof,80).ready);
+            CHECK(!modelPass.draw(d,proof,in.maxPercent).ready);
             settings.centerX=w*.5f-.5f;settings.centerY=h*.5f-.5f;
             settings.liveBounds=pilot.bounds;settings.spatialPercent=25;
             auto applied=masked_zoom::render_gpu_data(d,zoom,pilot.pixels,w,h,{0,0,UINT(w),UINT(h)},domain,settings,0,masked_zoom::FailPoint::none,nullptr);
@@ -217,14 +263,24 @@ static int suite(IDirect3DDevice9* d,int w,int h){
         CHECK(box.p->LockRect(&lock,nullptr,D3DLOCK_READONLY)==S_OK);
         auto v=(float*)lock.pBits;
         fprintf(logFile,"box=%g,%g,%g,%g\n",v[0],v[1],v[2],v[3]);
-        if(accept)CHECK(v[0]==cx-half&&v[1]==cy-radius&&v[2]==cx+half+1&&v[3]==cy+radius+1);
+        if(hand&&accept){
+            const int reach=int(std::sqrt(double(radius*radius-(thumb+1)*(thumb+1))));
+            CHECK(v[0]==cx-radius&&v[1]==cy-radius&&v[2]==cx+radius+1&&v[3]==cy+reach+1);
+        }else if(accept)CHECK(v[0]==cx-half&&v[1]==cy-radius&&v[2]==cx+half+1&&v[3]==cy+radius+1);
         else CHECK(v[0]==0&&v[1]==0&&v[2]==0&&v[3]==0);
         CHECK(box.p->UnlockRect()==S_OK);
         CHECK(d->GetRenderTargetData(c.checked.rt.p,rows.p)==S_OK);
         CHECK(rows.p->LockRect(&lock,nullptr,D3DLOCK_READONLY)==S_OK);
-        if(accept)for(int y=0;y<h;++y){
-            const auto r=(float*)((BYTE*)lock.pBits+y*lock.Pitch);
-            CHECK(r[0]==left[y]&&r[1]==right[y]&&r[2]==float(right[y]>0));
+        if(accept){
+            const bool columns=((float*)lock.pBits)[2]>1.5f;
+            for(int y=0;y<h;++y)for(int x=0;x<w;++x){
+                const int k=columns?x-(cx-half):y;
+                if(k<0||k>=h)continue;
+                const auto r=(float*)((BYTE*)lock.pBits+k*lock.Pitch);
+                const int pos=columns?y:x;
+                const bool expected=x>=left[y]&&x<right[y]&&uncovered(x,y);
+                CHECK((pos>=r[0]&&pos<r[1])==expected);
+            }
         }
         CHECK(rows.p->UnlockRect()==S_OK);
         CHECK(d->GetRenderTargetData(color.p,read.p)==S_OK);
@@ -233,16 +289,38 @@ static int suite(IDirect3DDevice9* d,int w,int h){
         for(int y=0;y<h;++y)for(int x=0;x<w;++x){
             const auto pixel=((DWORD*)((BYTE*)lock.pBits+y*lock.Pitch))[x]&0xffffff;
             const auto expected=x>=mark.x1&&x<mark.x2&&y>=mark.y1&&y<mark.y2?0xeeeeeeu:0x181818u;
-            if(pixel!=expected){++changed;CHECK(accept&&x>=left[y]&&x<right[y]);}
+            if(pixel!=expected){++changed;CHECK(accept&&x>=left[y]&&x<right[y]);CHECK(uncovered(x,y));}
         }
         CHECK(read.p->UnlockRect()==S_OK);
         CHECK(accept==(changed>0));
+        if(hand&&accept){
+            // Reuse the exact verified mask. A solid color over the entire HUD
+            // scratch makes every leaked, missing or occluded pixel observable.
+            bf2oe_reticle_clip::Context hud;
+            CHECK(d->BeginScene()==S_OK);
+            CHECK(d->Clear(0,nullptr,D3DCLEAR_TARGET,0xff101010,1,0)==S_OK);
+            CHECK(hud.publish(d,{},1,w,h,vp,80,{},result.rows,result.bounds,true,{}));
+            bool copied=false;
+            CHECK(hud.draw(d,[&](){return d->Clear(0,nullptr,D3DCLEAR_TARGET,0xff00ff00,1,0);},&copied)==S_OK&&copied);
+            CHECK(d->EndScene()==S_OK);
+            CHECK(d->GetRenderTargetData(color.p,read.p)==S_OK);
+            CHECK(read.p->LockRect(&lock,nullptr,D3DLOCK_READONLY)==S_OK);
+            unsigned seen=0;
+            for(int y=0;y<h;++y)for(int x=0;x<w;++x){
+                const bool visible=x>=left[y]&&x<right[y]&&uncovered(x,y);
+                const auto pixel=((DWORD*)((BYTE*)lock.pBits+y*lock.Pitch))[x]&0xffffff;
+                CHECK(pixel==(visible?0x00ff00u:0x101010u));
+                seen+=visible;
+            }
+            CHECK(read.p->UnlockRect()==S_OK);
+            fprintf(logFile,"surface occluded %d x %d verified=%u\n",w,h,seen);
+        }
         auto wrong=in;wrong.depth=nullptr;CHECK(!bf2oe_aperture::evaluate(d,c,wrong).bounds);
         wrong=in;wrong.color=read.p;CHECK(!bf2oe_aperture::evaluate(d,c,wrong).rows);
         wrong=in;wrong.view.X=1;CHECK(!bf2oe_aperture::evaluate(d,c,wrong).bounds);
     }
     modelPass.reset();
-    for(float& edge:in.expected)edge=0;
+    in.modelSeed=false;
     if(w==1600&&GetFileAttributesW(L"replay.bin")!=INVALID_FILE_ATTRIBUTES){
         FILE* input=fopen("replay.bin","rb");CHECK(input);
         std::vector<BYTE> expected(w*h);
@@ -288,8 +366,11 @@ static int suite(IDirect3DDevice9* d,int w,int h){
                 for(int y=0;y<h;++y){
                     auto row=(float*)((BYTE*)data.pBits+y*data.Pitch);
                     for(int x=0;x<w;++x){
-                        bool actual=y>=extent[1]&&y<extent[3]&&x>=extent[0]&&x<extent[2]&&
-                                    row[2]>.5f&&x>=row[0]&&x<row[1];
+                        bool actual=y>=extent[1]&&y<extent[3]&&x>=extent[0]&&x<extent[2];
+                        if(actual&&static_cast<float*>(data.pBits)[2]>1.5f){
+                            auto column=(float*)((BYTE*)data.pBits+(x-int(extent[0]))*data.Pitch);
+                            actual=y>=column[0]&&y<column[1];
+                        }else actual=actual&&x>=row[0]&&x<row[1];
                         bool ref=expected[y*w+x]!=0;
                         missing+=ref&&!actual;excess+=actual&&!ref;
                     }

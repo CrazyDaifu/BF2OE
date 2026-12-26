@@ -188,7 +188,7 @@ static int __cdecl showNativeArms(void* actor,u32 hideForHeldDevice){
        !stowed(actor,true))return 0;
     SwimEntryHolster::confirmStowed(actor);
     if(armDepthWeight()<=0.f&&!SwimEntryHolster::active(actor))return 0;
-    return GestureLocalSkeletonProfile(actor,field<void*>(actor,0x288),false);
+    return GestureLocalSkeletonProfile(actor,field<void*>(actor,0x288),false,true);
 }
 
 static Gait gaitOf(void* actor){
@@ -270,7 +270,7 @@ static bool postBlend(void* skeleton,void* actor,u32 caller){
     const u32 now=clock_ms();
     const Owner owner={actor,player,view,skeleton,field<void*>(skeleton,4),field<void*>(skeleton,8),
         field<void*>(actor,0x1f0),field<u32>(actor,0x10),current.actorEpoch};
-    if(!owner.local||!owner.definitions||field<u32>(skeleton,0x14)!=70){
+    if(!owner.local||!owner.definitions||FirstPersonRig::remapped(owner.definitions)||field<u32>(skeleton,0x14)!=70){
         state.owner.actor=0;return false;
     }
     const bool same=state.owner.sameRig(owner)&&now-state.lastAt<=330u;
@@ -284,12 +284,12 @@ static bool postBlend(void* skeleton,void* actor,u32 caller){
         // The Soldier update can use the last camera sample. If its
         // visibility survives into this draw, keep the arms below view.
         state.owner.actor=0;
-        if(!(field<u32>(actor,4)&2u)||!GestureLocalSkeletonProfile(actor,skeleton,false)||
+        if(!(field<u32>(actor,4)&2u)||!GestureLocalSkeletonProfile(actor,skeleton,false,true)||
            !initializeLowPose())return false;
         copyPose(target,low);
     }else if(nativeSwimming){
         if(!same||changedEpoch){
-            if(!GestureLocalSkeletonProfile(actor,skeleton,false)||!initializeLowPose()){
+            if(!GestureLocalSkeletonProfile(actor,skeleton,false,true)||!initializeLowPose()){
                 state.owner.actor=0;return false;
             }
             begin(owner,gaitOf(actor),now);
@@ -325,7 +325,14 @@ static bool postBlend(void* skeleton,void* actor,u32 caller){
     const PoseMatrix compensation=PoseMul(authorBasis,PoseMul(camera,PoseInv(torus)));
     const u32 hash=RootBytesHash(locals,70*72);
     mixPose(alternate,low,target,armWeight);
-    for(u32 collar=0;collar<ArmBones;collar+=ArmBones/2)alternate[collar]=PoseMul(alternate[collar],compensation);
+    // Keep state.shown in author space. Only convert the final display copy.
+    for(u32 collar=0;collar<ArmBones;collar+=ArmBones/2){
+        alternate[collar]=PoseMul(alternate[collar],compensation);
+        const u32 first=FirstArmBone+collar;
+        if(!ArmRetarget::apply(alternate+collar,locals+first*72,FirstPersonRig::armMask(owner.definitions,first),1.f)){
+            state.owner.actor=0;return false;
+        }
+    }
     if(!DisplayLocalsPublish(skeleton,locals,owner.definitions,hash,FirstArmBone,ArmBones,alternate)){
         state.owner.actor=0;return false;
     }

@@ -65,6 +65,7 @@ live_mask_capture::Context liveCapture;live_mask_bounds::Context liveBounds;
 bool currentLiveMask=false;uint64_t currentLiveFrame=0,frameSerial=0;
 masked_zoom::Context zoom;
 bf2oe_reticle_clip::Context reticleClip;
+bf2oe_model::Displayed clipModel{};
 bf2oe_mcx_scene::Context mcxWorld;
 void observe_mcx_world(bool boundary);
 masked_zoom::Replay thermalPostReplay;

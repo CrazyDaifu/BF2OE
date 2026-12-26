@@ -160,7 +160,7 @@ static void* GenericHolsterEquipmentContext(void* held){
     void* component=held?field<void*>(held,0x1a4):nullptr;
     return component?field<void*>(component,4):nullptr;
 }
-static bool GestureOwnerProfile(void*,void*,void*){return profileOkay;}
+static bool GestureOwnerProfile(void*,void*,void*,bool=true,bool=false){return profileOkay;}
 static bool quick_movement_active(void*){return airborne;}
 static bool EquipmentReloadBlockedFor(void*,void*){return selectionBusy;}
 static bool GenericHolsterDisplayOwns(void*,void*){return holster;}
@@ -596,7 +596,7 @@ static void testSkeletonProfile(){
         field<unsigned short>(definition,33*36+6)=right;
         const bool valid=left>=4&&left<=6&&right>=30&&right<=32;
         check(RootSkeletonProfile(skeleton,true)==valid,"each wrist must attach to its own forearm chain");
-        check(GestureSkeletonProfile(skeleton)==(left==6&&right==32),"authored gestures require both full arms");
+        check(GestureSkeletonProfile(skeleton)==(left==6&&right==32),"strict profile requires both full arms");
     }
     field<unsigned short>(definition,7*36+6)=parents[7];
     field<unsigned short>(definition,33*36+6)=parents[33];
