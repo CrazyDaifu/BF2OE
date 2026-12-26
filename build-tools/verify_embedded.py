@@ -192,7 +192,7 @@ def main(host):
       'SmokeSupport.zip':S/'Assets/SmokeSupport.zip',
       'BF2OE.CustomKit.Experimental.zip':W/'custom-kit/BF2OE.CustomKit.Experimental.zip',
       'bf2oe-progression-runner':W/'custom-kit/bf2oe_progression_runner.py', 'app.ico':S/'Assets/app.ico',
-      'BF2OE.LensMVP.dll':S/'Assets/BF2OE.LensMVP.dll', 'BF2OE.AIDLL.V022.dll':S/'Assets/BF2OE.AIDLL.V022.dll', 'BF2OE.AIDLL.Async004E.dll':S/'Assets/BF2OE.AIDLL.Async004E.dll', 'bf2oe-cpython27-runtime-bundle':S/'Assets/BF2OE.CPython27.Runtime.Bundle.zip',
+      'BF2OE.LensMVP.dll':S/'Assets/BF2OE.LensMVP.dll', 'BF2OE.AIDLL.V022.dll':ROOT/json.loads((S/'ai-enhancement-component.json').read_text(encoding='utf-8'))['componentSource'], 'BF2OE.AIDLL.Async004E.dll':S/'Assets/BF2OE.AIDLL.Async004E.dll', 'bf2oe-cpython27-runtime-bundle':S/'Assets/BF2OE.CPython27.Runtime.Bundle.zip',
       'build-identity':O/'build-identity.json','cpu-sets-tool':S/'CpuSets/tools/bf2_default_cpu_sets.ps1',
       'cpu-sets-evidence':S/'CpuSets/reports/a2/current-image-callsite-20260930-001.txt'}
     for name in ('Collect-AIPerformance.ps1','AIPerformance.Cpu.ps1','AIPerformance.Stacks.ps1','AIPerformance.wprp',

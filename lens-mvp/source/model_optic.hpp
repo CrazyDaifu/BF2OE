@@ -90,6 +90,7 @@ struct Selection {
     U eyeFaces=0;
     uint16_t eyeIndices[3*eyeLimit]{};
     Anchor alternate{};
+    Anchor overlay{}; // Native transparent draw after opaque tube assembly.
     bool sharedSegment=false;
     // Four independent color channels in the private D3D9 target.
     U lanes=0,extraFaces[2]{};

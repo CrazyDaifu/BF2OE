@@ -37,7 +37,8 @@ def compile_only(branch, closure):
     ai=json.loads((branch/'work/bf2-native/ai-enhancement-component.json').read_text())
     resource_identities=[]
     for file,prefix in [('BF2OE.AIDLL.V022.dll','component'),('BF2OE.AIDLL.Async004E.dll','asyncComponent')]:
-        body=(assets/file).read_bytes();digest=hashlib.sha256(body).hexdigest()
+        source=branch/ai['componentSource'] if prefix=='component' else assets/file
+        body=source.read_bytes();digest=hashlib.sha256(body).hexdigest()
         if len(body)!=ai[prefix+'Bytes'] or digest!=ai[prefix+'Sha256']:raise RuntimeError('RP private AI asset identity mismatch')
         resource_identities.append(dict(file=file,bytes=len(body),sha256=digest))
     if ai['asyncComponentRelativePath']!=m['bridge']['relativePath'] or ai['asyncComponentSha256']!=m['bridge']['sha256']:raise RuntimeError('RP15 private bridge route/identity mismatch')

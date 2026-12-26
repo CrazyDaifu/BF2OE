@@ -1,7 +1,7 @@
 // Only the generated build identities are stand-ins. No production resources are embedded.
 namespace BF2Patcher {
  static class AiDiagnosticInfo { public const int AffinityRva=0,AvoidRva=0,CallRva=0,GroupRva=0,RecoveryRva=0,WrapperRva=0; public const string CallHex="",WrapperHex="";public static int[] WrapperRelocations={}; }
- static class AiEnhancementComponentInfo {public const int AsyncLength=2,Length=1;public const string SHA256="ordinary",AsyncSHA256="bridge";}
+ static class AiEnhancementComponentInfo {public static bool Trajectory=true,AsyncTrajectory=true;public const int AsyncLength=2,Length=1;public const string SHA256="ordinary",AsyncSHA256="bridge";}
  static class AiServiceInfo {public const int ArchiveBytes=0;public const string ArchiveSHA256="",ManifestSHA256="";public static string[] Paths={};}
  static class AmmoDiagnosticInfo {public static readonly int RawOffset=0,Rva=0,Bytes=0;}
  static class CollisionCandidateDiagnosticInfo {public const int RawOffset=0,Rva=0;}

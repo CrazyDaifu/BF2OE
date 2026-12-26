@@ -33,11 +33,28 @@ struct Pass {
         }
     } binding;
     Displayed displayed{};
+    struct Pending {
+        Binding owner{};
+        Displayed model{};
+        UINT x=0,y=0;
+        uint64_t ordinal=0;
+    } pending;
+    coverage::DrawArgs hints[4]{};
+    unsigned hintCount=0;
     bool hintTried=false;
+    bool accepts(const coverage::DrawArgs& d)const{
+        if(hintTried||hintCount==4)return false;
+        for(unsigned i=0;i<hintCount;++i){
+            const auto& a=hints[i];
+            if(a.base==d.base&&a.minimum==d.minimum&&a.vertices==d.vertices&&
+               a.first==d.first&&a.primitives==d.primitives)return false;
+        }
+        return true;
+    }
     IDirect3DTexture9* support(const bf2oe_fov_probe::Sample& p,unsigned branch)const{
         return ready()&&binding.matches(p,branch)?hint.texture.p:nullptr;
     }
-    void invalidate_hint(){binding={};displayed={};hintTried=false;}
+    void invalidate_hint(){binding={};displayed={};hintTried=false;hintCount=0;}
     coverage::Ref<IDirect3DIndexBuffer9> eye;
     uint16_t indices[4*3*eyeLimit]{};
     live_mask_bounds::Context competing;
@@ -53,7 +70,7 @@ struct Pass {
     IDirect3DDevice9* device=nullptr;
     DWORD thread=0;
     bool attempted=false;
-    void retire(){invalidate_hint();clear={};device=nullptr;thread=0;attempted=false;}
+    void retire(){pending={};invalidate_hint();clear={};device=nullptr;thread=0;attempted=false;}
     bool preparePending=true,componentsPending=true;
     void warm_components(IDirect3DDevice9* d,IDirect3DSurface9* back){
         D3DSURFACE_DESC desc{};
@@ -105,7 +122,7 @@ struct Pass {
         return S_OK;
     }
     void boundary(IDirect3DDevice9* d,HRESULT hr,bool world=false){
-        invalidate_hint();clear={};thread=0;
+        pending={};invalidate_hint();clear={};thread=0;
         if(hr!=S_OK||attempted)return;
         const auto x=bf2oe_scene::Snapshot::read(d);
         if(!x.bound.full()||!x.back||(!world&&x.bound.color!=x.back))return;
@@ -133,7 +150,7 @@ struct Pass {
     bool ready()const{return !attempted&&thread&&thread==GetCurrentThreadId();}
     DrawResult witness(IDirect3DDevice9* d,const coverage::DrawArgs& draw,
                        const bf2oe_fov_probe::Sample& p,unsigned branch){
-        if(!ready()||device!=d||hintTried||!branch||!p.ads||!p.player||!p.actor||
+        if(!ready()||device!=d||!accepts(draw)||(hintCount&&!binding.matches(p,branch))||!branch||!p.ads||!p.player||!p.actor||
            !p.weapon||!p.zoom||!p.level)return {};
         const auto& b=clear.bound;
         const auto current=bf2oe_scene::Snapshot::read(d);
@@ -144,13 +161,15 @@ struct Pass {
            d->GetRenderState(D3DRS_ZWRITEENABLE,&write)!=S_OK||write||
            d->GetRenderState(D3DRS_COLORWRITEENABLE,&color)!=S_OK||!(color&7))return {};
         hintTried=true;
-        const live_mask_capture::ModelDraw model{};
+        live_mask_capture::ModelDraw model{};
+        model.hintChannel=1u<<hintCount;
         auto r=live_mask_capture::capture(d,hint,draw,false,
             reinterpret_cast<IDirect3DSurface9*>(b.color),reinterpret_cast<IDirect3DSurface9*>(b.depth),
             1,live_mask_capture::FailPoint::none,&model);
-        if(r.captured&&r.restored&&r.hr==S_OK)
-            binding={p.player,p.actor,p.weapon,p.zoom,p.level,branch};
-        return {binding.sight!=0,r.restored,r.hr};
+        if(!r.captured||!r.restored||r.hr!=S_OK)return {false,r.restored,r.hr};
+        hints[hintCount++]=draw;hintTried=false;
+        binding={p.player,p.actor,p.weapon,p.zoom,p.level,branch};
+        return {true,true,r.hr};
     }
     // Rasterize the proved surface through the game's current VS and streams.
     // No seed, packed declaration, camera getter, or background depth hole is

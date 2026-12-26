@@ -7,6 +7,7 @@
 #include <string.h>
 #include <stdio.h>
 #include "manifest.hpp"
+#include "../../../native/action_core/RendererContract.hpp"
 #pragma comment(lib,"bcrypt.lib")
 namespace hud_preflight {
 inline bool ReadExact(HANDLE p,DWORD address,void* data,SIZE_T size){
@@ -68,27 +69,70 @@ inline bool MatchWindows(HANDLE process,DWORD base,const hud_manifest::Image& im
  }
  return true;
 }
+// Stock Reset and ShaderRedux V1 share the device and presentation-parameter
+// loads. V1 calls its own bridge before forwarding the original device call.
+// This is a read-only layout witness, never a HUD hook or a Reset notification.
+inline bool ResetLayoutMatches(HANDLE process,DWORD base,DWORD imageSize,
+                               const std::vector<CodeSection>& sections){
+ static const BYTE reset[]={0x55,0x8b,0xec,0x81,0xec,0xf8,0,0,0,0x8b,0x41,0x0c,0x8b,0x10,0x56,0x83,0xc1,0x24,0x51,0x50,0xff,0x52,0x40};
+ constexpr DWORD site=0x9930;
+ BYTE actual[sizeof reset];
+ if(!InCodeSection(sections,site,sizeof reset)||
+    !MappedRange(process,base,base+site,sizeof reset,true)||
+    !ReadExact(process,base+site,actual,sizeof actual))return false;
+ if(!memcmp(actual,reset,sizeof reset))return true;
+
+ // V1 (A4C4063E): call rel32 at 9942, returning to 9947. Both RVAs
+ // and the bridge's module-relative data accesses survive rebasing.
+ constexpr DWORD bridge=0x2cc200,data=0x2cd000,span=0x1c;
+ constexpr BYTE call[]={0xe8,0xb9,0x28,0x2c,0x00};
+ constexpr size_t prefix=sizeof reset-sizeof call;
+ if(memcmp(actual,reset,prefix)||memcmp(actual+prefix,call,sizeof call))return false;
+ static const BYTE body[]={
+  0x52,0x51,0x50,0x53,0x8b,0x5c,0x24,0x10,0x81,0xeb,0x47,0x99,0,0,
+  0x83,0xbb,4,0xd0,0x2c,0,0,0x74,0x1e,0xff,0x74,0x24,4,0xff,0x93,0x0c,0xd0,0x2c,0,
+  0xc7,0x83,0x14,0xd0,0x2c,0,0,0,0,0,0xc7,0x83,0x18,0xd0,0x2c,0,0,0,0,0,
+  0x5b,0x58,0x59,0x5a,0x51,0x50,0xff,0x52,0x40,0xc3
+ };
+ if(imageSize<data+span||!InCodeSection(sections,bridge,sizeof body))return false;
+ // The callback pointer and flags are runtime values. Check storage only.
+ constexpr DWORD rw=IMAGE_SCN_MEM_READ|IMAGE_SCN_MEM_WRITE;
+ bool writable=false;
+ for(const auto& s:sections)if(s.rva==data&&s.size>=span&&
+    (s.characteristics&(rw|IMAGE_SCN_MEM_EXECUTE))==rw)writable=true;
+ if(!writable||!MappedRange(process,base,base+data,span,true))return false;
+ const hud_manifest::Window window={bridge,sizeof body,body,nullptr,0};
+ return MatchWindows(process,base,{&window,1},0,nullptr,nullptr,nullptr);
+}
 // Corrective rendering inspects camera, device and draw data through native
 // offsets. Keep the corresponding layout witnesses with its hook contract.
 inline bool RendererLayoutMatches(HANDLE process,DWORD base,DWORD imageSize,
                                   const std::vector<CodeSection>& sections){
- static const BYTE getter[]={0x8b,0x81,0xf8,0,0,0,0xc3};
- static const BYTE device[]={0x8b,0x8e,0x88,0,0,0,0x8b,0x46,8,0x8b,0x10,0x53,0x57,0x8d,0x7e,0x0c,0x57,0x8d,0x5e,0x24,0x53,0x51,0x8b,0x8e,0xd4,0,0,0,0x8b,9,0x51,0x8b,0x8e,0x84,0,0,0,0x51,0x8b,0x8e,0x80,0,0,0,0x51,0x50,0xff,0x52,0x40};
- static const BYTE reset[]={0x55,0x8b,0xec,0x81,0xec,0xf8,0,0,0,0x8b,0x41,0x0c,0x8b,0x10,0x56,0x83,0xc1,0x24,0x51,0x50,0xff,0x52,0x40};
- static const BYTE effectField[]={0x8b,0x47,0x08,0x8b,0x08,0x53,0x53,0x50,0xff,0x51,0x20};
- static const BYTE drawerField[]={0x89,0x46,0x18,0xff,0x15};
- static const hud_manifest::Window windows[]={
-  {0xc9c0,sizeof(getter),getter,nullptr,0},{0xa9ec,sizeof(device),device,nullptr,0},
-  {0x9930,sizeof(reset),reset,nullptr,0},{0x1e5fd,sizeof(effectField),effectField,nullptr,0},
-  {0x8b43a,sizeof(drawerField),drawerField,nullptr,0}
+ auto at=[&](unsigned i){
+  const auto& s=sections[i];
+  return bf2oe_renderer::Section{s.rva,s.size,s.characteristics};
  };
- for(const auto& w:windows)if(!InCodeSection(sections,w.rva,w.size))return false;
+ auto check=[&](DWORD rva,DWORD bytes,DWORD flags){
+  return bf2oe_renderer::covers(imageSize,static_cast<unsigned>(sections.size()),at,rva,bytes,flags)&&
+         MappedRange(process,base,base+rva,bytes,true);
+ };
+ if(!bf2oe_renderer::hud(check))return false;
+ for(const auto& w:hud_manifest::i1windows)if(!check(w.rva,w.size,bf2oe_renderer::Code))return false;
+ // The fallback replays the entire draw through 580D. Validate the part
+ // after the six hook bytes, not the unrelated device creation sequence.
+ static const BYTE drawTail[]={0x8b,0x08,0x57,0x52,0x8b,0x55,0x0c,0x52,0x50,0xff,0x91,0x44,1,0,0};
+ static const hud_manifest::Window windows[]={
+  {bf2oe_renderer::CameraGetter,sizeof bf2oe_renderer::GetterBytes,bf2oe_renderer::GetterBytes,nullptr,0},
+  {0x57ff,sizeof(drawTail),drawTail,nullptr,0},
+ };
+ for(const auto& w:windows)if(!check(w.rva,w.size,bf2oe_renderer::Code))return false;
  if(!MatchWindows(process,base,{windows,sizeof windows/sizeof *windows},0,nullptr,nullptr,nullptr))return false;
+
  struct RelativePointer {DWORD location,target;};
- static const RelativePointer pointers[]={{0x20b654,0x8b6d0},{0x1e04b0,0xc9c0}};
+ static const RelativePointer pointers[]={{0x20b654,0x8b6d0},{0x1e04b0,bf2oe_renderer::CameraGetter}};
  for(const auto& pointer:pointers){
   DWORD value=0;
-  if(pointer.location+sizeof value>imageSize||pointer.target>=imageSize||
+  if(pointer.location+sizeof value>imageSize||!check(pointer.target,1,bf2oe_renderer::Code)||
      !MappedRange(process,base,base+pointer.location,sizeof value,true)||
      !ReadExact(process,base+pointer.location,&value,sizeof value)||value!=base+pointer.target)return false;
  }
@@ -108,7 +152,8 @@ inline const hud_manifest::Image* ValidateImageUnchecked(HANDLE process,DWORD ba
  IMAGE_NT_HEADERS32 nt={};
  if(!ReadExact(process,base+static_cast<DWORD>(dos.e_lfanew),&nt,sizeof nt)||nt.Signature!=IMAGE_NT_SIGNATURE||
     nt.FileHeader.Machine!=IMAGE_FILE_MACHINE_I386||nt.OptionalHeader.Magic!=IMAGE_NT_OPTIONAL_HDR32_MAGIC||
-    nt.FileHeader.SizeOfOptionalHeader!=static_cast<WORD>(sizeof(IMAGE_OPTIONAL_HEADER32)))return reject("PE32_header");
+    nt.FileHeader.SizeOfOptionalHeader<sizeof(IMAGE_OPTIONAL_HEADER32)||
+    (exe&&nt.FileHeader.SizeOfOptionalHeader!=sizeof(IMAGE_OPTIONAL_HEADER32)))return reject("PE32_header");
  const DWORD imageSize=nt.OptionalHeader.SizeOfImage,headers=nt.OptionalHeader.SizeOfHeaders;
  const DWORD sectionAlignment=nt.OptionalHeader.SectionAlignment,fileAlignment=nt.OptionalHeader.FileAlignment;
  const bool isDll=(nt.FileHeader.Characteristics&IMAGE_FILE_DLL)!=0;
@@ -125,8 +170,9 @@ inline const hud_manifest::Image* ValidateImageUnchecked(HANDLE process,DWORD ba
  std::vector<CodeSection> sections;sections.reserve(raw.size());
  for(const auto& s:raw){
   const DWORD span=(std::max)(s.Misc.VirtualSize,s.SizeOfRawData),rva=s.VirtualAddress;
+  if(!span&&!exe)continue;
   if(!span||rva<headers||rva>imageSize||span>imageSize-rva)return reject("section_range");
-  sections.push_back({rva,span,s.Characteristics});
+  sections.push_back({rva,kind==ImageKind::ProductRenderer?bf2oe_renderer::mappedSize(s.Misc.VirtualSize,s.SizeOfRawData):span,s.Characteristics});
  }
  const auto& image=exe?hud_manifest::image0:hud_manifest::image1;
  for(DWORD i=0;i<image.count;++i){
@@ -138,8 +184,13 @@ inline const hud_manifest::Image* ValidateImageUnchecked(HANDLE process,DWORD ba
  const DWORD delta=base-nt.OptionalHeader.ImageBase;
  if(!MatchWindows(process,base,image,delta,&failedRva,&wanted,&got))
   return reject(failedRva==MAXDWORD?"hook_window_layout":"hook_window_bytes",failedRva,wanted,got);
- if(kind==ImageKind::ProductRenderer&&!RendererLayoutMatches(process,base,imageSize,sections))
-  return reject("renderer_layout");
+ if(kind==ImageKind::ProductRenderer){
+  if(!bf2oe_renderer::headerFits(dos.e_lfanew,nt.FileHeader.NumberOfSections,nt.FileHeader.SizeOfOptionalHeader,headers,imageSize,nt.FileHeader.Characteristics)||
+     !RendererLayoutMatches(process,base,imageSize,sections))return reject("renderer_layout");
+  // HUD has no Reset hook. Unknown Reset code is diagnostic only.
+  if(!ResetLayoutMatches(process,base,imageSize,sections))
+   fprintf(stderr,"local_image_contract observation=reset_unknown hud_required_layout=matched\n");
+ }
  return &image;
 }
 // Every target read uses ReadProcessMemory. Keep a narrow SEH boundary as a

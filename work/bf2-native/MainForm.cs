@@ -30,6 +30,7 @@ namespace BF2Patcher {
         readonly Button quickEquipmentSettings=new Button{Name="quickEquipmentSettings",Text="快捷装备设置…",Width=175,Height=32,Visible=false};
 
         readonly CheckBox aiAsync=new CheckBox{Name="aiAsync",Text="AI 异步寻路（实验性，下次启动生效）",AutoSize=true};
+        readonly CheckBox aiTrajectory=new CheckBox{Name="aiTrajectory",Text="Bot 弹道预测优化（实验）",AutoSize=true};
         readonly CheckBox farBotCollisionPrecision=new CheckBox{Name="farBotCollisionPrecision",Text="远距 Bot 碰撞精度优化（实验）",AutoSize=true};
         readonly Label farBotCollisionHint=new Label{Name="farBotCollisionHint",Text="距本地玩家 50 米及以上、身份已确认的站立 Bot 使用较粗的环境碰撞检测，可能漏掉细障碍。",AutoSize=true,MaximumSize=new Size(520,0),ForeColor=Color.DimGray};
 
@@ -174,7 +175,7 @@ namespace BF2Patcher {
             audioRepair.Click+=(sender,args)=>OpenWorkspaceReview(true);
             aiParameterRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));aiParameterRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             AddMovementParameter(aiParameterRow,aiBudgetName,aiBudget);aiParameterRow.RowCount++;aiParameterRow.RowStyles.Add(new RowStyle(SizeType.AutoSize));aiParameterRow.Controls.Add(aiFollow,0,1);aiParameterRow.SetColumnSpan(aiFollow,2);
-            foreach(var option in new[]{aiAffinity,aiAsync,farBotCollisionPrecision}){int row=aiParameterRow.RowCount++;aiParameterRow.RowStyles.Add(new RowStyle(SizeType.AutoSize));aiParameterRow.Controls.Add(option,0,row);aiParameterRow.SetColumnSpan(option,2);}
+            foreach(var option in new[]{aiAffinity,aiAsync,aiTrajectory,farBotCollisionPrecision}){int row=aiParameterRow.RowCount++;aiParameterRow.RowStyles.Add(new RowStyle(SizeType.AutoSize));aiParameterRow.Controls.Add(option,0,row);aiParameterRow.SetColumnSpan(option,2);}
             int farHintRow=aiParameterRow.RowCount++;aiParameterRow.RowStyles.Add(new RowStyle(SizeType.AutoSize));aiParameterRow.Controls.Add(farBotCollisionHint,0,farHintRow);aiParameterRow.SetColumnSpan(farBotCollisionHint,2);
             parameters.SizeChanged+=(s,e)=>farBotCollisionHint.MaximumSize=new Size(Math.Max(120,Math.Min(520,parameters.ClientSize.Width-12)),0);
             int monitorRow=aiParameterRow.RowCount++;aiParameterRow.RowStyles.Add(new RowStyle(SizeType.AutoSize));aiParameterRow.Controls.Add(aiMonitoringStatus,0,monitorRow);aiParameterRow.SetColumnSpan(aiMonitoringStatus,2);
@@ -183,6 +184,7 @@ namespace BF2Patcher {
             aiFollow.CheckedChanged+=(s,e)=>{if(!syncing){settingsDraft.AiFollowEnabled=aiFollow.Checked;UpdateApply();}};
             aiAffinity.CheckedChanged+=(s,e)=>{if(!syncing){SetAiComputeModeDraft("bot-affinity",aiAffinity.Checked);UpdateActions();}};
             aiAsync.CheckedChanged+=(s,e)=>{if(!syncing){SetAiComputeModeDraft("ai-async",aiAsync.Checked);UpdateActions();}};
+            aiTrajectory.CheckedChanged+=(s,e)=>{if(!syncing){settingsDraft.AiTrajectoryEnabled=aiTrajectory.Checked;UpdateApply();}};
             farBotCollisionPrecision.CheckedChanged+=(s,e)=>{if(!syncing){settingsDraft.FarBotCollisionPrecisionEnabled=farBotCollisionPrecision.Checked;UpdateApply();}};
             parameters.Controls.Add(smokeNames);parameters.Controls.Add(smokeRetry);parameters.Controls.Add(smokeResourceStatus);parameters.SetFlowBreak(smokeResourceStatus,true);parameters.Controls.Add(dropParameters);
             aiPerformance.Click+=(s,e)=>{using(var dialog=new AiPerformanceDialog(target.Text))UiLanguage.ShowDialog(dialog,this);};
@@ -320,6 +322,9 @@ namespace BF2Patcher {
             if(!saved)UiLanguage.MessageBox(this,"无法保存语言选择，下次启动将使用之前保存的语言或默认中文。","语言设置",MessageBoxButtons.OK,MessageBoxIcon.Warning);
         }
         void RefreshToolTipLanguage() {
+            string debugHelp=UiLanguage.Translate(WorkspaceDebugHotkeysHelp);
+            uiToolTip.SetToolTip(debugHotkeys,debugHelp);
+            debugHotkeys.AccessibleDescription=debugHelp;
             uiToolTip.SetToolTip(audioRepair,UiLanguage.Translate("应用当前选择，并以官方 AudioRedux 1.3.0 完整三件替换私有组件。普通应用不会替换兼容的自定义组件。"));
             uiToolTip.SetToolTip(aiMonitoringStatus,UiLanguage.Translate("异步服务自动记录任务计数、运行状态和错误。性能采样单独读取 CPU，可选调用栈；AI 关闭时也能采样。"));
             uiToolTip.SetToolTip(runtimeDiagnostics,UiLanguage.Translate("退出监测 / Alt+Tab 输入诊断；开始后请保持修改器运行。"));
@@ -805,6 +810,8 @@ namespace BF2Patcher {
         void UpdateApply(){
             if(IsDisposed||Disposing||applyInProgress)return;
             apply.Visible=true; // The primary action remains visible in every main-window state.
+            debugHotkeys.Enabled=Ready;
+            debugHotkeys.Checked=settingsDraft.DebugHotkeysEnabled;
             int smokeRow=SmokeRow;
             otherPendingCount=0;otherChoicesCompatible=true;bool smokeRowPending=false;
             if(Ready)for(int r=0;r<categories.Length;r++) {
@@ -813,6 +820,7 @@ namespace BF2Patcher {
                 if(r==smokeRow)smokeRowPending=pending;
                 else if(pending){otherPendingCount++;if(!CompatibleChoice(r,Choice(r)))otherChoicesCompatible=false;}
             }
+            if(Ready&&settingsDraft.DebugHotkeysEnabled!=inspection.Config.DebugHotkeysEnabled)otherPendingCount++;
             if(LensRegionPending)otherPendingCount++;
             if(LensPostProcessPending){
                 int lensRow=FeatureUiRows.Index(WorkspaceLensMagnificationKey);
@@ -1143,6 +1151,9 @@ namespace BF2Patcher {
             if(fovTiming)threshold.Enabled=threshold.Enabled&&Choice(r)==1;
             defaults.Enabled=Ready&&(RequestedDefaultRow(r)&&CompatibleChoice(r,uiRows[r].Read(new Settings()))||(nativeError?CompatibleChoice(r,1):lens?true:ai?aiEditable:r==32?customKitParameters.Enabled:r==31?gestureParameters.Enabled:slide?slideEditable:dive?diveEditable:health?healthEditable:jetpack?jetpackParameters.Enabled:(hybrid&&CompatibleChoice(r,Choice(r)))));syncing=true;
             if(vault||swim)defaults.Enabled=Ready&&!applyInProgress&&CompatibleChoice(r,1);
+            bool trajectoryAvailable=ai&&(settingsDraft.AiAsyncEnabled?AiEnhancementComponentInfo.AsyncTrajectory:AiEnhancementComponentInfo.Trajectory);
+            aiTrajectory.Enabled=aiEditable&&trajectoryAvailable;
+            if(ai)aiTrajectory.Checked=settingsDraft.AiTrajectoryEnabled;
             aiAffinity.Enabled=Ready&&ai&&CompatibleChoice(FeatureUiRows.Index("bot-affinity"),1);aiBudgetName.Enabled=aiBudget.Enabled=aiFollow.Enabled=aiAsync.Enabled=aiEditable;farBotCollisionPrecision.Enabled=Ready&&ai;if(ai){aiBudget.Value=settingsDraft.AiBudgetFactorPermille/1000m;aiFollow.Checked=settingsDraft.AiFollowEnabled;aiAffinity.Checked=settingsDraft.BotAffinity;aiAsync.Checked=settingsDraft.AiAsyncEnabled;farBotCollisionPrecision.Checked=settingsDraft.FarBotCollisionPrecisionEnabled;}
             if(slide){slideDuration.Value=settingsDraft.SlideDurationMs/1000m;slideSpeed.Value=settingsDraft.SlideSpeedPercent/100m;slideFov.Value=settingsDraft.SlideFovPercent;slideCamera.Value=settingsDraft.SlideCameraHeightPercent/100m;}
             if(slide||dive){sharedTrigger.Value=settingsDraft.SharedTriggerSpeedMilliMps/1000m;slideImpact.Value=settingsDraft.SlideImpactSpeedMps;}
@@ -1201,7 +1212,8 @@ namespace BF2Patcher {
             if(ammoCounting)details.Text="默认按子弹总数计数。受支持的弹匣武器按实际补入量扣除备用子弹；逐发装填显示实际备用发数。共享弹药和不支持的装备沿用原版规则。";
             if(r==FeatureUiRows.Index("hud-widescreen"))details.Text=HudWidescreenHelp;
             if(r>=0&&FeatureUiRows.IsAudio(r))details.Text=UiLanguage.Translate(AudioEnhancementReadiness.Description)+(Ready&&inspection.Snapshot!=null&&inspection.Snapshot.Audio!=null?"\r\n\r\n"+UiLanguage.Translate(inspection.Snapshot.Audio.Status):"");
-            if(ai)details.Text="AI 增强默认开启；更新预算因子默认 0.30，Bot 增强跟随默认开启。应用后下次启动游戏生效。\r\n\r\nAI 运算分离和实验性 AI 异步寻路默认关闭，二者互斥，开启一项会关闭另一项。异步寻路需要开启 AI 增强；运算分离可独立使用。\r\n\r\n远距 Bot 碰撞精度优化默认关闭，可独立于 AI 增强和异步寻路使用。";
+            if(ai)details.Text=UiLanguage.Translate("AI 增强默认开启；更新预算因子默认 0.30，Bot 增强跟随默认开启。应用后下次启动游戏生效。\r\n\r\nAI 运算分离和实验性 AI 异步寻路默认关闭，二者互斥，开启一项会关闭另一项。异步寻路需要开启 AI 增强；运算分离可独立使用。\r\n\r\n远距 Bot 碰撞精度优化默认关闭，可独立于 AI 增强和异步寻路使用。")+"\r\n\r\n"+UiLanguage.Translate("Bot 弹道预测优化默认关闭，需要 AI 增强。支持的弹道只计算预测所需的高度，无需开启异步寻路。")
+                +(trajectoryAvailable?"":"\r\n"+UiLanguage.Translate("当前 AI 组件不支持弹道优化，游戏沿用原有计算。"));
             if(r==25&&Choice(r)>0)details.Text=UiLanguage.Translate(engine.Catalog.Modules.Single(x=>x.Id=="jetpack").Description)+Environment.NewLine+Environment.NewLine+UiLanguage.Translate("点击「设置喷气背包参数」可调燃料、回充、升力、水平速度、转向响应和速降力度；修改后点击「确认并应用」写入。");
             if(vault){
                 details.Text=UiLanguage.Translate("默认开启。在单人模式中，站立面向合适的低障碍时按原跳跃键翻越；普通跳跃刚起升时也可再按一次接翻越。开镜时先退镜。适用于支持的第一人称装备。")
@@ -1758,6 +1770,22 @@ namespace BF2Patcher {
             processTimer.Stop();check(Ready,"owned-target-ready");
             int inspections=0;var process=new GameProcessState();
             processFixture=path=>{inspections++;return process;};
+            bool savedDebugHotkeys=inspection.Config.DebugHotkeysEnabled;
+            SelectWorkspaceFeature(WorkspaceDebugHotkeysKey);
+            check(debugHotkeys.Visible&&debugHotkeys.Enabled&&debugHotkeys.Checked==savedDebugHotkeys,
+                "debug-hotkeys-reads-applied-setting-in-live-monitoring");
+            debugHotkeys.Checked=!savedDebugHotkeys;
+            var debugChange=workspaceChanges.Single(item=>item.Feature==WorkspaceDebugHotkeysKey);
+            check(DraftSettings().DebugHotkeysEnabled!=savedDebugHotkeys&&otherPendingCount>0&&
+                WorkspaceGroupChangeCount(WorkspaceGroup.Observe)==1&&debugChange.Title==UiLanguage.Translate(WorkspaceDebugHotkeysName),
+                "debug-hotkeys-draft-is-reviewable");
+            LoadTargetDraft(WorkspaceDraftAfterUndo(debugChange.Field));UpdateActions();
+            check(debugHotkeys.Checked==savedDebugHotkeys&&WorkspaceGroupChangeCount(WorkspaceGroup.Observe)==0,
+                "debug-hotkeys-undo-resynchronizes-observation-control");
+            var debugOnly=new Settings{LensRegionRecognitionEnabled=false,InfantrySwimEnabled=false,AdsReloadEnabled=false};
+            check(!debugOnly.DebugHotkeysEnabled&&!debugOnly.LensComponentRequired,"debug-hotkeys-default-off-without-lens");
+            debugOnly.DebugHotkeysEnabled=true;
+            check(debugOnly.LensComponentRequired,"debug-hotkeys-alone-request-lens-component");
             int ai=FeatureUiRows.Index("ai-enhancement");
             SelectWorkspaceFeature("ai-enhancement");
             inspection.Config.AiEnhancementEnabled=settingsDraft.AiEnhancementEnabled=false;

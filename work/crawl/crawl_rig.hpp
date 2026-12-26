@@ -3,7 +3,9 @@
 
 enum class CrawlRig { Invalid, Standard, ShortWrist };
 
-static CrawlRig ClassifyCrawlRig(void* skeleton){
+// Structural oracle for fixtures. Production uses the current local identity
+// receipt; matching a parent array alone cannot authorize a pose.
+static inline CrawlRig ClassifyCrawlRig(void* skeleton){
  if(!skeleton||Field<u32>(skeleton,0x14)!=70)return CrawlRig::Invalid;
  void* definition=Field<void*>(skeleton,8);if(!definition)return CrawlRig::Invalid;
  bool shortWrist=false;

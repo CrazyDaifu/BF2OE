@@ -56,15 +56,16 @@ static bool buildThunk(BYTE* out,DWORD address,DWORD target,const Entry& entry,C
 static bool profile(HMODULE module,ReadRange reader,bf2oe_renderer_image::View& image) {
     using namespace bf2oe_renderer_image;
     if(safeInspect(module,image,reader)!=Accepted)return false;
+    const CheckRange check{image,module,reader};
     for(DWORD i=0;i<Count;++i) {
         const Entry& entry=entries[i];
-        if(!rangeReadable(image,module,reader,entry.rva,entry.checkBytes)||
+        if(!check(entry.rva,entry.checkBytes,bf2oe_renderer::Code)||
            !same(image.base+entry.rva,entry.original,entry.checkBytes))return false;
     }
     static const DWORD slots[][2]={{0x14,0xd4320},{0x24,0xd4da0},{0x28,0xd56d0},
         {0x2c,0xd4ea0},{0x38,0xd7ad0},{0x40,0xd7b00},{0x44,0xd7ee0}};
-    if(!rangeReadable(image,module,reader,0x219978,0x48)||
-       !rangeReadable(image,module,reader,0xd7ad0,4))return false;
+    if(!check(0x219978,0x48,bf2oe_renderer::Readable)||
+       !check(0xd7ad0,4,bf2oe_renderer::Code))return false;
     static const BYTE getter[]={0x8d,0x41,0x10,0xc3};
     if(!same(image.base+0xd7ad0,getter,4))return false;
     for(const auto& slot:slots)if(read32(image.base+0x219978+slot[0])!=reinterpret_cast<DWORD>(module)+slot[1])return false;
@@ -72,7 +73,7 @@ static bool profile(HMODULE module,ReadRange reader,bf2oe_renderer_image::View& 
         {0x21fdd4,0x181350,0x234},{0x220150,0x11fbf0,0x18c},{0x21f5b8,0x179150,0x260}};
     for(DWORD i=0;i<5;++i) {
         const DWORD* g=gas[i];
-        if(!rangeReadable(image,module,reader,g[0]+0x12c,8)||!rangeReadable(image,module,reader,g[1],7))return false;
+        if(!check(g[0]+0x12c,8,bf2oe_renderer::Readable)||!check(g[1],7,bf2oe_renderer::Code))return false;
         if(read32(image.base+g[0]+0x12c)!=reinterpret_cast<DWORD>(module)+entries[i+2].rva||
            read32(image.base+g[0]+0x130)!=reinterpret_cast<DWORD>(module)+g[1])return false;
         const BYTE* fn=image.base+g[1];

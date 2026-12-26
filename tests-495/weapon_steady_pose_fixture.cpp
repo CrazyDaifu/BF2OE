@@ -72,7 +72,7 @@ static void* DefaultSideNativeAnimation(void* bundle){return bundle&&field<u32>(
 static void* DefaultSideAnimation(void* bundle){return DefaultSideNativeAnimation(bundle);}
 static void* RootSingleAnimation(void* bundle){return DefaultSideNativeAnimation(bundle);}
 static bool DefaultSideQueueCount(void* skeleton,u32& count){u8* b=field<u8*>(skeleton,0x3c);u8* e=field<u8*>(skeleton,0x40);if(!b||e<b||(e-b)%28)return false;count=(e-b)/28;return count<=8;}
-static u32 calls=0;
+static u32 calls=0;static bool replaceQueueTime=false;
 static void __fastcall MockBone(void* header,void*,u32 bone,float time,void* q,void* position,float){
  Asset* a=Asset::registry()[field<u32>(header,0x4c)];u32 n=a->map[bone];
  PoseMatrix m=a->pose[n];m.a[12]+=a->motion*time;
@@ -80,6 +80,7 @@ static void __fastcall MockBone(void* header,void*,u32 bone,float time,void* q,v
  PoseQuat unit=PoseFromMatrix(m);*(PoseQuat*)q={-unit.x,-unit.y,-unit.z,unit.w};
  if(a->zeroSamples&(1u<<n))*(PoseQuat*)q=PoseQuat{};
  for(u32 j=0;j<3;j++)((float*)position)[j]=m.a[12+j];
+ if(replaceQueueTime){replaceQueueTime=false;field<float>(queueData,8)=.77f;}
  if(changeVariantOnBone){changeVariantOnBone=false;++currentVariant;}
 }
 static void __fastcall MockNative(void* instance,void*,void* skeleton){
@@ -169,6 +170,12 @@ int main(){
   field<void*>(queueData,4)=view->asset;
   const PoseMatrix expected=PoseMul(move.pose[3],basis),actual=decoded(57);
   for(u32 j=0;j<16;j++)close(actual.a[j],expected.a[j]);
+  // Mirror slot is mandatory for flip, but not for an ordinary sparse fire.
+  field<u32>(move.header,0x28)=3;move.map[57]=65535;
+  check(!WeaponFireBuildView(*view,move.header,hip.header,side.header,0,true,&basis));
+  check(WeaponFireBuildView(*view,move.header,hip.header,side.header,0));
+  check(view->map[57]==65535&&view->asset[0x28/4]==3);
+  field<u32>(move.header,0x28)=4;move.map[57]=3;
   move.pose[3]=saved;WeaponFirePose::Cancel(view);
  }
  // Preserve authored offsets relative to the parent rest frame.
@@ -185,6 +192,19 @@ int main(){
   target=PoseFromQuat(PoseUnit({0,0,1,1}));target.a[13]=-.5f;
   const PoseMatrix part=WeaponFireLocalDelta(raw,rest,target);
   close(part.a[12],0);close(part.a[13],-.75f);close(part.a[14],0);
+ }
+ // Sparse views may omit an arm, but never transport between distinct wrist scales.
+ {
+  Asset shot(0,0,0),from(0,0,0),to(0,0,0);
+  for(auto* a:{&shot,&from,&to}){
+   a->ids[3]=7;a->map[7]=3;a->map[57]=65535;a->pose[3].a[13]=.29f;
+  }
+  static WeaponFirePose::View checked;
+  check(WeaponFireBuildView(checked,shot.header,from.header,to.header,0));
+  to.pose[3].a[13]=.114f;
+  check(!WeaponFireBuildView(checked,shot.header,from.header,to.header,0));
+  shot.pose[3].a[13]=.114f;
+  check(!WeaponFireBuildView(checked,shot.header,from.header,to.header,0));
  }
  // Noncommuting target rotations: a zero source delta must exactly recover
  // each independently authored target, including camera-relative root space.
@@ -212,6 +232,30 @@ int main(){
  check(WeaponFireApplyOwned(testInstance,testSkeleton));check(calls==1);
  close(decoded(0).a[12],side.pose[0].a[12]+.02f);close(decoded(1).a[13],side.pose[1].a[13]);
  check(std::memcmp(fireBefore,instanceData,sizeof(fireBefore))==0);
+ // A sparse fire-only component may have no idle channel at all.
+ // Preserve the native clip's position and clock. A declared but damaged
+ // idle channel must not get this same missing-track exemption.
+ {
+  fireHip.addAttachmentSlots();
+  fireHip.pose[4].a[12]=.23f;fireHip.pose[5].a[13]=-.13f;
+  auto fireSide=[&](){
+   reset(bfs);field<void*>(testInstance,0xc)=sideTrigger;
+   check(WeaponFireApplyOwned(testInstance,testSkeleton));check(calls==1);
+  };
+  fireSide();close(decoded(59).a[12],.25f);close(decoded(60).a[13],-.13f);
+  auto unchanged=[&](){
+   fireSide();check(field<void*>(queueData,4)==fireHip.header);
+   close(field<float>(queueData,8),.25f);close(field<float>(queueData,0),.625f);
+  };
+  hip.map[57]=65535;unchanged();hip.map[57]=3;
+  hip.zeroSamples=8;unchanged();hip.zeroSamples=0;
+  fireHip.map[57]=2;unchanged();fireHip.map[57]=3;
+  fireHip.map[0]=2;unchanged();fireHip.map[0]=0;
+  replaceQueueTime=true;fireSide();check(field<void*>(queueData,4)==fireHip.header);
+  close(field<float>(queueData,8),.77f);
+  field<u32>(fireHip.header,0x28)=4;field<u32>(fireHip.header,0x34)=57;
+  fireHip.map[59]=fireHip.map[60]=65535;
+ }
  // Native HIP RandomTrigger picked a different asset. Reuse its actual
  // instance and queue time, preserving the SIDE baseline and replay state.
  void* children[]={randomTrigger},*choices[]={bfh.data,bfa.data};
@@ -234,6 +278,30 @@ int main(){
  reset(bsr);side.map[54]=65535;check(WeaponSteadyApplyOwned(testInstance,testSkeleton));check(calls==1&&WeaponSteadyDebug.lastReason==6);check(field<void*>((u8*)queueData,4)==side.header);side.map[54]=2;
  reset(bsr);changeOwner=true;check(WeaponSteadyApplyOwned(testInstance,testSkeleton));check(calls==1&&WeaponSteadyDebug.lastReason==4);check(field<void*>((u8*)queueData,4)==side.header);
  reset(bsr);sideOwns=true;check(!WeaponSteadyApplyOwned(testInstance,testSkeleton));check(calls==0);
+ // The current SIDE motion may contain a different component than MAIN,
+ // even at equal counts. Use a separate native carrier to isolate coverage
+ // from validation of the selected idle reference.
+ {
+  Asset carrier(.25f,.3f,.4f,.25f);
+  assets[bsr.data]=&carrier;
+  auto keepNative=[&](){
+   reset(bsr);check(WeaponSteadyApplyOwned(testInstance,testSkeleton));
+   check(calls==1&&field<void*>(queueData,4)==carrier.header);
+   close(field<float>(queueData,8),.25f);close(field<float>(queueData,0),.625f);
+  };
+  carrier.ids[3]=56;carrier.map[56]=3;carrier.map[57]=65535;keepNative();
+  carrier.ids[3]=57;carrier.map[56]=65535;carrier.map[57]=3;
+  field<u32>(carrier.header,0x28)=3;carrier.map[57]=65535;keepNative();
+  field<u32>(carrier.header,0x28)=4;carrier.map[57]=3;
+  carrier.map[0]=65535;keepNative();carrier.map[0]=0;
+  std::swap(carrier.ids[2],carrier.ids[3]);std::swap(carrier.map[54],carrier.map[57]);
+  reset(bsr);check(WeaponSteadyApplyOwned(testInstance,testSkeleton)&&calls==1);
+  check(WeaponSteadyDebug.lastReason==0);close(decoded(54).a[14],side.pose[2].a[14]);
+  mainMove.map[0]=65535;keepNative();mainMove.map[0]=0;
+  replaceQueueTime=true;reset(bsr);check(WeaponSteadyApplyOwned(testInstance,testSkeleton));
+  check(calls==1&&field<void*>(queueData,4)==carrier.header);close(field<float>(queueData,8),.77f);
+  assets[bsr.data]=&side;
+ }
  // Default idle reuses the native MAIN movement only, with SIDE's pose.
  main.motion=.12f;side.motion=.44f;
  WeaponProfiles[1].profile=parse("Action.idle.sidezoom\n");field<u32>(testContext,8)=0;

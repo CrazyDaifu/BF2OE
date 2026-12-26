@@ -13,7 +13,11 @@ import release_metadata as meta
 import source_package as repo
 
 # These are regenerated in an isolated build after the clean input commit is captured.
-GENERATED = {'diagnostics/u10-layout.json'} | {
+GENERATED = {
+    'diagnostics/u10-layout.json',
+    'work/runtime-abi-check.json',
+    'work/ai-service/source/candidates/ai-aidll-bridge-20261024/bridge_layout.hpp',
+} | {
     'work/bf2-native/' + name + '.json' for name in (
         'ai-enhancement-component', 'current-catalog-definition', 'feature-contracts',
         'hud-product-component', 'lens-mvp-component', 'native-error-wrapper', 'project')}

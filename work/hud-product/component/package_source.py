@@ -1,4 +1,4 @@
-"""Package the current HUD component and its shared coordinate header. No build or execution."""
+"""Package the HUD component and its shared headers. No build or execution."""
 from pathlib import Path
 import argparse
 import hashlib
@@ -17,7 +17,7 @@ def main():
     files=[p for p in sorted(ROOT.rglob('*')) if p.is_file()
         and not any(part in excluded for part in p.relative_to(ROOT).parts)
         and p.suffix.lower() not in {'.obj','.pdb','.lib','.exp','.dll','.exe','.rej'}]
-    files.append(WORK/'native/widescreen_hud/layout_policy.hpp')
+    files.extend((WORK/'native/widescreen_hud/layout_policy.hpp', WORK/'native/action_core/RendererContract.hpp'))
     manifest={'scope':'Current HUD component source; no game, build or visual acceptance','files':[]}
     archive=out/'BF2OE_HUD_Component_Source.zip'
     with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
@@ -28,6 +28,7 @@ def main():
         z.writestr('SOURCE_FILES_SHA256.json',json.dumps(manifest,indent=2)+'\n')
         z.writestr('README.txt','Preserve the work/ directory structure. Component: work/hud-product/component.\n'
             'Shared coordinate policy: work/native/widescreen_hud/layout_policy.hpp.\n'
+            'Shared renderer checks: work/native/action_core/RendererContract.hpp.\n'
             'BUILD_LIVE.cmd compiles the component; it does not start BF2 or a loader.\n')
     with zipfile.ZipFile(archive) as z:
         if z.testzip() is not None:raise RuntimeError('HUD source ZIP CRC failed')

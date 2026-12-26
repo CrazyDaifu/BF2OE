@@ -4,6 +4,7 @@
 #include <array>
 #include <atomic>
 #include <memory>
+#include <new>
 #include <tuple>
 #include <sstream>
 #include <cstring>
@@ -72,6 +73,7 @@ inline bool complete_camera_words(unsigned before,unsigned after,const unsigned 
     return true;
 }
 struct Diagnostic {
+    bool enabled=true;
     CompositeAttempt lastComposite{};
     struct Thermal {
         unsigned nativePostFlags=0, sameTargetRestores=0, finalTargetRestores=0, unprotectedFinalDraws=0;
@@ -160,11 +162,13 @@ struct Diagnostic {
     std::array<DiagnosticCost,5> cost{};
 };
 struct DiagnosticTimer {
-    DiagnosticCost& cost;bool sampled,active=true;std::uint64_t start=0;
-    DiagnosticTimer(Diagnostic& d,unsigned index):cost(d.cost[index]),sampled(d.sampled){
-        ++cost.calls;if(sampled){++cost.sampledCalls;start=clock();}
+    DiagnosticCost* cost=nullptr;bool sampled=false;std::uint64_t start=0;
+    DiagnosticTimer(Diagnostic& d,unsigned index){
+        if(!d.enabled)return;
+        cost=&d.cost[index];sampled=d.sampled;
+        ++cost->calls;if(sampled){++cost->sampledCalls;start=clock();}
     }
-    void stop(){if(active&&sampled)cost.ticks+=clock()-start;active=false;}
+    void stop(){if(cost&&sampled)cost->ticks+=clock()-start;cost=nullptr;}
     ~DiagnosticTimer(){stop();}
 };
 // Store scalar observations only. The first few candidates require no allocation;
@@ -241,8 +245,8 @@ inline void write_candidates(std::ostringstream& s,const CandidateLog& log){
 }
 struct Timer {
     Frame* frame;Stage stage;std::uint64_t start;
-    Timer(Frame& f,Stage s):frame(&f),stage(s),start(clock()){}
-    ~Timer(){frame->cost[stage].ticks+=clock()-start;++frame->cost[stage].calls;}
+    Timer(Frame& f,Stage s):frame(f.diagnostic.enabled?&f:nullptr),stage(s),start(frame?clock():0){}
+    ~Timer(){if(frame){frame->cost[stage].ticks+=clock()-start;++frame->cost[stage].calls;}}
 };
 inline std::atomic<bool>& lease(){static std::atomic<bool> flag{false};return flag;}
 inline std::atomic<bool>& physical_down(){static std::atomic<bool> flag{false};return flag;}
@@ -443,7 +447,7 @@ inline DWORD WINAPI writer(void* data){
 class Capture {
     static constexpr size_t History=120,Post=60;
     static constexpr unsigned ThermalGapLimit=3,ThermalGapSpacingMs=20000,ThermalStableFrames=4;
-    std::array<Frame,History> ring_{};size_t next_=0,size_=0;
+    std::unique_ptr<Frame[]> ring_;size_t next_=0,size_=0;
     Frame frame_{};std::uint64_t last_=0,present_=0,sequence_=0;
     std::unique_ptr<Job> job_;
     std::array<std::uint32_t,4> thermalOwner_{};
@@ -482,11 +486,15 @@ class Capture {
         }catch(...){job_.reset();lease()=false;bf2oe_notice::finish(notice,false);}
     }
 public:
+    explicit Capture(bool enabled):ring_(enabled?new(std::nothrow) Frame[History]:nullptr){
+        frame_.diagnostic.enabled=this->enabled();
+    }
     Frame& frame(){return frame_;}
+    bool enabled()const{return bool(ring_);}
     bool recording()const{return bool(job_);}
     void present_return(std::uint64_t ticks){present_=ticks;}
     bool check_thermal_gap() const {
-        return thermalStable_>=ThermalStableFrames&&thermalGaps_<ThermalGapLimit&&
+        return enabled()&&thermalStable_>=ThermalStableFrames&&thermalGaps_<ThermalGapLimit&&
             thermal_missed()&&!job_&&!lease().load();
     }
     void thermal_gap(const std::array<std::uint32_t,4>& currentOwner) noexcept {
@@ -496,6 +504,7 @@ public:
         if(start(true,now)){++thermalGaps_;lastThermalGap_=now;}
     }
     void end_frame(unsigned mode){
+        if(!enabled()){reset_interval();return;}
         const auto now=clock();frame_.serial=++sequence_;frame_.mode=mode;
         frame_.intervalTicks=last_?now-last_:0;last_=now;
         frame_.previousPresentTicks=present_;present_=0;
@@ -511,12 +520,13 @@ public:
         frame_=Frame{};
     }
     void key(bool down,bool foreground=true,bool allowed=true) noexcept {
+        if(!enabled())return;
         const bool prior=physical_down().exchange(down);
         if(!foreground||!down||prior)return;
         if(!allowed){bf2oe_notice::require_force(6);return;}
         start(false,GetTickCount());
     }
-    void reset_interval(){frame_=Frame{};last_=present_=0;}
+    void reset_interval(){frame_=Frame{};frame_.diagnostic.enabled=enabled();last_=present_=0;}
     void cancel(const char* reason="device_reset"){thermalStable_=0;seal(reason);}
     ~Capture(){cancel("device_destroy");}
 };

@@ -83,6 +83,7 @@ namespace BF2Patcher {
 
         static WorkspaceGroup WorkspaceGroupForFeature(string key){
             key=WorkspaceVisibleFeatureKey(key);
+            if(key==WorkspaceDebugHotkeysKey)return WorkspaceGroup.Observe;
             for(int i=0;i<WorkspaceFeatureKeys.Length;i++)
                 if(Array.IndexOf(WorkspaceFeatureKeys[i],key)>=0)return (WorkspaceGroup)i;
             return WorkspaceGroup.Resource;
@@ -392,6 +393,12 @@ namespace BF2Patcher {
 
         void SelectWorkspaceFeature(string key){
             string visible=WorkspaceVisibleFeatureKey(key);
+            if(visible==WorkspaceDebugHotkeysKey){
+                ReturnToWorkspaceEditor();
+                ChooseWorkspaceTask(WorkspaceGroup.Observe);
+                debugHotkeys.Focus();
+                return;
+            }
             int index=WorkspaceSettingsRow(visible);
             if(index==-1)index=Array.FindIndex(uiRows,row=>row.Key==visible);
             if(index==-1)return;

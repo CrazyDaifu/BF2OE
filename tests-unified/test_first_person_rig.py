@@ -1,9 +1,13 @@
-"""MSVC x86, isolated DLL. No installation or gameplay process required."""
+"""MSVC x86, isolated DLL. Optionally check the local BF2 and CND skeleton assets."""
+import argparse
+import json
 from pathlib import Path
 import os
+import struct
 import subprocess
 import sys
 import tempfile
+from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
@@ -29,6 +33,7 @@ def root_fixture():
         ads[ads.index('static bool same('):ads.index('// All addresses')],
         ads[ads.index('static bool read(Current&'):ads.index('static void tick(')],
         '}\n',
+        section('extern "C" u32 __cdecl BF2OECrawlRigShape(', '#include "PresentationClock.h"'),
         section('struct RootTemporaryPose {', '#include "UnifiedDisplayScope.h"'),
         section('static bool RootReloadProfile(', 'static bool RootPrepare('),
         section('static void RootRigInput(', 'extern "C" bool __cdecl RootReloadInput('),
@@ -47,20 +52,49 @@ static void borrow(const Layout& rig){
     ])
 
 
-def run():
+def asset_profile(name, archive, member):
+    with ZipFile(archive) as bundle:
+        raw = bundle.read(member)
+    version, count = struct.unpack_from('<II', raw)
+    assert (version, count) == (2, 70)
+    offset = 8
+    rows = []
+    for index in range(count):
+        length, = struct.unpack_from('<H', raw, offset)
+        offset += 2
+        label = raw[offset:offset + length].rstrip(b'\0').decode('ascii')
+        offset += length
+        parent, = struct.unpack_from('<h', raw, offset)
+        offset += 30
+        rows.append(f' {{{json.dumps(label)},{parent},{31 + index}}}')
+    assert offset == len(raw)
+    return f'static Source {name}[]={{\n' + ',\n'.join(rows) + '\n};\n'
+
+
+def run(game=None):
     sys.path.insert(0, str(ROOT / 'tests-495'))
     from test_default_side_crosshair import vc_environment
     env, compiler = vc_environment()
-    with tempfile.TemporaryDirectory(prefix='first-person-rig-') as td:
+    temporary = ROOT / 'temp'
+    temporary.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='first-person-rig-', dir=temporary) as td:
         folder = Path(td)
         env.update(TMP=td, TEMP=td)
         src = (CORE / 'NativeRootReloadPolicy.h').read_text(encoding='utf8')
         start = src.index('static bool RootSkeletonProfile(void* skeleton,')
         end = src.index('\n}', start) + 2
-        (folder / 'profile.inc').write_text(src[start:end].replace('RootSkeletonProfile(', 'fixedNative('), encoding='utf8')
+        (folder / 'profile.inc').write_text(src[start:end], encoding='utf8')
         (folder / 'root.inc').write_text(root_fixture(), encoding='utf8')
+        options = []
+        if game:
+            assets = asset_profile('installedStock', game / 'mods/bf2/Objects_client.zip',
+                                   'soldiers/Common/Animations/1p_setup.ske')
+            assets += asset_profile('installedCnd', game / 'mods/CND/s.zip',
+                                    'soldiers/pla/MR_pla1/1p_setup.ske')
+            (folder / 'asset_profiles.inc').write_text(assets, encoding='utf8')
+            options.append('/DVERIFY_LOCAL_ASSETS')
         subprocess.run([compiler, '/nologo', '/LD', '/MT', '/O2', '/utf-8', '/std:c++14', '/EHsc',
-                        '/I'+str(CORE), '/I'+td, str(HERE / 'first_person_rig.cpp'),
+                        *options, '/I'+str(CORE), '/I'+str(HERE), '/I'+td, str(HERE / 'first_person_rig.cpp'),
                         '/link', '/machine:x86', '/NOIMPLIB', '/EXPORT:Run=_Run@16'],
                        cwd=td, env=env, check=True)
         subprocess.run([str(Path(os.environ['WINDIR']) / 'SysWOW64/rundll32.exe'),
@@ -71,4 +105,6 @@ def run():
 
 
 if __name__ == '__main__':
-    run()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--game', type=Path)
+    run(parser.parse_args().game)

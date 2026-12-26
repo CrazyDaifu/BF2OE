@@ -5,7 +5,7 @@ sampler2D Surface : register(s1);
 float4 Size : register(c0);
 float4 Mode : register(c1);
 float openAt(float2 p){return tex2Dlod(Open,float4((p+.5)/Size.xy,0,0)).a;}
-float support(float2 p){return tex2Dlod(Surface,float4((p+.5)/Size.xy,0,0)).a;}
+float4 support(float2 p){return tex2Dlod(Surface,float4((p+.5)/Size.xy,0,0));}
 float4 main(float2 pos:VPOS):COLOR0{
     float pitch=clamp(floor(Size.y/18.75),8,64);
     float2 p=Size.zw+(floor(pos)-3)*pitch;
@@ -28,14 +28,19 @@ float4 main(float2 pos:VPOS):COLOR0{
     float distance=max(offset.x,offset.y);
     float smaller=min(span.x,span.y),larger=max(span.x,span.y);
     if(larger>3*smaller||distance>3.5*pitch)return 0;
-    float evidence=0;
+    float evidence=0,owner=0;
     if(Mode.w>.5){
         float2 dx=float2(span.x*.22,0),dy=float2(0,span.y*.22);
-        evidence=support(mid)*2+support(mid-dx)+support(mid+dx)+support(mid-dy)+support(mid+dy);
+        // Each draw owns a channel. Do not assemble a false pane from
+        // partial coverage of several unrelated overlays.
+        float4 scores=support(mid)*2+support(mid-dx)+support(mid+dx)+support(mid-dy)+support(mid+dy);
+        evidence=max(max(scores.x,scores.y),max(scores.z,scores.w));
+        float4 leaders=step(evidence,scores);
+        if(evidence>=3&&dot(leaders,1)==1)owner=dot(leaders,float4(1,2,3,4));
     }
     // Uncorroborated secondary holes must be near the active sight.
     if(evidence==0&&distance>max(1.5*pitch,smaller))return 0;
     float balance=min(min(hits.x,hits.y),min(hits.z,hits.w))/larger;
     float score=8+min(evidence,4)*2+smaller/larger+balance-distance/pitch;
-    return float4(mid,score,evidence);
+    return float4(mid,score,owner);
 }

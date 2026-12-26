@@ -178,6 +178,7 @@ static int MotionScheduleControl(u32 command,u32 address,u32 bytes){
  using namespace MotionDiagnostic;
  using bf2oe_motion_schedule::Snapshot;
  if(command==bf2oe_motion_schedule::End){_InterlockedExchange(&scheduleActive,0);return 1;}
+ if(!BF2OEDebugHotkeysEnabled())return 0;
  if(command==bf2oe_motion_schedule::Read&&(!address||bytes!=sizeof(Snapshot)))return 0;
  if(!ScheduleEnter())return 0;
  if(command==bf2oe_motion_schedule::Begin){

@@ -2,7 +2,7 @@
 #include <d3d9.h>
 #include <intrin.h>
 #include "missing_texture_text.hpp"
-#include "native_guards.h"
+#include "renderer_contract.hpp"
 #include "detour/texture_miss_thunk.h"
 #include "com-upload/debug_texture_upload.h"
 #include "com-upload/debug_checker_data.h"
@@ -79,7 +79,6 @@ extern "C" int __cdecl TryMissingTexture(void* originalFrame){
     bf2oe::ImageInfo createDesc=prepared.info;createDesc.imageFileFormat=0x7FFFFFFF;using Install=unsigned char(__thiscall*)(void*,IDirect3DBaseTexture9*,const bf2oe::ImageInfo*);using SetInfo=void(__thiscall*)(void*,const bf2oe::ImageInfo*);
     reinterpret_cast<Install>(renderer+0x14A10)(wrapper,prepared.base,&createDesc);reinterpret_cast<SetInfo>(renderer+0x149F0)(wrapper,&prepared.info);bf2oe::ReleasePreparedTexture(&prepared);Count(stats.committed);ReportRequest(name,Committed);bf2oe_notice::AfterSuccessfulCommit(name);return 1;
 }
-static bool CheckRenderer(BYTE* base){if(!base)return false;const auto* dos=reinterpret_cast<const IMAGE_DOS_HEADER*>(base);if(dos->e_magic!=IMAGE_DOS_SIGNATURE||dos->e_lfanew<=0||dos->e_lfanew>0x1000)return false;const auto* nt=reinterpret_cast<const IMAGE_NT_HEADERS32*>(base+dos->e_lfanew);if(nt->Signature!=IMAGE_NT_SIGNATURE||nt->FileHeader.Machine!=IMAGE_FILE_MACHINE_I386||nt->OptionalHeader.Magic!=IMAGE_NT_OPTIONAL_HDR32_MAGIC)return false;if(nt->FileHeader.TimeDateStamp!=textureTimestamp||nt->OptionalHeader.SizeOfImage<textureRequiredEnd)return false;const DWORD delta=static_cast<DWORD>(reinterpret_cast<uintptr_t>(base))-texturePreferredBase;for(const auto& guard:textureGuards){if(guard.rva>nt->OptionalHeader.SizeOfImage||guard.size>nt->OptionalHeader.SizeOfImage-guard.rva)return false;for(DWORD i=0;i<guard.size;++i){BYTE wanted=guard.data[i];for(DWORD k=0;k<guard.relocCount;++k){DWORD start=guard.reloc[k];if(i>=start&&i<start+4){DWORD value;BytesCopy(&value,guard.data+start,4);value+=delta;wanted=static_cast<BYTE>(value>>(8*(i-start)));break;}}if(base[guard.rva+i]!=wanted)return false;}}return true;}
 static HRESULT Win32Failure(){const DWORD error=platform.GetLastError();return HRESULT_FROM_WIN32(error?error:ERROR_GEN_FAILURE);}
 static void InstallationError(const char* stage,HRESULT hr,bool patched){Store(stats.lastHRESULT,static_cast<DWORD>(hr));char buffer[256];TextBuilder<char> text(buffer,sizeof(buffer));text.Append("EXE missing-texture installation incomplete: ");text.Append(stage);text.Append(", HRESULT=0x");text.Hex(static_cast<DWORD>(hr));text.Append(", patchWritten=");text.Decimal(patched?1:0);text.Append(patched?"; EXE/thunk retained; restart required":"; no own jump published");Log(buffer);}
 static BOOL RejectUnpatched(const char* stage,HRESULT hr,BYTE* code=nullptr){if(code)platform.VirtualFree(code,0,MEM_RELEASE);InstallationError(stage,hr,false);_InterlockedExchange(&installationState,RejectedUnpatched);return FALSE;}
@@ -95,7 +94,7 @@ extern "C" BOOL __cdecl BF2OEMissingTextureInitialize(HMODULE module,const Platf
     const LONG state=_InterlockedCompareExchange(&installationState,NotAttempted,NotAttempted);if(state!=NotAttempted)return state==Active;
     if(!module){Store(stats.lastHRESULT,static_cast<DWORD>(HRESULT_FROM_WIN32(ERROR_MOD_NOT_FOUND)));if(_InterlockedCompareExchange(&deferredReported,1,0)==0)Log("EXE renderer not loaded: installation deferred without consuming the attempt");return FALSE;}
     if(_InterlockedCompareExchange(&installationState,Installing,NotAttempted)!=NotAttempted)return FALSE;
-    BYTE* base=reinterpret_cast<BYTE*>(module);if(!CheckRenderer(base))return RejectUnpatched("renderer identity/local byte guards",HRESULT_FROM_WIN32(ERROR_REVISION_MISMATCH));
+    BYTE* base=reinterpret_cast<BYTE*>(module);if(!bf2oe_missing_texture::compatibleRenderer(base,bf2oe_missing_texture_startup::rendererReadRange))return RejectUnpatched("renderer identity/local byte guards",HRESULT_FROM_WIN32(ERROR_REVISION_MISMATCH));
     BYTE original[5]={0x68};const DWORD originalOperand=static_cast<DWORD>(reinterpret_cast<uintptr_t>(base+0x1DC333));BytesCopy(original+1,&originalOperand,4);if(!BytesEqual(base+0x18908,original,5))return RejectUnpatched("patch conflict after guard validation",HRESULT_FROM_WIN32(ERROR_ALREADY_EXISTS));
     BYTE* code=static_cast<BYTE*>(platform.VirtualAlloc(nullptr,bf2oe_texture_miss::kThunkSize,MEM_COMMIT|MEM_RESERVE,PAGE_READWRITE));if(!code)return RejectUnpatched("allocate unpublished thunk",Win32Failure());
     bf2oe_texture_miss::Targets targets={static_cast<uint32_t>(reinterpret_cast<uintptr_t>(&TryMissingTexture)),static_cast<uint32_t>(reinterpret_cast<uintptr_t>(base+0x18CF2)),static_cast<uint32_t>(reinterpret_cast<uintptr_t>(base+0x1890D))};

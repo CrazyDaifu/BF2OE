@@ -211,6 +211,7 @@ RadialPrimaryEntryHook
     CustomKitP349NativeWheelTrace DATA
     CustomKitP349ObserveMount
     WeaponProfileCrawlMode
+    BF2OECrawlRigShape
     CustomKitP349OriginalIconTrace DATA
     CustomKitP349QueryAvailableEquipmentIcon
     CustomKitP349QueryEquipmentIcon

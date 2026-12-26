@@ -58,6 +58,7 @@ static float configuredRatio=1.5f,configuredMinimum=1.6f;
 static DWORD configuredPreserveLensDetails=1;
 static DWORD configuredEffects=bf2oe_lens_effect::Magnification;
 static bool configuredWeaponEffects=false;
+static bool configuredDebugHotkeys=false;
 static bf2oe_lens_thermal::Style configuredThermalStyle;
 static bool configuredThermalEnemyOnly=false;
 static bool reticleScopeInstalled=false;
@@ -245,7 +246,8 @@ HRESULT Factory::CreateDeviceEx(UINT adapter,D3DDEVTYPE type,HWND window,DWORD f
     if(!output)return D3DERR_INVALIDCALL;if(!ext){*output=nullptr;return D3DERR_NOTAVAILABLE;}IDirect3DDevice9Ex* created=nullptr;const HRESULT hr=ext->CreateDeviceEx(adapter,type,window,flags,parameters,mode,&created);*output=created;
     if(SUCCEEDED(hr)&&created){try{*output=new Device(created,this);}catch(...){report("device_ex_wrapper_failed_original_device_retained",E_OUTOFMEMORY);}}return hr;
 }
-Device::Device(IDirect3DDevice9* value,Factory* factory):real(value),owner(factory){
+Device::Device(IDirect3DDevice9* value,Factory* factory):real(value),owner(factory),performance(configuredDebugHotkeys){
+    if(!configuredEffects)mode=resetResumeMode=LensMode::Off;
     real->QueryInterface(__uuidof(IDirect3DDevice9Ex),reinterpret_cast<void**>(&ext));
     bf2oe_auxiliary::Route route=bf2oe_auxiliary::Route::Passthrough;
     auxiliary=bf2oe_auxiliary::acquire(real,route);
@@ -255,8 +257,8 @@ Device::Device(IDirect3DDevice9* value,Factory* factory):real(value),owner(facto
         route==bf2oe_auxiliary::Route::UnwrappedProxy?"N4_auxiliary_unwrapped_native_draw_retains_proxy":
         "N4_auxiliary_normal_D3D9_no_supported_unwrap";
     report(stage);
-    effect_scalar(28,1);
-    report("device_created_Normal_auto_F9_toggle_F8_Force_no_image_diagnostics");
+    if(configuredEffects)effect_scalar(28,unsigned(mode));
+    report(configuredDebugHotkeys?"device_created_debug_hotkeys_on":"device_created_debug_hotkeys_off");
 }
 void Device::clear_effect(){if(mode!=LensMode::Normal)effect_scalar(28,unsigned(mode));effect_query(0);effectArmed=false;effectPlayer=effectActor=effectWeapon=pairedZoom=pairedLevel=0;}
 bool Device::current_tail(float* ratio){
@@ -352,21 +354,29 @@ void Device::set_mode(LensMode next){
     report_mode("mode_changed_F9_Normal_F8_Force_GPU_retained_no_image_diagnostics_world_already_drawn_not_rewound");
 }
 void Device::tick(){
-    if(!configuredEffects)return;
+    if(!configuredEffects&&!configuredDebugHotkeys)return;
     std::lock_guard<std::recursive_mutex> lock(mutex);
-    if(!extentResetPending)effect_scalar(28,captureDisabled||resetPending?0u:unsigned(mode));
-    const bool down=(GetAsyncKeyState(VK_F9)&0x8000)!=0;
-    const bool forceDown=(GetAsyncKeyState(VK_F8)&0x8000)!=0;
-    DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);
-    if(pid==GetCurrentProcessId()){
-        if(down&&!keyDown){set_mode(mode==LensMode::Normal?LensMode::Off:LensMode::Normal);bf2oe_notice::mode_changed(9,unsigned(mode),captureDisabled);}
-        // F8 wins if both rising edges occur in the same poll.
-        if(forceDown&&!forceKeyDown){set_mode(mode==LensMode::Force?LensMode::Normal:LensMode::Force);bf2oe_notice::mode_changed(8,unsigned(mode),captureDisabled);}
+    if(configuredEffects&&!extentResetPending)effect_scalar(28,captureDisabled||resetPending?0u:unsigned(mode));
+    if(configuredDebugHotkeys){
+        DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);
+        const bool foreground=pid==GetCurrentProcessId();
+        if(configuredEffects){
+            const bool down=(GetAsyncKeyState(VK_F9)&0x8000)!=0;
+            const bool forceDown=(GetAsyncKeyState(VK_F8)&0x8000)!=0;
+            if(foreground){
+                if(down&&!keyDown){set_mode(mode==LensMode::Normal?LensMode::Off:LensMode::Normal);bf2oe_notice::mode_changed(9,unsigned(mode),captureDisabled);}
+                // F8 wins when both keys are pressed in the same poll.
+                if(forceDown&&!forceKeyDown){set_mode(mode==LensMode::Force?LensMode::Normal:LensMode::Force);bf2oe_notice::mode_changed(8,unsigned(mode),captureDisabled);}
+            }
+            keyDown=down;forceKeyDown=forceDown;
+        }
+        const bool allowMark=!configuredEffects||(mode==LensMode::Force&&!captureDisabled);
+        manualCapture.key((GetAsyncKeyState(VK_F7)&0x8000)!=0,foreground,allowMark);
+        manualCapture.begin_frame();
+        if(manualCapture.active())seal_scene();
+        if(performance.enabled())performance.key((GetAsyncKeyState(VK_F6)&0x8000)!=0,foreground,true);
     }
-    const bool allowMark=mode==LensMode::Force&&!captureDisabled;
-    manualCapture.key((GetAsyncKeyState(VK_F7)&0x8000)!=0,pid==GetCurrentProcessId(),allowMark);manualCapture.begin_frame();
-    if(manualCapture.active())seal_scene();
-    performance.key((GetAsyncKeyState(VK_F6)&0x8000)!=0,pid==GetCurrentProcessId(),true); // CPU-only F6 also permits Off/Normal AB.
+    if(!configuredEffects)return;
     auto callback=effectControlCallback.load();
     bf2oe_lens_display::Parameters display;
     if(callback){try{bool failed=false;const int raw=effect_query_seh(callback,8,0,0,0,&failed);
@@ -392,13 +402,13 @@ void Device::tick(){
             extentResetPending=false;extentResetAcknowledged=false;
         }
     }
-    keyDown=down;forceKeyDown=forceDown;
 }
 void Device::seal_scene(){
+    if(!configuredDebugHotkeys&&!resetTrace.waiting)return;
     auto& receipt=performance.frame().sceneReceipt;
     if(bf2oe_sight_pose::interval.wrapper)
         bf2oe_sight_pose::merge_timing(uintptr_t(this),resetTrace,frameSerial,receipt.modelTiming);
-    receipt.stamp(resetTrace,frameSerial,uintptr_t(real),uintptr_t(auxiliary),uintptr_t(this));
+    receipt.stamp(resetTrace,frameSerial,uintptr_t(real),uintptr_t(auxiliary),uintptr_t(this),configuredDebugHotkeys);
     receipt.baseValid=mcxWorld.valid&&mcxWorld.frame==frameSerial;
     manualCapture.scene(receipt);
 }
@@ -424,73 +434,76 @@ void Device::finish_frame(){
     shaderReduxMaskDomain={};shaderReduxHeatBoundary=shaderReduxHeatStaged=false;
     worldBoundarySeen=nearViewActive=worldHeatAdsKnown=worldHeatAds=false;
     worldMaskEffect=worldEnemyTeam=0;worldEnemyDrawn=false;
-    manualCapture.end_frame();textureMarkers.finish(frameSerial);
-    bf2oe_fov_diagnostic::Snapshot fovSnapshot;
-    if(auto callback=effectControlCallback.load()){try{
-        bool failed=false;const int raw=effect_query_seh(callback,bf2oe_fov_diagnostic::Request,0,0,0,&failed);
-        if(!failed)bf2oe_fov_diagnostic::decode(unsigned(raw),fovSnapshot);
-    }catch(...){fovSnapshot={};}}
-    auto& fovDiag=performance.frame().diagnostic;
-    fovDiag.nativeFovPhase=fovSnapshot.phase;fovDiag.nativeFovReason=fovSnapshot.reason;
-    fovDiag.nativeTransitionMs=fovSnapshot.transitionMs;fovDiag.nativeMappedPermille=fovSnapshot.mappedPermille;
-    fovDiag.staticShaderHits=staticFacts.counters.shaderHits;fovDiag.staticDeclarationHits=staticFacts.counters.declarationHits;
-    fovDiag.staticPrewarmAttempts=staticFacts.counters.prewarmAttempts;
-    fovDiag.staticPixelCurrentHits=staticFacts.counters.pixelCurrentHits;fovDiag.staticPixelCurrentMisses=staticFacts.counters.pixelCurrentMisses;
-    fovDiag.staticPixelHits=staticFacts.counters.pixelHits;fovDiag.staticPixelMisses=staticFacts.counters.pixelMisses;
-    fovDiag.markerSamplerColdReads=staticFacts.counters.markerSamplerColdReads;fovDiag.markerSamplerBudgetSkips=staticFacts.counters.markerSamplerBudgetSkips;
-    fovDiag.staticPixelApiFailures=staticFacts.counters.pixelApiFailures;fovDiag.staticPrewarmOrdinalSkips=staticFacts.counters.prewarmOrdinalSkips;
+    if(configuredDebugHotkeys)manualCapture.end_frame();
+    textureMarkers.finish(frameSerial);
+    if(performance.enabled()){
+        bf2oe_fov_diagnostic::Snapshot fovSnapshot;
+        if(auto callback=effectControlCallback.load()){try{
+            bool failed=false;const int raw=effect_query_seh(callback,bf2oe_fov_diagnostic::Request,0,0,0,&failed);
+            if(!failed)bf2oe_fov_diagnostic::decode(unsigned(raw),fovSnapshot);
+        }catch(...){fovSnapshot={};}}
+        auto& fovDiag=performance.frame().diagnostic;
+        fovDiag.nativeFovPhase=fovSnapshot.phase;fovDiag.nativeFovReason=fovSnapshot.reason;
+        fovDiag.nativeTransitionMs=fovSnapshot.transitionMs;fovDiag.nativeMappedPermille=fovSnapshot.mappedPermille;
+        fovDiag.staticShaderHits=staticFacts.counters.shaderHits;fovDiag.staticDeclarationHits=staticFacts.counters.declarationHits;
+        fovDiag.staticPrewarmAttempts=staticFacts.counters.prewarmAttempts;
+        fovDiag.staticPixelCurrentHits=staticFacts.counters.pixelCurrentHits;fovDiag.staticPixelCurrentMisses=staticFacts.counters.pixelCurrentMisses;
+        fovDiag.staticPixelHits=staticFacts.counters.pixelHits;fovDiag.staticPixelMisses=staticFacts.counters.pixelMisses;
+        fovDiag.markerSamplerColdReads=staticFacts.counters.markerSamplerColdReads;fovDiag.markerSamplerBudgetSkips=staticFacts.counters.markerSamplerBudgetSkips;
+        fovDiag.staticPixelApiFailures=staticFacts.counters.pixelApiFailures;fovDiag.staticPrewarmOrdinalSkips=staticFacts.counters.prewarmOrdinalSkips;
 
-    // Actual camera CPU inputs/output, including unarmed native zoom. The last
-    // verified call wins within a Present; this does not measure GPU coverage.
-    if(auto callback=effectControlCallback.load()){try{
-        fovDiag.episodeStatus=effect_scalar(31);
-        bool failed=false;const unsigned before=unsigned(effect_query_seh(callback,27,0,0,0,&failed));
-        if(!failed&&before){
-            unsigned values[5]{};
-            for(unsigned i=0;i<5;++i)values[i]=unsigned(effect_query_seh(callback,int(22+i),0,0,0,&failed));
-            const unsigned after=unsigned(effect_query_seh(callback,27,0,0,0,&failed));
-            if(!failed&&bf2oe_perf::complete_camera_words(before,after,values)){
-                fovDiag.actualCameraAttempt=before;fovDiag.actualCameraCurrentBits=values[0];
-                fovDiag.actualCameraTargetBits=values[1];fovDiag.actualCameraDefaultBits=values[2];
-                fovDiag.actualCameraScaleBits=values[3];fovDiag.actualCameraOutputBits=values[4];
+        // Actual camera CPU inputs/output, including unarmed native zoom. The last
+        // verified call wins within a Present; this does not measure GPU coverage.
+        if(auto callback=effectControlCallback.load()){try{
+            fovDiag.episodeStatus=effect_scalar(31);
+            bool failed=false;const unsigned before=unsigned(effect_query_seh(callback,27,0,0,0,&failed));
+            if(!failed&&before){
+                unsigned values[5]{};
+                for(unsigned i=0;i<5;++i)values[i]=unsigned(effect_query_seh(callback,int(22+i),0,0,0,&failed));
+                const unsigned after=unsigned(effect_query_seh(callback,27,0,0,0,&failed));
+                if(!failed&&bf2oe_perf::complete_camera_words(before,after,values)){
+                    fovDiag.actualCameraAttempt=before;fovDiag.actualCameraCurrentBits=values[0];
+                    fovDiag.actualCameraTargetBits=values[1];fovDiag.actualCameraDefaultBits=values[2];
+                    fovDiag.actualCameraScaleBits=values[3];fovDiag.actualCameraOutputBits=values[4];
+                }
             }
-        }
-    }catch(...){fovDiag.actualCameraAttempt=0;}}
+        }catch(...){fovDiag.actualCameraAttempt=0;}}
 
-    // Read-only preparation diagnostics. One rotating level per Present, with
-    // a revision bracket so a weapon/scale change cannot mix the level fields.
-    if(auto callback=effectControlCallback.load()){try{
-        bool failed=false;
-        const unsigned before=unsigned(effect_query_seh(callback,20,0,0,0,&failed));
-        if(!failed&&before){
-            const unsigned index=preparationIndex;
-            const unsigned status=unsigned(effect_query_seh(callback,13,index,0,0,&failed));
-            const unsigned raw=unsigned(effect_query_seh(callback,11,index,0,0,&failed));
-            const unsigned gain=unsigned(effect_query_seh(callback,12,index,0,0,&failed));
-            const unsigned after=unsigned(effect_query_seh(callback,20,0,0,0,&failed));
-            if(!failed&&before==after&&(status>>24)==0x55u){
-                fovDiag.preparationRevision=before;fovDiag.preparationIndex=index;fovDiag.preparationStatus=status;
-                fovDiag.preparationRawBits=raw;fovDiag.preparationGainBits=gain;
-                const unsigned count=status&127u;preparationIndex=count?(index+1u)%count:0u;
+        // Read-only preparation diagnostics. One rotating level per Present, with
+        // a revision bracket so a weapon/scale change cannot mix the level fields.
+        if(auto callback=effectControlCallback.load()){try{
+            bool failed=false;
+            const unsigned before=unsigned(effect_query_seh(callback,20,0,0,0,&failed));
+            if(!failed&&before){
+                const unsigned index=preparationIndex;
+                const unsigned status=unsigned(effect_query_seh(callback,13,index,0,0,&failed));
+                const unsigned raw=unsigned(effect_query_seh(callback,11,index,0,0,&failed));
+                const unsigned gain=unsigned(effect_query_seh(callback,12,index,0,0,&failed));
+                const unsigned after=unsigned(effect_query_seh(callback,20,0,0,0,&failed));
+                if(!failed&&before==after&&(status>>24)==0x55u){
+                    fovDiag.preparationRevision=before;fovDiag.preparationIndex=index;fovDiag.preparationStatus=status;
+                    fovDiag.preparationRawBits=raw;fovDiag.preparationGainBits=gain;
+                    const unsigned count=status&127u;preparationIndex=count?(index+1u)%count:0u;
+                }
             }
-        }
-        const unsigned referenceBefore=unsigned(effect_query_seh(callback,21,0,0,0,&failed));
-        const unsigned reference=unsigned(effect_query_seh(callback,14,0,0,0,&failed));
-        if(!failed&&(reference>>24)==0x56u){
-            const unsigned animation=unsigned(effect_query_seh(callback,17,0,0,0,&failed));
-            const unsigned attempts=unsigned(effect_query_seh(callback,18,0,0,0,&failed));
-            const unsigned successes=unsigned(effect_query_seh(callback,19,0,0,0,&failed));
-            const unsigned referenceAfter=unsigned(effect_query_seh(callback,21,0,0,0,&failed));
-            if(!failed&&(reference&16u)&&referenceBefore&&referenceBefore==referenceAfter){
-                fovDiag.referenceStatus=reference;fovDiag.referenceAnimation=animation;
-                fovDiag.referenceAttempts=attempts;fovDiag.referenceSuccesses=successes;
-            }else if(!failed&&!(reference&16u)){
-                // One atomic Unknown/reason word is still useful at expiry;
-                // never join it to animation/counters from another snapshot.
-                fovDiag.referenceStatus=reference;
+            const unsigned referenceBefore=unsigned(effect_query_seh(callback,21,0,0,0,&failed));
+            const unsigned reference=unsigned(effect_query_seh(callback,14,0,0,0,&failed));
+            if(!failed&&(reference>>24)==0x56u){
+                const unsigned animation=unsigned(effect_query_seh(callback,17,0,0,0,&failed));
+                const unsigned attempts=unsigned(effect_query_seh(callback,18,0,0,0,&failed));
+                const unsigned successes=unsigned(effect_query_seh(callback,19,0,0,0,&failed));
+                const unsigned referenceAfter=unsigned(effect_query_seh(callback,21,0,0,0,&failed));
+                if(!failed&&(reference&16u)&&referenceBefore&&referenceBefore==referenceAfter){
+                    fovDiag.referenceStatus=reference;fovDiag.referenceAnimation=animation;
+                    fovDiag.referenceAttempts=attempts;fovDiag.referenceSuccesses=successes;
+                }else if(!failed&&!(reference&16u)){
+                    // One atomic Unknown/reason word is still useful at expiry;
+                    // never join it to animation/counters from another snapshot.
+                    fovDiag.referenceStatus=reference;
+                }
             }
-        }
-    }catch(...){fovDiag.preparationRevision=0;fovDiag.preparationStatus=0;fovDiag.referenceStatus=0;}}
+        }catch(...){fovDiag.preparationRevision=0;fovDiag.preparationStatus=0;fovDiag.referenceStatus=0;}}
+    }
 
     if(mode!=LensMode::Off){
         bool failed=false;const bool ads=ads_query(failed);
@@ -511,25 +524,27 @@ void Device::finish_frame(){
         }
     }
     // This is only a bounded applied-ticket epoch, not a proven world-frame ID.
-    if(mode==LensMode::Normal)effect_query(3);else clear_effect();
-    auto& diag=performance.frame().diagnostic;
-    diag.configuredLensRatio=configuredRatio;diag.configuredMinimumMagnification=configuredMinimum;
-    diag.sampled=(frameSerial%64u)==0;diag.searchTimedOut=searchTimedOut;diag.hadAds=hadAds;diag.acceptedEver=acceptedEver;
-    diag.maximumExtentPercent=maximumExtentPercent;diag.divisor=1;diag.spatialPercent=spatialTransitionPercent;diag.refreshFrames=1;
-    diag.radialValid=cachedRadial.valid;diag.radialReason=cachedRadial.reason;
-    diag.currentMaskReady=currentLiveMask;diag.currentMaskFrame=currentLiveMask?currentLiveFrame:0;
-    diag.actualMaskDivisor=currentLiveMask?1u:0u;
-    if(mode==LensMode::Normal&&performance.check_thermal_gap()){
-        bf2oe_fov_probe::Sample current{};
-        if(fov_query(current)&&current.ads&&current.level&&(weapon_effects(&current)&bf2oe_lens_effect::Thermal))
-            performance.thermal_gap({current.player,current.actor,current.weapon,current.zoom});
+    if(configuredEffects){if(mode==LensMode::Normal)effect_query(3);else clear_effect();}
+    if(performance.enabled()){
+        auto& diag=performance.frame().diagnostic;
+        diag.configuredLensRatio=configuredRatio;diag.configuredMinimumMagnification=configuredMinimum;
+        diag.sampled=(frameSerial%64u)==0;diag.searchTimedOut=searchTimedOut;diag.hadAds=hadAds;diag.acceptedEver=acceptedEver;
+        diag.maximumExtentPercent=maximumExtentPercent;diag.divisor=1;diag.spatialPercent=spatialTransitionPercent;diag.refreshFrames=1;
+        diag.radialValid=cachedRadial.valid;diag.radialReason=cachedRadial.reason;
+        diag.currentMaskReady=currentLiveMask;diag.currentMaskFrame=currentLiveMask?currentLiveFrame:0;
+        diag.actualMaskDivisor=currentLiveMask?1u:0u;
+        if(mode==LensMode::Normal&&performance.check_thermal_gap()){
+            bf2oe_fov_probe::Sample current{};
+            if(fov_query(current)&&current.ads&&current.level&&(weapon_effects(&current)&bf2oe_lens_effect::Thermal))
+                performance.thermal_gap({current.player,current.actor,current.weapon,current.zoom});
+        }
     }
     performance.end_frame(unsigned(mode));currentLiveMask=false;
     ++frameSerial;
     frameEligible=frameComposited=false;
 }
 void Device::draw_marker(IDirect3DSurface9* backbuffer){
-    std::lock_guard<std::recursive_mutex> lock(mutex);const auto view=bf2oe_notice::snapshot();const auto modeView=bf2oe_notice::mode_snapshot();
+    std::lock_guard<std::recursive_mutex> lock(mutex);
     const bool warmShared=modelPass.componentsPending&&bf2oe_model::catalog.hasShared.load(std::memory_order_relaxed);
     if(mode!=LensMode::Off&&(modelPass.preparePending||warmShared)&&!resetPending&&!captureDisabled&&
        (configuredEffects&bf2oe_lens_effect::ComponentFlags)){
@@ -542,6 +557,8 @@ void Device::draw_marker(IDirect3DSurface9* backbuffer){
             if(warmShared)modelPass.warm_components(auxiliary,primary.p);
         }
     }
+    if(!configuredDebugHotkeys)return;
+    const auto view=bf2oe_notice::snapshot();const auto modeView=bf2oe_notice::mode_snapshot();
     if(view.phase==bf2oe_notice::Phase::Hidden&&!modeView.visible)return;
     bf2oe_perf::Timer timing(performance.frame(),bf2oe_perf::Overlay);
     const auto result=bf2oe_mark_overlay::draw(auxiliary,markerOverlay,backbuffer,view,gameSceneBegun,modeView);
@@ -554,7 +571,7 @@ HRESULT Device::BeginScene() {
     const HRESULT hr=real->BeginScene();
     if(SUCCEEDED(hr)) {
         gameSceneBegun=true;
-        if(mode!=LensMode::Off||performance.recording())
+        if(configuredDebugHotkeys&&(mode!=LensMode::Off||performance.recording()))
             bf2oe_sight_pose::interval={uintptr_t(this),resetTrace.device,resetTrace.generation,frameSerial,{}};
         const bool worldV1=shaderReduxWorldRegistered.load();
         if(swimSceneCallback.load()||worldV1)primarySceneDevice=this;
@@ -758,22 +775,27 @@ struct PresentScope {
     void before(){
         if(!primary)return;
         auto& d=device;
-        bool down=(GetAsyncKeyState(VK_F10)&0x8000)&&(GetAsyncKeyState(VK_CONTROL)&0x8000);
-        if(d.motionSchedule.needsPresent(down)){
-            std::lock_guard<std::recursive_mutex> lock(d.mutex);
-            motionPending=d.motionSchedule.before(effect_scalar);
-            if(down){DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);down=pid==GetCurrentProcessId();}
-            d.motionSchedule.key(down,effect_scalar);
+        if(configuredDebugHotkeys){
+            bool down=(GetAsyncKeyState(VK_F10)&0x8000)&&(GetAsyncKeyState(VK_CONTROL)&0x8000);
+            if(d.motionSchedule.needsPresent(down)){
+                std::lock_guard<std::recursive_mutex> lock(d.mutex);
+                motionPending=d.motionSchedule.before(effect_scalar);
+                if(down){DWORD pid=0;GetWindowThreadProcessId(GetForegroundWindow(),&pid);down=pid==GetCurrentProcessId();}
+                d.motionSchedule.key(down,effect_scalar);
+            }
         }
         d.finish_frame();d.tick();
-        coverage::Ref<IDirect3DSurface9> back;
-        if(SUCCEEDED(d.real->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,back.out())))d.draw_marker(back.p);
-        began=bf2oe_perf::clock();
+        if(configuredDebugHotkeys||(d.mode!=LensMode::Off&&(d.modelPass.preparePending||
+           (d.modelPass.componentsPending&&bf2oe_model::catalog.hasShared.load(std::memory_order_relaxed))))){
+            coverage::Ref<IDirect3DSurface9> back;
+            if(SUCCEEDED(d.real->GetBackBuffer(0,0,D3DBACKBUFFER_TYPE_MONO,back.out())))d.draw_marker(back.p);
+        }
+        if(d.performance.enabled())began=bf2oe_perf::clock();
     }
     ~PresentScope(){if(entered)--depth;}
     HRESULT after(HRESULT hr){
         if(primary){
-            device.performance.present_return(bf2oe_perf::clock()-began);
+            if(device.performance.enabled())device.performance.present_return(bf2oe_perf::clock()-began);
             if(motionPending){
                 std::lock_guard<std::recursive_mutex> lock(device.mutex);
                 device.motionSchedule.after(hr,effect_scalar);
@@ -953,7 +975,7 @@ void Device::shaderredux_world_clear(unsigned stage,IDirect3DDevice9* device,std
         shaderReduxClear.after(frame,hr,domain);
         return;
     }
-    if(!shaderReduxClear.before(frame,hr,domain)||shaderReduxHeatBoundary||
+    if(!shaderReduxClear.before(frame,hr,domain)||shaderReduxHeatBoundary||!world_mask_available()||
        !world_heat_device()||!r6bridge::WorldThermalSupported()||!world_heat_requested()||
        !worldHeat.pending()||(worldMaskEffect!=bf2oe_lens_effect::Thermal&&!worldEnemyDrawn))return;
     shaderReduxHeatStaged=prepare_world_heat();
@@ -991,7 +1013,7 @@ bool Device::finish_shaderredux_world_clear(HRESULT hr,const bf2oe_v1_clear::Dom
         diag.boundarySource="v1";
         diag.boundaryOutcome=outcome==Finish::OwnerVerified?"owner_verified":"confirmed";
         const bf2oe_scene::Domain proved{returned.color,returned.depth,returned.viewport};
-        frame.sceneReceipt.boundary(hr,bf2oe_scene::Snapshot::read(auxiliary,&proved));
+        frame.sceneReceipt.boundary(hr,bf2oe_scene::Snapshot::read(auxiliary,&proved),configuredDebugHotkeys);
         if(outcome==Finish::OwnerVerified){
             shaderReduxVerifiedFrame=frameSerial;
             report("shaderredux_world_device_verified_via_forwarded_clear");
@@ -1011,7 +1033,7 @@ bool Device::finish_shaderredux_world_clear(HRESULT hr,const bf2oe_v1_clear::Dom
         diag.maskState="none";
         diag.boundarySource="v1";
         diag.boundaryOutcome=hr==S_OK?"rejected":"failed";
-        frame.sceneReceipt.boundary(hr==S_OK?S_FALSE:hr,{});
+        frame.sceneReceipt.boundary(hr==S_OK?S_FALSE:hr,{},configuredDebugHotkeys);
     }else if(worldHeatAds){
         worldHeat.other_depth_clear(auxiliary);
     }
@@ -1038,7 +1060,8 @@ HRESULT Device::Clear(DWORD count,const D3DRECT* rects,DWORD flags,D3DCOLOR colo
         const bool fullDepth=!count&&!rects&&flags==D3DCLEAR_ZBUFFER&&depth==1.f;
         bf2oe_v1_clear::Domain entered{};
         bool trackV1=false;
-        if(fullDepth&&mode!=LensMode::Off&&!replacing&&shaderReduxWorldRegistered.load()&&
+        const bool motionBoundary=configuredDebugHotkeys&&motionSchedule.active();
+        if(fullDepth&&(mode!=LensMode::Off||motionBoundary)&&!replacing&&shaderReduxWorldRegistered.load()&&
            !shaderReduxClear.active()&&(!shaderReduxHeatBoundary||shaderReduxMaskDomain.color)){
             entered=shaderredux_clear_domain(real);
             if(entered.device)trackV1=shaderReduxClear.begin(frameSerial,entered);
@@ -1053,6 +1076,8 @@ HRESULT Device::Clear(DWORD count,const D3DRECT* rects,DWORD flags,D3DCOLOR colo
         }
         const HRESULT native=real->Clear(count,rects,flags,color,depth,stencil);
         const bool verifiedWorld=trackV1&&finish_shaderredux_world_clear(native,entered);
+        if(verifiedWorld&&motionBoundary&&gameSceneBegun&&auxiliaryNative)
+            motionSchedule.boundary(auxiliary,native,effect_scalar);
         if(fullDepth&&!replacing&&mode!=LensMode::Off&&gameSceneBegun&&!resetPending&&
            (verifiedWorld||!modelPass.ready()))
             modelPass.boundary(auxiliary,native,verifiedWorld);
@@ -1102,9 +1127,9 @@ HRESULT Device::Clear(DWORD count,const D3DRECT* rects,DWORD flags,D3DCOLOR colo
     const bool observe=hr==S_OK&&firstWorldBoundary&&gameSceneBegun&&!replacing&&auxiliaryNative&&
         !resetPending&&(resetTrace.waiting||performance.recording()||manualCapture.active()||worldHeatAds);
     const bf2oe_scene::Domain recorded{uintptr_t(sceneColor.p),0,sceneViewport};
-    receipt.boundary(hr,observe?bf2oe_scene::Snapshot::read(auxiliary,receipt.sceneRecorded?&recorded:nullptr):bf2oe_scene::Snapshot{});
+    receipt.boundary(hr,observe?bf2oe_scene::Snapshot::read(auxiliary,receipt.sceneRecorded?&recorded:nullptr):bf2oe_scene::Snapshot{},configuredDebugHotkeys);
     if(resetTrace.waiting){
-        receipt.stamp(resetTrace,frameSerial,uintptr_t(real),uintptr_t(auxiliary),uintptr_t(this));
+        receipt.stamp(resetTrace,frameSerial,uintptr_t(real),uintptr_t(auxiliary),uintptr_t(this),configuredDebugHotkeys);
         if(!resetTrace.resources&&receipt.recovery(resetTrace)){
             resetTrace.resources=true;
             scene_event("lens_primary_world_resources",resetTrace.attempt,hr,{receipt.scene,receipt.back});
@@ -1137,6 +1162,12 @@ bool Device::draw_model_optic(const coverage::DrawArgs& draw,const r6bridge::Tok
     if(!proof.selection.sharedSegment&&proof.selection.otherFaces&&current_mcx_optic(current)==bf2oe_mcx_optic::Base)
         proof.selection.use_alternate();
     const auto& a=proof.selection.anchor;
+    // The tube gives the optical axis. A separate coaxial overlay identifies
+    // the first safe pre-reticle draw, after the remaining opaque geometry.
+    const bool tube=a.role==bf2oe_model::Role::Tube;
+    const bool lateTube=tube&&proof.selection.overlay.role==bf2oe_model::Role::Flat;
+    if(solid!=(tube&&!lateTube))return false;
+    const auto& segment=lateTube?proof.selection.overlay:a;
     // The current vertex shader is the projection for an identified glass
     // surface. Only an inferred hole needs the separate camera projection.
     // Only a coaxial pair can establish a planar aperture from geometry
@@ -1149,8 +1180,9 @@ bool Device::draw_model_optic(const coverage::DrawArgs& draw,const r6bridge::Tok
     if(!surface&&(!proof.seed()||!modelPass.ready()||!modelPass.clear.bound.matches(domain.bound))){
         manualCapture.model_stage(proof.status);return false;
     }
-    if(solid!=(a.role==bf2oe_model::Role::Tube)||a.base!=UINT(draw.base)||a.vertices!=draw.vertices||a.faces!=draw.primitives||
-       !r6bridge::MatchesOpticSegment(token,proof.instance,proof.mesh,proof.lod,a.slot,a.base,a.vertices,a.faces,draw.first,solid)||
+    if(segment.base!=UINT(draw.base)||segment.vertices!=draw.vertices||segment.faces!=draw.primitives||
+       !r6bridge::MatchesOpticSegment(token,proof.instance,proof.mesh,proof.lod,segment.slot,segment.base,
+                                    segment.vertices,segment.faces,draw.first,solid)||
        proof.revision!=bf2oe_sight::Revision(proof.mesh)){
         manualCapture.model_stage("draw_or_revision_mismatch");return false;
     }
@@ -1166,7 +1198,7 @@ bool Device::draw_model_optic(const coverage::DrawArgs& draw,const r6bridge::Tok
         manualCapture.model_stage("not_optical_color_pass");return false;
     }
     const auto sight=ads_reticle_sight(current);
-    if(solid||a.role==bf2oe_model::Role::Ring){
+    if(tube||a.role==bf2oe_model::Role::Ring){
         // Require independent sight identity. Only the observed aperture
         // sets the pixel extent, never the diameter of the model.
         if(sight!=bf2oe_hud_gui::NativeAim&&sight!=bf2oe_hud_gui::DedicatedMain){
@@ -1175,9 +1207,21 @@ bool Device::draw_model_optic(const coverage::DrawArgs& draw,const r6bridge::Tok
     }
     if((sight&&!bf2oe_hud_gui::primary_optic(sight,current_mcx_optic(current)))||
        !r6bridge::ConsumedCurrent(token))return false;
-    auto& timing=performance.frame().sceneReceipt.modelTiming;
-    timing.note(current.weapon,current.zoom,current.level,proof.lod);
-    timing.matchQpc=bf2oe_scene::now();
+    auto& plan=performance.frame().sceneReceipt;
+    if(!plan.candidateOrdinal)plan.candidateOrdinal=plan.indexedDraws;
+    // An opaque mesh can precede the rest of the rim. Keep only a seed
+    // and ownership until the active HUD, without consuming the interval.
+    if(solid&&domain.bound.color==domain.back&&reticleScopeInstalled&&ads_reticle_active()){
+        modelPass.pending={{current.player,current.actor,current.weapon,current.zoom,current.level,sight},
+            {proof.instance,proof.mesh,proof.lod,proof.revision},UINT(proof.pixel.x),UINT(proof.pixel.y),plan.indexedDraws};
+        manualCapture.model_stage("tube_waiting_hud");
+        return false;
+    }
+    auto& timing=plan.modelTiming;
+    if(configuredDebugHotkeys){
+        timing.note(current.weapon,current.zoom,current.level,proof.lod);
+        timing.matchQpc=bf2oe_scene::now();
+    }
     manualCapture.model_stage("matched_current_segment");
     replacing=true;
     const auto mask=surface?
@@ -1186,10 +1230,10 @@ bool Device::draw_model_optic(const coverage::DrawArgs& draw,const r6bridge::Tok
     replacing=false;
     auto& receipt=performance.frame().sceneReceipt;
     receipt.blend=blend;receipt.zwrite=zwrite;
-    const char* path=proof.selection.sharedSegment?"model_shared_pane":solid?"model_opaque_tube":a.role==bf2oe_model::Role::Ring?"model_open_ring":
+    const char* path=lateTube?"model_tube_before_overlay":proof.selection.sharedSegment?"model_shared_pane":solid?"model_opaque_tube":a.role==bf2oe_model::Role::Ring?"model_open_ring":
         a.role==bf2oe_model::Role::Dual?"model_eye_pane":pairedOpening?"model_curved_gpu_guarded":"model_native_glass";
     if(!consume_aperture(mask,domain.bound,current,sight,path,replay,&draw))return false;
-    timing.submitQpc=bf2oe_scene::now();
+    if(configuredDebugHotkeys)timing.submitQpc=bf2oe_scene::now();
     manualCapture.model_stage("gpu_submitted");
     ++gates["model_optic_gpu_submitted"];
     return true;
@@ -1219,6 +1263,13 @@ bool Device::consume_aperture(const bf2oe_model::Aperture& mask,const bf2oe_scen
     key[14]=v.X;key[15]=v.Y;key[16]=v.Width;key[17]=v.Height;
     key[20]=domain.color;key[21]=domain.depth;
     frame.selectedKey=key;++selected;++frame.count[bf2oe_perf::SelectedNew];
+    receipt.maskStage=!draw?"before_hud":!std::strcmp(path,"model_opaque_tube")?"after_opaque":
+        !std::strcmp(path,"model_tube_before_overlay")?"before_overlay":"before_surface";
+    receipt.maskOrdinal=receipt.indexedDraws;
+    if(!receipt.candidateOrdinal)receipt.candidateOrdinal=receipt.maskOrdinal;
+    receipt.supportDraws=modelPass.hintCount;
+    if(manualCapture.active())manualCapture.selected_mask(auxiliary,mask.pixels,mask.bounds,mask.rows,
+                                                          v.Width,v.Height,maximumExtentPercent);
     receipt.mask=path;frameEligible=true;acceptedEver=true;currentLiveMask=true;currentLiveFrame=frameSerial;
     // Snapshot the original, unscaled aperture before applying any effect.
     if(reticleScopeInstalled&&sight&&(configuredEffects&bf2oe_lens_effect::AdsReticleClip)&&
@@ -1303,8 +1354,11 @@ bool Device::consume_aperture(const bf2oe_model::Aperture& mask,const bf2oe_scen
     settings.liveBounds=mask.bounds;settings.seedRows=mask.rows;
     const int scale=magnify?configuredRegionScalePercent:0;
     if(settings.heat&&r6bridge::ThermalPostSupported())prepared=&thermalPostReplay;
-    diag.lastComposite.begin(frameSerial,unsigned(mode),key,current);
-    diag.submittedLensRatio=ratio;
+    const bool recordComposite=performance.enabled()||resetTrace.waiting;
+    if(recordComposite){
+        diag.lastComposite.begin(frameSerial,unsigned(mode),key,current);
+        diag.submittedLensRatio=ratio;
+    }
     receipt.composite=domain;receipt.baseUsed=settings.worldScene!=nullptr;
     replacing=true;
     const auto result=[&](){
@@ -1313,9 +1367,11 @@ bool Device::consume_aperture(const bf2oe_model::Aperture& mask,const bf2oe_scen
             {0,0,v.Width,v.Height},{target,depth,v,true},settings,scale,masked_zoom::FailPoint::none,prepared);
     }();
     replacing=false;
-    diag.lastComposite.complete(result.drawn,result.restored,uint32_t(result.hr),result.stage);
-    diag.lastComposite.maskPath=result.maskPath;diag.lastComposite.regionPercent=scale;
-    diag.lastComposite.edgeReserve=result.edgeReserve;diag.lastComposite.largeReserve=result.largeReserve;
+    if(recordComposite){
+        diag.lastComposite.complete(result.drawn,result.restored,uint32_t(result.hr),result.stage);
+        diag.lastComposite.maskPath=result.maskPath;diag.lastComposite.regionPercent=scale;
+        diag.lastComposite.edgeReserve=result.edgeReserve;diag.lastComposite.largeReserve=result.largeReserve;
+    }
     if(!result.restored){
         captureDisabled=true;mode=LensMode::Off;clear_effect();clear_gpu();
         gate("model_composite_restore_failed",result.hr);return false;
@@ -1507,7 +1563,9 @@ HRESULT Device::StretchRect(IDirect3DSurface9* source,const RECT* sourceRect,
 HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type,INT base,UINT minimum,UINT vertices,UINT first,UINT primitives){
     std::lock_guard<std::recursive_mutex> lock(mutex);
     if(r6bridge::InThermalPost())return draw_thermal_post(type,base,minimum,vertices,first,primitives);
-    auto& wrapperDiag=performance.frame().diagnostic;wrapperDiag.sampled=(frameSerial%64u)==0;
+    if(!replacing)++performance.frame().sceneReceipt.indexedDraws;
+    auto& wrapperDiag=performance.frame().diagnostic;
+    if(wrapperDiag.enabled)wrapperDiag.sampled=(frameSerial%64u)==0;
     bf2oe_perf::DiagnosticTimer wrapperTiming(wrapperDiag,4);
     bf2oe_texture_marker::forget(currentTextureMarker);
     r6bridge::MaterialSnapshot material{};r6bridge::Token token{};
@@ -1598,14 +1656,19 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type,INT base,UINT minimum
        gameSceneBegun&&materialMatched&&material.alpha==1&&currentTextureMarker.status!=bf2oe_texture_marker::Status::Marked&&
        (bf2oe_material::eligible(material)||bf2oe_material::probe_unknown_technique(material))&&
        type==D3DPT_TRIANGLELIST&&vertices>=4&&vertices<=bf2oe_model::vertexLimit&&primitives>=2&&primitives<=bf2oe_model::faceLimit&&
-       modelPass.ready()&&!modelPass.hintTried&&!textureMarkers.defer(false,frameSerial)&&
+       modelPass.ready()&&modelPass.accepts({type,base,minimum,vertices,first,primitives})&&!textureMarkers.defer(false,frameSerial)&&
        !resetPending&&!extentResetPending&&!captureDisabled&&!(reticleClip.valid&&reticleClip.frame==frameSerial)){
         bf2oe_fov_probe::Sample current{};
         bf2oe_model::Displayed live{};
         if(fov_query(current)&&current.ads&&current.level&&
            r6bridge::DisplayedOpticLod(token,current.weapon,live.instance,live.mesh,live.lod)){
             const auto branch=ads_reticle_sight(current);
-            if(bf2oe_hud_gui::primary_optic(branch,current_mcx_optic(current))){
+            if(bf2oe_hud_gui::primary_optic(branch,current_mcx_optic(current))&&
+               (!modelPass.hintCount||(modelPass.displayed.instance==live.instance&&
+               modelPass.displayed.mesh==live.mesh&&modelPass.displayed.lod==live.lod&&
+               modelPass.displayed.revision==bf2oe_sight::Revision(live.mesh)))){
+                auto& plan=performance.frame().sceneReceipt;
+                if(!plan.candidateOrdinal)plan.candidateOrdinal=plan.indexedDraws;
                 replacing=true;
                 const auto hint=modelPass.witness(auxiliary,{type,base,minimum,vertices,first,primitives},current,branch);
                 replacing=false;
@@ -1685,14 +1748,29 @@ bool Device::complete_aperture(const bf2oe_fov_probe::Sample& owner,unsigned sig
     }
     if(!hud&&!support)return false;
     const auto& b=modelPass.clear.bound;
+    const auto& pending=modelPass.pending;
+    bool seeded=pending.owner.matches(owner,sight)&&bf2oe_model::still_displayed(pending.model,owner);
+    if(pending.owner.sight&&!seeded)return false;
+    bf2oe_model::Observation late{};
+    if(hud&&!seeded&&!support){
+        // Missing overlay: reacquire the current tube at the last safe stage.
+        bf2oe_model::observe(late,owner,uintptr_t(this),b.vp.Width,b.vp.Height);
+        seeded=late.selection.anchor.role==bf2oe_model::Role::Tube&&late.seed();
+    }
+    const UINT x=seeded?(pending.owner.sight?pending.x:UINT(late.pixel.x)):b.vp.Width/2;
+    const UINT y=seeded?(pending.owner.sight?pending.y:UINT(late.pixel.y)):b.vp.Height/2;
     const bf2oe_aperture::Input in{reinterpret_cast<IDirect3DSurface9*>(b.color),
-        reinterpret_cast<IDirect3DSurface9*>(b.depth),b.vp,b.vp.Width/2,b.vp.Height/2,
-        maximumExtentPercent,{},true,support};
+        reinterpret_cast<IDirect3DSurface9*>(b.depth),b.vp,x,y,
+        maximumExtentPercent,seeded,!seeded,support};
     replacing=true;
     const auto mask=modelPass.opening(auxiliary,in);
     replacing=false;
-    const auto* path=!hud?"alpha_supported_aperture":support?"hud_supported_aperture":"hud_closed_aperture";
-    if(!consume_aperture(mask,b,owner,sight,path,nullptr,nullptr))return false;
+    const auto* path=seeded?"tube_at_hud":!hud?"alpha_supported_aperture":support?"hud_supported_aperture":"hud_closed_aperture";
+    coverage::DrawArgs beforeAlpha{};
+    const bool composed=consume_aperture(mask,b,owner,sight,path,nullptr,hud?nullptr:&beforeAlpha);
+    if(seeded&&reticleClip.valid&&reticleClip.frame==frameSerial)
+        clipModel=pending.owner.sight?pending.model:bf2oe_model::Displayed{late.instance,late.mesh,late.lod,late.revision};
+    if(!composed)return false;
     manualCapture.model_stage(!hud?"alpha_supported_aperture_submitted":
         support?"hud_supported_aperture_submitted":"hud_aperture_submitted");
     return true;
@@ -1844,8 +1922,9 @@ extern "C" BOOL __cdecl BF2OELensMVPInitialize(HMODULE rendererModule,HMODULE ma
         constexpr DWORD regionSettingsSize=offsetof(bf2oe_lens_mvp::Settings,effectFlags);
         constexpr DWORD legacySettingsSize=offsetof(bf2oe_lens_mvp::Settings,regionScalePercent);
         constexpr DWORD effectsSettingsSize=offsetof(bf2oe_lens_mvp::Settings,readSwimScene);
+        constexpr DWORD swimSettingsSize=offsetof(bf2oe_lens_mvp::Settings,debugHotkeysEnabled);
         if(!settings||(settings->size!=legacySettingsSize&&settings->size!=regionSettingsSize&&
-           settings->size!=effectsSettingsSize&&settings->size!=sizeof(*settings))||settings->enabled>1||
+           settings->size!=effectsSettingsSize&&settings->size!=swimSettingsSize&&settings->size!=sizeof(*settings))||settings->enabled>1||
            !std::isfinite(settings->ratio)||settings->ratio<1.1f||settings->ratio>4.f||
            !std::isfinite(settings->minimumMagnification)||settings->minimumMagnification<1.f||settings->minimumMagnification>8.f||
            settings->preserveLensDetails>1||settings->profileAK!=1||!main||!settings->adsActive||!settings->readFov||!settings->effectControl){SetLastError(ERROR_INVALID_PARAMETER);return FALSE;}
@@ -1853,9 +1932,10 @@ extern "C" BOOL __cdecl BF2OELensMVPInitialize(HMODULE rendererModule,HMODULE ma
         const bool hasEffects=settings->size>=effectsSettingsSize;
         const DWORD effects=hasEffects?settings->effectFlags:
             (settings->enabled?bf2oe_lens_effect::Magnification:0u);
-        const auto swimRead=settings->size==sizeof(*settings)?settings->readSwimScene:nullptr;
+        const auto swimRead=settings->size>=swimSettingsSize?settings->readSwimScene:nullptr;
+        const DWORD debugHotkeys=settings->size==sizeof(*settings)?settings->debugHotkeysEnabled:0;
         if(regionScalePercent < -50 || regionScalePercent > 50 || (effects&~bf2oe_lens_effect::ComponentFlags) ||
-           (settings->enabled!=(effects!=0||swimRead))){SetLastError(ERROR_INVALID_PARAMETER);return FALSE;}
+           debugHotkeys>1 || (settings->enabled!=(effects!=0||swimRead||debugHotkeys))){SetLastError(ERROR_INVALID_PARAMETER);return FALSE;}
         if(!valid_ads_callback(settings->adsActive,main)||!valid_ads_callback(reinterpret_cast<bf2oe_lens_mvp::AdsActive>(settings->readFov),main)||!valid_ads_callback(reinterpret_cast<bf2oe_lens_mvp::AdsActive>(settings->effectControl),main)){SetLastError(ERROR_INVALID_ADDRESS);return FALSE;}
         if(swimRead&&!valid_ads_callback(reinterpret_cast<bf2oe_lens_mvp::AdsActive>(swimRead),main)){
             SetLastError(ERROR_INVALID_ADDRESS);return FALSE;
@@ -1866,13 +1946,13 @@ extern "C" BOOL __cdecl BF2OELensMVPInitialize(HMODULE rendererModule,HMODULE ma
         void** baseSlot=import_slot(rendererModule,"Direct3DCreate9");void** exSlot=import_slot(rendererModule,"Direct3DCreate9Ex");
         if(!baseSlot){installationError=ERROR_PROC_NOT_FOUND;report("renderer_Direct3DCreate9_import_not_found",HRESULT_FROM_WIN32(installationError));SetLastError(installationError);return FALSE;}
         if(!*baseSlot||(exSlot&&!*exSlot)){SetLastError(ERROR_INVALID_ADDRESS);return FALSE;}
-        attachedRenderer=rendererModule;configuredRatio=settings->ratio;configuredMinimum=settings->minimumMagnification;configuredPreserveLensDetails=settings->preserveLensDetails;configuredRegionScalePercent=regionScalePercent;configuredEffects=effects;configuredWeaponEffects=hasEffects;
+        attachedRenderer=rendererModule;configuredRatio=settings->ratio;configuredMinimum=settings->minimumMagnification;configuredPreserveLensDetails=settings->preserveLensDetails;configuredRegionScalePercent=regionScalePercent;configuredEffects=effects;configuredWeaponEffects=hasEffects;configuredDebugHotkeys=debugHotkeys!=0;
         adsActiveCallback.store(settings->adsActive);fovReadCallback.store(settings->readFov);effectControlCallback.store(settings->effectControl);installationError=ERROR_SUCCESS;
         if(thermal_available()){
             configuredThermalStyle=bf2oe_lens_thermal::decode(effect_scalar(bf2oe_lens_thermal::Request));
             configuredThermalEnemyOnly=effect_scalar(bf2oe_lens_effect::ThermalEnemyOnlyRequest)==1u;
         }
-        if(effects){
+        if(effects||debugHotkeys){
             DWORD materialError=ERROR_SUCCESS;const auto materialInstall=bf2oe_material_install::install(rendererModule,world_mask_available(),materialError);
             if(materialInstall==bf2oe_material_install::Result::PatchFailure){installationError=materialError;report("R6_material_bridge_install_failed_original_call_restore_attempted",HRESULT_FROM_WIN32(materialError));SetLastError(materialError);return FALSE;}
             report(materialInstall==bf2oe_material_install::Result::RecoveredFailure?
@@ -1896,7 +1976,8 @@ extern "C" BOOL __cdecl BF2OELensMVPInitialize(HMODULE rendererModule,HMODULE ma
         }
         using namespace bf2oe_shaderredux_stage;
         const unsigned requested=(swimRead?BeforeHud:0u)|
-            ((effects&bf2oe_lens_effect::ComponentFlags)&&!r6bridge::WorldDepthClearSupported()?WorldPair:0u);
+            (((effects&bf2oe_lens_effect::ComponentFlags)||debugHotkeys)&&
+             !r6bridge::WorldDepthClearSupported()?WorldPair:0u);
         const unsigned accepted=okay&&requested?install(reinterpret_cast<const void*>(originalCreate9),
             reinterpret_cast<const void*>(originalCreate9Ex),requested,&shaderredux_swim_stage):0u;
         if((accepted&WorldPair)==WorldPair){
@@ -1912,7 +1993,7 @@ extern "C" BOOL __cdecl BF2OELensMVPInitialize(HMODULE rendererModule,HMODULE ma
             report(shaderReduxStage?"swim_postprocess_shaderredux_prehud_registered":
                 swimInstalled?"swim_postprocess_prehud_installed":"swim_postprocess_prehud_unavailable");
         }
-        installationComplete=okay;report(okay?"renderer_imports_attached_N13_Off_F9_Normal_F8_Force":"renderer_import_install_incomplete_module_must_remain_loaded",okay?S_OK:HRESULT_FROM_WIN32(installationError));SetLastError(okay?ERROR_SUCCESS:installationError);return okay;
+        installationComplete=okay;report(okay?"renderer_imports_attached":"renderer_import_install_incomplete_module_must_remain_loaded",okay?S_OK:HRESULT_FROM_WIN32(installationError));SetLastError(okay?ERROR_SUCCESS:installationError);return okay;
     }catch(...){report("initialize_exception_module_must_remain_loaded",E_FAIL);SetLastError(ERROR_GEN_FAILURE);return FALSE;}
 }
 extern "C" DWORD __cdecl BF2OELensMVPSwimEntryInitialize(HMODULE renderer,bf2oe_swim_entry::Read read) {

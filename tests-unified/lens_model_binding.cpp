@@ -329,6 +329,74 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
     VERIFY(!strcmp(wrapped->performance.frame().sceneReceipt.mask,"model_open_ring"));
     VERIFY(wrapped->EndScene()==S_OK);
     scopes_.End(scope,false);
+    // The first opaque segment has no complete rim. Simulate a later
+    // segment closing the aperture before its separate reticle arrives.
+    ++wrapped->frameSerial;wrapped->frameComposited=false;
+    Selection layered{};layered.anchor=ring;layered.anchor.role=Role::Tube;
+    layered.anchor.paired=true;layered.rings=layered.flat=1;
+    layered.overlay=ring;layered.overlay.role=Role::Flat;
+    layered.overlay.slot=ring.slot+1;layered.overlay.base+=100;
+    VERIFY(catalog.put(key,bf2oe_sight::BeginMesh(key),1,layered));
+    VERIFY(wrapped->BeginScene()==S_OK&&wrapped->Clear(0,nullptr,D3DCLEAR_ZBUFFER,0,1,0)==S_OK);
+    VERIFY(d->Clear(0,nullptr,D3DCLEAR_TARGET,0xff181818,1,0)==S_OK);
+    VERIFY(d->Clear(1,&dot,D3DCLEAR_TARGET,0xffeeeeee,1,0)==S_OK);
+    VERIFY(d->Clear(3,border,D3DCLEAR_ZBUFFER,0,.3f,0)==S_OK);
+    put(g,0x160,0u);
+    VERIFY(d->SetRenderState(D3DRS_ALPHABLENDENABLE,FALSE)==S_OK);
+    material={MaterialClass::KnownReject,MaterialReason::AlphaMismatch,5,0};
+    scopes_.Begin(scope,GetCurrentThreadId(),42,tuple,material,uintptr_t(g),uintptr_t(record));
+    VERIFY(Current(token)&&Consume(token,tuple,DrawRole::Original,material));
+    VERIFY(!wrapped->draw_model_optic(draw,token,material,true)&&!wrapped->modelPass.attempted);
+    scopes_.End(scope,false);
+    VERIFY(d->Clear(1,border+3,D3DCLEAR_ZBUFFER,0,.3f,0)==S_OK);
+    VERIFY(d->SetRenderState(D3DRS_ALPHABLENDENABLE,TRUE)==S_OK);
+    put(g,0x160,1u);put(g,0x164,layered.overlay.base);
+    put(list,4*layered.overlay.slot,g);
+    tuple={uintptr_t(wrapped),D3DPT_TRIANGLELIST,INT(layered.overlay.base),0,ring.vertices,0,ring.faces};
+    draw.base=INT(layered.overlay.base);
+    material={MaterialClass::Eligible,MaterialReason::None,5,1};
+    scopes_.Begin(scope,GetCurrentThreadId(),42,tuple,material,uintptr_t(g),uintptr_t(record));
+    VERIFY(Current(token)&&Consume(token,tuple,DrawRole::Original,material));
+    VERIFY(wrapped->try_lens(draw,nullptr,material,&token,false)==S_OK);
+    VERIFY(!strcmp(wrapped->performance.frame().sceneReceipt.mask,"model_tube_before_overlay"));
+    scopes_.End(scope,false);
+    VERIFY(wrapped->EndScene()==S_OK);
+    VERIFY(d->GetRenderTargetData(back.p,readSurface.p)==S_OK);
+    VERIFY(readSurface.p->LockRect(&data,nullptr,D3DLOCK_READONLY)==S_OK);
+    int delta=0;
+    for(int y=0;y<240;++y)for(int x=0;x<320;++x){
+        DWORD c=((DWORD*)((BYTE*)data.pBits+y*data.Pitch))[x]&255;
+        if(c!=(y>=117&&y<124&&x>=170&&x<174?238:24)){
+            VERIFY(x>=130&&x<191&&y>=90&&y<151);++delta;
+        }
+    }
+    VERIFY(readSurface.p->UnlockRect()==S_OK&&delta>0);
+    fprintf(output,"surface delayed-rim changed=%d\n",delta);
+    // Pure tube: only three walls at the opaque draw, fourth at HUD.
+    ++wrapped->frameSerial;wrapped->frameComposited=false;
+    reticleScopeInstalled=true;configuredEffects|=bf2oe_lens_effect::AdsReticleClip;
+    layered.overlay={};layered.flat=0;
+    VERIFY(catalog.put(key,bf2oe_sight::BeginMesh(key),1,layered));
+    put(g,0x160,0u);put(g,0x164,ring.base);
+    tuple={uintptr_t(wrapped),D3DPT_TRIANGLELIST,INT(ring.base),0,ring.vertices,0,ring.faces};
+    draw.base=INT(ring.base);
+    material={MaterialClass::KnownReject,MaterialReason::AlphaMismatch,5,0};
+    VERIFY(wrapped->BeginScene()==S_OK&&wrapped->Clear(0,nullptr,D3DCLEAR_ZBUFFER,0,1,0)==S_OK);
+    VERIFY(d->Clear(3,border,D3DCLEAR_ZBUFFER,0,.3f,0)==S_OK);
+    VERIFY(d->SetRenderState(D3DRS_ALPHABLENDENABLE,FALSE)==S_OK);
+    scopes_.Begin(scope,GetCurrentThreadId(),42,tuple,material,uintptr_t(g),uintptr_t(record));
+    VERIFY(Current(token)&&Consume(token,tuple,DrawRole::Original,material));
+    VERIFY(!wrapped->draw_model_optic(draw,token,material,true));
+    VERIFY(!wrapped->modelPass.attempted&&wrapped->modelPass.pending.owner.sight);
+    scopes_.End(scope,false);
+    VERIFY(d->Clear(1,border+3,D3DCLEAR_ZBUFFER,0,.3f,0)==S_OK);
+    VERIFY(wrapped->complete_aperture(sample,sight,true));
+    VERIFY(!strcmp(wrapped->performance.frame().sceneReceipt.mask,"tube_at_hud"));
+    VERIFY(wrapped->reticleClip.frame==wrapped->frameSerial);
+    VERIFY(wrapped->EndScene()==S_OK&&!wrapped->modelPass.pending.owner.sight);
+    reticleScopeInstalled=false;configuredEffects&=~bf2oe_lens_effect::AdsReticleClip;
+    VERIFY(d->SetRenderState(D3DRS_ALPHABLENDENABLE,TRUE)==S_OK);
+    put(g,0x160,1u);
     if(FILE* f=fopen("feedback.bin","rb")){
         U h[6],count=0;
         while(fread(h,sizeof h,1,f)==1){
@@ -523,7 +591,17 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
             scopes_.Begin(scope,GetCurrentThreadId(),42,tuple,material,uintptr_t(g),uintptr_t(record));
             VERIFY(Current(token)&&Consume(token,tuple,DrawRole::Original,material));
             VERIFY(wrapped->try_lens(draw,nullptr,material,&token,false)==S_OK);
-            if(shared)VERIFY(wrapped->performance.frame().sceneReceipt.composite.color==uintptr_t(outputTarget));
+            if(shared){
+                VERIFY(wrapped->performance.frame().sceneReceipt.composite.color==uintptr_t(outputTarget));
+                bf2oe_manual_capture::SelectedMask actual;size_t bytes=0;
+                actual.capture(d,wrapped->modelPass.hint.texture.p,wrapped->modelPass.competing.selected.texture.p,
+                    false,320,240,cap,42,bytes);
+                actual.expand();
+                VERIFY((actual.visible>0)==(cap==80));
+                if(cap==80){
+                    VERIFY(actual.image.argb[120*320+160]==0xffffffff&&actual.image.argb[120*320+245]==0xff000000);
+                }else VERIFY(!strcmp(actual.status,"empty"));
+            }
             VERIFY(!strcmp(wrapped->performance.frame().sceneReceipt.mask,shared?"model_shared_pane":chosen.eyeFaces?"model_eye_pane":"model_native_glass"));
             coverage::Ref<IDirect3DIndexBuffer9> original;
             VERIFY(d->GetIndices(original.out())==S_OK&&original.p==ib.p);
@@ -604,7 +682,7 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
     VERIFY(!bf2oe_hud_gui::primary_optic(4,bf2oe_mcx_optic::Transition));
     // Two disconnected apertures: a central decoy and a moving sight with a
     // larger rectangular transparent overlay. Its outline must never leak.
-    VERIFY(d->CreateVertexBuffer(4*sizeof(V),D3DUSAGE_WRITEONLY,fvf,D3DPOOL_DEFAULT,vb.out(),nullptr)==S_OK);
+    VERIFY(d->CreateVertexBuffer(8*sizeof(V),D3DUSAGE_WRITEONLY,fvf,D3DPOOL_DEFAULT,vb.out(),nullptr)==S_OK);
     VERIFY(d->CreateIndexBuffer(12,D3DUSAGE_WRITEONLY,D3DFMT_INDEX16,D3DPOOL_DEFAULT,ib.out(),nullptr)==S_OK);
     VERIFY(ib.p->Lock(0,0,(void**)&is,0)==S_OK);
     const WORD tri[]={0,1,2,2,1,3};memcpy(is,tri,12);VERIFY(ib.p->Unlock()==S_OK);
@@ -622,7 +700,7 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
             VERIFY(d->Clear(4,frame,D3DCLEAR_ZBUFFER,0,.3f,0)==S_OK);
         }
         VERIFY(vb.p->Lock(0,0,(void**)&vs,0)==S_OK);
-        for(int j=0;j<4;++j)vs[j]={cx+(j&1?19.f:-19.f),j&2?139.f:101.f,.2f,1,0};
+        for(int j=0;j<8;++j)vs[j]={(j<4?cx:160)+(j&1?16.f:-16.f),j&2?136.f:104.f,.2f,1,0};
         VERIFY(vb.p->Unlock()==S_OK);
         const coverage::DrawArgs overlay{D3DPT_TRIANGLELIST,0,0,4,0,2};
         auto& pass=wrapped->modelPass;
@@ -643,6 +721,14 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         scopes_.End(scope,false);
         VERIFY(pass.binding.sight==sight&&wrapped->frameComposited!=withHud);
         VERIFY(!pass.witness(d,overlay,sample,sight).submitted);
+        if(withHud){
+            // A later draw supports the better-ranked central aperture, but
+            // the full-resolution depth contains a one-pixel breach there.
+            D3DRECT breach{173,127,177,128};
+            VERIFY(d->Clear(1,&breach,D3DCLEAR_ZBUFFER,0,1,0)==S_OK);
+            auto decoy=overlay;decoy.base=4;
+            VERIFY(pass.witness(d,decoy,sample,sight).submitted&&pass.hintCount==2);
+        }
         VERIFY(bf2oe_model::still_displayed(pass.displayed,sample));
         auto mismatched=pass.displayed;++mismatched.lod;
         VERIFY(!bf2oe_model::still_displayed(mismatched,sample));
@@ -656,6 +742,18 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         VERIFY(d->SetRenderState(D3DRS_COLORWRITEENABLE,15)==S_OK);
         bf2oe_hud_reticle::insideReticleFlush=0;
         VERIFY(wrapped->frameComposited&&!strcmp(wrapped->performance.frame().sceneReceipt.mask,withHud?"hud_supported_aperture":"alpha_supported_aperture"));
+        if(withHud){
+            bf2oe_manual_capture::SelectedMask evidence;size_t bytes=0;
+            evidence.capture(d,pass.geometry.checked.tex.p,pass.geometry.bounds.tex.p,true,320,240,80,11,bytes);
+            evidence.expand();
+            bf2oe_capture_image::Writer png;
+            auto saved=png.write(shift<0?L"selected-left.png":L"selected-right.png",320,240,evidence.image.argb,bf2oe_capture_image::Format::ExactPng);
+            VERIFY(SUCCEEDED(saved.hr));
+            VERIFY(evidence.visible==625&&evidence.image.argb[120*320+cx]==0xffffffff&&
+                   evidence.image.argb[120*320+160]==0xff000000&&evidence.ordinal==11);
+            VERIFY(wrapped->performance.frame().sceneReceipt.supportDraws==2);
+            fprintf(output,"surface stage-test secondary=%d mask=%llu\n",cx,evidence.visible);
+        }
         VERIFY(wrapped->EndScene()==S_OK&&!pass.support(sample,sight));
         VERIFY(d->GetRenderTargetData(back.p,readSurface.p)==S_OK);
         VERIFY(readSurface.p->LockRect(&data,nullptr,D3DLOCK_READONLY)==S_OK);

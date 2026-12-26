@@ -54,7 +54,7 @@ namespace BF2Patcher {
             }
             var groups=new[]{Settings.AiParameters,Settings.GestureParameters,Settings.SlideParameters,
                 Settings.DiveParameters,Settings.HealthParameters,Settings.JetpackParameters};
-            int[] counts={6,5,6,7,3,7};
+            int[] counts={7,5,6,7,3,7};
             string[] rows={"ai-enhancement","radial-gestures","slide","prone-dive","health-regen","jetpack"};
             for(int i=0;i<groups.Length;i++){
                 var group=groups[i];
@@ -263,13 +263,37 @@ namespace BF2Patcher {
                 "dive reset updates the shared control without resetting slide-only speed");
 
             form.SelectWorkspaceFeature("ai-enhancement");
+            ExpectReview(form.aiTrajectory.Enabled&&!form.aiTrajectory.Checked,"trajectory defaults off on ordinary route");
+            ExpectReview(EnglishText.Translate("Bot 弹道预测优化（实验）")=="Bot trajectory optimization (experimental)"&&
+                EnglishText.Translate("Bot 弹道预测优化")=="Bot trajectory optimization","English trajectory labels");
+            form.aiTrajectory.Checked=true;
+            ExpectReview(form.settingsDraft.AiTrajectoryEnabled&&!form.settingsDraft.AiServiceRequired&&form.settingsDraft.BotAffinity&&
+                form.Pending(FeatureUiRows.Index("ai-enhancement")),"trajectory does not start async or change affinity");
+            form.OpenWorkspaceReview();
+            ExpectReview(form.workspaceChanges.Any(item=>item.Key=="ai.trajectory.enabled"),
+                "trajectory preference visible in review");
+            form.ReturnToWorkspaceEditor();
+            form.SelectWorkspaceFeature("ai-enhancement");
+            var trajectoryRead=SettingsRecord.Read(SettingsRecord.Append(image,new ValidatedSettings(form.DraftSettings()),producer)).Copy();
+            ExpectReview(trajectoryRead.AiTrajectoryEnabled&&SettingsRegistry.ConfigWords(trajectoryRead)[195]==1u,
+                "trajectory record and native word");
+            form.defaults.PerformClick();
+            ExpectReview(!form.settingsDraft.AiTrajectoryEnabled,"AI reset clears trajectory");
+            form.settingsDraft.BotAffinity=true;
+            form.aiTrajectory.Checked=true;
+            AiEnhancementComponentInfo.AsyncTrajectory=false;
             form.aiAsync.Checked=true;
+            ExpectReview(!form.aiTrajectory.Enabled&&form.aiTrajectory.Checked,"unsupported bridge retains preference");
+            AiEnhancementComponentInfo.AsyncTrajectory=true;
             ExpectReview(!form.aiAffinity.Checked&&form.settingsDraft.AiServiceRequired,"AI checkbox switches the draft compute mode");
             var ai=form.FindWorkspaceCatalogRow(FeatureUiRows.Index("ai-enhancement"));
             ai.Cells[2].Value=FeatureUiRows.SelectionValue(FeatureUiRows.Index("ai-enhancement"),0);
-            ExpectReview(form.settingsDraft.AiAsyncEnabled&&!form.settingsDraft.AiServiceRequired&&!form.aiAsync.Enabled,
+            ExpectReview(form.settingsDraft.AiAsyncEnabled&&!form.settingsDraft.AiServiceRequired&&!form.aiAsync.Enabled&&
+                !form.aiTrajectory.Enabled&&form.settingsDraft.AiTrajectoryEnabled,
                 "AI parent off retains the disabled child's preference");
             ai.Cells[2].Value=FeatureUiRows.SelectionValue(FeatureUiRows.Index("ai-enhancement"),1);
+            ExpectReview(form.aiTrajectory.Enabled&&form.aiTrajectory.Checked,"trajectory retained on supported async route");
+            form.aiTrajectory.Checked=false;
             form.OpenWorkspaceReview();
             var list=form.workspaceReviewList;
             var affinity=list.Items.Cast<ListViewItem>().Single(item=>((WorkspaceReviewItem)item.Tag).Key=="bot-affinity.enabled");

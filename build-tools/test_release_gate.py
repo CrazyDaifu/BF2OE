@@ -57,6 +57,14 @@ class ReleaseTests(unittest.TestCase):
                 z.writestr('BF2OE_R900/' + name, data)
         self.report['zipSha256'] = gate.digest(self.player)
 
+    def test_built_bridge_layout_keeps_source_commit(self):
+        generated = 'work/ai-service/source/candidates/ai-aidll-bridge-20261024/bridge_layout.hpp'
+        with patch.object(repo, 'git', return_value=self.commit.encode()), patch.object(repo, 'paths', return_value=set()), \
+                patch.object(repo, 'changed', return_value={generated, 'work/runtime-abi-check.json'}) as changes:
+            self.assertEqual(gate.build_finish(self.commit), self.commit)
+            changes.return_value.add('work/native/runtime.cpp')
+            self.assertIsNone(gate.build_finish(self.commit))
+
     def test_local_release_output(self):
         self.package()
         args = SimpleNamespace(source=self.source, player=self.player, report=self.root/'result.json',

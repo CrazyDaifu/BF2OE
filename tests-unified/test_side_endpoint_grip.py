@@ -16,6 +16,7 @@ CORE = ROOT / 'work/native/action_core'
 
 FIXTURE = r'''
 #include <cmath>
+#include <initializer_list>
 #include <cstdio>
 #include <cstring>
 using u8 = unsigned char;
@@ -29,6 +30,7 @@ using u32 = unsigned int;
 
 template<class T> T field(void* p, u32 offset){ T out; std::memcpy(&out, static_cast<u8*>(p)+offset, sizeof(T)); return out; }
 #include "FirstPersonRig.h"
+#include "GripSpace.h"
 template<class T> T engine(u32 address){return reinterpret_cast<T>(address);}
 static u8 actorBytes[0x300], skeletonBytes[32], nativePose[70*72];
 static u8 definition[70*36];
@@ -46,7 +48,7 @@ static bool DefaultSideUnmappedBase(const DefaultSideContract&,bool& empty){
  empty=detachedSource==2;return detachedSource!=0;
 }
 static bool SideZoomLodHasDisplayedFullModel(void*){return true;}
-static struct { bool hipBone[70], aimBone[70]; PoseMatrix aimPose[70],hipPose[70];u32 gripPolicy; } default_side_basis;
+static struct { bool hipBone[70], aimBone[70]; PoseMatrix aimPose[70],hipPose[70];u32 gripPolicy;bool incompatible; } default_side_basis;
 static struct { bool full,coreOnly; u32 fullSerial; PoseMatrix shown[69]; float blend; PoseArc wrists[2]; } default_side_tail;
 static PoseMatrix hips[70], mains[70], default_side_pose_output[69], published[69];
 static float phase, mapped, lowering;
@@ -73,7 +75,7 @@ static PoseMatrix DefaultSideHipBone(u32 i){ return hips[i]; }
 static u32 RootBytesHash(const u8* bytes,u32 count){ u32 hash=2166136261u; while(count--) hash=(hash^*bytes++)*16777619u; return hash; }
 static u32 written=0;
 static bool DisplayLocalsPublish(void* skeleton,u8* pose,void* defs,u32 hash,u32 first,u32 count,const PoseMatrix* out){
- if(first!=1||(count!=54&&count!=69))return false;
+ if(first!=1||(count!=1&&count!=54&&count!=69))return false;
  for(u32 i=0;i<count;i++)if(!PoseRigid(out[i]))return false;
  if(!publishAllowed||skeleton!=skeletonBytes||pose!=nativePose||defs!=&definition||hash!=RootBytesHash(nativePose,sizeof(nativePose)))return false;
  written=count;std::memcpy(published,out,count*sizeof(PoseMatrix)); ++publications; return true;
@@ -123,6 +125,7 @@ extern "C" __declspec(dllexport) int __cdecl verify_side_endpoint_grip(){
  std::memcpy(actorBytes+0x288,&ptr,sizeof(ptr));
  ptr=nativePose; std::memcpy(skeletonBytes+4,&ptr,sizeof(ptr));
  ptr=&definition; std::memcpy(skeletonBytes+8,&ptr,sizeof(ptr));
+ definition[7*36+6]=6;definition[33*36+6]=32;
  const Case cases[]={
   {.25f,1.f,.5f,-1,false}, {.25f,.42f,.5f,-1,false}, {.50f,1.f,1.f,-1,false},
   {.75f,1.f,.5f,-1,false}, {.75f,.53f,.5f,-1,false}, {.67f,.36f,.5f,-1,false},
@@ -178,6 +181,16 @@ extern "C" __declspec(dllexport) int __cdecl verify_side_endpoint_grip(){
   checks+=6;
   const u32 full=FirstPersonRig::FullArm,direct=FirstPersonRig::DirectArm;
   if(!SideFirePose::fixedGrips(actorBytes,13,full,full))return 96;
+  PoseMatrix reference[34];for(auto& m:reference)m=PoseIdentity();
+  if(!SideFirePose::fixedGrips(actorBytes,13,full,full,reference))return 119;
+  reference[7].a[12]=.29f;
+  if(SideFirePose::fixedGrips(actorBytes,13,full,full,reference))return 120;
+  u8 clipHeader[80]={};const auto key=GripSpace::layout(clipHeader);
+  for(unsigned offset:{0x28u,0x2cu,0x30u,0x34u,0x3cu,0x40u}){
+   clipHeader[offset]=1;if(key==GripSpace::layout(clipHeader))return 121;
+   clipHeader[offset]=0;
+  }
+  checks+=8;
   movedBone=7;if(SideFirePose::fixedGrips(actorBytes,13,full,full))return 97;
   movedBone=33;if(SideFirePose::fixedGrips(actorBytes,13,full,direct))return 98;
   movedBone=31;if(!SideFirePose::fixedGrips(actorBytes,13,full,direct))return 99;
@@ -366,6 +379,53 @@ extern "C" __declspec(dllexport) int __cdecl verify_side_endpoint_grip(){
   ++checks;
  }
 
+ // A mismatched clip and a short wrist both keep the native children,
+ // even while returning from a previous displayed pose.
+ default_side.contract.endpointReference=false;
+ default_side_basis.incompatible=true;
+ if(!DefaultSideRetarget(skeletonBytes,actorBytes,HierarchyCaller)||written!=1)return 111;
+ PoseMatrix mappedRoot=published[0];
+ default_side_basis.incompatible=false;definition[7*36+6]=4;
+ if(!DefaultSideRetarget(skeletonBytes,actorBytes,HierarchyCaller)||written!=1||
+    maxDelta(mappedRoot,published[0])>1.e-6f)return 112;
+ definition[7*36+6]=6;
+ PoseMatrix small=PoseIdentity(),big=small;
+ small.a[12]=.114f;big.a[13]=.29f;
+ if(!GripSpace::conflict(small,big)||!GripSpace::conflict(big,small))return 113;
+ big.a[13]=-.114f;if(GripSpace::conflict(small,big))return 114;
+ checks+=4;
+ // Replay the production fallback at entry, mixed and full weight. The
+ // camera-relative equipment trajectory must survive limiting writes to Root1.
+ {
+  auto& c=fallback::bolt_fallback_cache; auto& receipt=fallback::bolt_fallback_receipt;
+  u8 weapon[512]={},zoom[64]={};ptr=zoom;std::memcpy(weapon+0x18c,&ptr,sizeof(ptr));
+  c.defs=definition;c.weapon=weapon;c.pose=nativePose;receipt.actor=actorBytes;receipt.skeleton=skeletonBytes;
+  receipt.hasEntry=1;receipt.entryLast=69;fallback::default_side.weapon=weapon;phase=.5f;
+  for(u32 i=0;i<70;i++){
+   c.bones[i]=1;c.hip[i]=field<PoseMatrix>(nativePose,i*72);
+   c.aim[i]=mains[i]=c.hip[i];
+   if(i==1||i==54)c.aim[i]=mains[i]=sample(i,.85f);
+   if(i)receipt.entry[i-1]=sample(i,.93f);
+  }
+  for(int side=0;side<2;side++)for(int j=0;j<=10;j++){
+   fallback::default_side.owns=side!=0;
+   fallback::shotWeight=.35f;receipt.entryClock.elapsed=receipt.aimClock.elapsed=10.f*j;
+   zoom[12]=j<6;receipt.aimTarget=zoom[12]?1.f:0.f;receipt.aimFrom=1-receipt.aimTarget;
+   receipt.holdGrip=false;c.rootOnly=false;definition[7*36+6]=6;
+   if(!fallback::BoltFallbackApply(skeletonBytes,actorBytes,HierarchyCaller)||written!=69)return 115;
+   const PoseMatrix before=gunInCamera(published);
+   for(int mode=0;mode<3;mode++){
+    receipt.holdGrip=false;c.rootOnly=mode==0;definition[7*36+6]=mode==1?4:6;
+    PoseMatrix held=c.hip[7];if(mode==2)c.hip[7].a[12]+=1;
+    if(!fallback::BoltFallbackApply(skeletonBytes,actorBytes,HierarchyCaller)||written!=1)return 116;
+    c.hip[7]=held;
+    if(!receipt.holdGrip)return 118;
+    const PoseMatrix gun=PoseMul(field<PoseMatrix>(nativePose,54*72),published[0]);
+    if(maxDelta(before,PoseMul(gun,PoseInv(field<PoseMatrix>(nativePose,0))))>.00003f||receipt.entryLast!=69)return 117;
+    checks+=2;
+   }
+  }
+ }
  // An untracked helper is not required by a direct wrist. Switching
  // back to the serial chain must invalidate the previous cached decision.
  default_side.contract.endpointReference=false;
@@ -458,6 +518,30 @@ def run(presentation):
                            function(presentation, 'DefaultSideTailBlend'),
                            function(reload_policy, 'RootSmooth'),
                            function(presentation, 'DefaultSideRetarget')))
+    bolt = (CORE / 'BoltFallbackPresentation.h').read_text(encoding='utf-8')
+    production += '\nnamespace fallback {\n' + r"""
+struct ActionOwnerSession {u32 dummy;};
+namespace PresentationTime {
+ struct State {float elapsed;};
+ static void Begin(State& c,u32,u32,bool){c.elapsed=0;}
+ static float Elapsed(State& c,u32,u32,bool){return c.elapsed;}
+}
+static struct {bool owns;void* weapon;} default_side;
+static float shotWeight;
+static bool live=true;
+static bool BoltFallbackCacheLive(){return live;}
+static bool BoltFallbackContributes(void*,float* w=nullptr){if(w)*w=shotWeight;return live;}
+static bool BoltFallbackFresh(){return false;}
+static bool DefaultSidePresentationKeepsScope(){return false;}
+static bool DefaultSideMechanicalBatchReady(void*,void*){return true;}
+static u32 RootReloadBlendMs(){return 100;}
+static u32 clock_ms(){return 0;}
+static bool DisplaySidePublish(void* s,u8* p,void* d,u32 h,const PoseMatrix* out){
+ return DisplayLocalsPublish(s,p,d,h,1,69,out);
+}
+"""
+    production += bolt[bolt.index('struct BoltFallbackCache {'):bolt.index('static void BoltFallbackAbort(')]
+    production += function(bolt,'BoltFallbackApply') + '\n}\n'
     side = (CORE / 'DefaultSideInput.h').read_text(encoding='utf-8')
     vault = (CORE / 'VaultPresentation.h').read_text(encoding='utf-8')
     production += '\nnamespace vault_test {\n' + function(vault, 'transition') + '\n'

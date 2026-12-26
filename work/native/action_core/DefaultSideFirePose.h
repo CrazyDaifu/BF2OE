@@ -1,10 +1,11 @@
 #pragma once
+#include "GripSpace.h"
 // Some HIP fire clips begin and end in a separate raised firing stance.
 // SIDE already sets the hold. Keep only the clip's motion relative to that
 // stance, before native fades and overlapping random shots are mixed.
 namespace SideFirePose {
 struct Basis {
- void *asset,*storage,*hip,*hipStorage,*context,*weapon;
+ void *asset;GripSpace::Layout storage;void* hip;GripSpace::Layout hipStorage;void *context,*weapon;
  u32 generation,frames,armShape;
  bool adjust;
  PoseMatrix cameraInv,gunInv;
@@ -41,7 +42,7 @@ static bool gripClose(const PoseMatrix& a,const PoseMatrix& b){
  for(int i=12;i<15;i++){const float d=a.a[i]-b.a[i];drift+=d*d;}
  return drift<=.03f*.03f&&alignment(a,b)>=.92718385f;
 }
-static bool fixedGrips(void* asset,u32 frames,u32 left,u32 right){
+static bool fixedGrips(void* asset,u32 frames,u32 left,u32 right,const PoseMatrix* hip=nullptr){
  if(!left||!right)return false;
  PoseMatrix first[2];u32 previous=~0u;
  for(u32 step=0;step<=4;step++){
@@ -56,6 +57,7 @@ static bool fixedGrips(void* asset,u32 frames,u32 left,u32 right){
    for(u32 i=0;i<FirstPersonRig::ArmSlots;i++)if(mask&(1u<<i)){
     PoseMatrix local;
     if(!RootReadAssetFrame(asset,base+i,frame,&local))return false;
+    if(hip&&GripSpace::segment(base+i)&&GripSpace::conflict(local,hip[base+i]))return false;
     hand=PoseMul(local,hand);
    }
    if(!frame)first[side]=hand;
@@ -85,7 +87,7 @@ static const Basis* reference(void* asset,const DefaultSideBasisCache& b,void* d
  const u32 right=FirstPersonRig::armMask(definition,FirstPersonRig::Right);
  const u32 shape=left|(right<<FirstPersonRig::ArmSlots);
  const u32 frames=field<unsigned short>(asset,0x3c);
- void* storage=field<void*>(asset,0x40);void* hipStorage=field<void*>(b.hip,0x40);
+ const auto storage=GripSpace::layout(asset),hipStorage=GripSpace::layout(b.hip);
  for(const auto& item:cache)if(item.asset==asset&&item.storage==storage&&item.frames==frames&&item.armShape==shape&&
     item.hip==b.hip&&item.hipStorage==hipStorage&&item.context==b.context&&
     item.weapon==default_side.weapon&&item.generation==b.generation)return item.adjust?&item:nullptr;
@@ -98,7 +100,10 @@ static const Basis* reference(void* asset,const DefaultSideBasisCache& b,void* d
   if(!sample(asset,frames/2,unused,middle))return nullptr;
   adjust=raised(idle,first,middle);
  }
- if(adjust)adjust=fixedGrips(asset,frames,left,right)&&startsAt(asset,cam,first);
+ // For an unproved arm space leave the native shot contribution intact.
+ if(adjust)adjust=left==FirstPersonRig::FullArm&&right==FirstPersonRig::FullArm&&
+   b.hipBone[4]&&b.hipBone[7]&&b.hipBone[30]&&b.hipBone[33]&&
+   fixedGrips(asset,frames,left,right,b.hipPose)&&startsAt(asset,cam,first);
  Basis& item=cache[cursor++%8];
  item={asset,storage,b.hip,hipStorage,b.context,default_side.weapon,b.generation,frames,shape,adjust,PoseInv(cam),PoseInv(first)};
  return item.adjust?&item:nullptr;
@@ -118,7 +123,7 @@ static bool build(WeaponFirePose::View& view,const Basis& basis,const DefaultSid
  for(u32 i=0;i<70;i++)view.map[i]=65535;
  for(u32 i=0;i<count;i++){
   const u32 bone=ids[i];
-  if(bone>=70||view.map[bone]!=65535)return false;
+  if(bone>=70||view.map[bone]!=65535||!WeaponFireTrackMatches(asset,bone,i))return false;
   PoseMatrix out;
   if(bone>54){
    // The active belt, case and bolt tracks move in the gun's own space.
@@ -174,14 +179,17 @@ static bool apply(void* instance,void* skeleton){
  if(!DefaultSideQueueCount(skeleton,after)||after!=before+1||display_scope.locked||!current(skeleton)||
     !DefaultSideHud()||basis->generation!=default_side.generation||basis->weapon!=default_side.weapon||
     basis->context!=c.context||!DefaultSideMember(c.context,instance)||field<void*>(instance,8)!=bundle||
-    field<void*>(instance,12)!=trigger||field<void*>(asset,0x40)!=basis->storage)return true;
+    field<void*>(instance,12)!=trigger||!(GripSpace::layout(asset)==basis->storage)||b.hip!=basis->hip||
+    !(GripSpace::layout(b.hip)==basis->hipStorage))return true;
  auto* queue=field<u8*>(skeleton,0x3c)+before*28;
  const float time=field<float>(queue,8);
  if(field<void*>(queue,4)!=asset||field<void*>(queue,0x14)||!(time>=0&&time<=60))return true;
  auto* view=WeaponFirePose::Acquire(skeleton);if(!view)return true;
  if(!build(*view,*basis,b,time)||!current(skeleton)||!DefaultSideHud()||
     !DefaultSideQueueCount(skeleton,after)||after!=before+1||
-    field<u8*>(skeleton,0x3c)+before*28!=queue||field<void*>(queue,4)!=asset||field<float>(queue,8)!=time){
+    field<u8*>(skeleton,0x3c)+before*28!=queue||field<void*>(queue,4)!=asset||field<float>(queue,8)!=time||
+    field<void*>(queue,0x14)||display_scope.locked||field<void*>(instance,8)!=bundle||
+    field<void*>(instance,12)!=trigger||!DefaultSideMember(c.context,instance)){
   WeaponFirePose::Cancel(view);return true;
  }
  *reinterpret_cast<void**>(queue+4)=view->asset;*reinterpret_cast<float*>(queue+8)=0;

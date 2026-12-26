@@ -1,19 +1,19 @@
-# BF2OE R178 开发基线
+# BF2OE R179 开发基线
 
 本页由 [release_metadata.py](../../build-tools/release_metadata.py) 生成。修改配置后运行 `python -X utf8 -B build-tools/source_package.py sync`。
 
 | 项目 | 当前值 |
 | --- | --- |
-| 窗口版本、测试回执及 Git 标签 | R178 |
-| Release 标题 | R178 |
-| Release 附件 | BF2OE_R178.exe、BF2OE_R178_Source.zip |
-| 玩家包（仅本地构建） | dist/BF2OE_R178/BF2OE_R178_Full.zip |
-| 包内程序 | BF2OE_R178/BF2OE_R178.exe |
-| 本地导出文件 | BF2OE_R178_Source.zip |
+| 窗口版本、测试回执及 Git 标签 | R179 |
+| Release 标题 | R179 |
+| Release 附件 | BF2OE_R179.exe、BF2OE_R179_Source.zip |
+| 玩家包（仅本地构建） | dist/BF2OE_R179/BF2OE_R179_Full.zip |
+| 包内程序 | BF2OE_R179/BF2OE_R179.exe |
+| 本地导出文件 | BF2OE_R179_Source.zip |
 | 内部 ProgramVersion | 5.2.0 |
 | 设置语义版本 | 31 |
-| 持久键 | 206 |
-| 原生配置 | CV144，195 DWORD，780 字节 |
+| 持久键 | 208 |
+| 原生配置 | CV146，197 DWORD，788 字节 |
 | Lens 着色器 | 38 份 HLSL 输入，42 个生成头（含 4 个原始区域变体） |
 
 [更新内容](../../CHANGELOG.md) · [功能索引](feature-overview.md) · [设置对照](settings-map.md) · [发版流程](package-checklist.md)

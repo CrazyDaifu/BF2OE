@@ -1,5 +1,6 @@
 #pragma once
 #include "BafLocalPose.h"
+#include "GripSpace.h"
 #include "WeaponUnusedAttachmentTracks.h"
 // The live native fire instance owns the selected clip, priority, time, fades,
 // events and completion. Transport its pose to a different optic baseline only
@@ -12,11 +13,31 @@ static bool WeaponFireAsset(void* asset){
  if(!tracks||tracks>70||frames<2||frames>10000||field<u32>(asset,0x34)>=70||!field<void*>(asset,0x2c)||!field<void*>(asset,0x30)||!field<void*>(asset,0x40)||field<u8>(asset,0x3f)>15)return false;
  float length=field<float>(asset,8),inverse=field<float>(asset,12);return length>.001f&&length<=60&&inverse>0&&inverse<=1000;
 }
+// A BAF enumerates the bone IDs to enqueue and indexes compressed tracks
+// via a separate inverse map. Both must describe the same channel.
+static bool WeaponFireTrackMatches(void* asset,u32 bone,u32 track){
+ return bone<=field<u32>(asset,0x34)&&track<field<u32>(asset,0x28)&&
+        field<unsigned short*>(asset,0x30)[bone]==track&&field<unsigned short*>(asset,0x2c)[track]==bone;
+}
+static bool WeaponFireMissing(void* asset,u32 bone){
+ // Only the rare sparse path needs a scan. A declared but broken reference
+ // must not be mistaken for a legitimately absent attachment.
+ if(!WeaponFireAsset(asset)||(bone<=field<u32>(asset,0x34)&&field<unsigned short*>(asset,0x30)[bone]!=65535))return false;
+ const auto* ids=field<unsigned short*>(asset,0x2c);
+ for(u32 i=0;i<field<u32>(asset,0x28);i++)if(ids[i]==bone)return false;
+ return true;
+}
+static bool WeaponFireQueueCurrent(void* skeleton,u32 before,u8* queue,void* asset,float time){
+ u32 count=0;
+ return !display_scope.locked&&DefaultSideQueueCount(skeleton,count)&&count==before+1&&
+        field<u8*>(skeleton,0x3c)+before*28==queue&&field<void*>(queue,4)==asset&&
+        !field<void*>(queue,0x14)&&field<float>(queue,8)==time;
+}
 // 7FCD10 caches time/frame indices in its animation header. Give that original
 // native sampler a private HEADER copy: source resources and tracks stay read-only.
 // Do not consume camera-noise RNG here; the final native mixer owns that once.
 static bool WeaponFireRead(void* asset,u32 bone,float time,PoseMatrix& out){
- if(!WeaponFireAsset(asset)||bone>field<u32>(asset,0x34)||field<unsigned short*>(asset,0x30)[bone]>=field<u32>(asset,0x28))return false;
+ if(!WeaponFireAsset(asset)||bone>field<u32>(asset,0x34)||!WeaponFireTrackMatches(asset,bone,field<unsigned short*>(asset,0x30)[bone]))return false;
  u32 header[20];for(u32 i=0;i<20;i++)header[i]=field<u32>(asset,i*4);
  ((float*)header)[5]=-2.0f;header[0x44/4]=0;
  PoseQuat q;float position[3];typedef void (__thiscall* Sample)(void*,u32,float,void*,void*,float);
@@ -54,7 +75,7 @@ static bool WeaponFireBuildView(WeaponFirePose::View& view,void* source,void* fr
  u32 tracks=field<u32>(source,0x28);unsigned short* ids=field<unsigned short*>(source,0x2c);u32 precision=14,partLimit=~0u;
  for(u32 bone=0;bone<70;bone++)view.map[bone]=65535;
  for(u32 n=0;n<tracks;n++){
-  u32 bone=ids[n];if(bone>=70||view.map[bone]!=65535)return false;view.ids[n]=(unsigned short)bone;view.map[bone]=(unsigned short)n;
+  u32 bone=ids[n];if(bone>=70||view.map[bone]!=65535||!WeaponFireTrackMatches(source,bone,n))return false;view.ids[n]=(unsigned short)bone;view.map[bone]=(unsigned short)n;
   PoseMatrix raw,base,target,pose;
   if(bone==0)pose=outputCamera; // All three camera samples already validated above.
   else if(!WeaponFireRead(source,bone,time,raw)){
@@ -68,17 +89,24 @@ static bool WeaponFireBuildView(WeaponFirePose::View& view,void* source,void* fr
    bool haveBase=WeaponFireRead(from,bone,0,base),haveTarget=WeaponFireRead(to,bone,0,target);
    if(completeBases&&(!haveBase||!haveTarget))return false;
    if((bone==1||bone==54)&&(!haveBase||!haveTarget))return false;
+   // A private view replaces this whole queue contribution. Preserve the
+   // original contribution if any carried arm segment changes scale.
+   if(GripSpace::segment(bone)&&((haveBase&&GripSpace::conflict(raw,base))||
+                                (haveTarget&&GripSpace::conflict(raw,target))))return false;
    if(opticBasis&&bone==57)pose=PoseMul(raw,*opticBasis);
    else if(haveBase&&haveTarget){
     if(bone==1)pose=PoseMul(PoseMul(PoseMul(PoseMul(raw,PoseInv(camera)),PoseInv(PoseMul(base,PoseInv(fromCamera)))),PoseMul(target,PoseInv(toCamera))),outputCamera);
     else pose=WeaponFireLocalDelta(raw,base,target);
-   }else pose=raw; // sparse auxiliary tracks never invent a new baseline
+   }else{
+    if((!haveBase&&!WeaponFireMissing(from,bone))||(!haveTarget&&!WeaponFireMissing(to,bone)))return false;
+    pose=raw; // Keep the current native track when its rest basis is absent.
+   }
   }
   if(!PoseRigid(pose))return false;
   BafLocalPose::rotation(pose,rotations[n]);
   for(u32 j=0;j<3;j++){positions[n][j]=pose.a[12+j];while(precision>1&&(positions[n][j]*(float)((1u<<precision)-1u)>32767.0f||positions[n][j]*(float)((1u<<precision)-1u)<-32767.0f))--precision;}
  }
- if(view.map[0]==65535||view.map[1]==65535||view.map[54]==65535)return false;
+ if(view.map[0]==65535||view.map[1]==65535||view.map[54]==65535||(opticBasis&&view.map[57]==65535))return false;
  for(u32 n=0;n<tracks;n++){
   if(!WeaponFirePose::Encode(view,n,rotations[n],positions[n],precision))return false;
  }
@@ -111,7 +139,8 @@ static bool WeaponFireApplyOwned(void* instance,void* skeleton){
  const bool side=carrier||(hip&&posture==20);
  void* record=field<void*>(field<void*>(bundle,4),0);if(field<float>(record,8)!=0)return false;
  const u32 slot=main?WeaponProfile::FireMain:WeaponProfile::FireHip;
- u32 generation=WeaponProfiles[index].generation,variant=mcx&&mcx_live(context)?mcx_variant(context):0;
+ const bool live=mcx&&mcx_live(context);
+ u32 generation=WeaponProfiles[index].generation,variant=live?mcx_variant(context):0;
  const char* fromName=main?(mcx?"zoom_still":"zoom_normal_still"):"still";
  u32 fromSlot=main?WeaponProfile::IdleMain:WeaponProfile::IdleHip;
  void* from=DefaultSideAnimation(WeaponFireIdle(context,fromSlot,0,fromName));
@@ -127,7 +156,7 @@ static bool WeaponFireApplyOwned(void* instance,void* skeleton){
  float duration=field<float>(bundle,0x1c),time=field<float>(queue,8);
  if(field<void*>(queue,4)!=nativeAsset||field<void*>(queue,0x14)||!(duration>.001f&&duration<=60&&time>=0&&time<=duration+1)||display_scope.locked||
     local_actor()!=actor||inspect_weapon(actor)!=weapon||WeaponProfiles[index].generation!=generation||WeaponProfileBinding(weapon,context)!=index||
-    (field<u32>(context,8)&20)!=posture||(mcx&&mcx_live(context)&&mcx_variant(context)!=variant)){++WeaponFireDebug.rejected;return true;}
+    (field<u32>(context,8)&20)!=posture||(mcx&&(mcx_live(context)!=live||(live&&mcx_variant(context)!=variant)))){++WeaponFireDebug.rejected;return true;}
  WeaponFireDebug.lastReason=2;WeaponFirePose::View* view=WeaponFirePose::Acquire(skeleton);
  if(!view){++WeaponFireDebug.poolFull;return true;}
  // Normally sample the native queue time as-is. The dedicated singleton
@@ -135,7 +164,13 @@ static bool WeaponFireApplyOwned(void* instance,void* skeleton){
  // body across that interval, exactly as before.
  float sampleTime=time;
  if(carrier){float phase=time/duration;sampleTime=(phase>1?1:phase)*field<float>(nativeAsset,8);}
- if(!WeaponFireBuildView(*view,nativeAsset,from,to,sampleTime,false,0,weapon)){WeaponFirePose::Cancel(view);++WeaponFireDebug.rejected;return true;}
+ if(!WeaponFireBuildView(*view,nativeAsset,from,to,sampleTime,false,0,weapon)||
+    local_actor()!=actor||inspect_weapon(actor)!=weapon||WeaponProfiles[index].generation!=generation||
+    WeaponProfileBinding(weapon,context)!=index||(field<u32>(context,8)&20)!=posture||
+    (mcx&&(mcx_live(context)!=live||(live&&mcx_variant(context)!=variant)))||
+    !WeaponFireQueueCurrent(skeleton,before,queue,nativeAsset,time)){
+  WeaponFirePose::Cancel(view);++WeaponFireDebug.rejected;return true;
+ }
  // Atomic publication within this single-thread sampler transaction: all
  // samples and bounds passed. Priority, weight, factor and ordering stay exact.
  *(void**)(queue+4)=view->asset;*(float*)(queue+8)=0;

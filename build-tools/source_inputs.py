@@ -83,14 +83,15 @@ def check(files, read):
             return False
         return True
 
-    if b'from release_metadata import' in read('build-tools/build.py'):
+    build_recipe = read('build-tools/build.py')
+    if b'from release_metadata import' in build_recipe:
         for name in ('release_metadata.py', 'source_inputs.py', 'source_package.py', 'test_source_package.py'):
             require('build-tools/' + name)
         require(release_metadata.STATE)
         require('CHANGELOG.md')
     if '.github/workflows/source.yml' in paths and b'check_development.py' in read('.github/workflows/source.yml'):
         require('build-tools/check_development.py')
-    if b'from release_gate import' in read('build-tools/build.py'):
+    if b'from release_gate import' in build_recipe:
         for name in ('build-tools/release_gate.py', 'build-tools/public_check.py', 'build-tools/test_release_gate.py',
                      'docs/user/guide.md', 'docs/user/guide.en.md', 'docs/user/troubleshooting.md'):
             require(name)
@@ -137,6 +138,9 @@ def check(files, read):
             missing.add(host + pattern)
 
     ai_inputs(read, require)
+    if b'from ai_trajectory import' in build_recipe:
+        require('build-tools/ai_trajectory/__init__.py')
+        require('build-tools/ai_trajectory/height_loop.asm')
     for name in ('prepare_inputs.py', 'prepare_ai_inputs.py', 'prepare_resource_inputs.py',
                  'prepare_audio_inputs.py', 'source_preflight.py', 'feature_relations.py',
                  'generate_settings_map.py'):

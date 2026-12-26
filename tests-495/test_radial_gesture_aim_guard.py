@@ -43,6 +43,7 @@ def fixture_source():
         'MOVE': 'static bool GestureMovementAtSpeed(',
         'IDLE': 'static bool GestureIdleTrigger(',
         'STABLE': 'static GestureHeldPose GestureCheckHeldPose(',
+        'LEFT_HAND': 'static bool GestureLeftHandOccupied(',
         'READY': 'static bool GestureCanHold(',
         'DISPATCH': 'static void GestureOnDispatch(',
         'RESTORE': 'static void GestureRestore(',
@@ -55,11 +56,36 @@ def fixture_source():
         if key == 'HASH':
             definition = extract(root, 'static u32 RootBytesHash(') + '\n' + definition
         fixture = fixture.replace(f'@@{key}@@', definition)
+    # The separate rig fixture covers the current-owner/name cache.
+    rig_policy = """
+namespace SemanticRig {
+static bool fixedAllowed(void*,void* skeleton,bool direct) {
+    const auto shape=FirstPersonRig::fixedShape(skeleton);
+    return shape==FirstPersonRig::FixedShape::Standard||
+        (direct&&shape==FirstPersonRig::FixedShape::ShortWrist);
+}
+}
+"""
     fixture = fixture.replace('@@SKELETON@@',
                               (NATIVE / 'FirstPersonRig.h').read_text(encoding='utf-8').replace(
                                   '#include "ArmChainPolicy.h"', (NATIVE / 'ArmChainPolicy.h').read_text(encoding='utf-8')) + '\n' +
+                               rig_policy +
                               extract(root, 'static bool RootSkeletonProfile(void* skeleton,') + '\n' +
                               extract(source, 'static bool GestureSkeletonProfile('))
+    names = (NATIVE / 'WeaponTemplateName.h').read_text(encoding='utf-8-sig')
+    parser = (NATIVE / 'WeaponProfileParser.h').read_text(encoding='utf-8-sig')
+    fixture = fixture.replace('@@TEMPLATE_NAME@@', extract(names, 'static const char* WeaponProfileTemplateName('))
+    fixture = fixture.replace('@@NAME_COMPARE@@', 'namespace WeaponProfile { using Word=u32;\n' +
+                              extract(parser, 'static char Fold(') + '\n' +
+                              extract(parser, 'static bool EqualCommand(') + '\n}')
+    matrices = (NATIVE / 'UniversalRigidPose.h').read_text(encoding='utf8')
+    fixture = fixture.replace('@@MATH@@', '\n'.join(extract(matrices, marker) for marker in (
+        'static PoseMatrix PoseIdentity(', 'static PoseMatrix PoseMul(',
+        'static bool PoseRigid(', 'static PoseMatrix PoseInv(')))
+    grip = (NATIVE / 'AdsReloadGrip.h').read_text(encoding='utf8')
+    fixture = fixture.replace('@@GRIP_DELTA@@', extract(grip, 'static float distance2(') + '\n' +
+                              extract(grip, 'static u32 classify('))
+    fixture = fixture.replace('@@HELD_PART@@', (NATIVE / 'HeldPartPolicy.h').read_text(encoding='utf8'))
     side_graph = (NATIVE / 'DefaultSideGraph.h').read_text(encoding='utf-8-sig')
     fixture = fixture.replace('@@VECTOR@@', extract(side_graph, 'static bool DefaultSideVector('))
     for key, marker in (

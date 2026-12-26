@@ -24,6 +24,21 @@ static void* WeaponSteadyNativeLoop(void* bundle){
  void* head=field<void*>(bundle,4);void* record=head?field<void*>(head,0):0;
  return record&&field<float>(record,8)==0?asset:0;
 }
+// The MAIN loop supplies motion but cannot silently drop an original
+// SIDE channel or take ownership of one previously supplied by another layer.
+// Different BAF track order is harmless. Fire samples its own original clip
+// and deliberately does not require the idle reference to cover every leaf.
+static bool WeaponSteadyCoverage(const WeaponFirePose::View& view,void* nativeAsset){
+ if(!WeaponFireAsset(nativeAsset))return false;
+ const u32 count=field<u32>(nativeAsset,0x28);
+ if(count!=view.asset[0x28/4])return false;
+ const auto* ids=field<unsigned short*>(nativeAsset,0x2c);
+ for(u32 i=0;i<count;i++){
+  const u32 bone=ids[i];
+  if(!WeaponFireTrackMatches(nativeAsset,bone,i)||view.map[bone]==65535)return false;
+ }
+ return true;
+}
 static bool WeaponSteadyApplyOwned(void* instance,void* skeleton){
  if(display_scope.locked||GestureOwnsPresentation()||DefaultSidePoseActive()||!instance||!RootSkeletonProfile(skeleton))return false;
  void* actor=local_actor();void* weapon=actor?inspect_weapon(actor):0;void* ac=weapon?field<void*>(weapon,0x1a4):0;
@@ -60,15 +75,19 @@ static bool WeaponSteadyApplyOwned(void* instance,void* skeleton){
  if(!DefaultSideQueueCount(skeleton,before))return false;
  typedef void (__thiscall* Sample)(void*,void*);engine<Sample>(0x7fe200)(instance,skeleton);
  u32 after=0;if(!DefaultSideQueueCount(skeleton,after)||after!=before+1){++WeaponSteadyDebug.rejected;WeaponSteadyDebug.lastReason=3;return true;}
- u8* queue=field<u8*>(skeleton,0x3c)+before*28;float sampleTime=0;
+ u8* queue=field<u8*>(skeleton,0x3c)+before*28;const float nativeTime=field<float>(queue,8);float sampleTime=0;
  if(field<void*>(queue,4)!=nativeAsset||field<void*>(queue,0x14)||
-    !WeaponSteadyTime(field<float>(queue,8),field<float>(bundle,0x1c),field<float>(sourceBundle,0x1c),sampleTime)||
+    !WeaponSteadyTime(nativeTime,field<float>(bundle,0x1c),field<float>(sourceBundle,0x1c),sampleTime)||
     display_scope.locked||local_actor()!=actor||inspect_weapon(actor)!=weapon||WeaponProfiles[index].generation!=generation||
     WeaponProfileBinding(weapon,context)!=index||field<u32>(context,8)!=state||(mcx&&(!mcx_live(context)||mcx_variant(context)!=variant))){++WeaponSteadyDebug.rejected;WeaponSteadyDebug.lastReason=4;return true;}
  WeaponFirePose::View* view=WeaponFirePose::Acquire(skeleton);if(!view){++WeaponSteadyDebug.rejected;WeaponSteadyDebug.lastReason=5;return true;}
  if(!WeaponFireBuildView(*view,source,from,to,sampleTime,true,0,weapon)){WeaponFirePose::Cancel(view);++WeaponSteadyDebug.rejected;WeaponSteadyDebug.lastReason=6;return true;}
  if(display_scope.locked||local_actor()!=actor||inspect_weapon(actor)!=weapon||WeaponProfiles[index].generation!=generation||
-    WeaponProfileBinding(weapon,context)!=index||field<u32>(context,8)!=state||(mcx&&(!mcx_live(context)||mcx_variant(context)!=variant))){WeaponFirePose::Cancel(view);++WeaponSteadyDebug.rejected;WeaponSteadyDebug.lastReason=7;return true;}
+    WeaponProfileBinding(weapon,context)!=index||field<u32>(context,8)!=state||(mcx&&(!mcx_live(context)||mcx_variant(context)!=variant))||
+    !WeaponFireQueueCurrent(skeleton,before,queue,nativeAsset,nativeTime)){WeaponFirePose::Cancel(view);++WeaponSteadyDebug.rejected;WeaponSteadyDebug.lastReason=7;return true;}
+ if(!WeaponSteadyCoverage(*view,nativeAsset)){
+  WeaponFirePose::Cancel(view);++WeaponSteadyDebug.rejected;WeaponSteadyDebug.lastReason=6;return true;
+ }
  *(void**)(queue+4)=view->asset;*(float*)(queue+8)=0;
  ++WeaponSteadyDebug.shared;WeaponSteadyDebug.lastReason=0;return true;
 }

@@ -60,13 +60,20 @@ float4 main(float2 pos:VPOS):COLOR0 {
         p.x=a.w+(p.y==a.x?top:p.y==a.y-1?bottom:0);
     }
     else if(Mode.z>.5&&(vertical||Mode.z<1.5)){
-        float best=0;
+        float4 best=0,runner=0;
         [loop]for(int k=0;k<49;++k){
             float y=floor(float(k)/7);
             float2 tile=float2(k-7*y,y);
             float4 candidate=tex2Dlod(Axis,float4((tile+.5)/7,0,0));
-            if(candidate.z>best){p=candidate.xy;best=candidate.z;}
+            if(candidate.z>best.z){
+                if(best.w!=candidate.w&&best.w>0)runner=best;
+                best=candidate;
+            }else if(candidate.w>0&&candidate.w!=best.w&&candidate.z>runner.z)runner=candidate;
         }
+        // A different independently supported opening can rescue a
+        // failed primary in the same validation pass. A model seed wins.
+        if(best.z>0)p=best.xy;
+        if(vertical&&Mode.z<1.5&&best.w>0&&runner.z>0&&runner.w!=best.w)p=runner.xy;
     }
     if(vertical&&Mode.x<.5)p=p.yx;
     float2 chord=scan(p,float2(1,0));

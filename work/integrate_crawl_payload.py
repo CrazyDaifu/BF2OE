@@ -17,6 +17,7 @@ for s in sections:body[s.VirtualAddress-first:s.VirtualAddress-first+len(s.get_d
 observer=exports['CustomKitMountObserver'];struct.pack_into('<I',body,observer-image.OPTIONAL_HEADER.ImageBase-start,meta['exports']['CustomKitP349ObserveMount'])
 ptr=exports['IntegratedCrawlConfig'];struct.pack_into('<I',body,ptr-image.OPTIONAL_HEADER.ImageBase-start,meta['exports']['RuntimeConfig']+abi['Offsets']['CrawlEnabled'])
 override=exports['CrawlWeaponOverride'];struct.pack_into('<I',body,override-image.OPTIONAL_HEADER.ImageBase-start,meta['exports']['WeaponProfileCrawlMode'])
+rig=exports['CrawlRigQuery'];struct.pack_into('<I',body,rig-image.OPTIONAL_HEADER.ImageBase-start,meta['exports']['BF2OECrawlRigShape'])
 relocs={e.rva:e.type for b in image.DIRECTORY_ENTRY_BASERELOC for e in b.entries if e.type}
 for b in pay.DIRECTORY_ENTRY_BASERELOC:
  for e in b.entries:
@@ -24,6 +25,7 @@ for b in pay.DIRECTORY_ENTRY_BASERELOC:
 relocs[ptr-image.OPTIONAL_HEADER.ImageBase]=3
 relocs[observer-image.OPTIONAL_HEADER.ImageBase]=3
 relocs[override-image.OPTIONAL_HEADER.ImageBase]=3
+relocs[rig-image.OPTIONAL_HEADER.ImageBase]=3
 blocks={}
 for rva,typ in sorted(relocs.items()):blocks.setdefault(rva&~4095,[]).append(typ<<12|rva&4095)
 rb=bytearray()

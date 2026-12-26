@@ -55,6 +55,8 @@ def main():
         f7=json.loads((d / "f7.json").read_text())
         assert f7["apertureProbe"]["bounds"] is None and not f7["apertureProbe"]["colorApplied"]
         assert f7["modelZoomStage"]=="not_attempted"
+        assert f7["selectedMask"]["status"]=="not_selected" and f7["selectedMask"]["bounds"] is None
+        assert f6["maskStage"]=="none" and f6["candidateOrdinal"]==f6["maskOrdinal"]==f6["supportDraws"]==0
         assert f7["apertureProbe"]["model"]["projection"] is None
         assert f7["apertureProbe"]["association"]=="no_geometry"
         assert f7["apertureProbe"]["withinConfiguredExtent"] is None
@@ -68,7 +70,7 @@ def main():
         lights=next(v for v in f7.values() if isinstance(v,list) and v and "clearCountAtDraw" in v[0])
         assert lights[0]["lastClearHrAtDraw"] is None and lights[1]["lastClearHrAtDraw"]==0x80004005
         print("PASS: stock PS2 heat selection, 5 Reset (including failure/retry), 3 ResetEx, "
-              "primary and auxiliary Present, V1 optical offscreen proof, HUD scope, ultrawide/4K budget, F6/F7")
+              "primary and auxiliary Present, debug hotkey gate, V1 optical offscreen proof, HUD scope, ultrawide/4K budget, F6/F7")
 
 
 if __name__=="__main__":

@@ -1,5 +1,22 @@
 # 更新记录
 
+## R179
+
+- 「游戏实时观测」新增「调试快捷键」总开关，默认关闭。关闭时不轮询 F6、F7、F8、F9 或 Ctrl+F10，也不维护按键采样历史。
+  Added a Debug hotkeys switch under Live monitoring, off by default. When off, BF2OE skips polling F6, F7, F8, F9 and Ctrl+F10 and keeps no capture history for them.
+
+- 改善混用不同手臂比例动画时的拉栓接续和侧瞄持握，减少切换瞄准时的手部错位。缺少必要动画轨道时保留原生动作。
+  Bolt cycling and side aim preserve the live grip when clips use different arm proportions. Incomplete animation tracks fall back to native motion.
+
+- 轮盘手势会检查左手是否正在持物。确认左手被占用时仍执行指令和语音。匍匐与主运行时共用骨架识别，检测到使用中的活动附件时优先保留原生匍匐动作和贴地修正。
+  Radial gestures check for items held in the left hand and keep commands and voice lines active when the hand is occupied. Crawling uses the same skeleton check as other actions and retains native motion with ground alignment when moving equipment parts are detected.
+
+- 修正 ShaderRedux Vulkan V1 的 Reset 转接使宽屏 HUD 预检误拒的问题。宽屏 HUD 默认关闭。
+  Fixed a ShaderRedux Vulkan V1 Reset wrapper that caused widescreen HUD preflight to reject a compatible renderer. Widescreen HUD remains off by default.
+
+- 「AI 增强」新增默认关闭的「Bot 弹道预测优化（实验）」。支持的轨迹只积分预测所需的高度，普通和异步 AIDLL 均可使用。
+  Added Bot trajectory optimization (experimental) under AI enhancement. It defaults to off and integrates only the height needed to predict supported trajectories with either AIDLL mode.
+
 ## R178
 
 - 短腕骨架可按原生臂长显示轮盘手势与游泳摆臂，手腕和手指沿用角色原有姿态。仅右腕连接不同的角色也可使用左手翻越撑扶。

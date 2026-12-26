@@ -25,7 +25,10 @@ def render(read):
         raise ValueError('Duplicate key or registry count drift')
     if modules != {row['Id'] for row in load('current-catalog-definition')['Modules']}:
         raise ValueError('Catalog and contract module IDs differ')
-    if set(predicates) != modules | {'smoke', 'generic-holster'}:
+    predicate_only = {'smoke', 'generic-holster'}
+    if 'game-observation.debug-hotkeys.enabled' in by_key:
+        predicate_only.add('debug-hotkeys')
+    if set(predicates) != modules | predicate_only:
         raise ValueError('Review predicate-only features')
     for filename in ('feature-overview.md', 'feature-routes.md'):
         text = read(DOCS + filename).decode('utf-8-sig')

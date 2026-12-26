@@ -305,10 +305,17 @@ def generate_native_ai_bridge_identity():
         if offset <= 0 or offset + size > image_size:
             raise ValueError("Native preflight bridge " + label + " exceeds the PE image.")
 
+    descriptor = read_json(SRC/'ai-enhancement-component.json')
+    ordinary = (ROOT/descriptor['componentSource']).read_bytes()
+    if sha(ordinary) != descriptor['componentSha256'] or len(ordinary) != descriptor['componentBytes']:
+        raise ValueError('Ordinary AI component differs from its build descriptor')
+    ordinary_macro = ",".join("0x%02xu" % value for value in bytes.fromhex(sha(ordinary)))
     sha_macro = ",".join("0x%02xu" % value for value in bytes.fromhex(digest))
     header = (
         "#pragma once\n"
-        "#define BF2OE_AI_BRIDGE_FILE_BYTES %du\n" % len(body)
+        "#define BF2OE_AI_ORDINARY_FILE_BYTES %du\n" % len(ordinary)
+        + "#define BF2OE_AI_ORDINARY_SHA256_BYTES " + ordinary_macro + "\n"
+        + "#define BF2OE_AI_BRIDGE_FILE_BYTES %du\n" % len(body)
         + "#define BF2OE_AI_BRIDGE_SHA256_BYTES " + sha_macro + "\n"
         + "#define BF2OE_AI_BRIDGE_IMAGE_BYTES %du\n" % image_size
         + "#define BF2OE_AI_BRIDGE_INIT_RVA 0x%Xu\n" % init_rva
@@ -657,6 +664,7 @@ def build_native():
     # the bundled AI runtime. Regenerate it before either consumes its ABI.
     run([sys.executable, '-B', WORK/'ai-service/tests/test_updater_timing.py'], ROOT)
     run([sys.executable, '-B', WORK/'ai-service/source/candidates/ai-aidll-bridge-20261024/build_bridge.py'], ROOT)
+    prepare_ai_trajectory()
     sync_r5_ai_bridge_v2()
     run([sys.executable, '-B', WORK/'ai-parent-integration/test_binding_packaging.py'], ROOT)
     verify_native_ai_bridge_identity_fixture()
@@ -743,9 +751,6 @@ def build_ai_service():
 
 def build_host():
     path = SRC / 'build_current.py'
-    text = path.read_text(encoding='utf-8-sig')
-    if "source=S/'Assets'/asset;body=source.read_bytes()" not in text:
-        raise RuntimeError('Host build must consume the verified bundled AI assets.')
     run([sys.executable, '-X', 'utf8', '-B', path], ROOT)
     project = read_json(SRC / 'project.json')
     version_tag = PROGRAM_VERSION.replace('.', '')
@@ -899,6 +904,29 @@ def package_and_verify(source_commit=None):
 
 
 
+def prepare_ai_trajectory():
+    """Run only after rebuilding the unmodified bridge, before signing its identity."""
+    from ai_trajectory import prepare_pair
+    candidate = WORK/'ai-service/source/candidates/ai-aidll-bridge-20261024/output'
+    ordinary = SRC/'Assets/BF2OE.AIDLL.V022.dll'
+    bridge = candidate/'AIDLL.dll'
+    metadata = candidate/'ABI.json'
+    ART.mkdir(parents=True, exist_ok=True)
+    original = read_json(metadata)
+    plain, enhanced, abi = prepare_pair(tool('ml'), ART, ordinary, bridge, original,
+                                        ai_bridge_binding_producer())
+    layout = candidate.parent/'bridge_layout.hpp'
+    text = layout.read_text(encoding='utf-8')
+    previous = 'BridgeImageSize=0x%X;' % original['image_size']
+    if text.count(previous) != 1:
+        raise ValueError('Bridge layout no longer describes the original image')
+    layout.write_text(text.replace(previous, 'BridgeImageSize=0x%X;' % abi['image_size']), encoding='utf-8')
+    (ART/'AIDLL-before-trajectory.dll').write_bytes(bridge.read_bytes())
+    (ART/'BF2OE.AIDLL.Trajectory.dll').write_bytes(plain)
+    bridge.write_bytes(enhanced)
+    write_json(metadata, abi)
+
+
 def sync_r5_ai_bridge_v2():
     """Synchronize the built ABI-v2 bridge into both product and runtime inputs."""
     candidate=WORK/'ai-service/source/candidates/ai-aidll-bridge-20261024/output'
@@ -921,7 +949,11 @@ def sync_r5_ai_bridge_v2():
         target.parent.mkdir(parents=True,exist_ok=True)
         if not target.is_file() or target.read_bytes()!=raw:target.write_bytes(raw)
     descriptor=read_json(SRC/'ai-enhancement-component.json')
-    descriptor.update(asyncComponentSha256=digest,asyncComponentBytes=len(body),
+    ordinary=ART/'BF2OE.AIDLL.Trajectory.dll'
+    plain=ordinary.read_bytes()
+    descriptor.update(componentSource=ordinary.relative_to(ROOT).as_posix(),
+        componentSha256=sha(plain),componentBytes=len(plain),
+        asyncComponentSha256=digest,asyncComponentBytes=len(body),
         asyncAbiVersion=2,asyncMappingOffset=abi['mapping_offset'],asyncMappingSize=abi['mapping_size'],
         asyncFormalSizes=abi['formal_sizes'],asyncNativePending=False,
         asyncRuntimeAcceptance='Offline capacity/retention/ABI checks passed; native game integration and gameplay remain unverified.')

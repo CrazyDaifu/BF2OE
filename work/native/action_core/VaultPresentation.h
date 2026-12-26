@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ArmRetarget.h"
 #include "VaultArmPoseData.h"
 #include "PoseRotationBridge.h"
 #include "VaultPresentationClock.h"
@@ -53,9 +54,7 @@ static bool binding(void* actor,void* weapon,Session& out){
     out.kit=field<void*>(actor,0x1f0);out.component=field<void*>(weapon,0x1a4);out.context=field<void*>(out.component,4);
     out.skeleton=skeleton;out.pose=pose;out.definition=field<void*>(skeleton,8);
     out.actorId=field<u32>(actor,0x10);out.weaponId=field<u32>(weapon,0x10);
-    // Only the left arm is solved; the right arm follows the equipment.
-    const auto left=FirstPersonRig::armMask(out.definition,FirstPersonRig::Left);
-    out.leftPose=left==FirstPersonRig::FullArm?chooseLeftPose(weapon):LeftPose::Native;
+    out.leftPose=chooseLeftPose(weapon);
     return true;
 }
 
@@ -124,7 +123,8 @@ static LeftPose chooseLeftPose(void* weapon){
         // These packs have verified two-hand poses on a single held part.
         if(WeaponProfile::EqualCommand(name,"medikit")||WeaponProfile::EqualCommand(name,"ammokit")||
            WeaponProfile::EqualCommand(name,"bf3_ammobox"))return LeftPose::PackBrace;
-        if(WeaponProfile::EqualCommand(name,"kni_knife")||
+        if(WeaponProfile::EqualCommand(name,"kni_knife")||WeaponProfile::EqualCommand(name,"knife_mki")||
+           WeaponProfile::EqualCommand(name,"knife_shank")||
            WeaponProfile::EqualCommand(name,"defibrillator"))return LeftPose::Native;
     }
     if(usesThrowEquipment(weapon))return LeftPose::Native;
@@ -208,7 +208,7 @@ static bool stillCurrent(const Session& s){
        field<u32>(s.actor,0x10)!=s.actorId||inspect_weapon(s.actor)!=s.weapon||field<u32>(s.weapon,0x10)!=s.weaponId||
        !GestureEquipment(s.weapon)||field<void*>(s.weapon,0x1a4)!=s.component||field<void*>(s.component,4)!=s.context||
        field<void*>(s.actor,0x288)!=s.skeleton||field<void*>(s.skeleton,4)!=s.pose||
-       field<void*>(s.skeleton,8)!=s.definition||FirstPersonRig::remapped(s.definition)||field<u32>(s.skeleton,0x14)!=70)return false;
+       field<void*>(s.skeleton,8)!=s.definition||!SemanticRig::fixedAllowed(s.actor,s.skeleton))return false;
     return firstPersonView(s.player,s.actor)==s.view&&hip(s.actor,s.weapon)&&s.generation==vaultPresentationGeneration;
 }
 
@@ -303,7 +303,7 @@ static float segmentWeight(float meters){
     return transition(meters,.12f,.16f)*(1-transition(meters,.30f,.35f));
 }
 
-static bool guideWrist(u8* pose,const PoseMatrix& authored,const PoseMatrix& authoredUpper,const PoseMatrix& authoredLower,bool entering,const ArmSample& sample,float correctionLimit,PoseMatrix (&output)[26],ArmArcs& arc){
+static bool guideWrist(u8* pose,const PoseMatrix& authored,const PoseMatrix& authoredUpper,const PoseMatrix& authoredLower,bool entering,const ArmSample& sample,float correctionLimit,PoseMatrix (&output)[26],ArmArcs& arc,const PoseMatrix* virtualWrist=nullptr){
     // The supported left arm has six chained joints through the wrist.
     // Keep the blended clavicle, then solve the two real
     // segments toward the wrist target in weapon-root space.
@@ -311,7 +311,8 @@ static bool guideWrist(u8* pose,const PoseMatrix& authored,const PoseMatrix& aut
     PoseMatrix nativeUpper={},nativeLower={};
     for(u32 i=0;i<6;++i){
         shown[i]=i?PoseMul(output[i],shown[i-1]):output[i];
-        native=PoseMul(field<PoseMatrix>(pose,(i+2)*72),native);
+        const PoseMatrix local=i==FirstPersonRig::Wrist&&virtualWrist?*virtualWrist:field<PoseMatrix>(pose,(i+2)*72);
+        native=PoseMul(local,native);
         if(i==1)nativeUpper=native;
         if(i==3)nativeLower=native;
     }
@@ -404,18 +405,27 @@ static bool guideWrist(u8* pose,const PoseMatrix& authored,const PoseMatrix& aut
     return true;
 }
 
-static bool armPose(u8* pose,float t,PoseMatrix (&output)[26],const PoseMatrix* displayedRoot,ArmArcs& arc){
+static bool armPose(u8* pose,float t,PoseMatrix (&output)[26],const PoseMatrix* displayedRoot,ArmArcs& arc,u32 leftMask=FirstPersonRig::FullArm){
     const ArmSample sample=armSample(t);
-    if(sample.weight<=0&&sample.fingerWeight<=0)return false;
+    if(!leftMask||(sample.weight<=0&&sample.fingerWeight<=0))return false;
     const PoseMatrix camera=field<PoseMatrix>(pose,0);
     const PoseMatrix root=displayedRoot?*displayedRoot:field<PoseMatrix>(pose,72);
     if(!PoseRigid(camera)||!PoseRigid(root))return false;
     const PoseMatrix parentCompensation=PoseMul(camera,PoseInv(root));
+    const bool shortWrist=leftMask!=FirstPersonRig::FullArm&&sample.weight>0;
+    PoseMatrix virtualWrist;
+    if(shortWrist){
+        const PoseMatrix forearm=field<PoseMatrix>(pose,5*72),twist=field<PoseMatrix>(pose,6*72);
+        // Evaluate the native grip in the authored six-slot chain. The
+        // skipped parents still skin the sleeve and keep their own motion.
+        virtualWrist=field<PoseMatrix>(pose,7*72);
+        if(!ArmRetarget::wristToFullChain(virtualWrist,forearm,twist,leftMask))return false;
+    }
     const bool guide=sample.weight>0&&sample.weight<1;
     PoseMatrix authoredWrist=PoseIdentity();
     PoseMatrix authoredUpper={},authoredLower={};
     for(u32 bone=0;bone<26;++bone){
-        const PoseMatrix raw=field<PoseMatrix>(pose,(bone+2)*72);
+        const PoseMatrix raw=bone==FirstPersonRig::Wrist&&shortWrist?virtualWrist:field<PoseMatrix>(pose,(bone+2)*72);
         if(!PoseRigid(raw))return false;
         // Slots 0–5 end at the wrist. The thumb chain starts at slot 6.
         const float weight=bone<6?sample.weight:sample.fingerWeight;
@@ -437,8 +447,10 @@ static bool armPose(u8* pose,float t,PoseMatrix (&output)[26],const PoseMatrix* 
     // local blend if this equipment's wrist cannot be reached safely.
     if(guide){
         const bool entering=t<VaultPresentationClock::landingProgress;
-        if(!guideWrist(pose,authoredWrist,authoredUpper,authoredLower,entering,sample,entering?.28f:.18f,output,arc))arc={};
+        if(!guideWrist(pose,authoredWrist,authoredUpper,authoredLower,entering,sample,entering?.28f:.18f,
+                       output,arc,shortWrist?&virtualWrist:nullptr))arc={};
     }
+    if(shortWrist&&!ArmRetarget::wristFromFullChain(output[FirstPersonRig::Wrist],output[3],output[4],leftMask))return false;
     return true;
 }
 
@@ -479,7 +491,10 @@ static LeftPose evaluatedLeftPose(u8* pose,void* definition=nullptr){
     const PoseMatrix camera=field<PoseMatrix>(pose,0),root=field<PoseMatrix>(pose,72);
     if(!PoseRigid(camera)||!PoseRigid(root))return LeftPose::Native;
     const PoseMatrix rootInCamera=PoseMul(root,PoseInv(camera));
-    return handPose(pose,rootInCamera,2)==HandPose::InView && handPose(pose,rootInCamera,28,definition?FirstPersonRig::armMask(definition,28):FirstPersonRig::FullArm)==HandPose::InView ?
+    const u32 left=definition?FirstPersonRig::armMask(definition,FirstPersonRig::Left):FirstPersonRig::FullArm;
+    const u32 right=definition?FirstPersonRig::armMask(definition,FirstPersonRig::Right):FirstPersonRig::FullArm;
+    return handPose(pose,rootInCamera,FirstPersonRig::Left,left)==HandPose::InView &&
+        handPose(pose,rootInCamera,FirstPersonRig::Right,right)==HandPose::InView ?
         LeftPose::Brace : LeftPose::Native;
 }
 
@@ -496,15 +511,16 @@ static bool resolveLeftPose(Session& s,u8* pose){
     return current&&s.leftPose==LeftPose::Brace;
 }
 
-static bool framePose(u8* pose,float t,PoseMatrix& rootOutput,PoseMatrix (&armOutput)[26],LeftPose mode,ArmArcs& arc){
-    if(mode==LeftPose::CheckHands)mode=evaluatedLeftPose(pose);
+static bool framePose(u8* pose,float t,PoseMatrix& rootOutput,PoseMatrix (&armOutput)[26],LeftPose mode,ArmArcs& arc,void* definition=nullptr){
+    if(mode==LeftPose::CheckHands)mode=evaluatedLeftPose(pose,definition);
     if(mode==LeftPose::Native)return false;
     const PoseMatrix camera=field<PoseMatrix>(pose,0),root=field<PoseMatrix>(pose,72);
     // Shared packs sit lower in the native hold and need less vertical tuck.
     if(!equipmentPose(camera,root,t,rootOutput,mode==LeftPose::PackBrace?.67f:1.f))return false;
     // Convert the authored left shoulder into the displayed weapon root
     // before blending it with the native grip in that root's local space.
-    return armPose(pose,t,armOutput,&rootOutput,arc);
+    const u32 left=definition?FirstPersonRig::armMask(definition,FirstPersonRig::Left):FirstPersonRig::FullArm;
+    return armPose(pose,t,armOutput,&rootOutput,arc,left);
 }
 
 // Run last so a reload or optic layer can finish consuming the original pose.
@@ -531,7 +547,7 @@ static void postBlend(void* skeleton,void* actor,u32 caller){
     const bool entering=t<VaultPresentationClock::landingProgress;
     const bool samePhase=entering==(shownProgress<VaultPresentationClock::landingProgress);
     ArmArcs next=(s.generation==shownGeneration&&samePhase&&t>=shownProgress)?shownArc:ArmArcs{};
-    if(framePose(pose,t,root,arm,s.leftPose,next)&&field<void*>(skeleton,4)==pose&&field<void*>(skeleton,8)==s.definition&&
+    if(framePose(pose,t,root,arm,s.leftPose,next,s.definition)&&field<void*>(skeleton,4)==pose&&field<void*>(skeleton,8)==s.definition&&
        field<u32>(skeleton,0x14)==70&&GestureHash(pose,70*72)==rawHash&&gesture_scope_depth==1&&s.generation==vaultPresentationGeneration){
         if(GestureWriteBorrow(skeleton,pose,arm,&root)){
             shownGeneration=s.generation;shownProgress=t;shownArc=next;

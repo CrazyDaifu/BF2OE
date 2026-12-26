@@ -200,7 +200,7 @@ namespace BF2Patcher {
             };
             tabs.SizeChanged+=(s,e)=>resize();resize();
             Note(marker,"只为镜片专用材质设置标记。Texture2 公共高光贴图不支持。修改器按当前漫反射采样核对纹理，并继续检查镜片的可见区域、尺寸、遮挡和相机状态。","lensMarkerHelpLimits");
-            Note(marker,"游戏中 F9 切换正常与关闭，F8 切换强制诊断。F6 记录性能，F8 模式下 F7 采集识别图片。启动时使用正常模式。","lensGameHotkeys");
+            Note(marker,"先在「游戏实时观测」开启调试快捷键，应用并重启游戏。游戏中 F9 切换正常与关闭，F8 切换强制诊断。F6 记录性能，F8 模式下 F7 采集识别图片。启动时使用正常模式。","lensGameHotkeys");
         }
 
         TableLayoutPanel AddPage(string name,string title) {

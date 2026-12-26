@@ -107,7 +107,7 @@ inline Selection select(const Borrowed& source,U lod,const Anchor* overlay=nullp
         // The flat layer is a separate draw. It can veto the association,
         // never supply a missing tube, and never enters the generated mask.
         if(!out.unique()||!sameAxis(out.anchor,*overlay)||std::fabs(out.anchor.z-overlay->z)>.35f)return {};
-        out.flat=1;
+        out.flat=1;out.overlay=*overlay;
     }
     if(out.unique())out.rings=1;
     return out;

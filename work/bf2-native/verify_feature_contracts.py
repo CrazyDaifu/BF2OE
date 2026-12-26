@@ -6,7 +6,9 @@ def validate(catalog,contracts):
  if contracts.get('Schema')!=1 or catalog['ConfigVersion']!=contracts['ConfigVersion']:raise ValueError('Feature contract/schema mismatch')
  ids=[m['Id'] for m in catalog['Modules']]
  if len(ids)!=len(set(ids)) or set(ids)!=set(contracts['FeatureIds']):raise ValueError('Unregistered or duplicate feature')
- valid=set(ids)|{'core'};groups=contracts['Groups']
+ settings_only=contracts.get('NativeSettingsOnlyFeatures',[])
+ if len(settings_only)!=len(set(settings_only)) or set(settings_only)&(set(ids)|{'core'}):raise ValueError('Invalid setting-only feature')
+ valid=set(ids)|set(settings_only)|{'core'};groups=contracts['Groups']
  for key,value in groups.items():
   owners=value.get('Owners',[])
   if not owners or len(owners)!=len(set(owners)) or not set(owners)<=valid:raise ValueError('Invalid hook owner: '+key)

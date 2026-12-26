@@ -54,7 +54,7 @@ inline Raster read_color(IDirect3DDevice9* d,IDirect3DSurface9* source){
     auto check=[&](HRESULT h,const char* stage){if(FAILED(h)){r.hr=h;r.stage=stage;return false;}return true;};
     if(!d||!source){r.hr=E_INVALIDARG;r.stage="scene_missing_source";return r;}
     if(!check(source->GetDesc(&desc),"scene_desc"))return r;
-    if(!desc.Width||!desc.Height||uint64_t(desc.Width)*desc.Height>4194304u||
+    if(!desc.Width||!desc.Height||uint64_t(desc.Width)*desc.Height>PayloadLimit/4||
        (desc.Format!=D3DFMT_A8R8G8B8&&desc.Format!=D3DFMT_X8R8G8B8)){
         r.stage="scene_size_or_format_unsupported";return r;}
     if(desc.MultiSampleType!=D3DMULTISAMPLE_NONE){
@@ -150,7 +150,75 @@ struct Light {
     std::string reason="not_evaluated",captureDecision="not_evaluated";
 };
 struct Detail {uint64_t ordinal=0;Light light;std::string state;std::vector<BYTE> vs,ps;Raster scene,raw,visible;bool images=false,rawVisibleComparable=false;};
+// F7 only. Copy the actual unscaled aperture submitted to the consumers.
+// Keep float runs compact on the render thread; expand them only in the writer.
+struct SelectedMask {
+    const char* status="not_selected";
+    unsigned width=0,height=0,limit=0;
+    uint64_t ordinal=0,visible=0;
+    bool rows=false;
+    float box[4]{};
+    std::vector<float> spans;
+    coverage::Image image;
+    static bool floats(IDirect3DDevice9* d,IDirect3DTexture9* texture,UINT h,float* dst){
+        coverage::Ref<IDirect3DSurface9> src,sys;
+        D3DSURFACE_DESC desc{};
+        if(!texture||FAILED(texture->GetSurfaceLevel(0,src.out()))||FAILED(src.p->GetDesc(&desc))||
+           desc.Width!=1||desc.Height!=h||desc.Format!=D3DFMT_A32B32G32R32F||
+           FAILED(d->CreateOffscreenPlainSurface(1,h,desc.Format,D3DPOOL_SYSTEMMEM,sys.out(),nullptr))||
+           FAILED(d->GetRenderTargetData(src.p,sys.p)))return false;
+        D3DLOCKED_RECT data{};
+        if(FAILED(sys.p->LockRect(&data,nullptr,D3DLOCK_READONLY)))return false;
+        const bool valid=data.pBits&&data.Pitch>=16;
+        if(valid)for(UINT y=0;y<h;++y)std::memcpy(dst+4*y,static_cast<BYTE*>(data.pBits)+y*data.Pitch,16);
+        return SUCCEEDED(sys.p->UnlockRect())&&valid;
+    }
+    void capture(IDirect3DDevice9* d,IDirect3DTexture9* pixels,IDirect3DTexture9* bounds,
+                 bool runs,UINT w,UINT h,unsigned percent,uint64_t index,size_t& bytes) noexcept {
+        if(width)return;
+        width=w;height=h;ordinal=index;rows=runs;limit=(std::min)(w,h)*percent/100;
+        status="read_failed";
+        try{
+            if(!d||!w||!h||!pixels||!floats(d,bounds,1,box))return;
+            for(float v:box)if(!std::isfinite(v))return;
+            if(box[2]<=box[0]||box[3]<=box[1]){status="empty";return;}
+            if(box[0]<0||box[1]<0||box[2]>w||box[3]>h){status="invalid_bounds";return;}
+            if(box[2]-box[0]>limit||box[3]-box[1]>limit){status="over_limit";return;}
+            const uint64_t cost=uint64_t(w)*h*4+(runs?uint64_t(h)*16:0);
+            if(bytes>PayloadLimit||cost>PayloadLimit-bytes){status="budget";return;}
+            bytes+=size_t(cost);
+            if(runs){
+                spans.resize(4*h);
+                if(!floats(d,pixels,h,spans.data()))return;
+            }else{
+                coverage::Ref<IDirect3DSurface9> src;
+                if(FAILED(pixels->GetSurfaceLevel(0,src.out())))return;
+                auto r=read_color(d,src.p);
+                if(r.hr!=S_OK||r.image.width!=w||r.image.height!=h)return;
+                image=std::move(r.image);
+            }
+            status="captured";
+        }catch(...){status="allocation_failed";}
+    }
+    void expand(){
+        if(std::strcmp(status,"captured"))return;
+        image.width=width;image.height=height;image.argb.resize(size_t(width)*height);
+        bool columns=rows&&spans[2]>1.5f;visible=0;
+        for(UINT y=0;y<height;++y)for(UINT x=0;x<width;++x){
+            auto& pixel=image.argb[size_t(y)*width+x];
+            bool hit=x>=box[0]&&x<box[2]&&y>=box[1]&&y<box[3];
+            if(hit&&rows){
+                const UINT k=columns?x-UINT(box[0]):y;
+                const UINT v=columns?y:x;
+                hit=k<height&&v>=spans[4*k]&&v<spans[4*k+1];
+            }else if(hit)hit=(pixel>>24)==255;
+            pixel=hit?0xffffffff:0xff000000;visible+=hit;
+        }
+        if(!visible)status="empty";
+    }
+};
 struct Job {
+    SelectedMask selected;
     bf2oe_scene::Frame sceneReceipt{};
     bf2oe_aperture::Trial aperture;
     const char* modelStage="not_attempted";
@@ -233,6 +301,12 @@ inline void worker_report(const std::wstring& root,const char* stage,DWORD error
 inline std::string summary(const Job& job,const std::vector<std::string>& files){
     std::ostringstream s;s<<"{\"stage\":\"N63_F7_user_reported_entity_lens_missed\",\"buildRole\":\"N28_D63_MARKER_RECOVERY_DIAGNOSTICS\",\"captureVersion\":63,\"markKind\":\"missing-lens\",\"hotkey\":\"F7\",\"imageEncoding\":{\"scene\":\"JPEG\",\"sceneQuality\":0.90,\"sceneAlphaStored\":false,\"raw\":\"PNG\",\"rawPixelsExact\":true,\"encodingThread\":\"CPU_writer\"},\"pid\":"<<job.pid<<",\"session\":"<<job.serial<<",\"presentEpoch\":"<<job.epoch<<",\"requestTick\":"<<job.requested<<",\"requestThread\":"<<job.thread<<",\"requestQPC\":"<<job.qpc.QuadPart<<",\"completion\":";quoted(s,job.completion);s<<",\"sceneReceipt\":";job.sceneReceipt.json(s);s<<",\"apertureProbe\":";job.aperture.json(s);
     s<<",\"modelZoomStage\":";quoted(s,job.modelStage);
+    const auto& m=job.selected;
+    s<<",\"selectedMask\":{\"status\":";quoted(s,m.status);
+    s<<",\"ordinal\":"<<m.ordinal<<",\"width\":"<<m.width<<",\"height\":"<<m.height
+     <<",\"extentLimit\":"<<m.limit<<",\"pixels\":"<<m.visible<<",\"bounds\":";
+    if(m.visible)s<<'['<<m.box[0]<<','<<m.box[1]<<','<<m.box[2]<<','<<m.box[3]<<']';else s<<"null";
+    s<<'}';
     s<<",\"existingLensSubmissions\":"<<job.sceneReceipt.submitted;
     s<<",\"commonRenderFrameKnown\":false,\"semanticLensVerified\":false,\"effectPermission\":false,\"sourcePhase\":\"same_draw_pre_native_before_product_attempt\",\"visibleMask\":\"same_draw_native_depth_when_proven\",\"rejectedBusyRequests\":"<<job.rejectedBusyRequests<<",\"imagePriority\":\"actual_position_c78_c81_current_1P_projection_reserves_images_not_effect_permission\",\"genericDetails\":"<<job.genericDetails<<",\"projectedDetails\":"<<job.projectedDetails<<",\"knownAlphaDetails\":"<<job.knownAlphaDetails<<",\"unknownTechniqueDetails\":"<<job.unknownTechniqueDetails<<",\"shaderDetails\":"<<job.shaderDetails<<",\"payloadBytes\":"<<job.payloadBytes<<",\"drawsSeen\":"<<job.drawsSeen<<",\"imageOrdinalStart\":"<<job.imageOrdinalStart<<",\"projectedImageCandidates\":"<<job.projectedImageCandidates<<",\"imageAttempts\":"<<job.imageAttempts<<",\"maxImageAttempts\":"<<MaxImages<<",\"truncated\":"<<(job.truncated?"true":"false")<<",\"draws\":[";
     for(size_t i=0;i<job.lights.size();++i){const auto& r=job.lights[i];if(i)s<<',';s<<"{\"ordinal\":"<<r.ordinal;boundary_json(s,r);s<<",\"thread\":"<<r.thread<<",\"tuple\":["<<unsigned(r.draw.type)<<','<<r.draw.base<<','<<r.draw.minimum<<','<<r.draw.vertices<<','<<r.draw.first<<','<<r.draw.primitives<<"],\"alphaBlend\":"<<r.blend<<",\"alphaTest\":"<<r.alphaTest<<",\"zwrite\":"<<r.zwrite<<",\"stateHRESULTs\":["<<uint32_t(r.blendHr)<<','<<uint32_t(r.testHr)<<','<<uint32_t(r.zwriteHr)<<"],\"projected1P\":"<<(r.projected1P?"true":"false")<<",\"projectionConstantsMatch\":"<<(r.projectionConstantsMatch?"true":"false")<<",\"positionMatrixUsed\":"<<(r.positionMatrixUsed?"true":"false")<<",\"packed24\":"<<(r.packed24?"true":"false")<<",\"capturePriority\":"<<r.priority<<",\"projectionWords\":";words_json(s,r.projection,sizeof(r.projection));s<<',';hr_field(s,"projection",r.projectionHr);s<<",\"material\":";material_json(s,r.material);s<<",\"textureMarker\":";marker_json(s,r);s<<",\"productionReason\":";quoted(s,r.reason);s<<",\"captureDecision\":";quoted(s,r.captureDecision);s<<",\"fovSampleWords\":";words_json(s,&r.probe,r.hasProbe?sizeof(r.probe):0);s<<'}';}
@@ -258,6 +332,14 @@ inline DWORD WINAPI writer_thread(void* pointer){
         std::vector<std::string> files;bool okay=true;DWORD firstError=ERROR_SUCCESS;
         auto failed=[&](DWORD code){okay=false;if(firstError==ERROR_SUCCESS)firstError=code;};
         bf2oe_capture_image::Writer images;
+        auto& selected=job->selected;
+        selected.expand();
+        if(selected.visible){
+            auto saved=images.write(path+L"\\selected-mask.png",selected.width,selected.height,
+                selected.image.argb,bf2oe_capture_image::Format::ExactPng);
+            if(SUCCEEDED(saved.hr))files.push_back("selected-mask.png");
+            else{selected.status="save_failed";failed(DWORD(saved.hr));}
+        }
         for(auto& d:job->details){
             const std::string stem="draw-"+std::to_string(d.ordinal);const std::wstring wide(stem.begin(),stem.end());
             auto bytes=[&](const char* suffix,const std::vector<BYTE>& data){if(data.empty())return;std::string filename=stem+suffix;std::wstring w(filename.begin(),filename.end());if(write_file(path+L"\\"+w,data.data(),data.size(),error))files.push_back(filename);else{failed(error);worker_report(root,"shader_write_failed",error);}};
@@ -289,6 +371,10 @@ public:
     ~Capture(){bf2oe_notice::finish(noticeTicket_,false);job_.reset();release_lease();}
     bool active() const noexcept{return bool(job_);}
     bool restore_failed() const noexcept{return restoreFailed_;}
+    void selected_mask(IDirect3DDevice9* d,IDirect3DTexture9* pixels,IDirect3DTexture9* bounds,
+                       bool rows,UINT w,UINT h,unsigned percent)noexcept{
+        if(job_)job_->selected.capture(d,pixels,bounds,rows,w,h,percent,job_->drawsSeen,job_->payloadBytes);
+    }
     void model_stage(const char* stage)noexcept{if(job_)job_->modelStage=stage;}
     void aperture_clear(IDirect3DDevice9* d,HRESULT hr,bool exact,bool known){
         if(job_)job_->aperture.observe_clear(d,hr,exact,known);
@@ -399,8 +485,10 @@ public:
                 coverage::Ref<IDirect3DSurface9> target;D3DSURFACE_DESC desc{};HRESULT h=d->GetRenderTarget(0,target.out());if(SUCCEEDED(h)&&target.p)h=target.p->GetDesc(&desc);
                 const uint64_t pixels=uint64_t(desc.Width)*desc.Height;
                 const uint64_t bytes=pixels<=4194304u?pixels*8u:0;
-                const bool visibleFits=bytes&&j.payloadBytes<=PayloadLimit&&pixels*12u<=PayloadLimit-j.payloadBytes;
-                if(SUCCEEDED(h)&&bytes&&j.payloadBytes<=PayloadLimit&&bytes<=PayloadLimit-j.payloadBytes&&uint64_t(desc.Width)*desc.Height<=4194304u){
+                const uint64_t reserve=j.selected.width?0:(std::min<uint64_t>)(PayloadLimit,pixels*4+desc.Height*16ull+65536);
+                const auto remaining=PayloadLimit-reserve;
+                const bool visibleFits=bytes&&j.payloadBytes<=remaining&&pixels*12u<=remaining-j.payloadBytes;
+                if(SUCCEEDED(h)&&bytes&&j.payloadBytes<=remaining&&bytes<=remaining-j.payloadBytes&&uint64_t(desc.Width)*desc.Height<=4194304u){
                     captureDecision(visibleFits?"scene_raw_visible_attempted":"scene_raw_attempted_visible_byte_budget");detail.images=true;++j.imageAttempts;++j.imageCount;if(light.priority==1)++j.knownAlphaImages;else ++j.otherImages;detail.scene=read_color(d,target.p);j.payloadBytes+=detail.scene.image.argb.size()*4;
                     detail.raw=visible_geometry(d,unwrapped,draw,false);j.payloadBytes+=detail.raw.image.argb.size()*4;
                     if(!detail.raw.restored){restoreFailed_=true;j.completion="mask_restore_failed";}

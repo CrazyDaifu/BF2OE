@@ -6,6 +6,10 @@
 #endif
 #include <windows.h>
 
+namespace bf2oe_missing_texture_startup {
+    bool rendererReadRange(void* module,const void* address,unsigned bytes);
+}
+
 namespace bf2oe_missing_texture {
 // Borrowed function addresses, copied by value before installation. No imports,
 // callbacks into a temporary object, DLL owner, ReShade SDK or CRT lifetime.

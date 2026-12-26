@@ -270,7 +270,7 @@ static bool postBlend(void* skeleton,void* actor,u32 caller){
     const u32 now=clock_ms();
     const Owner owner={actor,player,view,skeleton,field<void*>(skeleton,4),field<void*>(skeleton,8),
         field<void*>(actor,0x1f0),field<u32>(actor,0x10),current.actorEpoch};
-    if(!owner.local||!owner.definitions||FirstPersonRig::remapped(owner.definitions)||field<u32>(skeleton,0x14)!=70){
+    if(!owner.local||!owner.definitions||!SemanticRig::fixedAllowed(actor,skeleton)){
         state.owner.actor=0;return false;
     }
     const bool same=state.owner.sameRig(owner)&&now-state.lastAt<=330u;

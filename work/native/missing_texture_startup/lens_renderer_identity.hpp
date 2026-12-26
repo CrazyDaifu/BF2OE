@@ -16,8 +16,7 @@ static bool relocated(const BYTE* base,DWORD rva,const BYTE* expected,DWORD byte
 }
 static bool compatibleUnchecked(HMODULE module,bf2oe_renderer_image::ReadRange reader) {
  bf2oe_renderer_image::View image={nullptr,0};if(bf2oe_renderer_image::safeInspect(module,image,reader)!=bf2oe_renderer_image::Accepted)return false;
- const DWORD required[][2]={{0x21c980,8},{0x1c2b80,sizeof(slot18)},{0x1c2bd0,sizeof(slot1c)},{0x222830,4},{0x22282c,4},{0x222828,4},{0x1dd260,4},{0x1dd4f0,4}};
- for(DWORD i=0;i<sizeof(required)/sizeof(required[0]);++i)if(!bf2oe_renderer_image::rangeReadable(image,module,reader,required[i][0],required[i][1]))return false;
+ if(!bf2oe_renderer::lensFov(bf2oe_renderer_image::CheckRange{image,module,reader},sizeof slot18,sizeof slot1c))return false;
  const BYTE* base=image.base;
  if(*reinterpret_cast<const DWORD*>(base+0x21c980)!=reinterpret_cast<DWORD>(base)+0x1c2b80u||*reinterpret_cast<const DWORD*>(base+0x21c984)!=reinterpret_cast<DWORD>(base)+0x1c2bd0u)return false;
  if(!relocated(base,0x1c2b80,slot18,sizeof(slot18),slot18Rel,sizeof(slot18Rel)/4))return false;

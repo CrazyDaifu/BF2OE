@@ -214,8 +214,17 @@ static GestureHeldPose GestureCheckHeldPose(void* context,bool requireWalk,bool 
  if(node!=list.head)return Pose::Conflict;
  return !gaitBlend&&held&&(!requireWalk||walking)?Pose::Ready:Pose::GaitBlend;
 }
+#include "HeldPartPolicy.h"
+static bool GestureLeftHandOccupied(void* weapon){
+ // The paddles are split across both hands. CND's explosives_c4 is held
+ // by the left hand. The stock c4_explosives uses the right hand.
+ u32 length=0;
+ const char* name=WeaponProfileTemplateName(weapon,length);
+ return name&&length==sizeof("defibrillator")-1&&
+    (WeaponProfile::EqualCommand(name,"defibrillator")||WeaponProfile::EqualCommand(name,"explosives_c4"));
+}
 static bool GestureCanHold(void* actor,void* weapon,void* context){
- if(!GestureEquipment(weapon)||quick_movement_active(actor)||
+ if(!GestureEquipment(weapon)||GestureLeftHandOccupied(weapon)||quick_movement_active(actor)||
     EquipmentReloadBlockedFor(actor,weapon)||GenericHolsterDisplayOwns(actor,weapon)||!GenericHolsterFireIdle(weapon)||
     (VaultPresentation::usesThrowEquipment(weapon)&&!VaultPresentation::throwEquipmentIdle(weapon,context))||
     SlideP1::state.mode!=SlideP1::Idle||DiveP0::state.active||VaultPresentation::owns(clock_ms())||
@@ -365,6 +374,7 @@ static bool GesturePrepareFrame(void* skeleton,void* actor,u32 caller,u32 now){
   return false;
  }
  if(!s.playing){
+  if(HeldPartPolicy::blocksLeft(weapon,s.context,skeleton)){GestureCancel(15);return false;}
   s.playing=true;s.started=s.lastStart=now;
   PresentationTime::Begin(s.visualClock,now,gesture_scope_serial,true);
   RadialGestureDebug.reason=0;++RadialGestureDebug.starts;

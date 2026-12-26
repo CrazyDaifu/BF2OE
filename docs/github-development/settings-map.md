@@ -2,7 +2,7 @@
 
 从 [技术路线](feature-routes.md) 选功能，再用稳定键或 C# 属性搜索本页。生成源为 [设置注册表](../../work/bf2-native/settings-registry.json) 和 [功能合同](../../work/bf2-native/feature-contracts.json)。
 
-共 57 个启用条件，55 个目录模块，206 个持久键，10 个固定键。原生配置 CV144，偏移单位为字节。
+共 58 个启用条件，55 个目录模块，208 个持久键，10 个固定键。原生配置 CV146，偏移单位为字节。
 
 ## 功能如何启用
 
@@ -21,6 +21,7 @@
 | `bot-affinity` | `bot-affinity.enabled == true` | 关 | bot-affinity |
 | `crawl` | `crawl.enabled == true` | 开 | crawl, resource-startup |
 | `custom-kit` | `custom-kit.enabled == true` | 关 | resource-startup, custom-kit, kit-receive-shared, custom-kit-progression, custom-kit-lifecycle-bootstrap, kit-destruct-shared |
+| `debug-hotkeys` | `game-observation.debug-hotkeys.enabled == true` | 关 | native-startup |
 | `diagonal-sprint` | `movement.sprint-direction-mode == 1` | 关 | direction |
 | `direct-switch` | `direct-switch.enabled == true` | 关 | switch |
 | `dynamic-crosshair` | `dynamic-crosshair.enabled == true` | 开 | native-startup, dynamic-crosshair |
@@ -99,6 +100,7 @@
 | `ai.budget-factor-permille` | `AiBudgetFactorPermille` | `300` | `AiBudgetFactorPermille` @ 472 | ai-enhancement |
 | `ai.collision.far-bot.enabled` | `FarBotCollisionPrecisionEnabled` | `false` | `FarBotCollisionPrecisionEnabled` @ 676 | ai-enhancement |
 | `ai.follow.enabled` | `AiFollowEnabled` | `true` | `AiFollowEnabled` @ 476 | ai-enhancement |
+| `ai.trajectory.enabled` | `AiTrajectoryEnabled` | `false` | `AiTrajectoryEnabled` @ 780 | ai-enhancement |
 | `aim-mode-switch.default-crosshair-enabled` | `DefaultSideCrosshairEnabled` | `true` | `defaultSideCrosshairEnabled` @ 672 | aim-mode-switch |
 | `aim-mode-switch.default-direction-limit-enabled` | `DefaultSideDirectionLimitEnabled` | `true` | `defaultSideDirectionLimitEnabled` @ 636 | aim-mode-switch |
 | `aim-mode-switch.default-direction-limit-millidegrees` | `DefaultSideDirectionLimitMilliDegrees` | `4000` | `defaultSideDirectionLimitMilliDegrees` @ 640 | aim-mode-switch |
@@ -163,6 +165,7 @@
 | `first-person-transition.enabled` | `FirstPersonTransitionEnabled` | `true` | — | first-person-transition |
 | `force-recoil-return.enabled` | `ForceRecoilReturnEnabled` | `true` | `forceRecoilReturnEnabled` @ 644 | force-recoil-return |
 | `fullscreen-native-error.enabled` | `FullscreenNativeErrorEnabled` | `true` | — | fullscreen-native-error |
+| `game-observation.debug-hotkeys.enabled` | `DebugHotkeysEnabled` | `false` | `DebugHotkeysEnabled` @ 784 | debug-hotkeys |
 | `handheld-ammo.counting-mode` | `HandheldAmmoCountingMode` | `1` | `handheldAmmoCountingMode` @ 584 | modern-reload |
 | `health-regen.delay-ms` | `HealthRegenDelayMs` | `5000` | `healthRegenDelayMs` @ 164 | health-regen |
 | `health-regen.kill-skip-delay.enabled` | `HealthRegenKillSkipDelayEnabled` | `false` | `healthRegenKillSkipDelayEnabled` @ 500 | health-regen |

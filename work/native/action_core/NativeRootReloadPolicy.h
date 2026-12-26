@@ -2,6 +2,11 @@
 #include "UniversalRigidPose.h"
 #include "FirstPersonRig.h"
 #include "FirstPersonRigResolver.h"
+// Shared identity receipt. The crawl payload does not own another name cache.
+extern "C" u32 __cdecl BF2OECrawlRigShape(void* actor,void* skeleton){
+ const auto shape=SemanticRig::fixedFor(actor,skeleton);
+ return shape==FirstPersonRig::FixedShape::Standard?1u:shape==FirstPersonRig::FixedShape::ShortWrist?2u:0u;
+}
 #include "PresentationClock.h"
 #include "PlaybackInstanceList.h"
 #include "SegmentedReloadWindow.h"
@@ -541,19 +546,13 @@ static void ReloadZoomUserExit(void* zoom){
 // Root input is independent of lens magnification. Probe only here, never
 // from the renderer or during the first reload/ADS animation sample.
 static void RootRigInput(void* actor,u32 now){
- static u32 stamp=0;
- static bool attempted=false;
- if(attempted&&now-stamp<250u)return;
- attempted=true;stamp=now;
  if(!actor||!LocalInfantryAccess::aliveAndControlled(actor)||field<u32>(actor,0x2b8)){
   SemanticRig::clear();return;
  }
  SemanticRig::Layout ignored;
- SemanticRig::observe(actor,field<void*>(actor,0x288),ignored);
+ SemanticRig::observe(actor,field<void*>(actor,0x288),ignored,now);
 }
 extern "C" bool __cdecl RootReloadInput(void* ring,void* packet,void* actor){
- if(packet&&ring&&(RuntimeConfig.adsReloadEnabled||BF2OELensMagnificationPrototypeEnabled()))
-  RootRigInput(actor,clock_ms());
  bool down=packet&&field<float>(packet,31*4)>.5f;bool edge=down&&!root_aim_down;root_aim_down=down;
  RootZoomIntentInput(ring,packet,actor,edge,false);
  void* weapon=actor?inspect_weapon(actor):0;
@@ -582,32 +581,7 @@ static void RootHybridReloadApply(void* ring,void* packet,void* actor){
 }
 static bool RootReloadEvent(void* zoom,u32 event){return (event==7||event==8)&&RootPresentationLive()&&zoom==field<void*>(root_reload.weapon,0x18c)&&zoom_level_count(zoom)==2;}
 static bool RootSkeletonProfile(void* skeleton,bool allowDirectHands){
- if(!skeleton||field<u32>(skeleton,0x14)!=FirstPersonRig::Bones)return false;
- u8* defs=field<u8*>(skeleton,8);u8* pose=field<u8*>(skeleton,4);if(!defs||!pose||FirstPersonRig::remapped(defs))return false;
- // Only wrist parentage varies. Each writer decides whether it can adapt.
- for(u32 i=0;i<FirstPersonRig::Bones;i++){
-   if(field<short>(defs,i*36+6)!=ArmChainPolicy::Parents[i]){
-    if(!allowDirectHands||i<FirstPersonRig::Wrist||!FirstPersonRig::armMask(defs,i-FirstPersonRig::Wrist))return false;
-   }
-   if(field<u32>(defs,i*36)!=i||
-      field<void*>(pose,i*72+64)||field<u8>(pose,i*72+68)!=255||field<u8>(pose,i*72+69)!=1)return false;
- }
- // Name IDs are global registrations, not bone slots. Iron Will reuses
- // existing names, producing a unique but non-contiguous mapping (X337).
- // Keep the full slot/topology/pose checks above and reject duplicate IDs.
- // 70 entries fit in 128 slots. ID+1 leaves zero empty, including ID 65535.
- // This is local to each check; no registration or skeleton lifetime is cached.
- u32 names[128]={0};
- for(u32 i=0;i<FirstPersonRig::Bones;i++){
-   u32 id=field<unsigned short>(defs,i*36+4),value=id+1;
-   u32 slot=(id*2654435761u)>>25;
-   while(names[slot]){
-     if(names[slot]==value)return false;
-     slot=(slot+1)&127;
-   }
-   names[slot]=value;
- }
- return true;
+ return skeleton&&SemanticRig::fixedAllowed(local_actor(),skeleton,allowDirectHands);
 }
 // Extract only twist around camera-space sight Z; keep the existing small swing.
 // Translation is supplied afterwards, so the sight center does not orbit the camera.

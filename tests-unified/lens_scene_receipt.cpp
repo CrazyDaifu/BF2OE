@@ -1,5 +1,25 @@
 // Isolated x86 DLL only. No BF2 install, scene injection, or visible window.
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#define _WIN32_WINNT 0x0601
+#include "../lens-mvp/source/texture_marker_priority.hpp"
+#include <windows.h>
+static unsigned keyReads[256],foregroundReads;
+static bool heldKeys[256];
+static SHORT WINAPI fixture_key(int key){
+    if(key<0||key>=256)return 0;
+    ++keyReads[key];
+    return heldKeys[key]?static_cast<SHORT>(0x8000):0;
+}
+static HWND WINAPI fixture_foreground(){++foregroundReads;return nullptr;}
+static DWORD WINAPI fixture_foreground_owner(HWND,DWORD* pid){if(pid)*pid=GetCurrentProcessId();return 1;}
+#define GetAsyncKeyState fixture_key
+#define GetForegroundWindow fixture_foreground
+#define GetWindowThreadProcessId fixture_foreground_owner
 #include "../lens-mvp/source/component.cpp"
+#undef GetAsyncKeyState
+#undef GetForegroundWindow
+#undef GetWindowThreadProcessId
 #include "../lens-mvp/source/gpu_surface_budget.hpp"
 #include <fstream>
 #include <thread>
@@ -49,6 +69,62 @@ static int presentation(Device& dev,const D3DPRESENT_PARAMETERS& params){
     }
     CHECK(SUCCEEDED(primary.p->Present(nullptr,nullptr,nullptr,nullptr,0))&&
           dev.frameSerial==first+6);
+    return 0;
+}
+static int hotkeys(Device& ordinary){
+    CHECK(!configuredDebugHotkeys&&!ordinary.performance.enabled());
+    const auto ordinaryMode=ordinary.mode;
+    for(int key:{VK_F6,VK_F7,VK_F8,VK_F9,VK_F10,VK_CONTROL})heldKeys[key]=true;
+    std::fill_n(keyReads,256,0u);
+    foregroundReads=0;
+    {
+        PresentScope scope(ordinary);
+        scope.before();
+        CHECK(scope.after(S_OK)==S_OK&&scope.began==0);
+    }
+    CHECK(!foregroundReads&&std::all_of(std::begin(keyReads),std::end(keyReads),[](unsigned n){return !n;}));
+    CHECK(ordinary.mode==ordinaryMode&&!ordinary.motionSchedule.active()&&
+          !ordinary.manualCapture.active()&&!ordinary.performance.recording());
+    auto& frame=ordinary.performance.frame();
+    {
+        bf2oe_perf::Timer timer(frame,bf2oe_perf::Composite);
+        bf2oe_perf::DiagnosticTimer diagnostic(frame.diagnostic,4);
+    }
+    CHECK(!frame.cost[bf2oe_perf::Composite].calls&&!frame.diagnostic.cost[4].calls);
+
+    std::fill_n(heldKeys,256,false);
+    struct RestoreConfiguration {
+        DWORD effects=configuredEffects;
+        ~RestoreConfiguration(){configuredEffects=effects;configuredDebugHotkeys=false;}
+    } restore;
+    configuredDebugHotkeys=true;
+    ordinary.real->AddRef();
+    Device optedIn(ordinary.real,ordinary.owner);
+    CHECK(optedIn.performance.enabled());
+    heldKeys[VK_F8]=true;
+    optedIn.tick();
+    CHECK(optedIn.mode==LensMode::Force&&keyReads[VK_F8]==1&&keyReads[VK_F9]==1&&
+          keyReads[VK_F6]==1&&keyReads[VK_F7]==1&&foregroundReads==1);
+    heldKeys[VK_F8]=false;
+    heldKeys[VK_F9]=true;
+    optedIn.tick();
+    CHECK(optedIn.mode==LensMode::Normal);
+
+    std::fill_n(keyReads,256,0u);
+    std::fill_n(heldKeys,256,false);
+    heldKeys[VK_F10]=heldKeys[VK_CONTROL]=true;
+    configuredEffects=0;
+    ordinary.real->AddRef();
+    Device diagnosticOnly(ordinary.real,ordinary.owner);
+    CHECK(diagnosticOnly.mode==LensMode::Off&&diagnosticOnly.performance.enabled());
+    {
+        PresentScope scope(diagnosticOnly);
+        scope.before();
+        CHECK(scope.after(S_OK)==S_OK&&scope.began!=0);
+    }
+    CHECK(keyReads[VK_F10]==1&&keyReads[VK_CONTROL]==1&&keyReads[VK_F6]==1&&keyReads[VK_F7]==1&&
+          !keyReads[VK_F8]&&!keyReads[VK_F9]&&diagnosticOnly.mode==LensMode::Off);
+    std::fill_n(heldKeys,256,false);
     return 0;
 }
 static int v1_optical_boundary(Device& dev){
@@ -215,6 +291,7 @@ static int exercise(bool ex){
         std::ofstream("f7.json")<<bf2oe_manual_capture::summary(k,{});
     }
     int result=presentation(*dev,pp);
+    if(!result&&!ex)result=hotkeys(*dev);
     if(!result&&!ex)result=v1_optical_boundary(*dev);
     if(!result&&!ex)result=large_view_budget(raw);
     dev->Release();DestroyWindow(window);

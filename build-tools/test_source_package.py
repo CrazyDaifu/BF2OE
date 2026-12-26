@@ -78,6 +78,8 @@ class SourcePackage(unittest.TestCase):
             'work/ai-service/source/candidates/ai-aidll-bridge-20261024/bridge_core.cpp',
             'work/ai-parent-integration/ail2_owner_snapshot.hpp',
             'build-tools/prepare_resource_inputs.py',
+            'build-tools/ai_trajectory/__init__.py',
+            'build-tools/ai_trajectory/height_loop.asm',
         ):
             with self.subTest(name=name), self.assertRaises(ValueError) as error:
                 source_inputs.check(self.paths - {name}, package.read)

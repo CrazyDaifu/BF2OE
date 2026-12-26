@@ -1,7 +1,7 @@
 {
   "Schema": 1,
-  "ConfigVersion": 144,
-  "ConfigBytes": 780,
+  "ConfigVersion": 146,
+  "ConfigBytes": 788,
   "FeatureIds": [
     "slide",
     "prone-dive",
@@ -407,7 +407,8 @@
         "ai-enhancement",
         "audio-enhancement",
         "dynamic-crosshair",
-        "hud-widescreen"
+        "hud-widescreen",
+        "debug-hotkeys"
       ],
       "SharedReason": "One ordinary CRT startup dispatches independent EXE missing-texture, LensMVP and optional AI request routing, and establishes the WinMain thread identity for the optional far-Bot collision path; original AI init/deinit receiver order is retained. Private audio uses its own caller and control API; no renderer/AI/D3D wrapper replacement."
     },
@@ -2127,6 +2128,22 @@
       ]
     },
     {
+      "Name": "AiTrajectoryEnabled",
+      "Offset": 780,
+      "Bytes": 4,
+      "Owners": [
+        "ai-enhancement"
+      ]
+    },
+    {
+      "Name": "DebugHotkeysEnabled",
+      "Offset": 784,
+      "Bytes": 4,
+      "Owners": [
+        "debug-hotkeys"
+      ]
+    },
+    {
       "Name": "reservedFirstPersonTransitionFadeThreshold",
       "Offset": 488,
       "Bytes": 4,
@@ -2259,5 +2276,8 @@
     "LegacyCleanup": "exact owned P26/R8 blocks only; existing transaction rollback preserved",
     "Gameplay": "PENDING"
   },
-  "HostOnlyFeatures": {}
+  "HostOnlyFeatures": {},
+  "NativeSettingsOnlyFeatures": [
+    "debug-hotkeys"
+  ]
 }

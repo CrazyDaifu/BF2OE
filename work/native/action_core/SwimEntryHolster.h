@@ -73,7 +73,8 @@ static bool ownerCurrent(const Owner& o){
        field<u32>(o.actor,0x10)!=o.actorId||field<void*>(o.actor,0x28)||field<void*>(o.actor,0x1f4)||
        field<u32>(o.actor,0x2b8)||field<void*>(o.actor,0x288)!=o.skeleton||
        field<void*>(o.actor,0x48)!=o.response||sceneTerrain()!=o.terrain||
-       field<void*>(o.skeleton,4)!=o.locals||field<void*>(o.skeleton,8)!=o.definitions||FirstPersonRig::remapped(o.definitions))return false;
+       field<void*>(o.skeleton,4)!=o.locals||field<void*>(o.skeleton,8)!=o.definitions||
+       !SemanticRig::fixedAllowed(o.actor,o.skeleton))return false;
     void* view=VaultPresentation::firstPersonView(LocalInfantryAccess::currentLocalPlayer(),o.actor);
     return view==o.view&&selected(o.actor)==o.item&&field<u32>(o.item,0x10)==o.itemId&&
         frame.revision==revision;

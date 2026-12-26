@@ -117,10 +117,17 @@ static void DirectionPose(PlaneSlot* slot,const LM* source,void* weapon,u32 ms,b
  slot->poseReady=active?1:0;if(slot->directionMs<120)slot->directionMs=slot->directionMs+ms>120?120:slot->directionMs+ms;
  CrawlBlendTelemetry.lastDirectionMs=slot->directionMs;
 }
-static bool ReplacementReady(void* owner,void* weapon,void* context){
+static bool ReplacementReady(void* owner,void* weapon,void* context,u32* parts){
  void* held=0;u32 mode=0;if(!PlaneEligible(owner,held,mode)||held!=weapon||PlaneActionReleased(weapon)||mode!=1)return false;void* comp=Field<void*>(weapon,0x1a4);
- if(!comp||Field<void*>(comp,4)!=context)return false;PlaneSlot* slot=PlaneFind(owner);return slot&&slot->weapon==(u32)weapon&&slot->gripTemplate==(u32)Field<void*>(weapon,0x14)&&slot->skeleton==(u32)Field<void*>(owner,0x288)&&slot->definition==Field<u32>((void*)slot->skeleton,8)&&slot->gripContext==(u32)context&&slot->gripValid;
+ if(!comp||Field<void*>(comp,4)!=context)return false;
+ PlaneSlot* slot=PlaneFind(owner);
+ // Low 15 bits validate the matrix. High 15 record the exact part setters
+ // seen on that pass. A high part index does not prove the lower ones exist.
+ if(!slot||slot->pending)return false;
+ if(parts)*parts=slot->partMask>>16;
+ return slot->weapon==(u32)weapon&&slot->gripTemplate==(u32)Field<void*>(weapon,0x14)&&slot->skeleton==(u32)Field<void*>(owner,0x288)&&slot->definition==Field<u32>((void*)slot->skeleton,8)&&slot->gripContext==(u32)context&&slot->gripValid;
 }
+#include "crawl_parts.hpp"
 static bool ActiveReplacement(void* weapon){
  void* comp=Field<void*>(weapon,0x1a4);void* context=comp?Field<void*>(comp,4):0;if(!context)return false;u32* sentinel=Field<u32*>(context,0x60);if(!sentinel)return false;
  for(u32* node=(u32*)sentinel[0],visits=0;node&&node!=sentinel&&visits<1024;++visits,node=(u32*)node[0]){
@@ -154,8 +161,12 @@ static void __cdecl PlanePre(void* owner){
  if(!PlaneEligible(owner,weapon,mode)){PlaneDecline(owner);if(!mode)++PlaneTelemetry.off;else ++PlaneTelemetry.scopeDenied;return;}
  void* skeleton=Field<void*>(owner,0x288);void* renderer=Field<void*>(owner,0x38);PlaneTelemetry.reason=3;
  if(!skeleton||Field<u32>(skeleton,0x14)!=70||!renderer||!PlaneRenderer(renderer)){PlaneDecline(owner);++PlaneTelemetry.rigDenied;return;}
- const CrawlRig rig=ClassifyCrawlRig(skeleton);
- if(rig==CrawlRig::Invalid){PlaneDecline(owner);++PlaneTelemetry.rigDenied;return;}
+ const CrawlRig rig=CurrentCrawlRig(owner,skeleton);
+ if(rig==CrawlRig::Invalid){
+  PlaneSlot* stale=PlaneFind(owner);
+  if(stale&&!stale->pending&&stale->thread==ThreadId())stale->gripValid=stale->gripPadding[0]=0;
+  PlaneDecline(owner);++PlaneTelemetry.rigDenied;return;
+ }
  const bool allowReplacement=mode==1&&rig==CrawlRig::Standard;
  LM* source=Field<LM*>(skeleton,0x10);if(!source){PlaneDecline(owner);return;}u32 tid=ThreadId();if(PlaneThread&&PlaneThread!=tid)return;PlaneThread=tid;
  const bool prone=Field<u32>(owner,0x230)==2;
@@ -215,15 +226,21 @@ static void __cdecl PlanePre(void* owner){
  if(!PlaneTransform(slot->pose,localNormal,slot->display,easedGain,replacement,slot->partMask)){PlaneDecline(owner);++PlaneTelemetry.matrixDenied;PlaneTelemetry.reason=5;return;}
  slot->gripContext=(u32)Field<void*>(Field<void*>(weapon,0x1a4),4);slot->gripTemplate=(u32)Field<void*>(weapon,0x14);slot->weapon=(u32)weapon;slot->skeleton=(u32)skeleton;slot->renderer=(u32)renderer;slot->source=(u32)source;slot->thread=tid;
  for(u32 i=1;i<=69;++i)Copy((u32*)&slot->saved[i-1],(u32*)&source[i],16);
- slot->partCount=0;slot->pending=1;for(u32 i=1;i<=69;++i)if(PlanePartValid(i,slot->partMask))Copy((u32*)&source[i],(u32*)&slot->display[i],16);
+ slot->partCount=0;slot->pending=(u32)rig;for(u32 i=1;i<=69;++i)if(PlanePartValid(i,slot->partMask))Copy((u32*)&source[i],(u32*)&slot->display[i],16);
  ++PlaneTelemetry.staged;PlaneTelemetry.reason=0;PlaneTelemetry.lastOwner=(u32)owner;PlaneTelemetry.lastWeapon=(u32)weapon;PlaneTelemetry.lastSkeleton=(u32)skeleton;PlaneTelemetry.lastRenderer=(u32)renderer;PlaneTelemetry.lastSource=(u32)source;PlaneTelemetry.lastDisplay=(u32)slot->display;PlaneTelemetry.thread=tid;PlaneTelemetry.lastTick=now;
 }
 static void __cdecl PlanePost(void* owner){
  ++PlaneTelemetry.postCalls;PlaneSlot* slot=owner?PlaneFind(owner):0;if(!slot||!slot->pending)return;
  if(slot->thread!=ThreadId()){++PlaneTelemetry.mismatched;PlaneTelemetry.reason=7;return;}
  void* skeleton=Field<void*>(owner,0x288);if(skeleton!=(void*)slot->skeleton||Field<u32>(skeleton,0x14)!=70||Field<void*>(skeleton,0x10)!=(void*)slot->source){++PlaneTelemetry.mismatched;PlaneTelemetry.reason=6;return;}
+ // Return our temporary matrices even when the rig receipt expired.
+ const CrawlRig stagedRig=(CrawlRig)slot->pending;
  LM* source=(LM*)slot->source;Copy((u32*)slot->display,(u32*)source,70*16);RestorePlane(slot,source);
  void* weapon=0;u32 mode=0;void* renderer=Field<void*>(owner,0x38);if(slot->definition!=Field<u32>(skeleton,8)||Field<u32>(owner,0x230)!=2||!PlaneEligible(owner,weapon,mode)||weapon!=(void*)slot->weapon||renderer!=(void*)slot->renderer||!PlaneRenderer(renderer)){PlaneDecline(owner);return;}
+ if(CurrentCrawlRig(owner,skeleton)!=stagedRig){
+  slot->gripValid=slot->gripPadding[0]=0;
+  PlaneDecline(owner);++PlaneTelemetry.rigDenied;PlaneTelemetry.reason=3;return;
+ }
  PlaneBind(renderer,slot->display);++PlaneTelemetry.bindings;PlaneTelemetry.reason=0;
 }
 
@@ -239,6 +256,7 @@ static void* __cdecl PlanePartPointer(void* owner,void* renderer,u32 index,void*
  // Native renderer may retain the matrix address; keep it in owned persistent storage.
  if(index>slot->partCount)slot->partCount=index;
  if(!PlanePartValid(54+index,slot->partMask)){++PartTelemetry.denied;return original;}
+ slot->partMask|=1u<<(15+index);
  Copy((u32*)&slot->display[54+index],(u32*)original,16);
  void* replacement=&slot->display[54+index];++PartTelemetry.redirected;
  PartTelemetry.lastOwner=(u32)owner;PartTelemetry.lastRenderer=(u32)renderer;PartTelemetry.lastIndex=index;PartTelemetry.lastOriginal=(u32)original;PartTelemetry.lastReplacement=(u32)replacement;

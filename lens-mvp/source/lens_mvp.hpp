@@ -27,7 +27,7 @@ using EffectControl = int (__cdecl*)(int request,std::uint32_t player,
     std::uint32_t actor,std::uint32_t weapon);
 struct Settings {
     DWORD size;
-    DWORD enabled; // Component permission; lens mode itself starts Off.
+    DWORD enabled; // Component permission, including diagnostics-only initialization.
     float ratio;   // Finite 1.1..4.0, default 1.5. Force also uses this value.
     DWORD profileAK; // Exactly 1 = existing M4 carrier contract; not a per-weapon classifier.
     AdsActive adsActive; // Required, executable address owned by the passed main image.
@@ -38,11 +38,13 @@ struct Settings {
     std::int32_t regionScalePercent; // -50..50; 0 original mask, negative inset, positive outset.
     DWORD effectFlags; // ComponentFlags; request35 selects per-weapon lens effects.
     bf2oe_swim_scene::Read readSwimScene;
+    DWORD debugHotkeysEnabled;
 };
-static_assert(sizeof(Settings)==48,"Lens Settings ABI");
+static_assert(sizeof(Settings)==52,"Lens Settings ABI");
 static_assert(offsetof(Settings,regionScalePercent)==36,"Region percentage appended after N4 contract");
 static_assert(offsetof(Settings,effectFlags)==40,"Effect flags appended after N13 contract");
 static_assert(offsetof(Settings,readSwimScene)==44,"Swim scene reader appended to legacy ABI");
+static_assert(offsetof(Settings,debugHotkeysEnabled)==48,"Opt-in debug hotkeys appended to legacy ABI");
 }
 // Ordinary main EXE caller after actual RendDX9 load, before its D3D9 factory.
 // Main keeps its LoadLibrary reference for process lifetime. No hot unload.

@@ -32,11 +32,13 @@ BF2OE 从 `GetModuleFileNameW` 取得游戏安装目录。直接读盘和日志�
 
 在满足条件的通用侧瞄中，`DefaultSideRetarget` 用原生枪骨反解共同根骨，使枪身达到既有目标轨迹，同时保留实时子骨骼局部姿态。已确认完整模型且动画队列确实为空时，可采用已校验的待机参考。原动画收臂、肩部近镜或模型交接不满足条件时沿用既有过渡。
 
-[FirstPersonRig.h](../../work/native/action_core/FirstPersonRig.h) 记录已验证的 70 槽布局。通用侧瞄与 ADS 握姿分别核对左右腕实际父链。ADS 握姿写入和归还共用同一位图，跳过未参与的辅助骨。整套手势、翻越与游泳仍要求标准腕链。翻越、滑铲退出、游泳与下潜的显示相位使用精细计时，物理、停止和超时按原时序处理。
+[FirstPersonRig.h](../../work/native/action_core/FirstPersonRig.h) 校验 70 槽结构和左右腕父链。[FirstPersonRigResolver.h](../../work/native/action_core/FirstPersonRigResolver.h) 在本地输入阶段确认骨位名称，绘制时复核当前角色、骨架、局部姿态、定义及其骨名和父链。名称未确认时沿用原生显示。翻越使用 [ArmRetarget.h](../../work/native/action_core/ArmRetarget.h) 在短腕与完整链之间转换腕骨矩阵，前臂辅助骨继续参与蒙皮。轮盘和泳手按各自的动作范围适配短腕。ADS 握姿写入和归还共用同一位图。[骨架与持握兼容及复测](first-person-rig-compatibility.md)
 
 另查 [BoltFallbackPresentation.h](../../work/native/action_core/BoltFallbackPresentation.h) 的 `BoltFallbackPrepare`。腰射与主瞄待机仍须通过原资源检查，拉栓片段允许只含部分轨道。`BoltFallbackClip` 要求轨道编号在 0–69 内且互不重复，并包含 0、1、54。回归时分别检查缺少非必需轨道可接续、缺少必需轨道或重复编号拒绝接续。
 
 翻越的肩、肘和手腕在共同根空间求解，按两段臂长和目标距离逐步收小位置修正，掌向独立过渡。[PoseRotationBridge.h](../../work/native/action_core/PoseRotationBridge.h) 让翻越、通用侧瞄收尾和拉栓过渡跨越 180° 时沿同一旋转方向连续插值。临时旋转历史随显示会话更新。拉栓附件桥接失败时仍可发布合格的核心姿态。ADS 握姿在接近松手上限时渐退。
+
+短腕骨架的镜内保持和跨瞄切换拉栓接续使用共同根骨达到原显示装备目标，子骨保留实时原生握持与附件动作。验证可使用 CND M24 的腰射与开镜资源，核对腕部相对装备的位置和显示层级结束后的原姿态归还。[拉栓接续](../../work/native/action_core/BoltAimPresentation.h) · [镜内保持](../../work/native/action_core/ScopedReloadPresentation.h)
 
 单片段逐发换弹再进入准备状态时，[保镜判定](../../work/native/action_core/NativeRootReloadPolicy.h) 仍要求已有保镜意图、同一有效实例及足够的机械动画权重。实机可先检查 bf2 AKS-74U 和 PW M2 的回握，再用 SCAR-H 复测换弹中保镜。PW 喷火器的低帧率跑动样本仍需观察肘袖。
 
@@ -44,9 +46,29 @@ ADS 换弹开始时，[ScopedReloadPresentation.h](../../work/native/action_core
 
 RendDX9 兼容性按功能核对已加载模块。全屏镜检查网格加载、销毁、上传和近景投影的指令与虚表，允许文件大小、校验和及附加节变化。材质绘制入口分别识别原生间接调用、既有 R6 和 ShaderRedux 地形扩展。地形扩展可随附加节整体移动，转发时保留其原始分支和设备回退。绘制入口、近景深度分界、全屏镜和热成像各有准入条件；诊断中 `nearClears=0` 时先检查材质桥与深度分界。参见 [绘制识别](../../lens-mvp/source/renderer_profiles.hpp) 和 [渲染节检查](../../lens-mvp/source/renderer_layout.hpp)。
 
+### RendDX9 分项兼容检查
+
+[RendererContract.hpp](../../work/native/action_core/RendererContract.hpp) 定义共用的 PE32 头、节访问范围与各功能依赖。启动器用 VirtualQuery 核实同一已加载映像，HUD 加载器仍以 ReadProcessMemory 读取目标，镜片保留自身异常边界。各自核对需要的代码与虚表，禁止以某一项通过推断其他项也通过。新增扩展先确定实际消费的入口和数据，保留现场对象、页面与重定位校验。
+
+| 功能 | 必要条件和失配处理 |
+| --- | --- |
+| 宽屏 HUD | 四个渲染器挂钩、设备与相机、QuadDrawer、当前视口及主色面。Reset 只报告已知转接或未知形态，单独变化不阻断 HUD。当前没有 HUD Reset 钩子。 |
+| 动态准星 | 核对世界渲染器全局槽、相机 getter 和表范围。运行中继续核对当前相机和模式。 |
+| 镜片 | FOV 适配检查重定位指令和常量。材质入口分别验证原生、R6 或地形转接。网格与姿态沿用各自的虚表和代码检查。 |
+| 世界清深及水下效果 | 原生清深只在对应窗口匹配时接入。ShaderRedux Vulkan 的 V1 提供者还需实际授予成对的清深回调。单独的 BeforeHud 可供水下效果使用。 |
+| 缺图容错与粒子 | 缺图只使用实际加载函数、重定位数据、虚表与槽位，不依赖 DLL 时间戳。粒子检查自身代码及类型表，失配保留原处理。 |
+
+兼容检查不按文件名、时间戳、整文件哈希或已发布版本名单放行。回归用的样本名称和哈希仅用于复现。PE 可选头允许扩展，空节跳过；已用区间仍要求边界完整、权限适用且归属唯一。HUD 只核对当前绘制时要重放的设备调用，不绑定设备创建代码。半像素常量在实际绘制时读取。缺图保留缺失分支、恢复点及相关调用校验，跳过替换成功后不执行的纹理转换代码。地形转接从指令中读出数据位置，再核对其余引用、回退入口和可写范围。R6 的转接与同组辅助入口、状态一起移动时仍按相对布局验证。未经验证的调用约定继续保留原生路径。
+
+在 Windows 安装了 pefile 和 MSVC x86 工具的环境中，从仓库根运行下列定向回归。参数使用本机持有的 DLL 路径，三个 RendDX9 样本依次为原版、Redux 0.2.4、ShaderRedux Vulkan V1。脚本把文件映射成不可执行数据，编译临时测试 DLL，验证两个重定位地址、入口变化和独立拒绝。可加 `--r6` 测试旧 R6 转接。可选的 provider 参数只检查导出，不能证明注册或实机画面成功。
+
+~~~powershell
+py -3 -B tests-495/verify_renderer_contract.py --stock "$Stock" --redux "$Redux024" --vulkan "$VulkanV1" --provider "$D3D9" --temp "$TempRoot"
+~~~
+
 ### 第一人称调度诊断
 
-打开镜片区域识别，在本地单人第一人称腰射时按一次 `Ctrl+F10`。先静止约 2 秒，再持续移动、冲刺与短暂停速约 12 秒。采集自动结束，日志写到游戏目录 `BF2OE/logs/motion-schedule/motion-*.jsonl`。读数区分原生动画更新、骨架计算完成、原始手部网格提交和主交换链成功提交。只在已验证的原始材质作用域、当前本地骨架及第一人称深度分界均匹配时计入绘制记录。材质表槽数表示表长，实际贡献槽和所消费的骨架版本无法确认时记为未知。此时复用和混代同样记为未知。
+在「游戏实时观测」开启「调试快捷键」，应用并重启游戏后再使用本页的 F6、F7、F8、F9 或 Ctrl+F10。采集第一人称动作时，在本地单人第一人称腰射状态按一次 `Ctrl+F10`。先静止约 2 秒，再持续移动、冲刺与短暂停速约 12 秒。采集自动结束，日志写到游戏目录 `BF2OE/logs/motion-schedule/motion-*.jsonl`。读数区分原生动画更新、骨架计算完成、原始手部网格提交和主交换链成功提交。只在已验证的原始材质作用域、当前本地骨架及第一人称深度分界均匹配时计入绘制记录。材质表槽数表示表长，实际贡献槽和所消费的骨架版本无法确认时记为未知。此时复用和混代同样记为未知。
 
 [动作诊断日志 v4](../../lens-mvp/source/motion_schedule_capture.hpp) 沿用同一快捷键，记录全屏镜识别、ADS 参考来源、换弹姿态发布结果与侧瞄准入状态。复现动作交接时，可在静止校准后正常进行换弹、主侧瞄切换和切枪。先查看末行的 `wristJumpAttempts`，按 `attempt` 找对应记录并查看前后约 100 ms。连续同一角色、装备、上下文和骨架的相邻层级中，手腕相对装备 54 单步转角超过 30° 或位移超过 0.05 个资源单位时标记。左腕为 `wristJumpMask` 的位 0，右腕为位 1。该标记用于选取复查片段，切换装备时另看 `hierarchy.epoch` 和 `weapon` 的变化。
 
@@ -76,7 +98,7 @@ RendDX9 兼容性按功能核对已加载模块。全屏镜检查网格加载、
 
 设备变化诊断由 [`device_trace.hpp`](../../work/hud-product/component/src/device_trace.hpp) 记录主色面、视口和首个可信提交。手头没有实际 Reset 代次时保留为未知。离线回执对照工具用同一运行和线程的 Lens Reset 请求及返回辅助定位。 [回执对照](../../work/hud-product/component/tests/compare_reset_receipts.py)
 
-- **镜内效果**。[Lens MVP 入口](../../lens-mvp/source/component.cpp) 通过 [R6BridgeX86.cpp](../../lens-mvp/source/R6BridgeX86.cpp) 接收原生相机、瞄具和材质数据。普通模式用已核实的模型表面、闭孔或手动标记生成当帧遮罩。准星裁剪用原始遮罩，镜内放大还需满足相机条件。逐武器 `Lens.PostProcess` 填 1 选择热成像、填 2 选择敌人高亮，留空或填 0 关闭后处理。后处理根据当帧遮罩和热源独立判断。设备重置时清理私有资源。 [当前识别路径](lens-gpu-aperture-p0-p3.md#r175-实测后的入口替换) · [世界遮罩](../../lens-mvp/source/world_thermal_mask.hpp)
+- **镜内效果**。[Lens MVP 入口](../../lens-mvp/source/component.cpp) 通过 [R6BridgeX86.cpp](../../lens-mvp/source/R6BridgeX86.cpp) 接收原生相机、瞄具和材质数据。普通模式用已核实的模型表面、闭孔或手动标记生成当帧遮罩。准星裁剪用原始遮罩，镜内放大还需满足相机条件。逐武器 `Lens.PostProcess` 填 1 选择热成像、填 2 选择敌人高亮，留空或填 0 关闭后处理。后处理根据当帧遮罩和热源独立判断。设备重置时清理私有资源。 [当前识别路径](lens-gpu-aperture-p0-p3.md#r175-实测后的入口替换) · [世界遮罩](../../lens-mvp/source/world_thermal_mask.hpp) · [镜口发布时序与 F6/F7 复测](lens-stage-scheduling.md)
 - **水下和出水渲染**。游泳也使用 Lens MVP。由 [水下场景样本](../../lens-mvp/source/swim_scene_sample.hpp) 与 [出水后处理](../../lens-mvp/source/underwater_postprocess.hpp) 接通实际下潜、出水状态和镜头污渍。原版沿用已核验的 HUD 前入口。搭配 ShaderRedux Vulkan（DXVK）时，可按需注册 [V1 阶段回调](../../lens-mvp/source/shaderredux_render_stage.hpp)。水效消费 HUD 前阶段，在合成入口核对设备和主背缓冲。世界清深前后回调用于镜片视图和热源遮罩。
 - **水下音频与电台**。[SwimAudioMix.h](../../work/native/action_core/SwimAudioMix.h) 与 [swim_audio_filter.hpp](../../work/native/missing_texture_startup/swim_audio_filter.hpp) 使用有效水下视点调节音色，[audio_route.hpp](../../work/native/missing_texture_startup/audio_route.hpp) 管理 AudioRedux 组件的选择与验证。潜水时的阵营无线电与近身播报由 [SwimCommandGate.h](../../work/native/action_core/SwimCommandGate.h)、[SwimRadioPlayback.h](../../work/native/action_core/SwimRadioPlayback.h) 处理，离开水下恢复原生播放路由，轮盘文字与语音有各自的边界。改滤镜须分别验证原版音频、AudioRedux 和离水后的原声恢复。
 - **武器激光与烟雾**。[HandheldLaserLifetime.h](../../work/native/action_core/HandheldLaserLifetime.h) 管理 `e_Laser+` 随本地武器选择启停，视觉参数来自模组特效。独立烟雾遮蔽走 [SmokeIndependent.cs](../../work/native/smoke_occlusion/host/SmokeIndependent.cs) 和 [原生烟雾控制器](../../work/native/smoke_occlusion/runtime.hpp)。[挂载入口](../../work/native/smoke_occlusion/mount.hpp) 将公共 `Smoke.zip` 映射到虚拟目录 `bf2oe_fog_v1`。手持烟失效或换图后异常时，先查 `BF2OE/logs/BF2OE.Smoke.log` 的模板登记与代理创建记录。控制器按直接效果模板或当前模组内唯一匹配的别名，结合已核实的主烟层和有效寿命选择公共网格。嵌套深度有上限，支持子层旋转；实例创建及清退跟随模拟步。公共资源含 11 档网格，最大遮蔽时长默认 90 秒，已保存的自定义上限继续生效。详见[烟雾遮蔽](../../work/native/smoke_occlusion/README.md)。原生可见性和查询边界见 [particle_gas/live.hpp](../../work/native/particle_gas/live.hpp)。
@@ -164,6 +186,7 @@ CND 实机复测应在同一装备上分别用普通模式和 F8 强制模式双
 | 层 | 改动入口 |
 | --- | --- |
 | 主进程启动与回退 | [ai_route.hpp](../../work/native/missing_texture_startup/ai_route.hpp) 根据功能请求和文件身份选择 AI 路由。只有异步桥在载入前失败，且能确认未持有模块或会话时，才可尝试一次经校验的 V022 回退。主进程通过 [ai_product_runtime.cpp](../../work/native/missing_texture_startup/ai-product/native/ai_product_runtime.cpp) 管理桥绑定和服务生命周期。 |
+| Bot 弹道高度积分 | [构建入口](../../build-tools/ai_trajectory/__init__.py) 在普通 V022 与新生成的异步桥上分别集成 [AIDLL 实现](../../build-tools/ai_trajectory/height_loop.asm)。冻结 V022 仅保留为桥验证和重建输入，普通版内嵌资源沿用原逻辑名称。 | 先生成原桥，再执行 `prepare_ai_trajectory`、`sync_r5_ai_bridge_v2` 和身份头生成。两版均在首载校验后、引擎初始化前配置。不得只替换单个 DLL 或复用旧的绑定。 |
 | 桥接与进程身份 | [桥接构建](../../work/ai-service/source/candidates/ai-aidll-bridge-20261024/build_bridge.py) 生成配对 AIDLL，[ai-parent-integration](../../work/ai-parent-integration/) 提供原生端绑定与契约测试。更改请求结构、布局或启动条件时同时核对原生桥、会话所有权和 watcher 的启动/收尾。 |
 | 服务与配套部署 | [prepare_product_runtime.py](../../work/ai-service/prepare_product_runtime.py) 按闭包打包控制器、Python 运行时和辅助模块。[product_controller.py](../../work/ai-service/source/candidates/ai-joint-cancel-race-20261024/product_controller.py) 持有服务端入口。宿主由 [AiServiceResources.cs](../../work/bf2-native/Host/Resources/AiServiceResources.cs) 规划和维护配套文件。回归须覆盖正常结果、地图切换、停止收尾、回退与旧会话退出。 |
 

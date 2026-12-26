@@ -23,9 +23,16 @@ inline bool merge(void* original, u32* replacement, Storage& storage, Sample sam
     const u32 camera = sourceMap[0], originalCount = Field<u32>(original, 0x28);
     // The native contribution queue skips bone 0 below a positive bone limit.
     const int firstBone = Field<int>(original, 0x24);
-    if (camera == 0xffff || firstBone > 0) return true;
+    if (firstBone > 0) return true;
 
     const auto* sourceIds = Field<const unsigned short*>(original, 0x2c);
+    if (camera == 0xffff) {
+        // The queue enumerates IDs, while getValue reads the inverse map.
+        // An inconsistent pair is not an intentionally camera-free asset.
+        if (!sourceIds || !originalCount || originalCount > 255) return false;
+        for (u32 i = 0; i < originalCount; ++i) if (!sourceIds[i]) return false;
+        return true;
+    }
     const auto* sourceTracks = Field<const Track*>(original, 0x40);
     const u32 sourceFrames = Field<unsigned short>(original, 0x3c);
     const u32 sourcePrecision = Field<unsigned char>(original, 0x3f);

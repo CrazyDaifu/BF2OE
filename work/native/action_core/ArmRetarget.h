@@ -2,6 +2,36 @@
 // Transfer direction, not authored joint offsets. The detached helper
 // tracks still skin the sleeve, so the whole forearm follows the elbow.
 namespace ArmRetarget {
+// A short wrist bypasses helper bones that still deform the sleeve.
+// Transfer only the wrist local between the two parent spaces, in row order.
+static bool skippedWristParents(const PoseMatrix& forearm,const PoseMatrix& twist,u32 mask,PoseMatrix& out){
+ if(!PoseRigid(twist))return false;
+ if(mask==(FirstPersonRig::DirectArm|8u)){out=twist;return true;}
+ if(mask!=FirstPersonRig::DirectArm||!PoseRigid(forearm))return false;
+ out=PoseMul(twist,forearm);
+ return PoseRigid(out);
+}
+static bool wristToFullChain(PoseMatrix& wrist,const PoseMatrix& forearm,const PoseMatrix& twist,u32 mask){
+ if(!PoseRigid(wrist))return false;
+ if(mask==FirstPersonRig::FullArm)return true;
+ PoseMatrix parents;
+ if(!skippedWristParents(forearm,twist,mask,parents))return false;
+ const PoseMatrix local=PoseMul(wrist,PoseInv(parents));
+ if(!PoseRigid(local))return false;
+ wrist=local;
+ return true;
+}
+static bool wristFromFullChain(PoseMatrix& wrist,const PoseMatrix& forearm,const PoseMatrix& twist,u32 mask){
+ if(!PoseRigid(wrist))return false;
+ if(mask==FirstPersonRig::FullArm)return true;
+ PoseMatrix parents;
+ if(!skippedWristParents(forearm,twist,mask,parents))return false;
+ const PoseMatrix local=PoseMul(wrist,parents);
+ if(!PoseRigid(local))return false;
+ wrist=local;
+ return true;
+}
+
 struct Axis {float x,y,z;};
 static Axis between(const PoseMatrix& a,const PoseMatrix& b){
  return {b.a[12]-a.a[12],b.a[13]-a.a[13],b.a[14]-a.a[14]};

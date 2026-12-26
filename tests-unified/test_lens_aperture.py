@@ -40,6 +40,9 @@ def main():
         source=d/'lens-mvp/source'
         tests=d/'tests-unified'
         shutil.copytree(SRC,source)
+        contract=Path('work/native/action_core/RendererContract.hpp')
+        (d/contract).parent.mkdir(parents=True,exist_ok=True)
+        shutil.copy2(ROOT/contract,d/contract)
         tests.mkdir()
         for name in ('lens_aperture.cpp','lens_model_binding.cpp','model_optic_fixture.hpp','model_tube_fixture.hpp',
                      'thermal_native_capture.cpp'):
@@ -103,6 +106,8 @@ DepthColor depthPS(float2 uv:TEXCOORD0) {
         for backend in [None]+([args.dxvk] if args.dxvk else []):
             if backend:
                 shutil.copy2(backend,d/'backend.dll')
+            for side in ('left','right'):
+                (d/('selected-'+side+'.png')).unlink(missing_ok=True)
             report=d/'report.txt'
             report.unlink(missing_ok=True)
             proc=subprocess.run([Path(os.environ['WINDIR'])/'SysWOW64/rundll32.exe',str(d/'aperture.dll')+',Run'],
@@ -110,6 +115,10 @@ DepthColor depthPS(float2 uv:TEXCOORD0) {
             body=report.read_text() if report.exists() else ''
             if proc.returncode or not body.endswith('PASS\n'):
                 raise RuntimeError(str(backend or 'system')+' '+str(proc.returncode)+'\n'+body[-600:])
+            if args.mod:
+                for side in ('left','right'):
+                    raw=(d/('selected-'+side+'.png')).read_bytes()
+                    assert raw[:8]==b'\x89PNG\r\n\x1a\n' and int.from_bytes(raw[16:20],'big')==320 and int.from_bytes(raw[20:24],'big')==240
             print(backend or 'system',body.count('case='),'cases PASS')
             print(*[x for x in body.splitlines() if x.startswith(('900p ','replay ','assets ','binding ','opaque ','prewarm','solid ','surface ','feedback ','native heat ','wide '))],sep='\n')
 

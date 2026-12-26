@@ -66,9 +66,19 @@ static void setup(){
  set(instance,8,static_cast<void*>(clones[0].bundle));
  set(instance,0x20,1.0f);set(instance,0x24,1.0f);set(instance,0x28,1.0f);
 }
+// Structural checks are independent of the native nine-role receipt.
+static bool nameConflict;
+static u32 __cdecl lookupRig(void* current,void* sk){
+ if(current!=actor||sk!=skeleton||nameConflict)return 0;
+ return (u32)ClassifyCrawlRig(sk);
+}
 static int verify(){
  setup();
  profile(6,32);
+ CHECK(CurrentCrawlRig(actor,skeleton)==CrawlRig::Invalid);
+ CrawlRigQuery=lookupRig;
+ CHECK(CurrentCrawlRig(actor,skeleton)==CrawlRig::Standard);
+ CHECK(CurrentCrawlRig(weapon,skeleton)==CrawlRig::Invalid);
  CHECK(ClassifyCrawlRig(skeleton)==CrawlRig::Standard);
  const short left[]={4,5,6},right[]={30,31,32};
  for(short l:left)for(short r:right){
@@ -111,14 +121,18 @@ static int verify(){
  PlanePost(actor);
 
  profile(6,32);
- slot->gripValid=1;slot->gripPadding[0]=1; // Seed existing stock calibration.
+ slot->gripValid=1;slot->gripPadding[0]=1; CHECK(ScopedRig(actor,weapon,context)); // Seed existing stock calibration.
  PlaneFixtureTick+=16;
  PlanePre(actor);
  CHECK(slot->pending&&slot->gripValid&&PlaneLifetimeTelemetry.fallbackFrames==2);
+ CHECK(PlanePartPointer(actor,renderer,2,palette+56)==slot->display+56);
+ CHECK(!ScopedRig(actor,weapon,context));
  CHECK(!near(MM(palette[33],Inverse(palette[54])),MM(native[33],Inverse(native[54]))));
  PlanePost(actor);
  CHECK(std::memcmp(palette,native,sizeof(palette))==0);
 
+ u32 parts=0;
+ CHECK(ScopedRig(actor,weapon,context,&parts)&&parts==2);
  profile(4,30);
  ammo[0]=0x8f5798;
  set(weapon,0x194,static_cast<void*>(ammo));
@@ -137,6 +151,28 @@ static int verify(){
  CHECK(!slot->pending&&PlaneTelemetry.rigDenied==1);
  CHECK(Field<LM*>(renderer,0x174)==palette);
  parent(21,(short)RootParents[21]);
+ // Identical topology with a negative semantic receipt: no replacement,
+ // no new display, and any staged source must be returned unchanged.
+ set(weapon,0x194,static_cast<void*>(nullptr));CrawlMode=1;profile(6,32);
+ slot->gripValid=1;slot->gripPadding[0]=1;
+ CHECK(ScopedRig(actor,weapon,context));
+ nameConflict=true;
+ CHECK(!ScopedRig(actor,weapon,context)&&DirectionTelemetry.lastScopeReason==6);
+ PlanePre(actor);
+ CHECK(!slot->pending&&Field<LM*>(renderer,0x174)==palette);
+ CHECK(!slot->gripValid&&!slot->gripPadding[0]);
+ nameConflict=false;profile(4,30);
+ CHECK(!ScopedRig(actor,weapon,context)&&DirectionTelemetry.lastScopeReason==6);
+ PlanePre(actor);CHECK(slot->pending);
+ const u32 bindings=PlaneTelemetry.bindings;
+ nameConflict=true;PlanePost(actor);
+ CHECK(!slot->pending&&PlaneTelemetry.bindings==bindings);
+ CHECK(std::memcmp(palette,native,sizeof(palette))==0&&Field<LM*>(renderer,0x174)==palette);
+ nameConflict=false;
+ PlanePre(actor);CHECK(slot->pending);
+ profile(6,32);PlanePost(actor);
+ CHECK(!slot->pending&&PlaneTelemetry.bindings==bindings);
+ CHECK(std::memcmp(palette,native,sizeof(palette))==0);
  CrawlEnabled=0;
  PlanePre(actor);
  CHECK(!slot->pending&&PlaneTelemetry.off==1);

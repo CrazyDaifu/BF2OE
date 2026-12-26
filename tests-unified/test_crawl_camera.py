@@ -50,6 +50,10 @@ static struct { u32 cloneFull, cloneCreated; } DirectionTelemetry;
 '''
 
 CLONE_FIXTURE = r'''
+extern "C" __declspec(dllexport) unsigned __cdecl fixture_moving_parts(void* address, u32 mask) {
+    for (auto& clone : clones) if (clone.bundle == address) return PreserveMovingParts(clone, mask);
+    return 2;
+}
 extern "C" __declspec(dllexport) unsigned __cdecl set_fixture_arms(unsigned lane, const u32* source) {
     Copy(fixtureRecords[lane], source, 20);
     return 1;
@@ -74,8 +78,11 @@ def compile_fixture(folder):
     directional = (ROOT / 'work/crawl/directional.cpp').read_text(encoding='utf-8')
     native_order = directional[directional.index('static const u32 NativeClipOrder[4]'):
                                directional.index('static void NoteOriginalAnimation(')]
-    clone = directional[directional.index('struct ClipSource {'):directional.index('static inline void* LocalActor()')]
-    (folder / 'fixture.cpp').write_text(FIXTURE + native_order + clone + CLONE_FIXTURE, encoding='utf-8')
+    clone = directional[directional.index('struct ClipSource {'):directional.index('static bool PreserveMovingParts(')]
+    grip = (ROOT / 'work/crawl/canonical_grip.hpp').read_text(encoding='utf-8')
+    reader = grip[grip.index('static bool GripAssetFrame('):grip.index('static void* GripNamedTrigger(')]
+    parts = '#include "plane_kernel.hpp"\n' + reader + '#include "crawl_parts.hpp"\n'
+    (folder / 'fixture.cpp').write_text(FIXTURE + native_order + clone + parts + CLONE_FIXTURE, encoding='utf-8')
     subprocess.run([
         compiler, '/nologo', '/O2', '/GS-', '/Zl', '/LD', '/std:c++17',
         '/I' + str(ROOT / 'work/crawl'), 'fixture.cpp', '/link', '/MACHINE:X86',
@@ -273,6 +280,8 @@ def check_fallbacks(vm, with_camera, without_camera):
     vm.write(mapping, 'H', len(bones))
     snapshot = bytes(vm.machine.mem_read(candidate, HEADER_SIZE))
     assert not vm.merge(bad, candidate), 'Out-of-range camera mapping was accepted'
+    vm.write(mapping, 'H', 65535)
+    assert not vm.merge(bad, candidate), 'Missing camera map conflicts with an authored camera ID'
     assert snapshot == vm.machine.mem_read(candidate, HEADER_SIZE)
     tall_source, _, _ = vm.load_baf(with_camera, 1.3, True)
     vm.write(candidate + 0x3f, 'B', 15)
@@ -328,6 +337,36 @@ def check_clone_wiring(vm, sources, arms):
     four = vm.clone(inputs)
     assert four and vm.clone(inputs) == four, 'Unchanged source must reuse the existing clone'
     inspect(four, native)
+    moving = vm.fixture['fixture_moving_parts']
+    assert vm.call(moving, 0, (four, 0x7fff)) == 0, 'SCAR rigid followers must keep replacement'
+    # Same header and descriptor allocation with a different camera data block.
+    changed = vm.load_baf(sources['forward'], 1.3, True)[0]
+    changed_inputs = vm.motion_list([changed])
+    initial = vm.clone(changed_inputs)
+    assert initial
+    tracks, = vm.read(changed + 0x40, 'I')
+    other_tracks, = vm.read(native[1] + 0x40, 'I')
+    def descriptor(asset, tracks, bone):
+        mapping, = vm.read(asset + 0x30, 'I')
+        index, = vm.read(mapping + 2 * bone, 'H')
+        assert index != 65535
+        return tracks + index * TRACK_SIZE
+
+    vm.machine.mem_write(descriptor(changed, tracks, 0),
+                         bytes(vm.machine.mem_read(descriptor(native[1], other_tracks, 0), TRACK_SIZE)))
+    renewed = vm.clone(changed_inputs)
+    assert renewed and renewed != initial
+    # Replace one accessory with a hand track to model independent motion.
+    # The clone falls back only for the observed dynamic part, not a rigid slot.
+    vm.machine.mem_write(descriptor(changed, tracks, 55),
+                         bytes(vm.machine.mem_read(descriptor(changed, tracks, 7), TRACK_SIZE)))
+    assert vm.call(moving, 0, (renewed, 0)) == 0
+    assert vm.call(moving, 0, (renewed, 2)) == 0
+    assert vm.call(moving, 0, (renewed, 1)) == 1
+    assert vm.call(moving, 0, (renewed, 2)) == 0
+    assert vm.call(moving, 0, (renewed, 3)) == 1
+    vm.call(vm.fixture['reload_fixture_source'], 0, (changed,))
+    assert vm.call(moving, 0, (renewed, 0)) == 1
     one = vm.clone(vm.motion_list(native[:1]))
     assert one
     inspect(one, [native[0]] * 4)

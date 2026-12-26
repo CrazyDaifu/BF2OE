@@ -22,7 +22,7 @@ struct Catalog {
         return (tubes[k/32].load(std::memory_order_relaxed)&(1u<<(k%32)))!=0;
     }
     bool possible(U vertices,U faces)const{
-        return vertices>=8&&vertices<=vertexLimit&&faces&&faces<=faceLimit&&
+        return vertices>=4&&vertices<=vertexLimit&&faces&&faces<=faceLimit&&
             (shapes[vertices][(faces-1)/32].load(std::memory_order_relaxed)&(1u<<((faces-1)%32)));
     }
     static U bucket(uintptr_t mesh,U lod){
@@ -44,7 +44,11 @@ struct Catalog {
             if(value.otherFaces&&alt.vertices<=vertexLimit&&alt.faces&&alt.faces<=faceLimit)
                 shapes[alt.vertices][(alt.faces-1)/32].fetch_or(1u<<((alt.faces-1)%32),std::memory_order_relaxed);
             const auto& a=value.anchor;
-            if(a.role==Role::Tube){
+            const auto& layer=value.overlay;
+            if(a.role==Role::Tube&&layer.role==Role::Flat&&layer.vertices<=vertexLimit&&
+               layer.faces&&layer.faces<=faceLimit){
+                shapes[layer.vertices][(layer.faces-1)/32].fetch_or(1u<<((layer.faces-1)%32),std::memory_order_relaxed);
+            }else if(a.role==Role::Tube){
                 const auto k=tubeHash(a.vertices,a.faces);
                 tubes[k/32].fetch_or(1u<<(k%32),std::memory_order_relaxed);
             }

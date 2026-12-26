@@ -1,4 +1,5 @@
 #pragma once
+#include "GripSpace.h"
 #include "BoltAimSample.h"
 
 // A switch can retire the native instance without retiring the bolt cycle.
@@ -6,15 +7,19 @@
 struct BoltAimPlayback {
  ActionOwnerSession owner;
  void *actor,*weapon,*ammo,*context,*factory,*skeleton,*pose,*definition;
- void *instance,*trigger,*bundle,*asset;
+ void *instance,*trigger,*bundle,*asset;GripSpace::Layout sourceLayout;
  float elapsed,seconds,rate,assetScale,assetOffset,fadeIn,fadeOut;
  u32 thread,cycle;
- bool valid,carrying,scopeOrigin;
+ bool valid,carrying,scopeOrigin,holdGrip;
  u32 sightProof,sightSerial,sightSince;int sightEntry,sightStatus;bool sightPending;
  PresentationTime::State clock;
 };
 static BoltAimPlayback bolt_aim={};
 static PoseMatrix bolt_aim_output[69];
+
+static bool BoltAimNeedsNativeGrip(void* definition){
+ return GripSpace::shortChain(definition);
+}
 
 static void BoltAimClear(BoltAimPlayback& s){
  ActionOwnerClear(s.owner);s={};
@@ -114,7 +119,7 @@ static void BoltAimAfterPlay(void* context,void* trigger,void* bundle,void* inst
  candidate.actor=actor;candidate.weapon=weapon;candidate.ammo=reload_ammo(weapon);
  candidate.context=context;candidate.factory=field<void*>(context,0x48);
  candidate.skeleton=skeleton;candidate.pose=field<void*>(skeleton,4);candidate.definition=field<void*>(skeleton,8);
- candidate.instance=instance;candidate.trigger=trigger;candidate.bundle=bundle;candidate.asset=asset;
+ candidate.instance=instance;candidate.trigger=trigger;candidate.bundle=bundle;candidate.asset=asset;candidate.sourceLayout=GripSpace::layout(asset);
  candidate.seconds=seconds;candidate.assetScale=visualSeconds/seconds;candidate.assetOffset=field<float>(node,8);
  candidate.fadeIn=field<float>(bundle,0x20);candidate.fadeOut=field<float>(bundle,0x24);
  candidate.thread=DisplayPoseThread();candidate.cycle=cycle;candidate.valid=true;
@@ -137,7 +142,9 @@ static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
   if(!BoltAimRefreshCursor(s))BoltAimClear(s);
   return false;
  }
- if(s.skeleton!=skeleton||GestureOwnsPresentation()||GenericHolsterDisplayOwns(actor,s.weapon)||SlideSideDefaultOwns())return false;
+ if(s.skeleton!=skeleton||!RootSkeletonProfile(skeleton)||GestureOwnsPresentation()||
+    GenericHolsterDisplayOwns(actor,s.weapon)||SlideSideDefaultOwns())return false;
+ if(!s.asset||!(GripSpace::layout(s.asset)==s.sourceLayout)){BoltAimClear(s);return false;}
  const float dt=PresentationTime::Step(s.clock,clock_ms(),display_scope.serial,true)*.001f;
  if(!BoltAimRefreshCursor(s))s.elapsed+=dt*s.rate;
  if(s.elapsed>=s.seconds){BoltAimClear(s);return false;}
@@ -159,6 +166,9 @@ static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
  if(!pose||!s.definition||field<void*>(skeleton,4)!=pose||field<void*>(skeleton,8)!=s.definition||
     field<u32>(skeleton,0x14)!=70)return false;
  const u32 rawHash=RootBytesHash(pose,70*72);
+ // BAF slots alone do not prove that a borrowed source uses the live wrist
+ // parents. For short chains carry the validated gun target with Root1.
+ bool nativeGrip=s.holdGrip||BoltAimNeedsNativeGrip(s.definition);
  PoseMatrix camera,sourceCamera,restCamera,baseCamera;
  for(u32 j=0;j<16;j++)camera.a[j]=field<float>(pose,j*4);
  if(!PoseRigid(camera)||!BoltAimSampleBone(s.asset,0,time,sourceCamera)||!BoltAimSampleBone(s.asset,0,restTime,restCamera))return false;
@@ -166,16 +176,27 @@ static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
  const PoseMatrix actionCamera=RootArmInterpolate(restCamera,sourceCamera,weight);
  u32 last=69;
  for(u32 bone=1;bone<=last;bone++){
+  if(nativeGrip&&bone!=FirstPersonRig::Root&&bone!=FirstPersonRig::Equipment)continue;
   PoseMatrix raw;for(u32 j=0;j<16;j++)raw.a[j]=field<float>(pose,bone*72+j*4);
   if(bone>54&&!DisplayNativeLocalMatrix(raw)){last=54;break;}
   PoseMatrix source,rest,base=raw;auto& shown=bolt_aim_output[bone-1];shown=raw;
   if(!BoltAimSampleBone(s.asset,bone,time,source)||!BoltAimSampleBone(s.asset,bone,restTime,rest)||
-     (reference&&!DefaultSideAssetBone(bone,phase,base))){if(bone==1||bone==54)return false;continue;}
+     (reference&&!DefaultSideAssetBone(bone,phase,base))){if(bone==1||bone==54)return false;if(GripSpace::segment(bone))nativeGrip=true;continue;}
+  if(GripSpace::segment(bone)&&(GripSpace::conflict(rest,base)||GripSpace::conflict(rest,raw))){
+   nativeGrip=true;continue;
+  }
   const PoseMatrix action=RootArmInterpolate(rest,source,weight);
   if(!BoltAimTransferBone(bone,action,rest,base,actionCamera,restCamera,baseCamera,camera,shown)){
    if(bone<=54)return false;
    last=54;break;
   }
  }
- return BoltAimOwner(s)&&DisplayLocalsPublish(skeleton,pose,s.definition,rawHash,1,last,bolt_aim_output,true);
+ if(nativeGrip){
+  const PoseMatrix nativeGun=field<PoseMatrix>(pose,FirstPersonRig::Equipment*72);
+  if(!GripSpace::follow(nativeGun,bolt_aim_output[FirstPersonRig::Equipment-1],bolt_aim_output[0]))return false;
+  last=FirstPersonRig::Root;
+ }
+ if(!BoltAimOwner(s)||!DisplayLocalsPublish(skeleton,pose,s.definition,rawHash,1,last,bolt_aim_output,true))return false;
+ s.holdGrip=nativeGrip;
+ return true;
 }

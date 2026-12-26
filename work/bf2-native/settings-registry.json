@@ -14,9 +14,9 @@
   "counts": {
     "inventoryRows": 94,
     "extraDerivedRows": 4,
-    "allRows": 210,
-    "persistedCanonicalKeys": 206,
-    "nativeConfigFields": 195,
+    "allRows": 212,
+    "persistedCanonicalKeys": 208,
+    "nativeConfigFields": 197,
     "nativeConfigMappedInventoryFields": 92,
     "staticInventoryFields": 6,
     "hostOnlyPersistentFields": 10
@@ -16163,6 +16163,101 @@
           "symbol": "infiniteSprintStamina"
         }
       ]
+    },
+    {
+      "stableKey": "ai.trajectory.enabled",
+      "featureId": "ai-enhancement",
+      "featureIds": [
+        "ai-enhancement"
+      ],
+      "currentProperty": "AiTrajectoryEnabled",
+      "type": "bool",
+      "valueKind": "bool",
+      "unit": "boolean",
+      "default": false,
+      "sourceDefault": false,
+      "minimum": 0,
+      "maximum": 1,
+      "step": 1,
+      "allowZero": true,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "EXPERIMENTAL_GAMEPLAY_PENDING",
+      "nativeEncoding": {
+        "configVersion": 145,
+        "offset": 780,
+        "bytes": 4,
+        "member": "AiTrajectoryEnabled",
+        "kind": "bool-u32-le",
+        "sourceInitializer": 0,
+        "transform": "identity",
+        "group": "ai-enhancement"
+      },
+      "legacyRead": {
+        "kind": "none",
+        "minimumSourceCv": 145,
+        "readOnly": true
+      },
+      "migrationRule": {
+        "missingDefault": false
+      },
+      "notes": "Opt-in vertical integration for supported Bot trajectories. Requires AI enhancement and a compatible private AIDLL. Independent of pathfinding.",
+      "requiresSettings": [
+        "ai-enhancement.enabled"
+      ],
+      "sourceRefs": [
+        {
+          "path": "bf2-native/MainForm.cs",
+          "symbol": "aiTrajectory"
+        }
+      ]
+    },
+    {
+      "stableKey": "game-observation.debug-hotkeys.enabled",
+      "featureId": "debug-hotkeys",
+      "featureIds": [
+        "debug-hotkeys"
+      ],
+      "currentProperty": "DebugHotkeysEnabled",
+      "type": "bool",
+      "valueKind": "bool",
+      "unit": "boolean",
+      "default": false,
+      "sourceDefault": false,
+      "minimum": 0,
+      "maximum": 1,
+      "step": 1,
+      "allowZero": true,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "RUNTIME_AVAILABLE",
+      "nativeEncoding": {
+        "configVersion": 146,
+        "offset": 784,
+        "bytes": 4,
+        "member": "DebugHotkeysEnabled",
+        "kind": "bool-u32-le",
+        "sourceInitializer": 0,
+        "transform": "identity",
+        "group": "native-startup"
+      },
+      "legacyRead": {
+        "kind": "none",
+        "minimumSourceCv": 146,
+        "readOnly": true
+      },
+      "migrationRule": {
+        "missingDefault": false
+      },
+      "notes": "Opt-in game observation bindings for F6, F7, F8, F9 and Ctrl+F10.",
+      "sourceRefs": [
+        {
+          "path": "native/runtime.cpp",
+          "symbol": "BF2OEDebugHotkeysEnabled"
+        }
+      ]
     }
   ],
   "featurePredicates": {
@@ -16392,6 +16487,10 @@
     },
     "infinite-sprint-stamina": {
       "key": "movement.infinite-sprint-stamina",
+      "eq": true
+    },
+    "debug-hotkeys": {
+      "key": "game-observation.debug-hotkeys.enabled",
       "eq": true
     }
   },
@@ -17268,7 +17367,8 @@
         "ai-enhancement",
         "audio-enhancement",
         "dynamic-crosshair",
-        "hud-widescreen"
+        "hud-widescreen",
+        "debug-hotkeys"
       ],
       "sourceRefs": [
         {
@@ -17971,9 +18071,9 @@
     ]
   },
   "runtimeAbi": {
-    "configVersion": 144,
-    "configBytes": 780,
-    "configWords": 195
+    "configVersion": 146,
+    "configBytes": 788,
+    "configWords": 197
   },
   "reservedNativeSlots": [
     {

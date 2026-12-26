@@ -295,6 +295,7 @@ namespace BF2Patcher {
         }
 
         static string WorkspaceReviewTitle(SettingDefinition field,FeatureUiRow row) {
+            if(field.Feature==WorkspaceDebugHotkeysKey)return UiLanguage.Translate(WorkspaceDebugHotkeysName);
             if(field.Key=="equipment-lifecycle.generic-holster.enabled")return UiLanguage.Translate(row.Name);
             if(field.Feature=="quick-fast"||field.Feature=="melee-fast"){
                 string action=QuickEquipmentDialog.IsMelee(field.Feature)?UiLanguage.Translate("快速近战"):UiLanguage.Translate("快速投雷");
@@ -356,7 +357,7 @@ namespace BF2Patcher {
             {"input.aim.mode","操作方式"},{"input.sprint.mode","操作方式"},{"input.crouch.mode","操作方式"},
             {"movement.sprint-direction-mode","方向方案"},{"crawl.mode","默认方案"},
             {"equipment-lifecycle.generic-holster.duration-ms","时长"},
-            {"ai.follow.enabled","Bot 增强跟随"},{"ai.async.enabled","AI 异步寻路"},{"ai.collision.far-bot.enabled","远距 Bot 碰撞精度优化"},
+            {"ai.follow.enabled","Bot 增强跟随"},{"ai.trajectory.enabled","Bot 弹道预测优化"},{"ai.async.enabled","AI 异步寻路"},{"ai.collision.far-bot.enabled","远距 Bot 碰撞精度优化"},
             {"smoke.start-delay-ms","烟雾延迟开启（毫秒）"},{"smoke.end-lead-ms","烟雾提前关闭（毫秒）"},{"smoke.min-lifetime-ms","烟雾总寿命下限（毫秒）"},{"smoke.min-axis-mm","烟雾各轴尺寸下限（毫米）"},{"smoke.mesh-radius-meters","烟雾网格距离（米）"},{"smoke.enabled","烟雾遮蔽"},{"lens.preserve-details.enabled","保留镜片细节"},{"lens.fov-coupling.enabled","镜片 FOV 联动"},
             {"lens.disable-mod-postprocess-zoom.enabled","屏蔽模组后处理放大"},{"health-regen.kill-skip-delay.enabled","击杀跳过回血等待"},
             {"lens.maximum-component-extent-percent","镜片尺寸上限"},{"lens.region-scale-percent","作用范围缩放"},

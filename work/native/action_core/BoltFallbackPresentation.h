@@ -1,10 +1,12 @@
 #pragma once
 #include "BoltFallbackBlend.h"
+#include "GripSpace.h"
 // Missing-ADS-shift fallback. Native normal32 still owns time, events, priority
 // and the one animation instance. Only the synchronous displayed locals borrow
 // an aim-space baseline. No weapon name, asset mutation, or gameplay clock.
 struct BoltFallbackCache {
  ActionOwnerSession owner;void *actor,*weapon,*context,*skeleton,*pose,*defs,*trigger,*bundle,*callback,*hipAsset,*aimAsset;
+ void* shift;GripSpace::Layout hipStorage,aimStorage,shiftStorage;bool rootOnly;
  u32 valid;PoseMatrix hip[70],aim[70];u8 bones[70];
 };
 struct BoltFallbackShown {
@@ -12,7 +14,7 @@ struct BoltFallbackShown {
 };
 struct BoltFallbackReceipt {
  ActionOwnerSession owner;void *actor,*weapon,*context,*skeleton,*pose,*defs,*trigger,*bundle,*instance;
- u32 sightProof,sightSerial,sightSince;int sightEntry,sightStatus;bool sightPending;
+ u32 sightProof,sightSerial,sightSince;int sightEntry,sightStatus;bool sightPending,holdGrip;
  u32 valid,hasEntry,entryLast;float elapsed,aimPhase,aimFrom,aimTarget;PoseMatrix entry[69];PresentationTime::State entryClock,aimClock;BoltFallbackLift entryLift;
 };
 static BoltFallbackCache bolt_fallback_cache={0};
@@ -89,14 +91,23 @@ static bool BoltFallbackPrepare(void* weapon){
  if(!DefaultSideQueueAssets(hip,aim,70)||!BoltFallbackClip(clip))return false;
  BoltFallbackCache& c=bolt_fallback_cache;
  if(c.valid&&c.actor==actor&&c.weapon==weapon&&c.context==context&&c.skeleton==skeleton&&c.pose==field<void*>(skeleton,4)&&c.defs==field<void*>(skeleton,8)&&
-    c.trigger==trigger&&c.bundle==bundle&&c.callback==callback&&c.hipAsset==hip&&c.aimAsset==aim&&ActionOwnerLive(c.owner,actor,weapon))return true;
- c.valid=0;bolt_fallback_shown.valid=0;
+    c.trigger==trigger&&c.bundle==bundle&&c.callback==callback&&c.hipAsset==hip&&c.aimAsset==aim&&c.shift==clip&&
+    c.hipStorage==GripSpace::layout(hip)&&c.aimStorage==GripSpace::layout(aim)&&
+    c.shiftStorage==GripSpace::layout(clip)&&ActionOwnerLive(c.owner,actor,weapon))return true;
+ BoltFallbackAbort();
  if(!ActionOwnerCapture(c.owner,actor,weapon))return false;
  c.actor=actor;c.weapon=weapon;c.context=context;c.skeleton=skeleton;c.pose=field<void*>(skeleton,4);c.defs=field<void*>(skeleton,8);
  c.trigger=trigger;c.bundle=bundle;c.callback=callback;c.hipAsset=hip;c.aimAsset=aim;
+ c.hipStorage=GripSpace::layout(hip);c.aimStorage=GripSpace::layout(aim);
+ c.shift=clip;c.shiftStorage=GripSpace::layout(clip);c.rootOnly=GripSpace::shortChain(c.defs);
  for(u32 bone=0;bone<70;bone++){
   bool h=RootReadAssetFrame(hip,bone,0,&c.hip[bone]);bool a=RootReadAssetFrame(aim,bone,0,&c.aim[bone]);c.bones[bone]=h&&a;
-  if(h!=a&&bone<=54)return false;
+  if(bone>1&&bone<54&&h!=a)c.rootOnly=true;
+  if(!c.rootOnly&&GripSpace::segment(bone)&&h&&a){
+   PoseMatrix start;
+   if(GripSpace::conflict(c.hip[bone],c.aim[bone])||
+      (RootReadAssetFrame(clip,bone,0,&start)&&GripSpace::conflict(start,c.hip[bone])))c.rootOnly=true;
+  }
  }
  if(!c.bones[0]||!c.bones[1]||!c.bones[54])return false;
  c.valid=1;return true;
@@ -153,7 +164,7 @@ static void BoltFallbackObservePlayback(void* context,void* trigger,void* bundle
  // Native may keep the same still-running member without restarting it.
  // Do not turn that into a second visual entrance or invent a new event epoch.
  if(r.valid&&r.instance==instance&&r.context==context&&r.trigger==trigger&&r.bundle==bundle&&r.skeleton==c.skeleton&&r.pose==c.pose&&r.defs==c.defs&&elapsed>=r.elapsed&&ActionOwnerLive(r.owner,c.actor,c.weapon))return;
- r.valid=0;if(!ActionOwnerCapture(r.owner,c.actor,c.weapon))return;
+ r.valid=0;r.holdGrip=false;if(!ActionOwnerCapture(r.owner,c.actor,c.weapon))return;
  r.actor=c.actor;r.weapon=c.weapon;r.context=context;r.skeleton=c.skeleton;r.pose=c.pose;r.defs=c.defs;
  r.trigger=trigger;r.bundle=bundle;r.instance=instance;r.elapsed=elapsed;r.hasEntry=1;
  r.sightProof=r.sightSerial=0;r.sightEntry=r.sightStatus=0;r.sightPending=true;r.sightSince=clock_ms();
@@ -166,7 +177,7 @@ static bool BoltFallbackApply(void* skeleton,void* actor,u32 caller,bool* sideSa
  if(sideSample)*sideSample=false;
  BoltFallbackCache& c=bolt_fallback_cache;BoltFallbackReceipt& r=bolt_fallback_receipt;float weight=0;
  if(!DisplayPoseCanEvaluate()||display_scope.skeleton!=skeleton||caller!=(u32)RootHierarchyReturnAddress||actor!=r.actor||skeleton!=r.skeleton||
-    !BoltFallbackCacheLive()||c.context!=r.context||!BoltFallbackContributes(r.context,&weight)||GestureOwnsPresentation())return false;
+    !RootSkeletonProfile(skeleton)||!BoltFallbackCacheLive()||c.context!=r.context||!BoltFallbackContributes(r.context,&weight)||GestureOwnsPresentation())return false;
  u8* pose=(u8*)c.pose;bool side=DefaultSideGraphCurrent()&&DefaultSideVisualZoomReady()&&default_side.owns&&default_side.weapon==c.weapon&&!DefaultSidePresentationKeepsScope();
  if(side&&!DefaultSideMechanicalBatchReady(skeleton,pose))return false;
  u32 hash=RootBytesHash(pose,70*72);PoseMatrix camera;for(u32 j=0;j<16;j++)camera.a[j]=field<float>(pose,j*4);if(!PoseRigid(camera))return false;
@@ -175,10 +186,11 @@ static bool BoltFallbackApply(void* skeleton,void* actor,u32 caller,bool* sideSa
  // a 70-matrix local array requires the unavailable CRT stack-probe helper.
  // DisplayPoseCanEvaluate admits only the locked outer owner thread; nested
  // or foreign-thread evaluations cannot touch this existing scratch buffer.
- u32 last=69;
+ const bool rootOnly=r.holdGrip||c.rootOnly||GripSpace::shortChain(c.defs)||GripSpace::anchorMismatch(c.hip,c.bones,pose);
+ u32 last=rootOnly?54:69;
  PoseMatrix targetCamera;for(u32 bone=0;bone<=last;bone++){
   PoseMatrix& target=bone?bolt_fallback_output[bone-1]:targetCamera;
-  if(!c.bones[bone])continue;
+  if(!c.bones[bone]||(rootOnly&&bone>1&&bone<54))continue;
   target=c.aim[bone];
   if(side&&!DefaultSideAssetBone(bone,DefaultSidePresentationPhase(),target)){
    if(bone<=54)return false;
@@ -198,7 +210,7 @@ static bool BoltFallbackApply(void* skeleton,void* actor,u32 caller,bool* sideSa
    if(r.hasEntry){BoltFallbackCopyEntry(r);PresentationTime::Begin(r.entryClock,clock_ms(),display_scope.serial,true);}
   }
   r.aimPhase=r.aimFrom+(r.aimTarget-r.aimFrom)*RootSmooth(PresentationTime::Elapsed(r.aimClock,clock_ms(),display_scope.serial,true)/(float)RootReloadBlendMs());
-  for(u32 bone=0;bone<70;bone++)if(c.bones[bone]){PoseMatrix& target=bone?bolt_fallback_output[bone-1]:targetCamera;target=RootArmInterpolate(c.hip[bone],c.aim[bone],r.aimPhase);}
+  for(u32 bone=0;bone<=last;bone++)if(c.bones[bone]&&(!rootOnly||bone<=1||bone==54)){PoseMatrix& target=bone?bolt_fallback_output[bone-1]:targetCamera;target=RootArmInterpolate(c.hip[bone],c.aim[bone],r.aimPhase);}
  }
  PoseMatrix baseRoot=PoseMul(c.hip[1],PoseInv(c.hip[0])),baseGun=c.hip[54];
  PoseMatrix aimRoot=PoseMul(bolt_fallback_output[0],PoseInv(targetCamera));
@@ -208,6 +220,7 @@ static bool BoltFallbackApply(void* skeleton,void* actor,u32 caller,bool* sideSa
  bolt_fallback_next_lift=r.entryLift;
  float entry=RootSmooth(PresentationTime::Elapsed(r.entryClock,clock_ms(),display_scope.serial,true)/(float)RootReloadBlendMs());
  for(u32 bone=1;bone<=last;bone++){
+  if(rootOnly&&bone!=1&&bone!=54)continue;
   PoseMatrix raw;for(u32 j=0;j<16;j++)raw.a[j]=field<float>(pose,bone*72+j*4);if(!PoseRigid(raw)){if(bone<=54)return false;last=54;break;}
   PoseMatrix shown=bone==1?PoseMul(PoseMul(PoseMul(raw,PoseInv(camera)),correction),camera):raw;
   if(side&&c.bones[bone]){
@@ -223,13 +236,19 @@ static bool BoltFallbackApply(void* skeleton,void* actor,u32 caller,bool* sideSa
   }
   bolt_fallback_output[bone-1]=shown;
  }
+ // Carry the same camera-relative gun endpoint through Root1. Keep the
+ // live bolt, attachments and both hands, including through the entry fade.
+ if(rootOnly){
+  if(!GripSpace::follow(field<PoseMatrix>(pose,54*72),bolt_fallback_output[53],bolt_fallback_output[0]))return false;
+  last=1;
+ }
  bool published=BoltFallbackCacheLive()&&BoltFallbackContributes(r.context)&&
   (last==69?DisplaySidePublish(skeleton,pose,c.defs,hash,bolt_fallback_output):
             DisplayLocalsPublish(skeleton,pose,c.defs,hash,1,last,bolt_fallback_output));
  if(published){
   // Do not carry an unsubmitted attachment arc into the next frame.
-  if(r.hasEntry&&last<r.entryLast)r.entryLast=last;
-  r.entryLift=bolt_fallback_next_lift;
+  if(!rootOnly&&r.hasEntry&&last<r.entryLast)r.entryLast=last;
+  r.holdGrip=rootOnly;r.entryLift=bolt_fallback_next_lift;
   if(sideSample)*sideSample=side;
  }
  return published;

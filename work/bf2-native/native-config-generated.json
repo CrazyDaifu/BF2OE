@@ -1,10 +1,10 @@
 {
-  "ConfigVersion": 144,
-  "ConfigBytes": 780,
-  "ConfigWords": 195,
+  "ConfigVersion": 146,
+  "ConfigBytes": 788,
+  "ConfigWords": 197,
   "Defaults": [
     843269698,
-    144,
+    146,
     2,
     180,
     1,
@@ -197,9 +197,11 @@
     15,
     1,
     75,
-    1
+    1,
+    0,
+    0
   ],
-  "RegistryDigest": "0338d6245ac9c6d46e75ffe84b26473c1b28d891855d6234c3912c95d3f0b68e",
+  "RegistryDigest": "30224ad0da5489a5eeb8062d9faacb17552967a48708a14fd3a8355187b4da36",
   "ReservedSlots": [
     {
       "offset": 488,
@@ -413,6 +415,8 @@
     "SwimStaminaDurationSeconds": 764,
     "LensThermalEnemyOnly": 768,
     "ChamberCapacityMaximum": 772,
-    "InfiniteSprintStamina": 776
+    "InfiniteSprintStamina": 776,
+    "AiTrajectoryEnabled": 780,
+    "DebugHotkeysEnabled": 784
   }
 }

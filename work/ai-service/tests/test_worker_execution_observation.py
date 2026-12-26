@@ -17,7 +17,7 @@ import unittest
 SERVICE = Path(__file__).resolve().parents[1]
 ROOT = SERVICE.parents[1]
 JOINT = SERVICE/'source/candidates/ai-joint-cancel-race-20261024'
-OUT = ROOT/'temp/ai-core-r15-20261029/worker-observation/tests'
+OUT = ROOT/'temp/worker-observation'
 OUT.mkdir(parents=True, exist_ok=True)
 _FIXTURE_TOOLCHAIN = None
 FIXTURE_FLAGS = ('/nologo', '/std:c++17', '/O2', '/W4', '/WX', '/EHsc', '/MT', '/fp:strict')

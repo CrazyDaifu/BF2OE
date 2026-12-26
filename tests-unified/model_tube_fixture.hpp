@@ -30,6 +30,8 @@ static int tubes(){
         ++total;
         if(header[2]==2){
             CHECK(result.unique()&&result.anchor.role==Role::Tube&&result.flat==1);
+            CHECK(result.overlay.role==Role::Flat&&result.overlay.slot!=result.anchor.slot);
+            CHECK(result.overlay.vertices==25&&result.overlay.faces==32);
             CHECK(b.lod[lod].segments[result.anchor.slot].alpha==0);
             CHECK(tube::for_lod(b,lod,false,false).anchor.role==Role::Flat);
             ++reticle;

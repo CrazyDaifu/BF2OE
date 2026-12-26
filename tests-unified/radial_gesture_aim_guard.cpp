@@ -63,6 +63,10 @@ static void* zoom=&objects[4];
 static void* skeleton=&objects[5];
 static void* player=&objects[6];
 static void* manager=&objects[7];
+static int equipmentTemplateObjects[3];
+static void* heldTemplate=&equipmentTemplateObjects[0];
+static void* heldTemplateTable=&equipmentTemplateObjects[1];
+static void* heldName=&equipmentTemplateObjects[2];
 static void* ammo=&objects[8];
 static void* definition=&objects[9];
 static void* response=&objects[10];
@@ -87,6 +91,15 @@ static void check(bool value,const char* why){
 static void* local_actor(){return currentActor;}
 static void* inspect_weapon(void*){return currentWeapon;}
 static void* getPlayer(void*){return player;}
+static void* getTemplateName(void*){return heldName;}
+static void poseTemplate(const char* name){
+    field<void*>(weapon,0x14)=heldTemplate;
+    field<void*>(heldTemplate,0)=heldTemplateTable;
+    field<void*>(heldTemplateTable,0x28)=reinterpret_cast<void*>(&getTemplateName);
+    field<const char*>(heldName,4)=name;
+    field<u32>(heldName,0x14)=static_cast<u32>(std::strlen(name));
+    field<u32>(heldName,0x18)=31;
+}
 static u32 clock_ms(){return now;}
 static u32 GestureThread(){return 7;}
 
@@ -119,6 +132,7 @@ template<class T> T engine(uintptr_t address){
 }
 template<class T> T method(void*,int slot){
     if(slot==0x6c)return engine<T>(0x7fe720);
+    if(slot==0x28)return reinterpret_cast<T>(&getTemplateName);
     return reinterpret_cast<T>(&getPlayer);
 }
 
@@ -240,6 +254,31 @@ static u32 GestureSelectAsset(u32){return 1;}
 @@IDLE@@
 @@HELD_POSE@@
 @@STABLE@@
+@@TEMPLATE_NAME@@
+@@NAME_COMPARE@@
+@@MATH@@
+static float RootSmooth(float x){return x<0?0:x>1?1:x*x*(3-2*x);}
+namespace AdsReloadGrip {
+@@GRIP_DELTA@@
+}
+static bool parkedRight;
+namespace VaultPresentation {
+enum class HandPose {InView,Parked,Unavailable};
+static HandPose handPose(u8*,const PoseMatrix&,u32,u32){return parkedRight?HandPose::Parked:HandPose::InView;}
+}
+static void* deployment;
+static PoseMatrix deployFrames[3][56];
+static unsigned short deployIds[56],deployMap[56];
+static u32 partCount,probeReads;
+static u32 WeaponFirstPersonPartLimit(void*){return partCount;}
+static void* RootNamedTrigger(void*,const char* n){return !strcmp(n,"startup")?deployment:nullptr;}
+static void* RootSingleBundle(void* p){return p;}
+static void* RootSingleAnimation(void* p){return p;}
+static bool RootReadAssetFrame(void*,u32 b,u32 f,PoseMatrix* out){
+ ++probeReads;*out=deployFrames[f][b];return PoseRigid(*out);
+}
+@@HELD_PART@@
+@@LEFT_HAND@@
 @@READY@@
 @@VISUAL@@
 @@DISPATCH@@
@@ -287,7 +326,7 @@ static Clip addMovement(u32 slot,float minimum,float maximum){
     return item;
 }
 static void reset(){
-    memory.clear();
+    memory.clear();deployment=nullptr;partCount=probeReads=0;parkedRight=false;
     ++nativeAge;
     RuntimeConfig={0x32434642u,RuntimeConfigVersion,1,0,100};
     currentActor=actor;currentWeapon=weapon;now=100;
@@ -396,6 +435,66 @@ static void testPendingActions(){
 
     reset();dispatch();root_temporary.active=true;pending("existing display writer blocks the hand");
     root_temporary.active=false;ready("gesture waits briefly for the adjacent display writer");
+}
+
+static void mockHands(bool split,bool moving){
+ reset();poseTemplate("unregistered_item");
+ deployment=deployFrames;partCount=split?2:1;parkedRight=!split;
+ field<u8>(deployment,0)=1;field<unsigned short>(deployment,0x3c)=3;
+ field<u32>(deployment,0x28)=56;field<u32>(deployment,0x34)=55;
+ field<unsigned short*>(deployment,0x2c)=deployIds;field<unsigned short*>(deployment,0x30)=deployMap;
+ field<unsigned short>(definition,7*36+6)=6;field<unsigned short>(definition,33*36+6)=32;
+ for(int i=0;i<56;i++){
+  deployIds[i]=deployMap[i]=i;
+  for(int k=0;k<3;k++){
+   PoseMatrix m=PoseIdentity();
+   if(i==7||i==(split?55:54))m.a[12]=-.25f;
+   if(i==33||(split&&i==54)){
+    m.a[12]=.25f+(moving?.1f*(2-k):0.f);
+    if(!split){m.a[13]=-.5f;m.a[14]=.2f;}
+   }
+   deployFrames[k][i]=m;
+   if(k==2)for(int j=0;j<16;j++)field<float>(pose,72*i+4*j)=m.a[j];
+  }
+ }
+}
+static void testLeftHandOccupancy(){
+ for(bool split:{false,true}){
+  mockHands(split,true);dispatch();
+  check(!frame()&&!gesture_session.active&&probeReads&&RadialGestureDebug.reason==15,
+        "a parked opposite arm or independent pair protects an unnamed occupied wrist");
+  mockHands(split,false);dispatch();ready("stationary two-hand evidence is inconclusive");
+  const u32 firstReads=probeReads;frame(10);
+  check(firstReads&&probeReads==firstReads,"the settled gesture never rescans its deploy clip");
+  mockHands(split,true);deployMap[7]=65535;dispatch();ready("absent wrist leaves the original gesture policy");
+  mockHands(split,true);deployIds[54]=53;dispatch();ready("a mismatched inverse map cannot prove attachment");
+  mockHands(split,true);deployFrames[1][7].a[12]+=.15f;dispatch();ready("a moving wrist is not an independent hold");
+ }
+ mockHands(false,true);parkedRight=false;dispatch();ready("a supported rifle may track the left wrist");
+ mockHands(true,true);partCount=1;dispatch();ready("an unused second track cannot establish dual wielding");
+    for(const char* name:{"defibrillator","DEFIBRILLATOR","explosives_c4","EXPLOSIVES_C4"}){
+        reset();poseTemplate(name);dispatch();
+        check(!gesture_session.active&&!refreshes&&!loads&&RadialGestureDebug.reason==15,
+              "a left-held item rejects animation before choosing or loading an asset");
+    }
+    for(const char* name:{"usrif_m4","knife_mki","knife_shank","kni_knife","c4_explosives",
+                          "detonator_c4","c4_detonator","ushgr_m67","mr_m67","explosives_c4_custom"}){
+        reset();poseTemplate(name);
+        throwEquipment=std::strcmp(name,"ushgr_m67")==0||std::strcmp(name,"mr_m67")==0;
+        dispatch();ready("an idle right-handed item can still start a gesture");
+        if(throwEquipment){
+            throwIdle=false;
+            check(!frame()&&!gesture_session.active,"a busy throw ends an earlier gesture");
+        }
+    }
+    reset();poseTemplate("usrif_m4");dispatch();
+    poseTemplate("defibrillator");
+    check(!frame()&&!gesture_session.active&&RadialGestureDebug.reason==15,
+          "the render gate rejects newly occupied hands even before the first pose");
+    reset();poseTemplate("usrif_m4");dispatch();ready("original rifle gesture starts");
+    currentWeapon=other;
+    check(!frame()&&!gesture_session.active&&RadialGestureDebug.reason==6,
+          "the render gate cancels the old owner after an equipment switch");
 }
 
 static void testProneAndPoseTrigger(){
@@ -634,6 +733,7 @@ static void testBorrowRestore(){
 
 static void run(std::ostream& output){
     testPendingActions();
+        testLeftHandOccupancy();
     testProneAndPoseTrigger();
     testVisualSprint();
     testIdentityAndScope();

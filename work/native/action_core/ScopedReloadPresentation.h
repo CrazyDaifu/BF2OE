@@ -10,9 +10,10 @@ static void RootBoltSightZoom(void* actor,void* weapon,u32 level){
 namespace ScopedReloadPresentation {
 constexpr u32 MeshRoot=54,LastBone=69;
 struct Reference {
- void *actor,*weapon,*skeleton,*definition,*animation,*storage,*instance;
+ void *actor,*weapon,*skeleton,*definition,*animation,*instance;
+ GripSpace::Layout storage;
  u32 start;
- bool usable;
+ bool usable,holdGrip;
  PoseMatrix locals[LastBone+1];
  u8 present[LastBone+1];
 };
@@ -33,11 +34,11 @@ static void* mainIdle(void* context){
 
 static bool prepare(void* actor,void* weapon,void* skeleton,void* definition,void* animation,void* instance,u32 start){
  if(!animation||!field<u8>(animation,0))return false;
- void* storage=field<void*>(animation,0x40);
+ const auto storage=GripSpace::layout(animation);
  if(reference.actor==actor&&reference.weapon==weapon&&reference.skeleton==skeleton&&
     reference.definition==definition&&reference.animation==animation&&reference.storage==storage&&
     reference.instance==instance&&reference.start==start)return reference.usable;
- reference.actor=actor;reference.weapon=weapon;reference.skeleton=skeleton;
+ reference.holdGrip=false;reference.actor=actor;reference.weapon=weapon;reference.skeleton=skeleton;
  reference.definition=definition;reference.animation=animation;reference.storage=storage;
  reference.instance=instance;reference.start=start;
  for(u32 bone=0;bone<=LastBone;++bone)
@@ -57,18 +58,24 @@ static PoseMatrix feedback(PoseMatrix idle,float phase,float weight){
  return PoseMul(idle,tilt);
 }
 
-// Only the verified LOD's consecutive mesh tracks belong to this view.
-static bool build(u8* pose,const PoseMatrix& camera,const PoseMatrix* locals,const u8* present,
-                  u32 last,float phase,float weight){
- if(last<MeshRoot||last>LastBone)return false;
+// Return the number of locals to borrow. A short-wrist rig keeps its whole
+// live grip and follows the same ADS mesh target through the shared root.
+static u32 build(u8* pose,void* definition,const PoseMatrix& camera,const PoseMatrix* locals,const u8* present,
+                 u32 last,float phase,float weight,bool holdGrip=false){
+ if(last<MeshRoot||last>LastBone)return 0;
  const PoseMatrix idle=PoseMul(PoseMul(locals[MeshRoot],locals[1]),PoseInv(locals[0]));
  const PoseMatrix shown=feedback(idle,phase,MovementMath::clamp01(weight));
- output[0]=PoseMul(PoseInv(locals[MeshRoot]),PoseMul(shown,camera));
- for(u32 bone=2;bone<=last;++bone){
+ const bool nativeGrip=holdGrip||BoltAimNeedsNativeGrip(definition)||GripSpace::anchorMismatch(locals,present,pose);
+ const PoseMatrix mesh=nativeGrip?field<PoseMatrix>(pose,MeshRoot*72):locals[MeshRoot];
+ if(!PoseRigid(mesh))return 0;
+ output[0]=PoseMul(PoseInv(mesh),PoseMul(shown,camera));
+ if(!PoseRigid(output[0]))return 0;
+ const u32 count=nativeGrip?1:last;
+ for(u32 bone=2;bone<=count;++bone){
   if(present[bone])output[bone-1]=locals[bone];
   else for(u32 j=0;j<16;++j)output[bone-1].a[j]=field<float>(pose,bone*72+j*4);
  }
- return PoseRigid(output[0]);
+ return count;
 }
 
 // Retry only at action entry or after an explicit new ADS edge. Once a
@@ -100,7 +107,7 @@ static bool applyBolt(void* skeleton,void* actor,u32 caller){
  auto& c=bolt_fallback_cache;
  if(!r.valid||(!r.sightPending&&!r.sightProof)||!actor||actor!=r.actor||skeleton!=r.skeleton||
     caller!=(u32)RootHierarchyReturnAddress||!DisplayPoseCanEvaluate()||display_scope.skeleton!=skeleton||
-    !c.valid||c.actor!=actor||c.weapon!=r.weapon||c.context!=r.context||c.skeleton!=skeleton||
+    !c.valid||c.actor!=actor||c.weapon!=r.weapon||c.context!=r.context||c.skeleton!=skeleton||!RootSkeletonProfile(skeleton)||
     c.pose!=r.pose||c.defs!=r.defs||c.bundle!=r.bundle||c.trigger!=r.trigger||
     GestureOwnsPresentation()||GenericHolsterDisplayOwns(actor,r.weapon)||DefaultSidePresentationOwns())return false;
  float weight=0;
@@ -116,10 +123,13 @@ static bool applyBolt(void* skeleton,void* actor,u32 caller){
  const u32 hash=RootBytesHash(pose,70*72);
  const PoseMatrix camera=field<PoseMatrix>(pose,0);
  const u32 last=MeshRoot+parts-1;
- if(!PoseRigid(camera)||!build(pose,camera,c.aim,c.bones,last,MovementMath::clamp01(r.elapsed/seconds),weight)||
+ if(!PoseRigid(camera))return false;
+ const u32 count=build(pose,r.defs,camera,c.aim,c.bones,last,MovementMath::clamp01(r.elapsed/seconds),weight,r.holdGrip||c.rootOnly);
+ if(!count||
     !BoltFallbackCacheLive()||!BoltFallbackContributes(r.context)||
     !verify(r,confirmed)||parts!=confirmed)return false;
- const bool written=DisplayLocalsPublish(skeleton,pose,r.defs,hash,1,last,output,true);
+ const bool written=DisplayLocalsPublish(skeleton,pose,r.defs,hash,1,count,output,true);
+ if(written)r.holdGrip=count==1;
  status=written?bf2oe_ads_sight::Published:bf2oe_ads_sight::PublishFailed;
  if(written&&bolt_aim.valid&&bolt_aim.actor==actor&&bolt_aim.weapon==r.weapon&&
     bolt_aim.context==r.context&&bolt_aim.instance==r.instance&&bolt_aim.bundle==r.bundle)
@@ -141,9 +151,12 @@ static bool applyCarry(BoltAimPlayback& s,float weight){
  if(field<u32>(s.skeleton,0x14)!=70)return false;
  const u32 hash=RootBytesHash(pose,70*72),last=MeshRoot+parts-1;
  const PoseMatrix camera=field<PoseMatrix>(pose,0);
- if(!PoseRigid(camera)||!build(pose,camera,reference.locals,reference.present,last,MovementMath::clamp01(s.elapsed/s.seconds),weight)||
+ if(!PoseRigid(camera))return false;
+ const u32 count=build(pose,s.definition,camera,reference.locals,reference.present,last,MovementMath::clamp01(s.elapsed/s.seconds),weight,s.holdGrip);
+ if(!count||
     !BoltAimOwner(s)||!s.carrying||!verify(s,confirmed)||confirmed!=parts)return false;
- const bool written=DisplayLocalsPublish(s.skeleton,pose,s.definition,hash,1,last,output,true);
+ const bool written=DisplayLocalsPublish(s.skeleton,pose,s.definition,hash,1,count,output,true);
+ if(written)s.holdGrip=count==1;
  if(written)s.scopeOrigin=true;
  s.sightStatus=written?bf2oe_ads_sight::Published:bf2oe_ads_sight::PublishFailed;
  return written;
@@ -178,11 +191,13 @@ static bool publish(void* skeleton,void* actor){
         elapsed<=w.end?.5f:.5f+.5f*MovementMath::clamp01((elapsed-w.end)/(seconds-w.end));
  }
  const u32 last=MeshRoot+parts-1;
- if(!build(pose,camera,reference.locals,reference.present,last,phase,weight)||
+ const u32 count=build(pose,definition,camera,reference.locals,reference.present,last,phase,weight,reference.holdGrip);
+ if(!count||
     !RootMechanicalOwnerReady(actor,weapon,context)||
     !RootMechanicalContributes(context)||reference.instance!=root_reload.instance||
     !verify(root_reload,confirmed)||parts!=confirmed)return false;
- const bool written=DisplayLocalsPublish(skeleton,pose,definition,rawHash,1,last,output,true);
+ const bool written=DisplayLocalsPublish(skeleton,pose,definition,rawHash,1,count,output,true);
+ if(written)reference.holdGrip=count==1;
  root_reload.sightStatus=written?bf2oe_ads_sight::Published:bf2oe_ads_sight::PublishFailed;
  return written;
 }

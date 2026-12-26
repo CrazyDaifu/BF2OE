@@ -10,6 +10,9 @@ using u8=unsigned char; using u32=unsigned;
 
 struct Source{const char* name;int parent,id;};
 static Source bf2_31[70],bf2_55[70],bf2_111[70],cnd_31[70];
+#ifdef VERIFY_LOCAL_ASSETS
+#include "asset_profiles.inc"
+#endif
 static void makeProfiles(){
  static char labels[70][24];
  for(int i=0;i<70;i++)sprintf_s(labels[i],"extra%d",i);
@@ -59,11 +62,17 @@ template<class T>static T engine(u32 va){
  throw 1;
 }
 template<class T>static T& field(void* p,int off){return *(T*)((u8*)p+off);}
-static bool standard;
+static bool semanticOnly;
 #include "FirstPersonRig.h"
-#include "profile.inc"
-static bool RootSkeletonProfile(void* sk,bool direct=true){return standard&&fixedNative(sk,direct);}
 #include "FirstPersonRigResolver.h"
+static void* local_actor(){return actor;}
+static bool RootSkeletonProfile(void*,bool=true);
+#include "profile.inc"
+static bool fixedNative(void* rig,bool direct){
+ const auto shape=FirstPersonRig::fixedShape(rig);
+ return shape==FirstPersonRig::FixedShape::Standard||
+     (direct&&shape==FirstPersonRig::FixedShape::ShortWrist);
+}
 using namespace SemanticRig;
 static void entry(int id,const char* n){
  BfString& b=indexNames[id]; b={}; b.size=(u32)strlen(n);
@@ -78,6 +87,7 @@ static void init(Source* data,int count=70,bool flip=false){
  auto slot=[flip](int i){return !flip?i:i<0?-1:i<2?1-i:i<28?i+26:i<54?i-26:i==54?55:i==55?54:i;};
  for(int k=0;k<count;k++){
   int i=slot(k);auto v=k<70?data[k]:Source{"aux",1,k+150};
+  if(semanticOnly&&count==70&&k==69)v.parent=0;
   if(k>=70){char name[16];sprintf_s(name,"aux%d",k);entry(v.id,name);}else entry(v.id,v.name);
   field<u32>(defs,i*36)=i;field<u32>(defs,i*36+4)=(u32(slot(v.parent))<<16)|v.id;
   pose[i*72+68]=255;pose[i*72+69]=1;
@@ -149,7 +159,8 @@ static int verify(){
  init(bf2_31);field<unsigned short>(defs,7*36+6)=3;
  CHECK(!fixedNative(sk,true)&&ClassifyCrawlRig(sk)==CrawlRig::Invalid);
 
- Layout l={};auto cold=[&](){clear();return observe(actor,sk,l);};auto hot=[&](){return cached(actor,sk,l);};
+ semanticOnly=true;
+ Layout l={};auto cold=[&](){clear();return observe(actor,sk,l);};auto hot=[&](){return profile(actor,sk,l)&&l.revision;};
  for(auto s:{bf2_31,bf2_55,bf2_111,cnd_31}){
   for(bool flip:{false,true}){
    int n=flip?71:70;init(s,n,flip);CHECK(cold());CHECK(l.revision&&l.count==n);
@@ -243,8 +254,7 @@ static int verify(){
  init(bf2_31);entry(86,"L_wrist");CHECK(cold()&&!l.arms[0].count&&l.arms[1].count==6);
  // The input budget also works when no lens feature is running.
  init(bf2_31,71);clear();RootRigInput(actor,100);CHECK(hot());rev=l.revision;
- init(cnd_31,71);RootRigInput(actor,349);CHECK(!hot());
- RootRigInput(actor,350);CHECK(hot()&&l.revision!=rev);
+ init(cnd_31,71);RootRigInput(actor,101);CHECK(hot()&&l.revision!=rev);
  init(cnd_31,71,true);CHECK(cold());CHECK(!RootCurrentRig(actor,sk,false));
  // Translate the mesh slot, leave camera/root at the writer's required slots.
  for(int count:{55,69,70,71,128,256}){
@@ -269,21 +279,55 @@ static int verify(){
   CHECK(root_temporary.mechanicalHash==NativeRootReloadDebug.mechanicalAfterHash);
   ++field<u32>(actor,0x10);borrow(l);CHECK(!root_temporary.active&&!memcmp(saved,pose,sizeof(saved)));
  }
- init(cnd_31);standard=true;
+ semanticOnly=false;
+ init(cnd_31);
  CHECK(cold()&&!l.revision&&RootSkeletonProfile(sk)&&!RootSkeletonProfile(sk,false));
- init(bf2_31);CHECK(RootSkeletonProfile(sk,false));
+ CHECK(BF2OECrawlRigShape(actor,sk)==2);
+ CHECK(!BF2OECrawlRigShape(nullptr,sk)&&!BF2OECrawlRigShape(actor,nullptr));
+ init(bf2_31);CHECK(fixedNative(sk,false)&&!RootSkeletonProfile(sk,false));
+ CHECK(!BF2OECrawlRigShape(actor,sk));
  CHECK(cold()&&!l.revision);
  const int reads=lookups;
  CHECK(observe(actor,sk,l)&&!l.revision&&l.count==70&&l.mesh==54&&reads==lookups);
  CHECK(!hot());
  // Same count, same parents. Slot IDs alone reveal a swapped mesh pair.
  std::swap(field<unsigned short>(defs,54*36+4),field<unsigned short>(defs,55*36+4));
+ CHECK(fixedNative(sk,false)&&!RootSkeletonProfile(sk));
  CHECK(observe(actor,sk,l)&&l.revision&&l.mesh==55&&!RootSkeletonProfile(sk));
  CHECK(profile(actor,sk,l)&&l.mesh==55);
- init(bf2_31);CHECK(observe(actor,sk,l)&&!l.revision&&RootSkeletonProfile(sk));
+ CHECK(!BF2OECrawlRigShape(actor,sk));
+ init(bf2_31);CHECK(!RootSkeletonProfile(sk));
+ RootRigInput(actor,381);CHECK(profile(actor,sk,l)&&!l.revision&&RootSkeletonProfile(sk));
+ CHECK(BF2OECrawlRigShape(actor,sk)==1);
+ CHECK(SemanticRig::lock());CHECK(!BF2OECrawlRigShape(actor,sk));SemanticRig::unlock();
  for(int i=2;i<28;i++)std::swap(field<unsigned short>(defs,i*36+4),field<unsigned short>(defs,(i+26)*36+4));
+ CHECK(!RootSkeletonProfile(sk));
  CHECK(observe(actor,sk,l)&&l.revision&&l.arms[0].slot[0]==28&&l.arms[1].slot[0]==2);
  CHECK(!RootSkeletonProfile(sk));
+ // A map can reuse the same arrays. Neither an old conflict nor an old
+ // fixed approval can survive first-person owner or layout reuse.
+ RootRigInput(nullptr,382);
+ init(bf2_31);++field<u32>(actor,0x10);
+ CHECK(!RootSkeletonProfile(sk)&&!profile(actor,sk,l));
+ RootRigInput(actor,383);CHECK(RootSkeletonProfile(sk)&&profile(actor,sk,l)&&!l.revision);
+ const int readyReads=lookups;
+ RootRigInput(actor,384);CHECK(lookups==readyReads);
+ init(bf2_31);entry(38,"NO_WRIST");clear();
+ RootRigInput(actor,385);CHECK(profile(actor,sk,l)&&l.revision&&!l.arms[0].count&&!RootSkeletonProfile(sk));
+ init(bf2_31);entry(86,"L_wrist");clear();
+ RootRigInput(actor,386);CHECK(profile(actor,sk,l)&&l.revision&&!l.arms[0].count&&!RootSkeletonProfile(sk));
+ init(bf2_31);clear();module=nullptr;
+ RootRigInput(actor,500);CHECK(!RootSkeletonProfile(sk)&&!profile(actor,sk,l));
+ module=&GetModuleHandleA;
+ const int deniedReads=lookups;
+ RootRigInput(actor,749);CHECK(!RootSkeletonProfile(sk)&&lookups==deniedReads);
+ RootRigInput(actor,750);CHECK(RootSkeletonProfile(sk)&&profile(actor,sk,l)&&!l.revision);
+#ifdef VERIFY_LOCAL_ASSETS
+ init(installedStock);clear();
+ RootRigInput(actor,751);CHECK(RootSkeletonProfile(sk,false)&&profile(actor,sk,l)&&!l.revision);
+ init(installedCnd);CHECK(!RootSkeletonProfile(sk));
+ RootRigInput(actor,752);CHECK(RootSkeletonProfile(sk)&&!RootSkeletonProfile(sk,false)&&profile(actor,sk,l)&&!l.revision);
+#endif
  return 0;
 }
 extern "C" void CALLBACK Run(HWND,HINSTANCE,LPSTR,int){

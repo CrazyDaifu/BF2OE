@@ -5,6 +5,7 @@
 #include <intrin.h>
 #include <new>
 #include "ai_route.hpp"
+#include "ai_trajectory.hpp"
 #include "ai_flashbang_name.hpp"
 #include "ai-product/native/ai_product_runtime.hpp"
 #include "ai-product/native-receipts/ai_native_receipts.hpp"
@@ -69,7 +70,7 @@ struct Context {
 static Context context;
 using RendererVirtualQueryFn=decltype(&::VirtualQuery);
 static RendererVirtualQueryFn rendererVirtualQuery;
-static bool rendererReadRange(void* module,const void* address,bf2oe_renderer_image::U32 bytes) {
+bool rendererReadRange(void* module,const void* address,bf2oe_renderer_image::U32 bytes) {
     if(!module||!address||!bytes||!rendererVirtualQuery)return false;
     const DWORD first=reinterpret_cast<DWORD>(address);
     if(bytes>0xffffffffu-first)return false;
@@ -357,7 +358,7 @@ static DWORD ensureLogDirectories() {
     return ERROR_SUCCESS;
 }
 static void loadLensLibrary(HMODULE kernel) {
-    if(!BF2OELensComponentFlags()&&!BF2OESwimSceneEnabled()&&!BF2OEAdsSightRequested())return;
+    if(!BF2OELensComponentFlags()&&!BF2OESwimSceneEnabled()&&!BF2OEAdsSightRequested()&&!BF2OEDebugHotkeysEnabled())return;
     if(!lensPath[0])return;
     context.loadLibraryW=reinterpret_cast<LoadLibraryWFn>(context.procedure(kernel,"LoadLibraryW"));
     if(!context.loadLibraryW){diagnostic("Lens MVP LoadLibraryW resolution failed",errorOr(ERROR_PROC_NOT_FOUND));return;}
@@ -417,12 +418,13 @@ static void observeRenderer(HMODULE module) {
         BF2OELensFovRendererAttach(module,r6?1u:0u);
         diagnostic(r6?"Lens supported physical identity and live relocated FOV windows verified":"Lens FOV mapping unsupported renderer; native FOV retained",r6?ERROR_SUCCESS:ERROR_REVISION_MISMATCH);
     }
-    if(context.lensInitialize&&(lensPermissions||swimRequested)) {
+    const DWORD debugHotkeys=BF2OEDebugHotkeysEnabled();
+    if(context.lensInitialize&&(lensPermissions||swimRequested||debugHotkeys)) {
         const bf2oe_lens_mvp::Settings settings={
             sizeof(bf2oe_lens_mvp::Settings),1,float(BF2OELensMagnificationPermille())/1000.0f,1,
             &BF2OELensMVPAdsActive,&BF2OELensFovProbeRead,&BF2OELensEffectControl,
             float(BF2OELensMinimumMagnificationPermille())/1000.0f,BF2OELensPreserveDetailsEnabled(),
-            BF2OELensRegionScalePercent(),lensPermissions,swimRequested?&BF2OESwimSceneRead:nullptr};
+            BF2OELensRegionScalePercent(),lensPermissions,swimRequested?&BF2OESwimSceneRead:nullptr,debugHotkeys};
         const bool initialized=context.lensInitialize(module,context.mainModule,&settings)!=FALSE;
         if(!initialized&&_InterlockedCompareExchange(&lensFailureReported,1,0)==0)
             diagnostic("Lens MVP renderer initialization rejected",errorOr(ERROR_GEN_FAILURE));
@@ -613,6 +615,7 @@ static HMODULE dispatchLoad(LPCSTR path,HANDLE file,DWORD flags,bool ex,const vo
                 useAsyncBridge?startAiControllerBeforeBridgeLoad:nullptr,nullptr);
             if(useAsyncBridge&&!selected.beforeModuleLoad)aiAsyncModuleLoadEntered=true;
             result=selected.module;error=selected.error;
+            bool firstAiLoad=selected.firstLoad;
             if(selected.reason!=bf2oe_ai_route::RejectReason::None||selected.firstLoad)
                 diagnostic(bf2oe_ai_route::reject_reason_name(selected.reason),error);
             if(selected.cleanupError)diagnostic("AI route handle cleanup failed",selected.cleanupError);
@@ -634,7 +637,7 @@ static HMODULE dispatchLoad(LPCSTR path,HANDLE file,DWORD flags,bool ex,const vo
                             "AI trusted V022 fallback identity verified":bf2oe_ai_route::reject_reason_name(fallback.reason),
                             fallback.error);
                     if(fallback.cleanupError)diagnostic("AI V022 fallback cleanup failed",fallback.cleanupError);
-                    result=fallback.module;error=fallback.error;
+                    result=fallback.module;error=fallback.error;firstAiLoad=fallback.firstLoad;
                     if(result) {
                         aiAsyncFallbackActive=true;
                         diagnostic("AI async is NOT enabled; trusted V022 enhanced route is active after the recorded async preflight failure",selected.error);
@@ -646,6 +649,12 @@ static HMODULE dispatchLoad(LPCSTR path,HANDLE file,DWORD flags,bool ex,const vo
                     diagnostic("AI async pre-load rejection; V022 fallback withheld because module/session ownership is not proven empty",
                         selected.error?selected.error:ERROR_INVALID_STATE);
                 }
+            }
+            if(result&&firstAiLoad) {
+                const DWORD requested=BF2OEAITrajectoryRequested();
+                const DWORD status=bf2oe_ai_trajectory::configure(result,context.ai.procedure,requested);
+                if(status)diagnostic("Bot trajectory optimization unavailable; keeping native calculations",status);
+                else if(requested)diagnostic("Bot trajectory optimization enabled",0);
             }
         }
         context.platform.ReleaseSRWLockExclusive(&aiRouteLock);

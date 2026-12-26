@@ -143,16 +143,22 @@ def prepare_ai_component():
  ai=json.loads((S/'ai-enhancement-component.json').read_text(encoding='utf-8'))
  assert not ai['nativePending'], 'Wait for the actual AI startup routing before host build'
  assert ai['componentName']=='AIDLL.dll' and ai['componentRelativePath']=='BF2OE/bin/AIDLL.dll'
+ trajectory={}
  for prefix,asset in [('component','BF2OE.AIDLL.V022.dll'),('asyncComponent','BF2OE.AIDLL.Async004E.dll')]:
-  source=S/'Assets'/asset;body=source.read_bytes()
+  source=S.parents[1]/ai['componentSource'] if prefix=='component' else S/'Assets'/asset
+  body=source.read_bytes()
   assert len(body)==ai[prefix+'Bytes'] and sha(body)==ai[prefix+'Sha256'], 'AI component original bytes drift'
+  with pefile.PE(data=body,fast_load=True) as component:
+   component.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY['IMAGE_DIRECTORY_ENTRY_EXPORT']])
+   trajectory[prefix]=any(entry.name==b'BF2OEConfigureBotTrajectoryV1' and not entry.forwarder and entry.address
+                           for entry in component.DIRECTORY_ENTRY_EXPORT.symbols)
  abi=json.loads((S/ai['asyncAbiSource']).read_text(encoding='utf-8-sig'))
  assert ai['asyncAbiVersion']==abi['abi_version']==2, 'AI async bridge ABI version drift'
  assert (abi['mapping_offset'],abi['mapping_size'],abi['formal_sizes'])==(0x1000,0xA71000,{'26':0x490000,'30':0xA70000}), 'AI async bridge mapping layout drift'
  assert abi['mapping_offset']+abi['formal_sizes']['30']==abi['mapping_size'], 'AI async variant-30 target window does not fill its mapping'
  assert abi['image_sha256'].lower()==ai['asyncComponentSha256'] and abi['file_size']==ai['asyncComponentBytes'], 'AI async ABI identity drift'
  assert len(abi['dispatch_entries'])==17, 'AI async ABI dispatch drift'
- aiInfo='namespace BF2Patcher { internal static class AiEnhancementComponentInfo { internal const int Length='+str(ai['componentBytes'])+'; internal const string SHA256='+json.dumps(ai['componentSha256'])+'; internal const int AsyncLength='+str(ai['asyncComponentBytes'])+'; internal const string AsyncSHA256='+json.dumps(ai['asyncComponentSha256'])+'; } }'
+ aiInfo='namespace BF2Patcher { internal static class AiEnhancementComponentInfo { internal const bool Trajectory='+str(trajectory['component']).lower()+', AsyncTrajectory='+str(trajectory['asyncComponent']).lower()+'; internal const int Length='+str(ai['componentBytes'])+'; internal const string SHA256='+json.dumps(ai['componentSha256'])+'; internal const int AsyncLength='+str(ai['asyncComponentBytes'])+'; internal const string AsyncSHA256='+json.dumps(ai['asyncComponentSha256'])+'; } }'
  (O/'AiEnhancementComponentInfo.g.cs').write_text(aiInfo,encoding='utf-8-sig')
  return ai
 def prepare():
@@ -279,7 +285,8 @@ def build():
  args+=['/resource:'+str(S/'Assets/BF2OE.LensMVP.dll')+',BF2OE.LensMVP.dll']
  args+=['/resource:'+str(S/'Assets/BF2OE.ProfileCheck.exe')+',BF2OE.ProfileCheck.exe']
  args+=['/resource:'+str(S/'Assets/lens-marker-help.png')+',lens-marker-help.png']
- args+=['/resource:'+str(S/'Assets'/name)+','+name for name in ['BF2OE.AIDLL.V022.dll','BF2OE.AIDLL.Async004E.dll']]
+ ordinary=S.parents[1]/json.loads((S/'ai-enhancement-component.json').read_text(encoding='utf-8'))['componentSource']
+ args+=['/resource:'+str(ordinary)+',BF2OE.AIDLL.V022.dll','/resource:'+str(S/'Assets/BF2OE.AIDLL.Async004E.dll')+',BF2OE.AIDLL.Async004E.dll']
  for name in ('Collect-AIPerformance.ps1','AIPerformance.Cpu.ps1','AIPerformance.Collision.ps1','AIPerformance.Stacks.ps1','AIPerformance.wprp',
               'AIPerformance.Frames.ps1','PresentMon-2.3.1-x64.exe','PresentMon-LICENSE.txt'):
   args+=['/resource:'+str(S.parents[1]/'diagnostics'/name)+',ai-monitor-'+name]

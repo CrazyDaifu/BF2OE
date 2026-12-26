@@ -5,6 +5,7 @@
 
 extern "C" DWORD __cdecl BF2OEMissingTextureFallbackEnabled();
 extern "C" DWORD __cdecl BF2OELensComponentFlags();
+extern "C" DWORD __cdecl BF2OEDebugHotkeysEnabled();
 extern "C" DWORD __cdecl BF2OESwimSceneEnabled();
 extern "C" int __cdecl BF2OESwimSceneRead(bf2oe_swim_scene::Sample* sample);
 extern "C" DWORD __cdecl BF2OELensMagnificationPermille();
@@ -15,6 +16,7 @@ extern "C" DWORD __cdecl BF2OEAIEnhancementEnabled();
 extern "C" DWORD __cdecl BF2OEAIAsyncBridgeRequested();
 extern "C" DWORD __cdecl BF2OEAIEnhancementBudgetPermille();
 extern "C" DWORD __cdecl BF2OEAIEnhancementFollowEnabled();
+extern "C" DWORD __cdecl BF2OEAITrajectoryRequested();
 extern "C" BOOL __cdecl BF2OELensMVPAdsActive();
 extern "C" int __cdecl BF2OELensFovProbeRead(bf2oe_fov_probe::Sample* sample);
 extern "C" int __cdecl BF2OELensEffectControl(int,std::uint32_t,std::uint32_t,std::uint32_t);

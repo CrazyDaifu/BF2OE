@@ -18,6 +18,8 @@ Get-FileHash -Algorithm SHA256 -Path .\BF2OE_R178.exe
 2. Confirm the R number in the title and the full path to `BF2.exe` at the top. Keep your own recoverable copy of any customized installation you want to preserve.
 3. Review the pending changes at the bottom, including defaults, then use **Apply changes** to apply. This can replace `BF2.exe` and update companion files for HUD, AI, audio and mod resources. Re-read the target and check a single-player map. You can close the configuration window for normal gameplay.
 4. The game defaults to Python 2.3.4. Changing the runtime under **Resources & runtime** affects other mods in the same installation. Asynchronous pathfinding requires AI enhancement and is mutually exclusive with AI computation separation.
+5. **Bot trajectory optimization (experimental)** under **AI enhancement** is off by default. Apply the change and restart the game. It works with or without asynchronous pathfinding. Unsupported trajectories keep the original calculation.
+6. **Debug hotkeys** under **Live monitoring** controls F6, F7, F8, F9, and Ctrl+F10. It is off by default. Enable and apply it before starting the game when you need diagnostics.
 
 ## Update and restore
 

@@ -13,13 +13,19 @@ struct Definition {
  u32 serial,count;
  u32 links[MaxBones]; // shared name ID and signed parent, never a BAF track number
 };
-struct Cache {Definition def;Layout layout;};
+struct Cache {
+ Definition def;
+ Layout layout;
+ FirstPersonRig::FixedShape fixed;
+ u32 observedAt;
+ bool retry;
+};
 static Cache cache={};
 static volatile long busy=0;
 static u32 sequence=0;
 static bool lock(){return _InterlockedCompareExchange(&busy,1,0)==0;}
 static void unlock(){_InterlockedExchange(&busy,0);}
-static void clear(){if(lock()){cache.layout.revision=0;cache.def.skeleton=nullptr;unlock();}}
+static void clear(){if(lock()){cache.def.skeleton=nullptr;unlock();}}
 static bool same(void* actor,void* sk,const Definition& d){
  if(!actor||!sk||sk!=d.skeleton||actor!=d.owner||field<u32>(actor,0x10)!=d.serial||
     field<void*>(actor,0x288)!=sk||field<u32>(actor,0x2b8)||field<u32>(sk,0x14)!=d.count||
@@ -30,11 +36,16 @@ static bool same(void* actor,void* sk,const Definition& d){
  }
  return true;
 }
-static bool cached(void* actor,void* sk,Layout& out){
- if(!lock())return false;
- bool ok=cache.layout.revision&&same(actor,sk,cache.def);
- if(ok)out=cache.layout;
- unlock();return ok;
+static FirstPersonRig::FixedShape fixedFor(void* actor,void* sk){
+ using FirstPersonRig::FixedShape;
+ if(!lock())return FixedShape::Invalid;
+ const auto shape=cache.fixed!=FixedShape::Invalid&&same(actor,sk,cache.def)?cache.fixed:FixedShape::Invalid;
+ unlock();return shape;
+}
+static bool fixedAllowed(void* actor,void* sk,bool allowDirectHands=true){
+ const auto shape=fixedFor(actor,sk);
+ return shape==FirstPersonRig::FixedShape::Standard||
+        (allowDirectHands&&shape==FirstPersonRig::FixedShape::ShortWrist);
 }
 // A resolved slot selects a channel through the asset map. Require the
 // inverse mapping as well, so that a sparse track number cannot become a slot.
@@ -53,12 +64,10 @@ static Layout standardLayout(){
  return {FirstPersonRig::Bones,0,1,FirstPersonRig::Equipment,0,{}};
 }
 static bool profile(void* actor,void* sk,Layout& out){
- if(!sk)return false;
- if(RootSkeletonProfile(sk)){
-  out=standardLayout();
-  return true;
- }
- return cached(actor,sk,out);
+ if(!lock())return false;
+ const bool ok=cache.layout.count&&same(actor,sk,cache.def);
+ if(ok)out=cache.layout;
+ unlock();return ok;
 }
 // B420 E387. The vector can move during resource loading. Do not borrow
 // its string pointers or invoke the interning helper. Copy only inline
@@ -120,8 +129,9 @@ static Arm arm(const Definition& d,u32 root,u32 collar,u32 upper,u32 wrist){
  }
  return a;
 }
-static bool resolve(const Definition& d,const Names& names,Layout& out,bool& conflict){
+static bool resolve(const Definition& d,const Names& names,Layout& out,bool& fixedNames){
  static const char* const keys[]={"camerabone","torus","mesh1","l_collar","l_arm","l_wrist","r_collar","r_arm","r_wrist"};
+ const u32 fixed[]={0,1,54,2,3,7,28,29,33};
  u32 roles[9];for(auto& x:roles)x=Missing;
  bool ambiguous[2]={};
  Table t,end;if(!names.table(t))return false;
@@ -151,48 +161,47 @@ static bool resolve(const Definition& d,const Names& names,Layout& out,bool& con
  }
  if(roots!=2||roles[0]==Missing||roles[1]==Missing||roles[2]==Missing||
     d.links[roles[0]]>>16!=Missing||d.links[roles[1]]>>16!=Missing||d.links[roles[2]]>>16!=roles[1])return false;
- // Recheck the chosen core labels directly before publishing anything.
- for(u32 k=0;k<3;k++){
+ // Recheck each resolved role. Fixed-slot writers require all nine roles.
+ fixedNames=!ambiguous[0]&&!ambiguous[1];
+ for(u32 k=0;k<9;k++){
+  fixedNames=fixedNames&&roles[k]==fixed[k];
+  if(roles[k]==Missing)continue;
   Entry e;block.count=0;
   if(!names.entry(t,d.links[roles[k]]&65535,block,e)||!label(e,keys[k]))return false;
  }
  if(!names.table(end)||t.begin!=end.begin||t.end!=end.end||t.limit!=end.limit)return false;
- // Left and right subtrees can exchange slots without changing a single
- // parent index. Override the fixed path only for a positive contradiction.
- const u32 fixed[]={0,1,54,2,3,7,28,29,33};
- conflict=false;
- for(u32 k=0;k<9;k++)if(roles[k]!=Missing&&roles[k]!=fixed[k])conflict=true;
  out={d.count,roles[0],roles[1],roles[2],0,{}};
  for(u32 i=0;i<2;i++)if(!ambiguous[i])out.arms[i]=arm(d,out.root,roles[3+3*i],roles[4+3*i],roles[5+3*i]);
  return true;
 }
-// Only the input owner builds a mapping, at most four times a second. No native
-// pointer from the previous entry is followed to discover a new skeleton.
-static bool observe(void* actor,void* sk,Layout& out){
+// Observe a new identity on its first input. Retry failed name lookups at a
+// bounded rate, without granting fixed access in the meantime.
+static bool observe(void* actor,void* sk,Layout& out,u32 now=0){
  if(!actor||!sk){clear();return false;}
  // A contended read is not an identity change. Never discard a live
  // revision just because a display callback is checking the same owner.
  if(!lock())return false;
- if(cache.def.skeleton&&same(actor,sk,cache.def)){
-  out=cache.layout;unlock();return true;
+ if(same(actor,sk,cache.def)&&(!cache.retry||now-cache.observedAt<250u)){
+  out=cache.layout;unlock();return out.count!=0;
  }
- cache.layout.revision=0;cache.def.skeleton=nullptr;unlock();
+ unlock();
  const u32 n=field<u32>(sk,0x14);
  if(n<3||n>MaxBones||!field<void*>(sk,4)||!field<void*>(sk,8))return false;
  Definition d={};d.owner=actor;d.skeleton=sk;d.serial=field<u32>(actor,0x10);d.count=n;
  d.pose=field<void*>(sk,4);d.bones=field<void*>(sk,8);
  for(u32 i=0;i<n;i++)d.links[i]=field<u32>(d.bones,36*i+4);
- Names names;bool conflict=false;
- if(!same(actor,sk,d)||!names.open()||!resolve(d,names,out,conflict)||!same(actor,sk,d)||!lock())return false;
- if(n==FirstPersonRig::Bones){
-  _InterlockedExchange(&FirstPersonRig::remappedDefinition,conflict?(long)d.bones:0);
-  if(!conflict&&RootSkeletonProfile(sk)){
-   out=standardLayout();cache.def=d;cache.layout=out;unlock();return true;
-  }
- }
- if(sequence==0xffffffffu){unlock();return false;}
- out.revision=++sequence;
- cache.def=d;cache.layout=out;
- unlock();return true;
+ if(!same(actor,sk,d))return false;
+ Names names;bool fixedNames=false;
+ Layout found={};
+ const bool resolved=names.open()&&resolve(d,names,found,fixedNames);
+ using FirstPersonRig::FixedShape;
+ const FixedShape fixed=resolved&&fixedNames?FirstPersonRig::fixedShape(sk):FixedShape::Invalid;
+ if(!lock())return false;
+ if(!same(actor,sk,d)){unlock();return false;}
+ if(fixed!=FixedShape::Invalid)found=standardLayout();
+ else if(resolved&&sequence!=0xffffffffu)found.revision=++sequence;
+ else found={};
+ cache={d,found,fixed,now,!resolved};
+ out=found;unlock();return out.count!=0;
 }
 }

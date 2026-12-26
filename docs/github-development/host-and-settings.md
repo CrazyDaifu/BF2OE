@@ -62,7 +62,7 @@
 | 功能 | 当前文件与规则 |
 | --- | --- |
 | 宽屏 HUD | [HudBackendResources](../../work/bf2-native/Host/Resources/HudBackendResources.cs) 随设置 0/2 部署成对的 HUD DLL 与 Loader。 |
-| 镜片、游泳与 ADS 换弹 | 共同使用 `BF2OE.LensMVP.dll`。镜片区域识别、游泳或 ADS 换弹任一开启即需要组件，各自按功能设置启动。资源待维护与应用使用同一判断。 |
+| 镜片、游泳、ADS 换弹与调试快捷键 | 共同使用 `BF2OE.LensMVP.dll`。镜片区域识别、游泳、ADS 换弹或调试快捷键任一开启即需要组件，各自按功能设置启动。资源待维护与应用使用同一判断。 |
 | 动作与兵种 | [GestureResourcePack](../../work/bf2-native/Host/Resources/GestureResourcePack.cs) 识别当前资源包并保留有效的自定义手势。[CustomKitEditorPack](../../work/bf2-native/Host/Resources/CustomKitEditorPack.cs) 从已核验的界面包、配装设置和解锁文档生成兵种模块包。支持含中文的游戏安装目录。原生读取使用 [UTF-16 路径](../../work/native/owned_resource_path.hpp)，游戏通过 UTF-8 挂载这两个包。 |
 | 音频 | 默认关闭，应用后下次启动生效。首次开启部署配套 AudioRedux 1.3.0 三件，[AudioEnhancementCompatibility](../../work/bf2-native/Host/Resources/AudioEnhancementCompatibility.cs) 核对文件架构与基本导出。常规规划复用预览的音频观察，提交时仍复查实际文件。普通应用保留通过检查的三件，显式升级或修复经用户确认后更新整组。关闭时只删除有安装记录且内容仍匹配的文件。音频设备和实际听感另行实测。 |
 | AI | 启用时选择普通 V022 或异步桥的 BF2OE 子目录 DLL。[AiServiceResources](../../work/bf2-native/Host/Resources/AiServiceResources.cs) 部署并校验异步服务树 `BF2OE/AIService`。根目录原有 `AIDLL.dll` 继续由游戏安装管理。 |
@@ -78,6 +78,7 @@ AI 增强页的预算因子和 Bot 跟随通过宿主写入，AI 运算分离与
 
 ### 游戏实时观测
 
+- **调试快捷键**。默认关闭，应用后在下次游戏启动时生效。用一个开关控制 F6、F7、F8、F9 和 Ctrl+F10。启用时如果安装缺少配套镜片组件，应用流程会部署该组件。
 - **HUD 与 AI 状态**。[HudRuntimeMonitorController](../../work/bf2-native/Host/Application/HudRuntimeMonitorController.cs) 与 [读取器](../../work/bf2-native/Host/Diagnostics/HudRuntimeMonitorReader.cs) 结合实际进程及对应组件身份读取 HUD 状态。「读取 AI 实际状态」经 [AiDiagnostics](../../work/bf2-native/AiDiagnostics.cs) 对照已应用的设置和运行情况，「刷新自动 AI 状态」读取异步服务记录。观测失败或身份改变时应显示原因，实际使用状态由对应观测证据判断。
 - **AI 性能采样**。[AiPerformanceDialog](../../work/bf2-native/AiPerformanceDialog.cs) 调用 [采样脚本](../../diagnostics/Collect-AIPerformance.ps1)。AI 关闭时也可采样 CPU；帧采样和调用栈由各自条件决定。报告的证据范围见 [AI 性能观测](../AI_PERFORMANCE_USER_GUIDE.md)。
 - **BF2 状态监测**。[RuntimeDiagnosticsDialog](../../work/bf2-native/RuntimeDiagnosticsDialog.cs) 由玩家开始和停止，采集退出过程、Alt+Tab 前后的输入快照和最近可得的弹药快照。可用 Shift+F10 和 Shift+F11 或窗口按钮取快照。日志保存到所选安装的 `BF2OE/logs/state-monitor`。

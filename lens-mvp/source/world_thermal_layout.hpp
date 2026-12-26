@@ -1,4 +1,5 @@
 #pragma once
+#include "renderer_layout.hpp"
 #include <windows.h>
 #include <cstdint>
 #include <cstring>
@@ -123,7 +124,10 @@ inline bool world_clear_matches(HMODULE renderer) {
         0x8b,0x55,0x08,0x52,0x8b,0x55,0x1c,0x52,0x8b,0x55,0x18,0x52,0x50,
         0xff,0x91,0xac,0x00,0x00,0x00,0x5e,0x5d,0xc2,0x18,0x00};
     __try {
-        return !memcmp(r+0x30f42,worldClear,sizeof(worldClear))&&
+        const auto* nt=bf2oe_renderer_layout::headers(r);
+        return bf2oe_renderer::worldClear(bf2oe_renderer_layout::CheckRange{nt},0x30f42,sizeof worldClear,
+                                         ClearHelper,12+sizeof clearDispatch)&&
+               !memcmp(r+0x30f42,worldClear,sizeof(worldClear))&&
                !memcmp(r+ClearHelper,clearPrefix,sizeof(clearPrefix))&&
                *reinterpret_cast<const uint32_t*>(r+ClearHelper+8)==rb+0x23b984&&
                !memcmp(r+ClearHelper+12,clearDispatch,sizeof(clearDispatch));

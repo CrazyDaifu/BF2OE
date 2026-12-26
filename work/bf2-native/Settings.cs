@@ -37,7 +37,7 @@ namespace BF2Patcher {
             foreach(var field in fields)if(!Object.Equals(field.Get(this),field.Get(other)))return false;
             return true;
         }
-        internal bool LensComponentRequired {get{return LensRegionRecognitionEnabled||InfantrySwimEnabled||AdsReloadEnabled;}}
+        internal bool LensComponentRequired {get{return LensRegionRecognitionEnabled||InfantrySwimEnabled||AdsReloadEnabled||DebugHotkeysEnabled;}}
         internal static bool IsLensRegionParameter(SettingDefinition field){
             switch(field.PropertyName){
                 case "LensRegionRecognitionEnabled":case "LensAdsReticleClipEnabled":case "LensMaximumComponentExtentPercent":

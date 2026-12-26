@@ -1,7 +1,7 @@
 """Source + generated-expression checks; no C# host, EXE or game execution.
 
 The startup hook is shared conditional infrastructure, not a request to enable
-any of its optional consumers. Lens recognition and swimming share a component.
+any of its optional consumers. Lens effects, swimming, ADS and debug hotkeys share a component.
 """
 from pathlib import Path
 import importlib.util
@@ -20,12 +20,14 @@ CONSUMERS = {
     'LensRegionRecognitionEnabled': ('lens-magnification-prototype', 'BF2OELensComponentFlags'),
     'InfantrySwimEnabled': (None, 'BF2OESwimSceneEnabled'),
     'AdsReloadEnabled': ('ads-reload', 'BF2OEAdsSightRequested'),
+    'DebugHotkeysEnabled': ('debug-hotkeys', 'BF2OEDebugHotkeysEnabled'),
     'AiEnhancementEnabled': ('ai-enhancement', 'BF2OEAIEnhancementEnabled'),
     'AudioEnhancementEnabled': ('audio-enhancement', 'BF2OEAudioEnhancementEnabled'),
     'DynamicCrosshairEnabled': ('dynamic-crosshair', 'BF2OEDynamicCrosshairEnabled'),
     'HudWidescreenMode': ('hud-widescreen', 'BF2OEHudWidescreenEnabled'),
     'FarBotCollisionPrecisionEnabled': (None, 'far-bot-collision-check'),
 }
+LENS_CONSUMERS = ('LensRegionRecognitionEnabled', 'InfantrySwimEnabled', 'AdsReloadEnabled', 'DebugHotkeysEnabled')
 
 
 def read_json(path):
@@ -95,7 +97,7 @@ class StartupDependency(unittest.TestCase):
             cls.generated_config = read_json(source / 'native-config-generated.json')
 
     def test_declared_consumers_and_owners_match_runtime(self):
-        properties = (set(CONSUMERS)-{'LensRegionRecognitionEnabled','InfantrySwimEnabled','AdsReloadEnabled'})|{'LensComponentRequired'}
+        properties = (set(CONSUMERS) - set(LENS_CONSUMERS)) | {'LensComponentRequired'}
         owners = {owner for owner, _ in CONSUMERS.values() if owner}
         functions = {function for _, function in CONSUMERS.values()}
         self.assertEqual(set(or_terms(self.row['currentCv90Expression'])), properties)
@@ -116,7 +118,8 @@ class StartupDependency(unittest.TestCase):
             used = set(re.findall(r'RuntimeConfig\.(\w+)', body))
             self.assertEqual(used, {'magic', 'version', member}, function)
         settings=(HOST/'Settings.cs').read_text(encoding='utf-8-sig')
-        self.assertIn('return LensRegionRecognitionEnabled||InfantrySwimEnabled||AdsReloadEnabled;',settings)
+        requires = re.search(r'LensComponentRequired\s*\{\s*get\s*\{\s*return\s+([^;]+);', settings)[1]
+        self.assertCountEqual([term.strip() for term in requires.split('||')], LENS_CONSUMERS)
         lens=(ROOT/'lens-mvp/source/lens_effect_policy.hpp').read_text(encoding='utf-8-sig')
         self.assertIn('return recognize ? (PostProcessing |', lens)
         self.assertIn('RuntimeConfig.LensRegionRecognitionEnabled!=0',function_body(source,'BF2OELensComponentFlags'))
@@ -139,7 +142,7 @@ class StartupDependency(unittest.TestCase):
         native_names = [by_function[name] for name in or_terms(self.native_expression, native=True)]
         for bits in itertools.product(*[(0,2) if key=='HudWidescreenMode' else (False,True) for key in CONSUMERS]):
             values = dict(zip(CONSUMERS, bits))
-            values['LensComponentRequired']=values['LensRegionRecognitionEnabled'] or values['InfantrySwimEnabled'] or values['AdsReloadEnabled']
+            values['LensComponentRequired'] = any(values[name] for name in LENS_CONSUMERS)
             before = values.copy()
             with self.subTest(settings=values):
                 host = any(values[name] for name in host_names)
@@ -154,7 +157,7 @@ class StartupDependency(unittest.TestCase):
         self.assertFalse(any(all_off[name] for name in names))
         for prop in CONSUMERS:
             values = dict(all_off, **{prop: 2 if prop=='HudWidescreenMode' else True})
-            values['LensComponentRequired']=values['LensRegionRecognitionEnabled'] or values['InfantrySwimEnabled'] or values['AdsReloadEnabled']
+            values['LensComponentRequired'] = any(values[name] for name in LENS_CONSUMERS)
             with self.subTest(only=prop):
                 self.assertTrue(any(values[name] for name in names))
                 self.assertEqual([name for name in CONSUMERS if values[name]], [prop])

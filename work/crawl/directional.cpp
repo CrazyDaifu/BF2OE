@@ -3,6 +3,16 @@
 template<class T>static T Field(void* p,u32 off){return *(T*)((unsigned char*)p+off);}
 #include "crawl_rig.hpp"
 #include "crawl_camera.hpp"
+// Read-only callback patched and relocated with the other native bindings.
+// Never fall back to a second name cache or a parent-only check.
+using CrawlRigLookup=u32 (__cdecl*)(void*,void*);
+extern "C" __declspec(dllexport) CrawlRigLookup CrawlRigQuery=0;
+static CrawlRig CurrentCrawlRig(void* actor,void* skeleton){
+ if(!actor||!skeleton||!CrawlRigQuery||Field<void*>(actor,0x288)!=skeleton||Field<u32>(skeleton,0x14)!=70)
+  return CrawlRig::Invalid;
+ const u32 shape=CrawlRigQuery(actor,skeleton);
+ return shape==1?CrawlRig::Standard:shape==2?CrawlRig::ShortWrist:CrawlRig::Invalid;
+}
 struct DirectionStats{char magic[8];u32 visits,eligible,redirected,fallback,extraAttempts,extraParsed,extraFailed,cloneCreated,cloneFull,directionMask,lastTrigger,lastContext,lastBundle,lastClone,lastInstance,lastA,lastB,lastAlphaBits,epoch,scopeDenied,lastScopeReason,lastExpectedContext,lastThread,threadDenied,sourcePass,sourceFail;};
 extern "C" long __cdecl _InterlockedCompareExchange(long volatile*,long,long);
 #pragma intrinsic(_InterlockedCompareExchange)
@@ -25,7 +35,7 @@ extern "C" __declspec(dllexport) void SyncCrawlConfig(){
 #endif
 }
 
-static bool ReplacementReady(void*,void*,void*); // 1 replacement default; 2 original-animation plane repair
+static bool ReplacementReady(void*,void*,void*,u32*); // 1 replacement default; 2 original-animation plane repair
 struct ExtraProfile{u32 epoch;bool ready,attempted;u32 records[4][20];};
 static ExtraProfile extraProfiles[2];
 static u32 EpochAt(u32 p){return p?extraProfiles[p-1].epoch:epoch;}
@@ -60,12 +70,14 @@ static bool EnsureExtrasAt(u32 profile){
 }
 struct ClipSource {
  u32 animation, mapping, tracks, format, length, inverseLength, loop, firstBone;
+ u32 ids, count, maximum, camera, cameraData;
 };
 struct Clone {
  u32 originalTrigger,originalBundle,context,epoch,profile;
  ClipSource sourceClips[4];
  u32 sourceTrigger[14],sourceBundle[12],trigger[14],bundle[12],nodes[5][4],bundleVector[1],records[4][20];
  CrawlCamera::Storage camera[4];
+ u32 testedParts,movingParts;
  volatile long sourceState; // 0 unpublished, 1 current, 2 reloaded.
  bool ready;
 };
@@ -98,8 +110,16 @@ static bool ReadClipSources(void* bundle, ClipSource (&sources)[4]) {
   if(!node||node==head||Field<u32*>(node,4)!=previous)return false;
   void* animation=Field<void*>(node,12);
   if(!animation||!Field<unsigned char>(animation,0))return false;
-  sources[i]={(u32)animation,Field<u32>(animation,0x30),Field<u32>(animation,0x40),Field<u32>(animation,0x3c),
-              Field<u32>(animation,8),Field<u32>(animation,12),Field<unsigned char>(animation,1),Field<u32>(animation,0x24)};
+  const u32 tracks=Field<u32>(animation,0x28),maximum=Field<u32>(animation,0x34);
+  auto* map=Field<const unsigned short*>(animation,0x30);
+  auto* ids=Field<const unsigned short*>(animation,0x2c);
+  auto* data=Field<const CrawlCamera::Track*>(animation,0x40);
+  if(!map||!ids||!data||!tracks||tracks>255||maximum>255)return false;
+  const u32 camera=map[0];
+  if(camera!=0xffff&&(camera>=tracks||ids[camera]!=0))return false;
+  sources[i]={(u32)animation,(u32)map,(u32)data,Field<u32>(animation,0x3c),
+              Field<u32>(animation,8),Field<u32>(animation,12),Field<unsigned char>(animation,1),Field<u32>(animation,0x24),
+              (u32)ids,tracks,maximum,camera,camera==0xffff?0u:(u32)data[camera].data};
   previous=node;
   node=Field<u32*>(node,0);
  }
@@ -153,6 +173,14 @@ static Clone* MakeClone(void* trigger,void* bundle,void* context,u32 profile=0){
  c->ready=true;
  ++DirectionTelemetry.cloneCreated;return c;
 }
+static bool PreserveMovingParts(Clone& clone,u32 parts);
+static inline bool ScopedRig(void* actor,void* weapon,void* context,u32* parts=nullptr){
+ DirectionTelemetry.lastScopeReason=6;
+ if(CurrentCrawlRig(actor,Field<void*>(actor,0x288))!=CrawlRig::Standard)return false;
+ DirectionTelemetry.lastScopeReason=7;
+ if(!ReplacementReady(actor,weapon,context,parts))return false;
+ DirectionTelemetry.lastScopeReason=0;return true;
+}
 static inline void* LocalActor(){void* m=*(void**)0xa08f60;if(!m)return 0;void* p=((void*(__thiscall*)(void*))(*(u32**)m)[12])(m);if(!p)return 0;
  if(!((bool(__thiscall*)(void*))(*(u32**)p)[0x184/4])(p)||!((bool(__thiscall*)(void*))(*(u32**)p)[0x68/4])(p))return 0;
  return ((void*(__thiscall*)(void*))(*(u32**)p)[0x44/4])(p);}
@@ -160,20 +188,17 @@ static inline void* LocalActor(){void* m=*(void**)0xa08f60;if(!m)return 0;void* 
 static void* FixtureContext=0;
 static u32 FixtureThread=1;
 static u32 ThreadId(){return FixtureThread;}
-static bool Scoped(void* context){return CrawlEnabled&&CrawlMode==1&&context==FixtureContext;}
+static bool Scoped(void* context,u32*){return CrawlEnabled&&CrawlMode==1&&context==FixtureContext;}
 #else
 static u32 ThreadId(){return (*(u32 (__stdcall **)())0x87f104)();}
-static bool Scoped(void* context){DirectionTelemetry.lastScopeReason=1;void* actor=LocalActor();if(!actor||Field<u32>(actor,0x2b8)!=0)return false;
+static bool Scoped(void* context,u32* parts){DirectionTelemetry.lastScopeReason=1;void* actor=LocalActor();if(!actor||Field<u32>(actor,0x2b8)!=0)return false;
  DirectionTelemetry.lastScopeReason=2;if(Field<u32>(actor,0x230)!=2)return false;
  void* control=(unsigned char*)actor+0x154;void* weapon=((void*(__thiscall*)(void*,u32))(*(u32**)control)[0x74/4])(control,0);
  DirectionTelemetry.lastScopeReason=3;if(!weapon||Field<u32>(weapon,0)!=0x8ed768||!Field<void*>(weapon,0x14))return false;
  DirectionTelemetry.lastScopeReason=4;void* component=Field<void*>(weapon,0x1a4);if(!component)return false;
  
  DirectionTelemetry.lastExpectedContext=(u32)Field<void*>(component,4);DirectionTelemetry.lastScopeReason=5;if(Field<void*>(component,4)!=context)return false;
- DirectionTelemetry.lastScopeReason=6;
- if(ClassifyCrawlRig(Field<void*>(actor,0x288))!=CrawlRig::Standard)return false;
- DirectionTelemetry.lastScopeReason=7;if(!ReplacementReady(actor,weapon,context))return false;
- DirectionTelemetry.lastScopeReason=0;return true;}
+ return ScopedRig(actor,weapon,context,parts);}
 #endif
 #ifndef MOVE_CONTINUATION
 #define MOVE_CONTINUATION 07FF497h
@@ -198,10 +223,11 @@ extern "C" __declspec(dllexport) u32 __fastcall MovementDispatch(void* trigger,v
  u32 profile=0;void* originalClip=Field<void*>((void*)head[0],12);ProfileTelemetry.lastClip=(u32)originalClip;
  if(!originalClip)return ((Move)OriginalMovement)(trigger,context);
  ProfileTelemetry.lastProfile=profile;ProfileTelemetry.lastPrimary=(u32)originalClip;
- if(!Scoped(context)){++DirectionTelemetry.scopeDenied;return ((Move)OriginalMovement)(trigger,context);}
+ u32 parts=0;
+ if(!Scoped(context,&parts)){++DirectionTelemetry.scopeDenied;return ((Move)OriginalMovement)(trigger,context);}
  ++DirectionTelemetry.eligible;u32 tid=ThreadId();DirectionTelemetry.lastThread=tid;long previous=_InterlockedCompareExchange(&DirectionThread,(long)tid,0);
  if(previous&&previous!=(long)tid){++DirectionTelemetry.threadDenied;return ((Move)OriginalMovement)(trigger,context);}
- Clone* c=MakeClone(trigger,bundle,context,profile);if(!c){++DirectionTelemetry.fallback;return ((Move)OriginalMovement)(trigger,context);}
+ Clone* c=MakeClone(trigger,bundle,context,profile);if(!c||PreserveMovingParts(*c,parts)){++DirectionTelemetry.fallback;return ((Move)OriginalMovement)(trigger,context);}
  ++DirectionTelemetry.redirected;DirectionTelemetry.lastTrigger=(u32)trigger;DirectionTelemetry.lastContext=(u32)context;DirectionTelemetry.lastBundle=(u32)bundle;DirectionTelemetry.lastClone=(u32)c->bundle;
  for(u32 i=0;i<4;++i)c->records[i][5]=0xbf800000;
  u32 result=((Move)OriginalMovement)(c->trigger,context);

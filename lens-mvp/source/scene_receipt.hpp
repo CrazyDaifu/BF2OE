@@ -83,6 +83,9 @@ struct ModelTiming {
 };
 struct Frame {
     ModelTiming modelTiming{};
+    uint64_t indexedDraws=0,candidateOrdinal=0,maskOrdinal=0;
+    unsigned supportDraws=0;
+    const char* maskStage="none";
     uint64_t interval=0,processStart=0,qpc=0;
     uintptr_t wrapperDevice=0,device=0,nativeDevice=0,back=0;
     unsigned epoch=0,generation=0,attempt=0,tid=0;
@@ -102,15 +105,15 @@ struct Frame {
         *terminal="not_entered",*firstGate=nullptr,*fireGate=nullptr;
     bool sceneValid=false,baseValid=false,baseUsed=false,sceneRecorded=false;
     unsigned blend=0,test=0,zwrite=0;
-    void stamp(const Reset& r,uint64_t frame,uintptr_t proxy,uintptr_t native,uintptr_t wrapper=0){
+    void stamp(const Reset& r,uint64_t frame,uintptr_t proxy,uintptr_t native,uintptr_t wrapper=0,bool captureTiming=true){
         wrapperDevice=wrapper;
-        interval=frame;processStart=r.created;qpc=now();tid=GetCurrentThreadId();
+        interval=frame;processStart=r.created;qpc=captureTiming?now():0;tid=GetCurrentThreadId();
         epoch=r.device;generation=r.generation;attempt=r.attempt;device=proxy;nativeDevice=native;
     }
-    void boundary(HRESULT hr,const Snapshot& x){
+    void boundary(HRESULT hr,const Snapshot& x,bool captureTiming=true){
         ++clears;clearHr=hr;
         sceneValid=clears==1&&hr==S_OK&&x.bound.full();
-        if(clears==1){clearTid=GetCurrentThreadId();clearQpc=now();scene=x.bound;back=x.back;}
+        if(clears==1){clearTid=GetCurrentThreadId();clearQpc=captureTiming?now():0;scene=x.bound;back=x.back;}
     }
     bool primary()const{return sceneValid&&back&&scene.color==back;}
     bool recovery(const Reset& r)const{
@@ -134,6 +137,8 @@ struct Frame {
         s<<",\"nearPane\":";pane.json(s);
         s<<",\"lensAttempts\":"<<tries<<",\"submitted\":"<<submitted<<",\"lastComposite\":";
         composite.json(s);
+        s<<",\"maskStage\":\""<<maskStage<<"\",\"candidateOrdinal\":"<<candidateOrdinal
+         <<",\"maskOrdinal\":"<<maskOrdinal<<",\"supportDraws\":"<<supportDraws;
         s<<",\"nativeBlend\":"<<blend<<",\"nativeAlphaTest\":"<<test<<",\"nativeZWrite\":"<<zwrite
          <<",\"mask\":\""<<mask<<"\",\"firstGate\":\""<<(firstGate?firstGate:"none")
          <<"\",\"fireBeforeBoundary\":"<<preFire<<",\"fireAfterBoundary\":"<<postFire

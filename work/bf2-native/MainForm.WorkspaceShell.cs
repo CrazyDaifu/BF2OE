@@ -21,6 +21,10 @@ namespace BF2Patcher {
         readonly Label workspaceActivityHeading=new Label{Name="workspaceActivityHeading",Dock=DockStyle.Fill,AutoEllipsis=true};
         readonly TextBox workspaceActivityDetail=new TextBox{Name="workspaceActivityDetail",Multiline=true,ReadOnly=true,BorderStyle=BorderStyle.None,Dock=DockStyle.Fill,ScrollBars=ScrollBars.Vertical,BackColor=Color.White};
         readonly ProgressBar workspaceProgress=new ProgressBar{Name="workspaceProgress",Dock=DockStyle.Fill};
+        const string WorkspaceDebugHotkeysKey="debug-hotkeys";
+        const string WorkspaceDebugHotkeysName="调试快捷键";
+        const string WorkspaceDebugHotkeysHelp="默认关闭。关闭时跳过这组快捷键的检测和采样。应用后下次启动游戏生效。";
+        readonly CheckBox debugHotkeys=new CheckBox{Name="debugHotkeys",Text="调试快捷键（F6–F9、Ctrl+F10）",AutoSize=true};
         readonly TextBox workspaceAiDetails=new TextBox{Name="workspaceAiDetails",Width=580,Height=150,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Visible=false};
         readonly System.Collections.Generic.List<string> workspaceCompletedSteps=new System.Collections.Generic.List<string>();
         Control workspaceEditor,workspaceReviewPage,workspaceActivityPage;
@@ -134,11 +138,16 @@ namespace BF2Patcher {
             frame.Controls.Add(footer,1,2);
             workspaceBack.Click+=(s,e)=>ReturnToWorkspaceEditor(true);
 
+            debugHotkeys.CheckedChanged+=(s,e)=>{
+                if(syncing||!Ready||applyInProgress||debugHotkeys.Checked==settingsDraft.DebugHotkeysEnabled)return;
+                settingsDraft.DebugHotkeysEnabled=debugHotkeys.Checked;
+                UpdateApply();
+            };
             running.MaximumSize=new Size(650,0);
             var observationTools=WorkspaceTools("实时观测","读数属于当前选中的安装。应用设置后，仍需读取新游戏实例的实际状态。",
-                running,hudMonitorRefresh,aiStatus,aiPerformance,aiServiceStart,
+                debugHotkeys,running,hudMonitorRefresh,aiStatus,aiPerformance,aiServiceStart,
                 hudRuntimeStatus,aiServiceStatus,workspaceAiDetails,runtimeDiagnostics,fullscreenError,help,terminate);
-            foreach(Control control in new Control[]{running,aiServiceStart,hudRuntimeStatus,aiServiceStatus,workspaceAiDetails})observationTools.SetFlowBreak(control,true);
+            foreach(Control control in new Control[]{debugHotkeys,running,aiServiceStart,hudRuntimeStatus,aiServiceStatus,workspaceAiDetails})observationTools.SetFlowBreak(control,true);
             SetWorkspaceTaskTools(WorkspaceGroup.Observe,observationTools);
             var installationTools=WorkspaceTools("磁盘与恢复","BF2.exe 缺失或损坏时，可选择安装目录恢复内置原版。",
                 refresh,restoreStock,restoreOtherDirectory,location,identity);

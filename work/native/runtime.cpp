@@ -23,6 +23,7 @@ static void SlideSideUpdate();
 static bool SlideSideRecoveryBlocksAim(void*);
 static bool DefaultSideAvailable(void*);
 static bool RootSkeletonProfile(void*,bool allowDirectHands=true);
+static void RootRigInput(void*,u32);
 static bool DefaultSideHud();
 static bool DefaultSideReticleHud();
 static int WeaponProfileIndex(void* weapon);
@@ -79,6 +80,10 @@ extern "C" void __cdecl MotionObserveLeave(void*,u32,u32);
 extern "C" unsigned long __cdecl BF2OEMissingTextureFallbackEnabled() {
     return RuntimeConfig.magic==0x32434642u && RuntimeConfig.version==RuntimeConfigVersion &&
            RuntimeConfig.MissingTextureFallbackEnabled!=0 ? 1ul : 0ul;
+}
+extern "C" unsigned long __cdecl BF2OEDebugHotkeysEnabled() {
+    return RuntimeConfig.magic==0x32434642u && RuntimeConfig.version==RuntimeConfigVersion &&
+           RuntimeConfig.DebugHotkeysEnabled==1u ? 1ul : 0ul;
 }
 extern "C" unsigned long __cdecl BF2OELensComponentFlags() {
     if(RuntimeConfig.magic!=0x32434642u || RuntimeConfig.version!=RuntimeConfigVersion)return 0;
@@ -147,6 +152,10 @@ extern "C" unsigned long __cdecl BF2OEAIAsyncBridgeRequested() {
 extern "C" unsigned long __cdecl BF2OEAIEnhancementBudgetPermille() {
     return RuntimeConfig.magic==0x32434642u && RuntimeConfig.version==RuntimeConfigVersion ? RuntimeConfig.AiBudgetFactorPermille : 300ul;
 }
+extern "C" unsigned long __cdecl BF2OEAITrajectoryRequested() {
+    return RuntimeConfig.magic==0x32434642u && RuntimeConfig.version==RuntimeConfigVersion &&
+           RuntimeConfig.AiEnhancementEnabled==1u && RuntimeConfig.AiTrajectoryEnabled==1u ? 1ul : 0ul;
+}
 extern "C" unsigned long __cdecl BF2OEAIEnhancementFollowEnabled() {
     return RuntimeConfig.magic==0x32434642u && RuntimeConfig.version==RuntimeConfigVersion ? RuntimeConfig.AiFollowEnabled : 1ul;
 }
@@ -169,7 +178,7 @@ extern "C" unsigned long __cdecl BF2OEAdsSightRequested() {
            RuntimeConfig.adsReloadEnabled!=0 ? 1ul : 0ul;
 }
 extern "C" unsigned long __cdecl BF2OENativeStartupRequested() {
-    return BF2OEDynamicCrosshairEnabled() || BF2OEMissingTextureFallbackEnabled() || BF2OELensComponentFlags() || BF2OESwimSceneEnabled() || BF2OEAdsSightRequested() || BF2OEAIEnhancementEnabled() || BF2OEAudioEnhancementEnabled() || BF2OEHudWidescreenEnabled() ||
+    return BF2OEDynamicCrosshairEnabled() || BF2OEMissingTextureFallbackEnabled() || BF2OELensComponentFlags() || BF2OESwimSceneEnabled() || BF2OEAdsSightRequested() || BF2OEDebugHotkeysEnabled() || BF2OEAIEnhancementEnabled() || BF2OEAudioEnhancementEnabled() || BF2OEHudWidescreenEnabled() ||
            (RuntimeConfig.magic==0x32434642u && RuntimeConfig.version==RuntimeConfigVersion && RuntimeConfig.FarBotCollisionPrecisionEnabled!=0);
 }
 struct Hybrid { u32 down, latched, wasLatched, started; };
@@ -1520,6 +1529,7 @@ extern "C" void* __fastcall HoldInput(void* input_ring, void*) {
         processed_ring=input_ring; processed_packet=packet; processed_serial=serial; processed_block=block;
     } else if(!packet) { processed_ring=0; processed_packet=0; }
     void* quickActor=packet?local_actor():0;
+    RootRigInput(packet&&input_ring?quickActor:nullptr,clock_ms());
     if(SlideBlocksAim(quickActor)) {
         *((float*)packet+31)=0.0f;
         // Clear a hybrid tap or pending zoom-level step before it can replay

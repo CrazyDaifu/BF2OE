@@ -48,9 +48,11 @@ DllMain and static destructors do not perform COM cleanup or hot-unload work.
 
 ## Coordinates and limits
 
-The native reference policy and corrective projection/edge policy share
-`../../native/widescreen_hud/layout_policy.hpp`. Keep the work/ source layout
-when packaging. `package_source.py` includes this external header explicitly.
+The native reference and corrective projection/edge policies share
+`../../native/widescreen_hud/layout_policy.hpp`. The loader and correction DLL
+share renderer checks with the native runtime through
+`../../native/action_core/RendererContract.hpp`. Keep the work/ source layout.
+`package_source.py` includes both headers.
 
 The output mapping is height-preserving with logical height 600 and width
 600*W/H. This shared math is a foundation: runtime input, CPU clipping, scissor,

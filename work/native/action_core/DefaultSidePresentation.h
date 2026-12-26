@@ -462,7 +462,8 @@ static bool DefaultSideReference(void* context,PoseMatrix* output){
  if(default_side.contract.endpointReference&&!DefaultSideBasis())return false;
  return DefaultSideAssetReference(DefaultSidePresentationPhase(),*output);
 }
-struct DefaultSideBasisCache {void *hip,*aim,*context;float phase,morphValue,aimMorphValue;u32 hipValid,aimValid,generation,morphActive,morphAt,endpoint,gripPolicy;PresentationTime::State morphClock;u8 hipBone[70],aimBone[70],previousHipBone[70];PoseMatrix hipPose[70],aimPose[70],previousHipPose[70];};
+#include "GripSpace.h"
+struct DefaultSideBasisCache {void *hip,*aim,*context;GripSpace::Layout hipStorage,aimStorage;bool incompatible;float phase,morphValue,aimMorphValue;u32 hipValid,aimValid,generation,morphActive,morphAt,endpoint,gripPolicy;PresentationTime::State morphClock;u8 hipBone[70],aimBone[70],previousHipBone[70];PoseMatrix hipPose[70],aimPose[70],previousHipPose[70];};
 static DefaultSideBasisCache default_side_basis={0};
 static PoseMatrix default_side_pose_output[69];
 static float DefaultSideHipMorph(){
@@ -486,7 +487,12 @@ static bool DefaultSideBasis(){
  // Sample the reference clock once. All bones and repeated consumers in one
  // hierarchy use this same value, including interruption of an older morph.
  b.morphValue=b.morphActive?DefaultSideHipMorph():1;
- bool same=b.context==default_side.contract.context&&b.generation==default_side.generation&&b.endpoint==default_side.contract.endpointReference;
+ if(!default_side.contract.hipAnimation||!default_side.contract.animation)return false;
+ const auto hipStorage=GripSpace::layout(default_side.contract.hipAnimation);
+ const auto aimStorage=GripSpace::layout(default_side.contract.animation);
+ bool same=b.context==default_side.contract.context&&b.generation==default_side.generation&&b.endpoint==default_side.contract.endpointReference&&
+    (b.hip!=default_side.contract.hipAnimation||b.hipStorage==hipStorage)&&b.aimStorage==aimStorage;
+ b.hipStorage=hipStorage;b.aimStorage=aimStorage;
  if(same&&b.hipValid&&b.hip!=default_side.contract.hipAnimation&&b.aim==default_side.contract.animation){
   for(u32 bone=0;bone<70;bone++){b.previousHipPose[bone]=DefaultSideHipBone(bone);b.previousHipBone[bone]=b.hipBone[bone];}
   b.morphAt=clock_ms();b.morphActive=1;b.morphValue=0;
@@ -496,6 +502,18 @@ static bool DefaultSideBasis(){
  if(b.aim!=default_side.contract.animation){b.aim=default_side.contract.animation;b.aimValid=0;}
  if(!b.hipValid||!b.aimValid)b.gripPolicy=0;
  if(!b.hipValid){for(u32 bone=0;bone<70;bone++)b.hipBone[bone]=RootReadAssetFrame(b.hip,bone,0,&b.hipPose[bone])?1:0;b.hipValid=1;}
+ // Compare the actual destination, never an interpolated mid-transition
+ // length. Cache this once per HIP/aim asset pair.
+ if(!b.aimValid){
+  b.incompatible=false;
+  const u32 slots[]={4,7,30,33};
+  const u32 frames=field<unsigned short>(b.aim,0x3c);
+  for(u32 i:slots){
+   PoseMatrix endpoint;
+   if(!b.hipBone[i]||!frames||!RootReadAssetFrame(b.aim,i,b.endpoint?0:frames-1,&endpoint)||
+      GripSpace::conflict(b.hipPose[i],endpoint)){b.incompatible=true;break;}
+  }
+ }
  // Numerator, denominator and all bones share one HIP-morph snapshot.
  // Cache the sampled value, not merely "morph active": repeated consumers
  // in one hierarchy reuse it, while a fixed SIDE phase still refreshes on
@@ -677,7 +695,7 @@ static void DefaultSideTailRemember(void* skeleton,void* actor,u32 caller,bool b
  const bool wroteRoot=root_temporary.active&&root_temporary.thread==thread&&root_temporary.skeleton==skeleton&&
   root_temporary.pose==pose&&root_temporary.definition==defs;
  const bool wroteBolt=boltPublished&&side_temporary.active&&side_temporary.firstBone==1&&
-  (side_temporary.boneCount==69||side_temporary.boneCount==FirstPersonRig::Equipment)&&
+  (side_temporary.boneCount==1||side_temporary.boneCount==69||side_temporary.boneCount==FirstPersonRig::Equipment)&&
   side_temporary.thread==thread&&side_temporary.skeleton==skeleton&&side_temporary.pose==pose&&side_temporary.definition==defs;
  if(!wroteRoot&&!wroteBolt)return;
  PoseMatrix camera,root,gun;
@@ -794,7 +812,8 @@ static bool DefaultSideRetarget(void* skeleton,void* actor,u32 caller){
  float mapped=DefaultSideMappedWeight();bool main=DefaultSidePresentationPhase()>.5f;PoseMatrix mainCamera;
  if(main&&mapped<1&&!DefaultSideAssetBone(0,1,mainCamera))return false;
  const bool rigidGrip=detached||(generic&&!contract.endpointReference&&DefaultSideGripAvailable(field<void*>(skeleton,8)));
- const bool keepNativeGrip=rigidGrip||contract.endpointReference!=0;
+ const bool rootOnly=default_side_basis.incompatible||GripSpace::shortChain(field<void*>(skeleton,8));
+ const bool keepNativeGrip=rootOnly||rigidGrip||contract.endpointReference!=0;
  if(empty&&(!rigidGrip||!default_side_basis.hipBone[7]||!default_side_basis.hipBone[33]))return false;
  const float previewWeight=default_side.presentationOnly?DefaultSidePresentationLowering():1.f;
  auto& tail=default_side_tail;
@@ -802,8 +821,9 @@ static bool DefaultSideRetarget(void* skeleton,void* actor,u32 caller){
  PoseArc arcs[2];
  if(blendTail){arcs[0]=tail.wrists[0];arcs[1]=tail.wrists[1];}
  PoseMatrix nativeGun={};
- u32 lastBone=blendTail&&tail.coreOnly?FirstPersonRig::Equipment:69;
+ u32 lastBone=rootOnly||(blendTail&&tail.coreOnly)?FirstPersonRig::Equipment:69;
  for(u32 bone=1;bone<=lastBone;bone++){
+  if(rootOnly&&bone!=1&&bone!=54)continue;
   PoseMatrix raw;for(u32 j=0;j<16;j++)raw.a[j]=*(float*)(pose+bone*72+j*4);
   if(!PoseRigid(raw)){
    // Optional mesh tracks may be undefined after fire. The rigid transform
@@ -836,7 +856,7 @@ static bool DefaultSideRetarget(void* skeleton,void* actor,u32 caller){
    if(!main&&mapped<1)output=RootArmInterpolate(raw,output,mapped);
   }
   if(default_side.presentationOnly)output=RootArmInterpolate(raw,output,previewWeight);
-  if(blendTail&&!rigidGrip){
+  if(blendTail&&(!rigidGrip||rootOnly)){
    PoseMatrix from=bone==1?PoseMul(tail.shown[0],camera):tail.shown[bone-1];
    output=DefaultSideTailBlend(from,output,tail.blend,bone,arcs);
   }
@@ -846,9 +866,12 @@ static bool DefaultSideRetarget(void* skeleton,void* actor,u32 caller){
   // child locals so the grip and equipment animation travel with the gun.
   PoseMatrix& root=default_side_pose_output[0];
   PoseMatrix& gun=default_side_pose_output[53];
-  root=PoseMul(PoseInv(nativeGun),PoseMul(gun,root));
+  if(rootOnly){
+   if(!GripSpace::follow(field<PoseMatrix>(pose,54*72),gun,root))return false;
+   lastBone=1;
+  }else root=PoseMul(PoseInv(nativeGun),PoseMul(gun,root));
   gun=nativeGun;
-  if(rigidGrip&&blendTail){
+  if(!rootOnly&&rigidGrip&&blendTail){
    for(u32 i=0;i<lastBone;++i){
     PoseMatrix from=i?tail.shown[i]:PoseMul(tail.shown[0],camera);
     default_side_pose_output[i]=DefaultSideTailBlend(from,default_side_pose_output[i],tail.blend,i+1,arcs);
@@ -956,10 +979,10 @@ static bool DefaultSideAlignedRoot(void* skeleton,u8* pose,const PoseMatrix& cam
  PoseMatrix raw=PoseMul(PoseMul(gun,root),invCamera),candidate=raw;
  Path path=Native;
  if(side_temporary.active){
-  if(side_temporary.firstBone!=1||(side_temporary.boneCount!=69&&side_temporary.boneCount!=FirstPersonRig::Equipment)||side_temporary.thread!=thread||
+  if(side_temporary.firstBone!=1||(side_temporary.boneCount!=1&&side_temporary.boneCount!=69&&side_temporary.boneCount!=FirstPersonRig::Equipment)||side_temporary.thread!=thread||
      side_temporary.skeleton!=skeleton||side_temporary.pose!=pose||side_temporary.definition!=definition)return false;
   PoseMatrix originalRoot,originalGun;
-  for(u32 j=0;j<16;++j){originalRoot.a[j]=side_temporary.original[0][j];originalGun.a[j]=side_temporary.original[53][j];}
+  for(u32 j=0;j<16;++j){originalRoot.a[j]=side_temporary.original[0][j];originalGun.a[j]=side_temporary.boneCount==1?gun.a[j]:side_temporary.original[53][j];}
   if(!PoseRigid(originalRoot)||!PoseRigid(originalGun))return false;
   raw=PoseMul(PoseMul(originalGun,originalRoot),invCamera);path=Full;
  }else if(DefaultSideBasis()){
@@ -1098,7 +1121,7 @@ static bool DefaultSideTailTakeOver(void* skeleton,void* actor,u32 caller){
  void* pose=field<void*>(skeleton,4);
  if(!DefaultSideTailOwns(skeleton,pose))return false;
  if(default_side_tail.fullSerial==display_scope.serial&&side_temporary.active&&
-    side_temporary.firstBone==1&&(side_temporary.boneCount==69||side_temporary.boneCount==FirstPersonRig::Equipment)&&
+    side_temporary.firstBone==1&&(side_temporary.boneCount==1||side_temporary.boneCount==69||side_temporary.boneCount==FirstPersonRig::Equipment)&&
     side_temporary.skeleton==skeleton&&side_temporary.pose==pose&&
     side_temporary.definition==field<void*>(skeleton,8)&&side_temporary.thread==DisplayPoseThread())return true;
  return DefaultSideApplyDisplay(skeleton,actor,caller,true);

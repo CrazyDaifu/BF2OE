@@ -17,36 +17,37 @@ enum class DrawEntry { Unknown, R6, A8, ShaderRedux };
 
 // The terrain bridge derives the image base from the return address of
 // the original DIP. Validate its entire dispatch and native fallback,
-// allowing the code and data to move together with the extension.
+// deriving the data block from the dispatch instead of assuming section spacing.
 static bool terrain_dispatch(const BYTE* base,const IMAGE_NT_HEADERS32* nt,DWORD target){
     using namespace bf2oe_renderer_layout;
-    if(target<0x280||!covers(nt,target-0x280,0x2c6,Code))return false;
-    const DWORD text=target-0x280;
-    const DWORD data=text+0x1000;
-    if(data<text||!covers(nt,data,0x1c,Data))return false;
     constexpr BYTE fallback[]={0x8b,0x44,0x24,0x04,0x8b,0x08,0xff,0xa1,0x48,0x01,0,0};
-    if(memcmp(base+text+0x64,fallback,sizeof(fallback)))return false;
+    // All three JZ/JNE branches below land at target - 0x21c.
+    if(target<0x21c||!covers(nt,target-0x21c,sizeof fallback,Code)||
+       memcmp(base+target-0x21c,fallback,sizeof fallback))return false;
     BYTE expected[]={
         0x8b,0x14,0x24,0x81,0xea,0xa2,0xb7,0x04,0x00,
         0x8b,0x82,0,0,0,0,0x85,0xc0,0x0f,0x84,0xcd,0xfd,0xff,0xff,
         0x8b,0x8a,0,0,0,0,0x85,0xc9,0x0f,0x84,0xbf,0xfd,0xff,0xff,
         0x8b,0x89,0x04,0x01,0,0,0x3b,0x8a,0,0,0,0,0x0f,0x85,0xad,0xfd,0xff,0xff,
         0x83,0xba,0,0,0,0,0,0x0f,0x84,0xa0,0xfd,0xff,0xff,0xff,0xe0};
-    const DWORD draw=data+4,renderer=data+0x18,frame=data+0x10,ready=data+0x14;
+    if(!covers(nt,target,sizeof expected,Code))return false;
+    DWORD draw=0;
+    memcpy(&draw,base+target+11,sizeof draw);
+    if(draw<4||(draw&3)||!covers(nt,draw,0x18,Data))return false;
+    const DWORD renderer=draw+0x14,frame=draw+0xc,ready=draw+0x10;
     memcpy(expected+11,&draw,4);
     memcpy(expected+25,&renderer,4);
     memcpy(expected+45,&frame,4);
     memcpy(expected+57,&ready,4);
     return !memcmp(base+target,expected,sizeof(expected));
 }
-static constexpr DWORD R6Adapter=0x2ce7b3;
 static DrawEntry draw_entry(HMODULE module,DWORD& target) {
     target=0;
     __try {
         using namespace bf2oe_renderer_layout;
         const BYTE* base=reinterpret_cast<const BYTE*>(module);
         const auto* nt=headers(base);
-        if(!covers(nt,0x4b720,0x8c,Code)||!covers(nt,0x23b984,4,Data)||!draw_layout(base))return DrawEntry::Unknown;
+        if(!bf2oe_renderer::material(CheckRange{nt})||!draw_layout(base))return DrawEntry::Unknown;
         constexpr BYTE after[]={0x5e,0x5f,0x5b,0x8b,0xe5,0x5d,0xc2,0x04,0x00};
         if(memcmp(base+bf2oe_world_thermal_layout::DrawSite+6,after,sizeof(after)))return DrawEntry::Unknown;
         const BYTE* site=base+bf2oe_world_thermal_layout::DrawSite;
@@ -64,11 +65,15 @@ static DrawEntry draw_entry(HMODULE module,DWORD& target) {
         static const BYTE forward[]={0xe8,0x40,0xe8,0xff,0xff,0x59,0x6a,0x01,
             0xff,0x75,0x20,0xff,0x75,0x1c,0xff,0x75,0x18,0xff,0x75,0x14,
             0xff,0x75,0x10,0xff,0x75,0x0c,0xff,0x75,0x08,0xe8,0xd2,0xfa,0xff,0xff,0x5d,0xc2,0x1c,0x00};
-        if(target!=R6Adapter||!covers(nt,target,8+sizeof(forward),Code)||!covers(nt,0x2d0058,1,IMAGE_SCN_MEM_READ))return DrawEntry::Unknown;
-        const BYTE* adapter=base+R6Adapter;
+        // The two relative calls and the referenced state move with the R6 block.
+        constexpr DWORD stateOffset=0x2d0058-0x2ce7b3;
+        if(target<0x17b3||!covers(nt,target,8+sizeof(forward),Code)||
+           !covers(nt,target-0x17b3,1,Code)||!covers(nt,target-0x504,1,Code)||
+           !covers(nt,target+stateOffset,4,Data))return DrawEntry::Unknown;
+        const BYTE* adapter=base+target;
         DWORD dataAddress=0;
         memcpy(&dataAddress,adapter+4,sizeof(dataAddress));
-        return !memcmp(adapter,entry,sizeof(entry))&&dataAddress==reinterpret_cast<DWORD>(base)+0x2d0058&&
+        return !memcmp(adapter,entry,sizeof(entry))&&dataAddress==reinterpret_cast<DWORD>(adapter)+stateOffset&&
             !memcmp(adapter+8,forward,sizeof(forward))
             ?DrawEntry::R6:DrawEntry::Unknown;
     } __except(EXCEPTION_EXECUTE_HANDLER) {return DrawEntry::Unknown;}

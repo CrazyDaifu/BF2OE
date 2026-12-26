@@ -30,7 +30,7 @@ inline HRESULT prepare(IDirect3DDevice9* d,Context& c,const D3DSURFACE_DESC& des
     if(FAILED(hr))c.reset_default();return hr;
 }
 // Only after synchronous model, owner and material verification.
-struct ModelDraw {IDirect3DIndexBuffer9* eye=nullptr;bool isolatedSheet=false;UINT lanes=0,counts[4]{};};
+struct ModelDraw {IDirect3DIndexBuffer9* eye=nullptr;bool isolatedSheet=false;UINT lanes=0,counts[4]{},hintChannel=0;};
 inline Result capture(IDirect3DDevice9* d,Context& ctx,const DrawArgs& args,bool directNativeDevice,IDirect3DSurface9* expectedTarget,IDirect3DSurface9* expectedDepth,UINT id=1,FailPoint fail=FailPoint::none,const ModelDraw* model=nullptr){
     Result r;
     auto check=[&](HRESULT h,const char* stage){if(FAILED(h)){r.hr=h;r.stage=stage;return false;}return true;};
@@ -77,7 +77,7 @@ inline Result capture(IDirect3DDevice9* d,Context& ctx,const DrawArgs& args,bool
     bool ready=true;for(UINT i=1;i<slots&&ready;++i)ready=check(d->SetRenderTarget(i,nullptr),"live_capture_detach_mrt");
     ready=ready&&check(d->SetRenderTarget(0,ctx.target.p),"live_capture_set_target");
     if(ready&&fail==FailPoint::after_target){ready=false;r.hr=E_FAIL;r.stage="live_capture_injected_after_target";}
-    if(ready){D3DVIEWPORT9 full{0,0,ctx.width,ctx.height,0,1};
+    if(ready&&(!model||model->hintChannel<=1)){D3DVIEWPORT9 full{0,0,ctx.width,ctx.height,0,1};
         ready=check(d->SetViewport(&full),"live_capture_clear_viewport")&&check(d->SetRenderState(D3DRS_SCISSORTESTENABLE,FALSE),"live_capture_clear_scissor")&&
             check(d->Clear(0,nullptr,D3DCLEAR_TARGET,0,1,0),"live_capture_clear_color_only")&&
             check(state.p->Apply(),"live_capture_reapply_state")&&check(d->SetViewport(&viewport),"live_capture_draw_viewport")&&check(d->SetScissorRect(&scissor),"live_capture_draw_scissor");}
@@ -93,6 +93,11 @@ inline Result capture(IDirect3DDevice9* d,Context& ctx,const DrawArgs& args,bool
     for(auto rs:{D3DRS_STENCILFAIL,D3DRS_STENCILZFAIL,D3DRS_STENCILPASS,D3DRS_CCW_STENCILFAIL,D3DRS_CCW_STENCILZFAIL,D3DRS_CCW_STENCILPASS})
         if(ready)ready=check(d->SetRenderState(rs,D3DSTENCILOP_KEEP),"live_capture_stencil_keep");
     // Current viewport/scissor, VS/constants/declaration/streams/cull stay native.
+    if(ready&&model&&model->hintChannel){
+        const float white[]={1,1,1,1};
+        ready=check(d->SetPixelShaderConstantF(idConstant,white,1),"support_coverage")&&
+              check(d->SetRenderState(D3DRS_COLORWRITEENABLE,model->hintChannel),"support_channel");
+    }
     if(ready&&model&&model->isolatedSheet)
         ready=check(d->SetRenderState(D3DRS_CULLMODE,D3DCULL_NONE),"isolated_sheet_winding");
     if(ready&&model&&model->eye)ready=check(d->SetIndices(model->eye),"model_eye_indices");
