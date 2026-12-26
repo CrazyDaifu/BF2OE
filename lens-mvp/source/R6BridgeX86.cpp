@@ -93,17 +93,34 @@ bool InWorldDepthClear() { return worldClear_; }
 
 // One-time witness for an existing successful draw. Record the displayed
 // LOD, not the requested zoom level. Missing evidence leaves the old lock alone.
-bool DisplayedOpticLod(const Token& token,uintptr_t weapon,uintptr_t& instance,uintptr_t& meshTemplate,unsigned& lod){
+bool DisplayedOpticLod(const Token& token,uintptr_t weapon,uintptr_t& instance,uintptr_t& meshTemplate,unsigned& lod,uintptr_t* child){
     ObserveLifecycle();
     instance=meshTemplate=lod=0;
+    if(child)*child=0;
     uintptr_t g=0,r=0;
     if(!weapon||!(identity_.boundExactR6||identity_.boundExactA8)||!identity_.rendererBase||
        !scopes_.MarkerAddresses(token,GetCurrentThreadId(),frame_,g,r))return false;
     __try {
-        const auto m=*reinterpret_cast<const uintptr_t*>(weapon+0x38);
-        if(!m||*reinterpret_cast<const uintptr_t*>(r+0x118)!=m+0x34||
-           *reinterpret_cast<const uintptr_t*>(m)!=identity_.rendererBase+0x21b350||
-           *reinterpret_cast<const uintptr_t*>(m+0x2ac)!=weapon||
+        auto m=*reinterpret_cast<const uintptr_t*>(weapon+0x38);
+        const auto parameters=*reinterpret_cast<const uintptr_t*>(r+0x118);
+        uintptr_t owner=weapon;
+        if(!m||m>UINTPTR_MAX-0x2acu)return false;
+        if(parameters!=m+0x34){
+            // Opt-in for direct attachment draws only. Require both object
+            // links and the B420 parent, never just a shared material/slot.
+            if(!child||parameters<0x34||parameters-0x34>UINTPTR_MAX-0x2acu||
+               *reinterpret_cast<const uintptr_t*>(m)!=identity_.rendererBase+0x21b350||
+               *reinterpret_cast<const uintptr_t*>(m+0x2ac)!=weapon)return false;
+            m=parameters-0x34;
+            if(!m||*reinterpret_cast<const uintptr_t*>(m)!=identity_.rendererBase+0x21b350)return false;
+            owner=*reinterpret_cast<const uintptr_t*>(m+0x2ac);
+            if(!owner||owner==weapon||owner>UINTPTR_MAX-0x13du||
+               *reinterpret_cast<const uintptr_t*>(owner+0x28)!=weapon||
+               *reinterpret_cast<const uintptr_t*>(owner+0x38)!=m||
+               *reinterpret_cast<const BYTE*>(owner+0x13d))return false;
+        }
+        if(*reinterpret_cast<const uintptr_t*>(m)!=identity_.rendererBase+0x21b350||
+           *reinterpret_cast<const uintptr_t*>(m+0x2ac)!=owner||
            *reinterpret_cast<const unsigned*>(m+0x28c)||
            *reinterpret_cast<const uintptr_t*>(r)!=g||
            *reinterpret_cast<const uintptr_t*>(g)!=identity_.rendererBase+0x21a6cc)return false;
@@ -122,6 +139,7 @@ bool DisplayedOpticLod(const Token& token,uintptr_t weapon,uintptr_t& instance,u
         if(!first||last<=first||last-first>128*4||(last-first)%4)return false;
         for(auto ptr=first;ptr<last;ptr+=4)if(*reinterpret_cast<const uintptr_t*>(ptr)==g){
             if(!scopes_.ConsumedCurrent(token,GetCurrentThreadId(),frame_))return false;
+            if(child&&owner!=weapon)*child=owner;
             instance=m;meshTemplate=def;lod=index;return true;
         }
     } __except ((GetExceptionCode()==EXCEPTION_ACCESS_VIOLATION||GetExceptionCode()==EXCEPTION_IN_PAGE_ERROR)?

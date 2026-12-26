@@ -134,6 +134,7 @@ namespace BF2Patcher {
 
         CheckDraftReread(root);
         CheckRowControls(root,image,producer);
+        CheckReorderedRowControls(root);
         Console.WriteLine("PASS settings groups, records and component selection");
     }
 
@@ -213,6 +214,67 @@ namespace BF2Patcher {
             "reread retains a shortened valid lifetime pair");
         new ValidatedSettings(rebased);
         Console.WriteLine("PASS same-directory reread merges independent settings and retains a valid duration pair");
+    }
+
+    static void CheckReorderedRowControls(string root){
+        var canonical=(FeatureUiRow[])FeatureUiRows.All.Clone();
+        bool originalLanguage=UiLanguage.IsEnglish;
+        try{
+            Array.Reverse(FeatureUiRows.All);
+            foreach(bool english in new[]{false,true}){
+                UiLanguage.SetEnglish(english);
+                var binding=RowFixtureBinding(root,english?"reordered-en":"reordered-zh");
+                var stock=new Settings();
+                var catalog=new FeatureCatalog{Modules=FeatureUiRows.All.SelectMany(row=>row.Modules).Distinct()
+                    .Select(id=>new PatchModule{Id=id,Description=id}).ToList()};
+                var engine=(FeatureEngine)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(FeatureEngine));
+                typeof(FeatureEngine).GetField("Catalog").SetValue(engine,catalog);
+                using(var form=new MainForm(binding.Target)){
+                    form.ShowInTaskbar=false;form.Opacity=0;form.StartPosition=FormStartPosition.Manual;
+                    form.Location=new Point(-32000,-32000);form.processTimer.Stop();form.targetReadGeneration++;
+                    form.Show();
+                    form.PublishTargetRead(new TargetReadResult{
+                        Engine=engine,SelectedPath=binding.Target,PhysicalPath=binding.Target,
+                        Inspection=RowFixtureInspection(binding,stock),Process=new ProcessReadResult{State=new GameProcessState()}
+                    });
+                    Application.DoEvents();
+                    ExpectReview(form.Ready,"reordered fixture ready");
+                    string[] keys={"prone-dive","jetpack","real-equipment-drop","radial-gestures","custom-kit"};
+                    Control[] buttons={form.diveParameters,form.jetpackParameters,form.dropParameters,
+                        form.gestureParameters,form.customKitParameters};
+                    foreach(string key in keys){
+                        form.SelectWorkspaceFeature(key);
+                        for(int i=0;i<keys.Length;i++)
+                            ExpectReview(buttons[i].Visible==(keys[i]==key),"reordered controls "+key+" "+keys[i]);
+                    }
+                    ExpectReview(form.customKitPythonRules.Visible&&form.customKitEquipmentRules.Visible&&form.customKitLayout.Visible,
+                        "reordered kit actions");
+                    form.SelectWorkspaceFeature("jetpack");
+                    ExpectReview(form.parameterHint.Text.Contains(UiLanguage.Translate("默认燃料 4 秒；耗尽后等待 2 秒，落地后 2 秒回满。点击按钮可调。")),
+                        "localized jetpack hint follows the feature");
+                    form.SelectWorkspaceFeature("radial-gestures");
+                    var field=Settings.GestureParameters.First(item=>item.PropertyName=="RadialGestureEnterPercent");
+                    form.settingsDraft.RadialGestureEnterPercent=stock.RadialGestureEnterPercent+1;
+                    form.UpdateActions();
+                    ExpectReview(form.Pending(FeatureUiRows.Index("radial-gestures"))&&form.defaults.Enabled,"reordered gesture defaults");
+                    form.OpenWorkspaceReview();
+                    ExpectReview(form.workspaceChanges.Any(item=>item.Key==field.Key),"reordered gesture review");
+                    ExpectReview(form.WorkspaceDraftAfterUndo(field).RadialGestureEnterPercent==stock.RadialGestureEnterPercent,
+                        "reordered gesture undo");
+                    ExpectReview(form.CaptureApplyRequest(false).Draft.RadialGestureEnterPercent==stock.RadialGestureEnterPercent+1,
+                        "reordered gesture apply preview");
+                    form.ReturnToWorkspaceEditor();
+                    form.SelectWorkspaceFeature("radial-gestures");
+                    form.defaults.PerformClick();
+                    ExpectReview(!form.Pending(FeatureUiRows.Index("radial-gestures")),"reordered gesture reset");
+                    form.Hide();
+                }
+            }
+        }finally{
+            Array.Copy(canonical,FeatureUiRows.All,canonical.Length);
+            UiLanguage.SetEnglish(originalLanguage);
+        }
+        Console.WriteLine("PASS reordered feature rows in Chinese and English");
     }
 
     static void CheckRowControls(string root,byte[] image,ProducerIdentity producer){

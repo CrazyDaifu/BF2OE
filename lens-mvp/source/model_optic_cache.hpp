@@ -40,6 +40,11 @@ struct Catalog {
         if(publish){
             *slot={mesh,revision,lod,value};
             if(value.sharedSegment)hasShared.store(true,std::memory_order_relaxed);
+            for(U i=0;i<value.guideCount;++i){
+                const auto& hint=value.guides[i];
+                if(hint.vertices<=vertexLimit&&hint.faces&&hint.faces<=faceLimit)
+                    shapes[hint.vertices][(hint.faces-1)/32].fetch_or(1u<<((hint.faces-1)%32),std::memory_order_relaxed);
+            }
             const auto& alt=value.alternate;
             if(value.otherFaces&&alt.vertices<=vertexLimit&&alt.faces&&alt.faces<=faceLimit)
                 shapes[alt.vertices][(alt.faces-1)/32].fetch_or(1u<<((alt.faces-1)%32),std::memory_order_relaxed);
@@ -75,6 +80,7 @@ inline Catalog catalog{};
 struct Displayed {
     uintptr_t instance=0,mesh=0;
     U lod=0,revision=0;
+    uintptr_t child=0;
     bool changed(uintptr_t live,uintptr_t definition,U currentLod,U currentRevision)const{
         return instance&&instance==live&&mesh&&mesh==definition&&revision&&revision==currentRevision&&
                lod<MaxLods&&currentLod<MaxLods&&lod!=currentLod;
@@ -86,7 +92,17 @@ struct Observation {
     uintptr_t mesh=0,instance=0;
     U revision=0,lod=0,width=0,height=0;
     const char* status="not_sampled";
+    bool near_axis()const{
+        // Match the existing depth origin search neighborhood. A small
+        // pane must not lose eligibility merely because its diameter shrinks.
+        const float travel=3.5f*(std::min)(64.f,(std::max)(8.f,std::floor(height/18.75f)));
+        return pixel.valid&&width&&height&&
+            std::fabs(pixel.x-width*.5f)<=(std::max)(travel,(pixel.right-pixel.left)*.5f)&&
+            std::fabs(pixel.y-height*.5f)<=(std::max)(travel,(pixel.bottom-pixel.top)*.5f);
+    }
     bool glass(bool opticalMaterial=false)const{
+        if(selection.anchor.role==Role::Flat&&selection.flat==1&&selection.anchor.filled&&
+           !selection.curved&&near_axis())return true;
         if(opticalMaterial&&selection.anchor.role==Role::Flat&&selection.flat==1&&
            !selection.curved&&!selection.rings&&selection.anchor.vertices>=8)return true;
         return selection.unique()&&selection.curved==1&&

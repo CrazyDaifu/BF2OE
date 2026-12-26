@@ -134,6 +134,29 @@ extern "C" __declspec(dllexport) int __cdecl verify_side_endpoint_grip(){
  };
  u32 checks=0;
  {
+  const PoseMatrix aim=PoseIdentity(),goal=sample(1,.2f);
+  for(int fps:{30,60,144}){
+   PoseMatrix previous=aim;
+   for(int i=1;i<=3*fps;i++){
+    float seconds=float(i)/fps;
+    PoseMatrix shown=RootReloadEdge(aim,goal,previous,seconds*1000,1000.f/fps,seconds,3,1,180);
+    if(!PoseRigid(shown))return 122;
+    if(seconds>=.75f&&seconds<=2.25f&&maxDelta(shown,goal)>0)return 123;
+    if(i==3*fps&&maxDelta(shown,aim)>1.e-6f)return 124;
+    if(i==1&&!(shown.a[14]>0&&shown.a[14]<goal.a[14]))return 125;
+    if(seconds>2.6f&&shown.a[14]>previous.a[14]+1.e-6f)return 126;
+    previous=shown;
+   }
+   checks+=5;
+  }
+  if(maxDelta(RootReloadEdge(aim,goal,aim,10,0,.01f,3,1,180),aim)>0)return 127;
+  if(maxDelta(RootReloadEdge(aim,goal,aim,10,200,.01f,3,1,180),goal)>0)return 128;
+  if(maxDelta(RootReloadEdge(aim,goal,aim,50,20,.1f,.2f,2,180),goal)>0)return 129;
+  if(maxDelta(RootReloadEdge(aim,goal,aim,50,20,.1f,3,0,180),goal)>0)return 130;
+  if(maxDelta(RootReloadEdge(aim,goal,aim,3020,20,3.02f,3,1,180),aim)>1.e-6f)return 131;
+  checks+=5;
+ }
+ {
   // Independent native matrix from B420 6D9180 for this raw sample.
   // Check each boundary separately. A symmetric local round-trip can hide
   // the wrong convention on both sides.
@@ -503,7 +526,7 @@ extern "C" __declspec(dllexport) int __cdecl verify_side_endpoint_grip(){
 
 
 def function(source, name):
-    match = re.search(rf'^static \w+\*? {name}\([^\n]+\)\{{(?:[^\n]*\}}$|.*?^\}})', source, re.M | re.S)
+    match = re.search(rf'^static \w+\*? {name}\([^()]+\)\{{(?:[^\n]*\}}$|.*?^\}})', source, re.M | re.S)
     if not match:
         raise ValueError(f'Could not locate production function {name}')
     return match[0]
@@ -517,6 +540,7 @@ def run(presentation):
                            function(presentation, 'DefaultSideGripAvailable'),
                            function(presentation, 'DefaultSideTailBlend'),
                            function(reload_policy, 'RootSmooth'),
+                           function(reload_policy, 'RootReloadEdge'),
                            function(presentation, 'DefaultSideRetarget')))
     bolt = (CORE / 'BoltFallbackPresentation.h').read_text(encoding='utf-8')
     production += '\nnamespace fallback {\n' + r"""
@@ -541,6 +565,7 @@ static bool DisplaySidePublish(void* s,u8* p,void* d,u32 h,const PoseMatrix* out
 }
 """
     production += bolt[bolt.index('struct BoltFallbackCache {'):bolt.index('static void BoltFallbackAbort(')]
+    production += function(presentation,'DefaultSideCachedBone')
     production += function(bolt,'BoltFallbackApply') + '\n}\n'
     side = (CORE / 'DefaultSideInput.h').read_text(encoding='utf-8')
     vault = (CORE / 'VaultPresentation.h').read_text(encoding='utf-8')

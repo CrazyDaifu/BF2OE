@@ -20,10 +20,11 @@ float4 main(float2 pos : VPOS) : COLOR0 {
     if(!valid)return tex2Dlod(HudColor,float4(uv,0,0));
     if(any(p<b.xy)||any(p>=b.zw)||any(p<View.xy)||any(p>=View.zw))discard;
     if(Mode.x>.5){
-        bool columns=tex2Dlod(Aperture,float4(.5,.5/Dimensions.y,0,0)).z>1.5;
+        float kind=tex2Dlod(Aperture,float4(.5,.5/Dimensions.y,0,0)).z;
+        bool columns=kind==2;
         float2 q=columns?float2(p.y,p.x-b.x):p;
-        float2 span=tex2Dlod(Aperture,float4(.5,(q.y+.5)/Dimensions.y,0,0)).xy;
-        if(q.x<span.x||q.x>=span.y)discard;
+        float4 span=tex2Dlod(Aperture,float4(.5,(q.y+.5)/Dimensions.y,0,0));
+        if((q.x<span.x||q.x>=span.y)&&(kind!=3||q.x<span.z||q.x>=span.w))discard;
     }else{
         float4 m=tex2Dlod(Aperture,float4((p+.5)/Dimensions.xy,0,0));
         if(m.a<1||(Mode.z<.5&&abs(m.r-1.0/255.0)>.00001))discard;

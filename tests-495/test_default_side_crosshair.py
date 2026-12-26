@@ -217,7 +217,12 @@ int main(){
  checkChoice(3620,"returning from actual SIDE restores MAIN");
  reset();genericSide=false;authoredAim=true;sideProfile(71);
  field<u32>(aimContext,8)=20;checkChoice(71,"authored SIDE uses its configured native index");
+ check(LensHudSight(weapon,zoomComplete+0x10)==bf2oe_hud_gui::AuthoredSide,"authored side has separate HUD identity");
+ check(LensReticleSight(weapon,zoomComplete+0x10)==bf2oe_hud_gui::NativeAim,"authored side preserves camera routing");
+ field<u32>(aimContext,8)=16;
+ check(LensHudSight(weapon,zoomComplete+0x10)==bf2oe_hud_gui::AuthoredSide,"side identity survives action bit changes");
  field<u32>(aimContext,8)=4;checkChoice(53,"authored MAIN uses the original ADS index");
+ check(LensHudSight(weapon,zoomComplete+0x10)==bf2oe_hud_gui::NativeAim,"authored main restores HUD identity");
  check(AimModeFilterGuiIndex(53)==53,"authored MAIN bypasses the legacy dedicated index filter");
  field<u32>(aimContext,8)=20;authoredAim=false;checkChoice(53,"expired authored binding keeps native HUD");
  reset();genericSide=false;selectedProfile=WeaponProfileIdMk47;
@@ -362,7 +367,7 @@ int main(){
 
 
 def fixture(source, presentation, runtime, side_input):
-    signatures = ('static bool Mk47UsesDirectSideReticle(', 'static u32 LensReticleSight(', 'static bool ProfileSideHudIndex(', 'static bool ProfileCrosshairOverride(', 'static u32 SideHipHudIndexFrom(', 'static u32 SideHipHudIndex(', 'extern "C" u32 __fastcall SideWeaponHudIndex(',
+    signatures = ('static bool Mk47UsesDirectSideReticle(', 'static u32 LensReticleSight(', 'static u32 LensHudSight(', 'static bool ProfileSideHudIndex(', 'static bool ProfileCrosshairOverride(', 'static u32 SideHipHudIndexFrom(', 'static u32 SideHipHudIndex(', 'extern "C" u32 __fastcall SideWeaponHudIndex(',
                   'extern "C" u32 __cdecl AimModeFilterGuiIndex(', 'extern "C" void __cdecl AimModeNotifyGuiIndex(')
     dispatch = function(runtime, 'static void AimModeSwitchInput(void* ring,void* packet,void* actor) {')
     switch_tail = dispatch[dispatch.index('    typedef void (__thiscall* Mask)(void*,u32);'):]

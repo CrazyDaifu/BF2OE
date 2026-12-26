@@ -116,8 +116,22 @@ struct Trial {
         std::memcpy(box,decisions+(horizontal?0:4),sizeof(box));
         hr=system.p->UnlockRect();
         if(FAILED(hr))return;
+        // Only F7 can read a decision. The graph output shares the final
+        // bounds with the consumers, not the two earlier directional votes.
+        if(!horizontal&&!vertical){
+            Ref<IDirect3DSurface9> finalBox;
+            hr=d->CreateOffscreenPlainSurface(1,1,D3DFMT_A32B32G32R32F,D3DPOOL_SYSTEMMEM,finalBox.out(),nullptr);
+            if(FAILED(hr))return;
+            hr=d->GetRenderTargetData(ctx.bounds.rt.p,finalBox.p);
+            if(FAILED(hr))return;
+            hr=finalBox.p->LockRect(&data,nullptr,D3DLOCK_READONLY);
+            if(FAILED(hr))return;
+            std::memcpy(box,data.pBits,sizeof(box));
+            hr=finalBox.p->UnlockRect();
+            if(FAILED(hr))return;
+        }
         read=true;
-        scanDirection=horizontal?"horizontal":vertical?"vertical_recovery":"rejected";
+        scanDirection=horizontal?"horizontal":vertical?"vertical_recovery":box[2]>box[0]?"connected":"rejected";
         const bool closed=box[2]>box[0]&&box[3]>box[1];
         const auto& projected=model.pixel;
         // Diagnostic only: did the chosen opening contain the optional seed?

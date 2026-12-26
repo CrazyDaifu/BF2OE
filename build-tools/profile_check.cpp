@@ -15,6 +15,7 @@
 #include <map>
 #include <sstream>
 #include <algorithm>
+#include "../work/native/action_core/DirectBafValidation.h"
 #include "../work/native/action_core/WeaponProfileParser.h"
 #include "../work/native/action_core/AuthoredSideProfile.h"
 #include "../work/native/action_core/AuthoredOpticProfile.h"
@@ -64,26 +65,33 @@ static ProfilePath siblingTweak(const PathChar* ini){
 }
 static bool checkInspectBaf(const ProfilePath& tweak,unsigned candidate,const char* name){
  if(tweak.empty()){
-  printf("[BAF PATH NOT CHECKED] Candidate.inspect.%u = %s; put the INI in its weapon's BF2OE directory to check an extracted file.\n",candidate,name);
+  printf("[BAF PATH NOT CHECKED / 未检查 BAF 路径] Candidate.inspect.%u = %s; place the INI in the extracted weapon BF2OE directory. 请将 INI 放入解压后武器的 BF2OE 目录。\n",candidate,name);
   return true;
  }
  const PathChar separators[]={'/','\\',0};
  ProfilePath path=tweak.substr(0,tweak.find_last_of(separators)+1);
  for(const char* c="Animations/1p/";*c;++c)path.push_back(*c);
- FILE* file=nullptr;
 #ifdef _WIN32
  wchar_t decoded[96];
- if(!MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,name,-1,decoded,96))return false;
+ if(!MultiByteToWideChar(CP_UTF8,MB_ERR_INVALID_CHARS,name,-1,decoded,96)){
+  printf("[BAF PATH INVALID / BAF 路径无效] Candidate.inspect.%u = %s\n",candidate,name);
+  return false;
+ }
  path+=decoded;
- _wfopen_s(&file,path.c_str(),L"rb");
 #else
  path+=name;
- file=fopen(path.c_str(),"rb");
 #endif
- const bool found=file&&fgetc(file)!=EOF;
- if(file)fclose(file);
- printf("%s Candidate.inspect.%u = %s\n",found?"[BAF PATH FOUND]":"[BAF NOT FOUND OR EMPTY IN EXTRACTED TREE]",candidate,utf8(path.c_str()).c_str());
- return found;
+ std::string bytes;
+ bool missing=false;
+ const bool readable=read(path.c_str(),bytes,DirectInspectBafMaxBytes,&missing);
+ DirectBafInfo info={};
+ const bool valid=readable&&DirectInspectBafValidate(
+  reinterpret_cast<const unsigned char*>(bytes.data()),static_cast<unsigned>(bytes.size()),info);
+ const char* status=missing?"[BAF NOT FOUND / 未找到 BAF]":
+  !readable?"[BAF UNREADABLE OR OVER 4 MiB / BAF 无法读取或超过 4 MiB]":
+  !valid?"[BAF INVALID DATA / BAF 结构或骨号无效]":"[BAF DATA VALID / BAF 数据有效]";
+ printf("%s Candidate.inspect.%u = %s\n",status,candidate,utf8(path.c_str()).c_str());
+ return valid;
 }
 struct SoundInventory {
  struct Template {std::set<std::string> samples;bool conditional=false;};
@@ -254,7 +262,7 @@ int wmain(int argc,wchar_t** argv){
 #else
 int main(int argc,char** argv){
 #endif
- if(argc<2||argc>3){puts("BF2OE offline weapon Profile check\nUsage: BF2OE.ProfileCheck.exe <tweak-stem.ini> [source-graph.inc]\nPlace <tweak-stem>.ini in the weapon folder's BF2OE subdirectory. The paired .tweak supplies template and local sound declarations.\nChecks current syntax, known adapter capabilities, local sound sample presence and optional lexical action-reference inventory.\nSound runtime ownership/binding, game mounts, loaded factories, resource kinds and playback are NOT tested.");return 2;}
+ if(argc<2||argc>3){puts("BF2OE offline weapon Profile check\nUsage: BF2OE.ProfileCheck.exe <tweak-stem.ini> [source-graph.inc]\nPlace <tweak-stem>.ini in the weapon folder's BF2OE subdirectory. The paired .tweak supplies template and local sound declarations.\nChecks current syntax, known adapter capabilities, extracted direct-inspection BAF data, local sound sample presence and optional lexical action-reference inventory.\nSound runtime ownership/binding, game mounts, loaded factories, resource kinds and playback are NOT tested.");return 2;}
  const std::string filename=utf8(argv[1]);
  if(filename.size()<4||!WeaponProfile::EqualCommand(filename.c_str()+filename.size()-4,".ini")){
   puts("[FILE ERROR] profile must use the .ini extension");return 1;

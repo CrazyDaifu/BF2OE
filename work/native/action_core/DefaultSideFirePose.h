@@ -13,13 +13,7 @@ struct Basis {
 static Basis cache[8]={};
 static u32 cursor;
 
-static bool sample(void* clip,u32 frame,PoseMatrix& camera,PoseMatrix& gun){
- PoseMatrix root,mesh;
- if(!RootReadAssetFrame(clip,0,frame,&camera)||!RootReadAssetFrame(clip,1,frame,&root)||
-    !RootReadAssetFrame(clip,54,frame,&mesh))return false;
- gun=PoseMul(PoseMul(mesh,root),PoseInv(camera));
- return PoseRigid(gun);
-}
+using PoseBaseline::sample;
 static float alignment(const PoseMatrix& a,const PoseMatrix& b){
  float sum=0;
  for(u32 row=0;row<3;row++)for(u32 col=0;col<3;col++)sum+=a.a[row*4+col]*b.a[row*4+col];

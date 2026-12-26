@@ -39,7 +39,7 @@ float4 main(float2 pos:VPOS):COLOR0{
         float left=max(0,nearEnd-lo);
         float taps=left+max(0,hi-farStart);
         float breach=0;
-        [loop]for(int block=0;block<9;++block){
+        [loop]for(int block=0;block<19;++block){
             [loop]for(int k=0;k<192;++k){
                 float index=block*192+k;
                 if(index>=taps)break;

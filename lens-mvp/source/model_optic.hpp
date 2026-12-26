@@ -11,7 +11,7 @@ struct Anchor {
     Role role=Role::None;
     U part=0,slot=0,base=0,vertices=0,faces=0;
     float x=0,y=0,z=0,rx=0,ry=0,rz=0;
-    bool paired=false,matchedFaces=false;
+    bool paired=false,matchedFaces=false,filled=false;
 };
 struct Point { float x,y,z; };
 inline float cross(Point a,Point b,Point c){
@@ -19,13 +19,14 @@ inline float cross(Point a,Point b,Point c){
 }
 // Upload-side work limits, independent of the user screen-space cap.
 constexpr U vertexLimit=512,faceLimit=768;
-inline Anchor classify(const Borrowed& mesh,const Segment& s,U slot){
+inline Anchor classify(const Borrowed& mesh,const Segment& s,U slot,const uint16_t* subset=nullptr){
     if(!mesh.vb||!mesh.ib||mesh.stride!=48||s.alpha!=1||s.n<4||s.n>vertexLimit||
        s.faces<2||s.faces>faceLimit||mesh.vcount>2000000||mesh.icount>10000000||
        s.first>mesh.vcount||s.n>mesh.vcount-s.first||s.index>mesh.icount||
        s.faces>(mesh.icount-s.index)/3)return {};
     uint16_t indices[faceLimit*3];
-    std::memcpy(indices,mesh.ib+size_t(s.index)*2,s.faces*6);
+    if(subset)std::memcpy(indices,subset,s.faces*6);
+    else std::memcpy(indices,mesh.ib+size_t(s.index)*2,s.faces*6);
     Point v[vertexLimit],lo{100,100,100},hi{-100,-100,-100};
     bool seen[vertexLimit]{};
     U part=MaxParts;
@@ -77,7 +78,24 @@ inline Anchor classify(const Borrowed& mesh,const Segment& s,U slot){
     }
     if(!middle){if(!round)return {};a.role=Role::Ring;}
     else if(round&&s.n>=12&&a.rz>=shortRadius*.012f)a.role=Role::Curved;
-    else if(a.rz<=shortRadius*.015f)a.role=Role::Flat;
+    else if(a.rz<=shortRadius*.015f){
+        a.role=Role::Flat;
+        // A filled disk or rounded window, not an annulus, cross or a
+        // tessellated rectangular decal. Work only on uploaded triangles.
+        if(s.faces>=8){
+            float area=0;U rim=0;
+            for(U i=0;i<3*s.faces;i+=3)
+                area+=.5f*std::fabs(cross(v[indices[i]],v[indices[i+1]],v[indices[i+2]]));
+            for(U i=0;i<s.n;++i)if(seen[i]){
+                const float x=std::fabs(v[i].x),y=std::fabs(v[i].y);
+                if(x>.25f&&y>.25f&&x<.999f&&y<.999f&&x*x+y*y>.88f)
+                    rim|=1u<<((v[i].x<0?2:0)|(v[i].y<0?1:0));
+            }
+            a.filled=rim==15&&area>=2.85f&&area<=4.01f;
+            if(a.filled)for(float x:{-.99f,.99f})for(float y:{-.99f,.99f})
+                if(covers(x,y))a.filled=false;
+        }
+    }
     else return {};
     return a;
 }
@@ -89,6 +107,22 @@ struct Selection {
     // independent of the runtime alpha sort order.
     U eyeFaces=0;
     uint16_t eyeIndices[3*eyeLimit]{};
+    // Unpaired planes may only guide a depth search. Preserve draw
+    // attribution even when there is no single authoritative surface.
+    Anchor guides[4]{};
+    U guideCount=0;
+    bool guide_for(U base,U vertices,U faces){
+        if(unique()||!guideCount)return false;
+        const Anchor* found=nullptr;
+        for(U i=0;i<guideCount;++i){
+            const auto& a=guides[i];
+            if(a.base!=base||a.vertices!=vertices||a.faces!=faces)continue;
+            if(found)return false;
+            found=&a;
+        }
+        if(found)anchor=*found;
+        return found!=nullptr;
+    }
     Anchor alternate{};
     Anchor overlay{}; // Native transparent draw after opaque tube assembly.
     bool sharedSegment=false;
@@ -126,6 +160,40 @@ inline bool split_panes(const Borrowed& mesh,const Segment& s,U slot,Selection& 
     }
     if(high-low<.0005f||high-low>.35f)return false;
     const float mid=(low+high)*.5f;
+    // A transparent tube and its filled eye cap may be one material.
+    // Never replay the sloping wall. Require a distinct coaxial far rim.
+    if(s.faces>=16&&high-low>.003f){
+        uint16_t cap[3*eyeLimit];U n=0,wall=0;
+        Point lo{100,100,0},hi{-100,-100,0};
+        for(U i=0;i<3*s.faces;i+=3){
+            U farCount=0;
+            for(U j=0;j<3;++j){
+                const auto& p=points[ix[i+j]];
+                if(p.z<=low+.00005f)continue;
+                if(p.z<high-.00005f){wall=0;n=0;farCount=4;break;}
+                ++farCount;
+                lo.x=(std::min)(lo.x,p.x);lo.y=(std::min)(lo.y,p.y);
+                hi.x=(std::max)(hi.x,p.x);hi.y=(std::max)(hi.y,p.y);
+            }
+            if(farCount==4)break;
+            if(!farCount){
+                if(n==eyeLimit){n=0;break;}
+                std::memcpy(cap+3*n++,ix+i,6);
+            }else if(farCount<3)++wall;
+        }
+        if(n>=8&&wall>=8){
+            auto slice=s;slice.faces=n;
+            auto a=classify(mesh,slice,slot,cap);
+            if(a.filled&&std::fabs(lo.x+hi.x-2*a.x)<.4f*a.rx&&
+               std::fabs(lo.y+hi.y-2*a.y)<.4f*a.ry&&
+               hi.x-lo.x>a.rx&&hi.y-lo.y>a.ry){
+                a.role=Role::Dual;a.faces=s.faces;a.paired=true;
+                out.anchor=a;out.eyeFaces=n;
+                std::memcpy(out.eyeIndices,cap,6*n);
+                return true;
+            }
+        }
+    }
     struct Layer {
         Point lo{100,100,100},hi{-100,-100,-100};
         U faces=0;
@@ -330,9 +398,14 @@ inline Selection select(const Borrowed& mesh,U lod){
             return result;
         }
     }
+    if(!result.curved&&!result.rings&&result.flat>=2&&result.flat<=4){
+        result.guideCount=result.flat;
+        for(U i=0;i<result.flat;++i)result.guides[i]=hints[i];
+    }
     if(!count||result.curved>1||(!result.curved&&result.rings>1)||
        (!result.curved&&!result.rings&&result.flat!=1))return result;
-    const auto best=result.eyeFaces?Role::Dual:result.curved?Role::Curved:result.rings?Role::Ring:Role::Flat;
+    const bool pane=result.flat==1&&std::any_of(hints,hints+count,[](const Anchor& a){return a.filled;});
+    const auto best=result.eyeFaces?Role::Dual:result.curved?Role::Curved:pane?Role::Flat:result.rings?Role::Ring:Role::Flat;
     for(U i=0;i<count;++i)if(hints[i].role==best)result.anchor=hints[i];
     auto& a=result.anchor;
     for(U i=0;i<count;++i){

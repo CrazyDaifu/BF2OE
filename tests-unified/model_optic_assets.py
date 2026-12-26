@@ -177,3 +177,19 @@ def prepare_feedback(folder,mod,dest):
             for slot,alpha,_,v,ix in parts:
                 out.write(struct.pack('<4I',slot,alpha,len(v)//48,len(ix)//6))
                 out.write(v+ix)
+
+
+def prepare_panes(archive,dest):
+    # R179 captures, in draw order. Only fixtures know the archive names.
+    cases={'aimpoint2':(0,1970,34,4470,32),'uslmg_m249saw_elcan':(1,20798,150,52200,70),
+           'xm8c_eotech':(1,15770,32,37905,30),'rurif_ak74u_pk-a':(1,11413,18,24636,16),
+           'compm2':(0,0,2471,0,1657)}
+    with zipfile.ZipFile(archive) as src:
+        paths={Path(n).stem.lower():n for n in src.namelist() if n.lower().endswith('.bundledmesh')}
+        for name,draw in cases.items():
+            _,_,parts=next(x for x in layers(src.read(paths[name]),True) if x[0]==draw[0])
+            with (dest/(name+'.bin')).open('wb') as test:
+                test.write(struct.pack('<6I',*draw,len(parts)))
+                for slot,alpha,_,v,i in parts:
+                    test.write(struct.pack('<4I',slot,alpha,len(v)//48,len(i)//6))
+                    test.write(v+i)

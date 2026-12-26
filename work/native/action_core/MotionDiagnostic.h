@@ -24,7 +24,7 @@ struct Scope {
  u32 actionActor,actionWeapon,actionContext,actionEpoch;
  bf2oe_motion_schedule::ActionSample actions;
  OwnedMotion::Bridge bridge;
- u32 p1Decision,p1Phase,p1Ammo,p1PriorBorrow,p1TargetValid,p1ActualActor,p1Commit;PoseMatrix p1Target;
+ u32 p1Decision,p1Phase,p1Ammo,p1PriorBorrow,p1ActualActor;
  OwnedMotion::ContextToken contexts[Depth];InvocationCompletion::Stack contextCalls;
  PostBlendMotion::EdgeToken plays[Depth];InvocationCompletion::Stack playCalls;
 };
@@ -168,18 +168,35 @@ static void Emit(Scope* s,u32 event,const OwnedMotion::Input& in,u32 flags=0,flo
    r->caller=s->p1ActualActor;
    // These event-10 slots belonged to the retired diagnostic transition.
    r->timeLow=r->timeHigh=r->velocityQuality=0;
-   r->matrixMask&=~48u;if(s->p1TargetValid){Matrix(r->candidate,s->p1Target);r->matrixMask|=16;}
+   r->matrixMask&=~48u;
   }
  }
  _ReadWriteBarrier();r->sequence=next;_ReadWriteBarrier();MotionTrace.published=next;
 }
+}
+static void SightSwitch::observe(void* context,u32 message,u32 priority,Decision decision,
+                                 void* trigger,void* bundle,void* instance){
+ using namespace MotionDiagnostic;
+ if(!scheduleActive||!context)return;
+ void* actor=local_actor();void* weapon=actor?inspect_weapon(actor):nullptr;
+ void* ac=weapon?field<void*>(weapon,0x1a4):nullptr;
+ if(!ac||field<void*>(ac,4)!=context)return;
+ if(!ScheduleEnter()){_InterlockedIncrement(&scheduleDropped);return;}
+ if(scheduleActive){
+  auto& e=schedule.lastSwitch;
+  e={e.serial+1,clock_ms(),(u32)actor,(u32)weapon,(u32)context,message,priority,
+     decision,(u32)trigger,(u32)bundle,(u32)instance};
+ }
+ ScheduleLeave();
 }
 static int MotionScheduleControl(u32 command,u32 address,u32 bytes){
  using namespace MotionDiagnostic;
  using bf2oe_motion_schedule::Snapshot;
  if(command==bf2oe_motion_schedule::End){_InterlockedExchange(&scheduleActive,0);return 1;}
  if(!BF2OEDebugHotkeysEnabled())return 0;
- if(command==bf2oe_motion_schedule::Read&&(!address||bytes!=sizeof(Snapshot)))return 0;
+ // A previous writer can still read the unchanged prefix.
+ if(command==bf2oe_motion_schedule::Read&&(!address||(bytes!=sizeof(Snapshot)&&
+    bytes!=sizeof(Snapshot)-sizeof(schedule.lastSwitch))))return 0;
  if(!ScheduleEnter())return 0;
  if(command==bf2oe_motion_schedule::Begin){
   volatile u32* words=(volatile u32*)&schedule;
@@ -196,7 +213,7 @@ static int MotionScheduleControl(u32 command,u32 address,u32 bytes){
   schedule.dropped=(u32)scheduleDropped;
   const u32* words=(const u32*)&schedule;
   volatile u32* out=(volatile u32*)address;
-  for(u32 i=0;i<sizeof(schedule)/4;++i)out[i]=words[i];
+  for(u32 i=0;i<bytes/4;++i)out[i]=words[i];
   if(!bound)((volatile Snapshot*)address)->mesh=0;
   ScheduleLeave();return 1;
  }
@@ -243,7 +260,7 @@ extern "C" void __cdecl MotionObserveEnter(void* skeleton,u32 caller,u32,u32){
  if(!Lock())return;Scope* s=Get(tid);if(s&&priorReturned)CloseInvalidFrame(*s);OwnedMotion::Input in=Input(tid,0,skeleton);
  if((in.proof&OwnedMotion::Required)!=OwnedMotion::Required){RejectTarget(s,0,skeleton);if(entered)_InterlockedDecrement((volatile long*)&pending->hierarchyDepth);Unlock();return;}
  if(!s)s=Get(tid,0,true);
- if(s){if(!entered)_InterlockedIncrement((volatile long*)&s->hierarchyDepth);if(s->hierarchyDepth==1){s->actions.pass=0;s->pass=++MotionTrace.passes;if(!s->pass)s->pass=++MotionTrace.passes;s->valid=0;s->borrow=0;s->p1Commit=0;s->p1TargetValid=0;s->p1PriorBorrow=0;s->p1ActualActor=0;s->p1Decision=0;s->p1Phase=s->p1Ammo=0xffffffffu;s->skeleton=skeleton;s->pose=in.pose;s->definition=in.definition;}
+ if(s){if(!entered)_InterlockedIncrement((volatile long*)&s->hierarchyDepth);if(s->hierarchyDepth==1){s->actions.pass=0;s->pass=++MotionTrace.passes;if(!s->pass)s->pass=++MotionTrace.passes;s->valid=0;s->borrow=0;s->p1PriorBorrow=0;s->p1ActualActor=0;s->p1Decision=0;s->p1Phase=s->p1Ammo=0xffffffffu;s->skeleton=skeleton;s->pose=in.pose;s->definition=in.definition;}
   else {s->valid=0;OwnedMotion::Cancel(s->bridge,PostBlendMotion::Reentrant);}Emit(s,8,in,0,0,0,0,caller);}
  Unlock();
 }
@@ -320,8 +337,8 @@ extern "C" void __cdecl MotionObserveLeave(void* skeleton,u32,u32){
   if(s->hierarchyDepth==1&&s->bridge.state.frame.open){PoseMatrix c,r,m,g;bool restored=in.pose==s->pose&&in.definition==s->definition&&Relative(in,c,r,m,g)&&RawSame(s->camera,c)&&RawSame(s->root,r)&&RawSame(s->mesh,m);
    if(s->bridge.state.frame.valid&&(!s->valid||!restored))PostBlendMotion::Invalidate(s->bridge.state,!s->valid?PostBlendMotion::Reentrant:PostBlendMotion::RestoreFailed);
    bool committed=OwnedMotion::LocalFinished(s->bridge,in,s->relative,s->pass,true,restored);
-   s->p1Commit=3;
-   Emit(s,7,in,(restored?8:0)|(committed?16:0)|(s->p1Commit==1?32:s->p1Commit==2?64:128));}
+   // Event 7 retains the legacy completed classification bit.
+   Emit(s,7,in,(restored?8:0)|(committed?16:0)|128);}
   _InterlockedDecrement((volatile long*)&s->hierarchyDepth);s->valid=0;
  }Unlock();
 }

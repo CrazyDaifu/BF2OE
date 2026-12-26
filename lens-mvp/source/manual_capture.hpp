@@ -203,14 +203,15 @@ struct SelectedMask {
     void expand(){
         if(std::strcmp(status,"captured"))return;
         image.width=width;image.height=height;image.argb.resize(size_t(width)*height);
-        bool columns=rows&&spans[2]>1.5f;visible=0;
+        bool columns=rows&&spans[2]==2.f;visible=0;
         for(UINT y=0;y<height;++y)for(UINT x=0;x<width;++x){
             auto& pixel=image.argb[size_t(y)*width+x];
             bool hit=x>=box[0]&&x<box[2]&&y>=box[1]&&y<box[3];
             if(hit&&rows){
                 const UINT k=columns?x-UINT(box[0]):y;
                 const UINT v=columns?y:x;
-                hit=k<height&&v>=spans[4*k]&&v<spans[4*k+1];
+                hit=k<height&&((v>=spans[4*k]&&v<spans[4*k+1])||
+                    (spans[2]==3.f&&v>=spans[4*k+2]&&v<spans[4*k+3]));
             }else if(hit)hit=(pixel>>24)==255;
             pixel=hit?0xffffffff:0xff000000;visible+=hit;
         }

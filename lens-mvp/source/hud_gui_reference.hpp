@@ -5,14 +5,31 @@
 // that object's +A0 address as the integer named "GuiIndex". Read it afresh;
 // zoom transitions, SIDE overrides and later native updates all write here.
 namespace bf2oe_hud_gui {
-enum Sight : unsigned { NativeAim=1, GenericSide, DedicatedMain, McxBaseMain };
+enum Sight : unsigned { NativeAim=1, GenericSide, DedicatedMain, McxBaseMain, AuthoredSide=8 };
 inline unsigned mcx_sight(unsigned optic,bool side){
     if(optic!=bf2oe_mcx_optic::Base&&optic!=bf2oe_mcx_optic::Combined)return 0;
     return McxBaseMain+2u*(optic-bf2oe_mcx_optic::Base)+unsigned(side);
 }
+// The authored switch can keep the main model and all of its effects
+// while selecting an independent screen reticle. Never alias the HUD key.
+inline unsigned geometry_sight(unsigned sight){
+    return sight==AuthoredSide?NativeAim:sight;
+}
+inline bool side_sight(unsigned sight){
+    return sight==GenericSide||sight==AuthoredSide||
+        sight==mcx_sight(bf2oe_mcx_optic::Base,true)||sight==mcx_sight(bf2oe_mcx_optic::Combined,true);
+}
+inline bool clip_matches(unsigned sight,bool sidePane){
+    if(side_sight(sight))return sidePane;
+    return !sidePane&&(sight==NativeAim||sight==DedicatedMain||
+        sight==mcx_sight(bf2oe_mcx_optic::Base,false)||sight==mcx_sight(bf2oe_mcx_optic::Combined,false));
+}
 inline bool primary_optic(unsigned sight,bf2oe_mcx_optic::State optic){
     if(optic==bf2oe_mcx_optic::Unknown)return sight==NativeAim||sight==DedicatedMain;
     return sight&&sight==mcx_sight(optic,false);
+}
+inline bool geometry_optic(unsigned sight,bf2oe_mcx_optic::State optic){
+    return primary_optic(geometry_sight(sight),optic);
 }
 inline bool sight_matches_optic(unsigned sight,bf2oe_mcx_optic::State optic){
     if(sight<McxBaseMain)return sight!=0&&optic==bf2oe_mcx_optic::Unknown;

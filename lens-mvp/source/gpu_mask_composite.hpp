@@ -93,6 +93,9 @@ enum class FailPoint { none, after_snapshot, before_draw, after_draw };
 struct Context {
     Ref<IDirect3DTexture9> scene, mask;
     Ref<IDirect3DSurface9> sceneSurface,maskSurface;
+    // One spare for switching between full glass and 1xH depth runs.
+    Ref<IDirect3DTexture9> spare;
+    Ref<IDirect3DSurface9> spareSurface;
     struct Programs {
         Ref<IDirect3DPixelShader9> pixel,transitionPixel,livePixel,seedPixel;
         bool transitionShaderFailed=false;
@@ -106,6 +109,7 @@ struct Context {
     uint64_t snapshotSerial = 0;
     bool replayReady = false;
     void reset_default() {
+        spareSurface.reset();spare.reset();
         sceneSurface.reset(); maskSurface.reset(); scene.reset(); mask.reset();
         width = height = maskWidth = maskHeight = 0; maskDivisor=1; format = maskFormat = D3DFMT_UNKNOWN;
         ++snapshotSerial;replayReady=false;
@@ -116,6 +120,18 @@ struct Context {
                           const D3DSURFACE_DESC& maskDesc,UINT divisor,Check check){
         if (width != desc.Width || height != desc.Height || format != desc.Format || maskDivisor!=divisor||
             maskWidth!=maskDesc.Width||maskHeight!=maskDesc.Height||maskFormat!=maskDesc.Format||!scene.p||!mask.p) {
+            const auto standard=[](UINT w,UINT h,D3DFORMAT fmt,UINT div,UINT full,UINT rows){
+                return div==1&&h==rows&&((fmt==D3DFMT_A32B32G32R32F&&w==1)||(fmt==D3DFMT_A8R8G8B8&&w==full));
+            };
+            const bool flip=width==desc.Width&&height==desc.Height&&format==desc.Format&&scene.p&&sceneSurface.p&&
+                mask.p&&maskSurface.p&&maskFormat!=maskDesc.Format&&
+                standard(maskWidth,maskHeight,maskFormat,maskDivisor,width,height)&&
+                standard(maskDesc.Width,maskDesc.Height,maskDesc.Format,divisor,width,height);
+            if(flip&&spare.p&&spareSurface.p){
+                ++snapshotSerial;replayReady=false;
+                std::swap(mask.p,spare.p);std::swap(maskSurface.p,spareSurface.p);
+                maskWidth=maskDesc.Width;maskFormat=maskDesc.Format;return true;
+            }
             D3DCAPS9 caps{};
             if(!d||!check(d->GetDeviceCaps(&caps),"gpu_surface_caps"))return false;
             using namespace bf2oe_gpu_surface;
@@ -134,7 +150,9 @@ struct Context {
                 }
             }else{
                 ++snapshotSerial;replayReady=false;
-                maskSurface.reset();mask.reset();
+                spareSurface.reset();spare.reset();
+                if(flip){std::swap(mask.p,spare.p);std::swap(maskSurface.p,spareSurface.p);}
+                else{maskSurface.reset();mask.reset();}
             }
             if (!check(d->CreateTexture(maskDesc.Width,maskDesc.Height,1,D3DUSAGE_RENDERTARGET,maskDesc.Format,D3DPOOL_DEFAULT,mask.out(),nullptr),"create_gpu_mask") ||
                 !check(mask.p->GetSurfaceLevel(0,maskSurface.out()),"gpu_mask_surface")) {

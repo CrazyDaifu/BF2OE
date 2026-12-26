@@ -37,7 +37,8 @@ def root_fixture():
         section('struct RootTemporaryPose {', '#include "UnifiedDisplayScope.h"'),
         section('static bool RootReloadProfile(', 'static bool RootPrepare('),
         section('static void RootRigInput(', 'extern "C" bool __cdecl RootReloadInput('),
-        section('static bool RootArmDistance(', 'static bool RootArmSafeFraction('),
+        section('static float RootSmooth(', 'static u32 RootReloadBlendMs('),
+        section('extern "C" volatile u32 NativeArmEnvelopeMode=', 'struct ArmContinuityState'),
         section('static void RootLocalRestoreOwned(void* skeleton){', '#include "McxMirrorPresentation.h"'),
         """
 static void borrow(const Layout& rig){

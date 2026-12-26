@@ -84,7 +84,7 @@ struct ModelTiming {
 struct Frame {
     ModelTiming modelTiming{};
     uint64_t indexedDraws=0,candidateOrdinal=0,maskOrdinal=0;
-    unsigned supportDraws=0;
+    unsigned supportDraws=0,projectionGuides=0,predictedGuides=0,originX=0,originY=0;
     const char* maskStage="none";
     uint64_t interval=0,processStart=0,qpc=0;
     uintptr_t wrapperDevice=0,device=0,nativeDevice=0,back=0;
@@ -138,7 +138,10 @@ struct Frame {
         s<<",\"lensAttempts\":"<<tries<<",\"submitted\":"<<submitted<<",\"lastComposite\":";
         composite.json(s);
         s<<",\"maskStage\":\""<<maskStage<<"\",\"candidateOrdinal\":"<<candidateOrdinal
-         <<",\"maskOrdinal\":"<<maskOrdinal<<",\"supportDraws\":"<<supportDraws;
+         <<",\"maskOrdinal\":"<<maskOrdinal<<",\"supportDraws\":"<<supportDraws
+         <<",\"projectionGuides\":"<<projectionGuides<<",\"predictedGuides\":"<<predictedGuides
+         <<",\"searchOrigin\":";
+        if(projectionGuides)s<<'['<<originX<<','<<originY<<']';else s<<"null";
         s<<",\"nativeBlend\":"<<blend<<",\"nativeAlphaTest\":"<<test<<",\"nativeZWrite\":"<<zwrite
          <<",\"mask\":\""<<mask<<"\",\"firstGate\":\""<<(firstGate?firstGate:"none")
          <<"\",\"fireBeforeBoundary\":"<<preFire<<",\"fireAfterBoundary\":"<<postFire

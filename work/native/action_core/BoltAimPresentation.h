@@ -13,6 +13,11 @@ struct BoltAimPlayback {
  bool valid,carrying,scopeOrigin,holdGrip;
  u32 sightProof,sightSerial,sightSince;int sightEntry,sightStatus;bool sightPending;
  PresentationTime::State clock;
+ // An interrupted bolt remains bound to this exact owner/clip/cycle.
+ SightInertia::Seam seam,trial;
+ PoseMatrix last,submitted,rawCamera,rawRoot,rawGun;
+ u32 sampledAt,lastAt,serial;
+ bool known,requested,pending,staged;
 };
 static BoltAimPlayback bolt_aim={};
 static PoseMatrix bolt_aim_output[69];
@@ -57,7 +62,36 @@ static bool BoltAimRefreshCursor(BoltAimPlayback& s){
  if(!s.cycle){void* ac=BoltAimComponent(s.weapon,s.context);if(ac)s.cycle=field<u32>(ac,0x18);}
  return true;
 }
+static void BoltAimRemember(void* skeleton,void* actor,u32 serial){
+ auto& s=bolt_aim;
+ if(!s.valid||!s.pending||s.serial!=serial||s.skeleton!=skeleton||s.actor!=actor)return;
+ s.pending=false;
+ if(s.pose!=field<void*>(skeleton,4)||s.definition!=field<void*>(skeleton,8)||
+    s.thread!=DisplayPoseThread()||root_temporary.active||GestureOwnsPresentation()||
+    SlideSideDefaultOwns()||GenericHolsterDisplayOwns(actor,s.weapon))return;
+ // A model-pair veto may have returned this candidate before the hierarchy.
+ if(s.carrying&&(!side_temporary.active||side_temporary.skeleton!=skeleton||
+    side_temporary.pose!=s.pose||side_temporary.definition!=s.definition))return;
+ const auto camera=field<PoseMatrix>(s.pose,0),root=BoltPreLowerRoot(skeleton,s.pose,s.definition);
+ const auto gun=field<PoseMatrix>(s.pose,54*72);
+ if(!PoseRigid(camera)||!PoseRigid(root)||!PoseRigid(gun))return;
+ s.submitted=PoseMul(PoseMul(gun,root),PoseInv(camera));
+ s.sampledAt=clock_ms();s.staged=PoseRigid(s.submitted);
+}
+static void BoltAimCommit(void* skeleton,u32 serial){
+ auto& s=bolt_aim;
+ if(!s.valid||!s.staged||s.serial!=serial||s.skeleton!=skeleton)return;
+ s.staged=false;
+ if(s.thread!=DisplayPoseThread()||field<void*>(skeleton,4)!=s.pose||field<void*>(skeleton,8)!=s.definition||
+    field<u32>(skeleton,0x14)!=70||!BoltAimOwner(s))return;
+ const auto* p=(const u8*)s.pose;
+ if(!DisplayMatrixEqual(p,s.rawCamera)||!DisplayMatrixEqual(p+72,s.rawRoot)||
+    !DisplayMatrixEqual(p+54*72,s.rawGun))return;
+ s.last=s.submitted;s.lastAt=s.sampledAt;s.known=true;
+ if(s.carrying){s.seam=s.trial;s.requested=false;}
+}
 static void BoltAimStartCarry(BoltAimPlayback& s){
+ s.requested=true;
  if(s.carrying)return;
  s.carrying=true;PresentationTime::Begin(s.clock,clock_ms());
 }
@@ -67,15 +101,15 @@ static float BoltAimAssetTime(const BoltAimPlayback& s,float elapsed){
 }
 static void BoltAimBeforeSideSwitch(void* context){
  auto& s=bolt_aim;
- if(s.context==context&&BoltAimOwner(s)&&BoltAimRefreshCursor(s)){
+ if(s.context!=context||!BoltAimOwner(s))return;
+ if(BoltAimRefreshCursor(s)){
   s.carrying=true;PresentationTime::Begin(s.clock,clock_ms());
  }
+ if(s.carrying)s.requested=true;
 }
 static bool BoltAimBeforePlay(void* context,void* trigger,u32 priority){
  auto& s=bolt_aim;
- if(priority<=9000||!trigger||field<void*>(trigger,0)!=engine<void*>(0x941610)||s.context!=context||!BoltAimOwner(s))return false;
- const u32 message=field<u32>(trigger,0x30);
- if(message!=4&&message!=16)return false;
+ if(s.context!=context||!SightSwitch::message(trigger,priority)||!BoltAimOwner(s))return false;
  const bool native=BoltAimRefreshCursor(s);
  if(native&&s.carrying)PresentationTime::Begin(s.clock,clock_ms());
  return native||(s.carrying&&s.elapsed<s.seconds);
@@ -87,6 +121,8 @@ static void BoltAimAfterPlay(void* context,void* trigger,void* bundle,void* inst
  if(switchSeen){
   void* actual=0;
   if(s.context==context&&BoltAimOwner(s)&&RootPlayedMember(context,bundle,instance,actual)&&actual==trigger){
+   SightSwitch::observe(context,field<u32>(trigger,0x30),field<u32>(instance,0x3c),
+       SightSwitch::Decision::CarryBolt,trigger,bundle,s.instance);
    s.instance=0;BoltAimStartCarry(s);
   }
   return;
@@ -136,10 +172,15 @@ static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
  if(!s.valid||s.thread!=DisplayPoseThread()||!DisplayPoseCanEvaluate()||display_scope.skeleton!=skeleton||
     caller!=(u32)RootHierarchyReturnAddress||actor!=local_actor())return false;
  if(!BoltAimOwner(s)){BoltAimClear(s);return false;}
+ s.pending=s.staged=false;
  if(!s.carrying){
   // A steady sight already has its native bolt pose and matching gun model.
   // Borrow the pose only when a real sight switch interrupts that playback.
   if(!BoltAimRefreshCursor(s))BoltAimClear(s);
+  else if(s.skeleton==skeleton&&RootSkeletonProfile(skeleton)){
+   s.rawCamera=field<PoseMatrix>(s.pose,0);s.rawRoot=field<PoseMatrix>(s.pose,72);
+   s.rawGun=field<PoseMatrix>(s.pose,54*72);s.serial=display_scope.serial;s.pending=true;
+  }
   return false;
  }
  if(s.skeleton!=skeleton||!RootSkeletonProfile(skeleton)||GestureOwnsPresentation()||
@@ -154,13 +195,12 @@ static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
  float weight=1;
  if(s.fadeIn>0.001f&&s.fadeIn<=s.seconds)weight=RootSmooth(s.elapsed/s.fadeIn);
  if(s.fadeOut>0.001f&&s.fadeOut<=s.seconds){float tail=RootSmooth((s.seconds-s.elapsed)/s.fadeOut);if(tail<weight)weight=tail;}
- if((s.sightProof||s.sightPending)&&holdScope&&holdScope(s,weight)){fullModel=false;return true;}
+ if((s.sightProof||s.sightPending)&&holdScope&&holdScope(s,weight)){s.known=false;s.seam.duration=0;fullModel=false;return true;}
  fullModel=graph&&SideZoomLodHasSeparateScope()&&!(s.scopeOrigin&&s.sightPending&&!default_side.owns);
  // A surviving instance is already present in the native raw locals. Use
  // the active authored reference for these bones instead of adding twice.
  const bool reference=graph&&(fullModel||default_side.owns||s.instance!=0);
  if(!reference&&s.instance)return false;
- const float phase=DefaultSidePresentationPhase();
  const float time=BoltAimAssetTime(s,s.elapsed),restTime=BoltAimAssetTime(s,0);
  u8* pose=(u8*)s.pose;
  if(!pose||!s.definition||field<void*>(skeleton,4)!=pose||field<void*>(skeleton,8)!=s.definition||
@@ -172,7 +212,7 @@ static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
  PoseMatrix camera,sourceCamera,restCamera,baseCamera;
  for(u32 j=0;j<16;j++)camera.a[j]=field<float>(pose,j*4);
  if(!PoseRigid(camera)||!BoltAimSampleBone(s.asset,0,time,sourceCamera)||!BoltAimSampleBone(s.asset,0,restTime,restCamera))return false;
- baseCamera=camera;if(reference&&!DefaultSideAssetBone(0,phase,baseCamera))return false;
+ baseCamera=camera;if(reference&&(!DefaultSideBasis()||!DefaultSideCachedBone(0,baseCamera)))return false;
  const PoseMatrix actionCamera=RootArmInterpolate(restCamera,sourceCamera,weight);
  u32 last=69;
  for(u32 bone=1;bone<=last;bone++){
@@ -181,7 +221,7 @@ static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
   if(bone>54&&!DisplayNativeLocalMatrix(raw)){last=54;break;}
   PoseMatrix source,rest,base=raw;auto& shown=bolt_aim_output[bone-1];shown=raw;
   if(!BoltAimSampleBone(s.asset,bone,time,source)||!BoltAimSampleBone(s.asset,bone,restTime,rest)||
-     (reference&&!DefaultSideAssetBone(bone,phase,base))){if(bone==1||bone==54)return false;if(GripSpace::segment(bone))nativeGrip=true;continue;}
+     (reference&&!DefaultSideCachedBone(bone,base))){if(bone==1||bone==54)return false;if(GripSpace::segment(bone))nativeGrip=true;continue;}
   if(GripSpace::segment(bone)&&(GripSpace::conflict(rest,base)||GripSpace::conflict(rest,raw))){
    nativeGrip=true;continue;
   }
@@ -196,7 +236,28 @@ static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
   if(!GripSpace::follow(nativeGun,bolt_aim_output[FirstPersonRig::Equipment-1],bolt_aim_output[0]))return false;
   last=FirstPersonRig::Root;
  }
+ s.rawCamera=camera;s.rawRoot=field<PoseMatrix>(pose,72);s.rawGun=field<PoseMatrix>(pose,54*72);
+ s.trial=s.seam;
+ // Independent scope models already perform a coupled model/pose handoff.
+ // Never blend the outgoing scope's axis into the complete weapon.
+ if(s.scopeOrigin||(graph&&SideZoomLodHasSeparateScope()))s.trial.duration=0;
+ else if(s.requested||s.trial.duration){
+  const u32 now=clock_ms();
+  const PoseMatrix& gun=last==1?s.rawGun:bolt_aim_output[53];
+  PoseMatrix target=PoseMul(PoseMul(gun,bolt_aim_output[0]),PoseInv(camera));
+  if(!s.known||now-s.lastAt>90u)s.trial.duration=0;
+  else if(s.requested){
+   const float left=s.rate>0?(s.seconds-s.elapsed)*1000.f/s.rate:0;
+   const float duration=left<160.f?left*.5f:80.f;
+   s.trial.duration=0;
+   if(duration>1.f&&!SightInertia::begin(s.trial,s.last,target,s.lastAt,duration))return false;
+  }
+  if(s.trial.duration){
+   if(!SightInertia::apply(s.trial,target,now))return false;
+   if(s.trial.duration)bolt_aim_output[0]=PoseMul(PoseInv(gun),PoseMul(target,camera));
+  }
+ }
  if(!BoltAimOwner(s)||!DisplayLocalsPublish(skeleton,pose,s.definition,rawHash,1,last,bolt_aim_output,true))return false;
- s.holdGrip=nativeGrip;
+ s.serial=display_scope.serial;s.pending=true;s.holdGrip=nativeGrip;
  return true;
 }

@@ -26,16 +26,21 @@ static u32 sequence=0;
 static bool lock(){return _InterlockedCompareExchange(&busy,1,0)==0;}
 static void unlock(){_InterlockedExchange(&busy,0);}
 static void clear(){if(lock()){cache.def.skeleton=nullptr;unlock();}}
-static bool same(void* actor,void* sk,const Definition& d){
+enum class Match { Changed, BusyPose, NewPose, Ready };
+static Match match(void* actor,void* sk,const Definition& d){
  if(!actor||!sk||sk!=d.skeleton||actor!=d.owner||field<u32>(actor,0x10)!=d.serial||
-    field<void*>(actor,0x288)!=sk||field<u32>(actor,0x2b8)||field<u32>(sk,0x14)!=d.count||
-    field<void*>(sk,4)!=d.pose||field<void*>(sk,8)!=d.bones)return false;
+    field<void*>(actor,0x288)!=sk||field<u32>(sk,0x14)!=d.count||field<void*>(sk,8)!=d.bones)
+  return Match::Changed;
+ void* pose=field<void*>(sk,4);
+ auto result=!pose||field<u32>(actor,0x2b8)?Match::BusyPose:pose!=d.pose?Match::NewPose:Match::Ready;
  for(u32 i=0;i<d.count;i++){
-  if(field<u32>(d.bones,36*i)!=i||field<u32>(d.bones,36*i+4)!=d.links[i]||
-     field<void*>(d.pose,72*i+64)||field<u8>(d.pose,72*i+68)!=255||field<u8>(d.pose,72*i+69)!=1)return false;
+  if(field<u32>(d.bones,36*i)!=i||field<u32>(d.bones,36*i+4)!=d.links[i])return Match::Changed;
+  if(result==Match::Ready&&(field<void*>(pose,72*i+64)||field<u8>(pose,72*i+68)!=255||field<u8>(pose,72*i+69)!=1))
+   result=Match::BusyPose;
  }
- return true;
+ return result;
 }
+static bool same(void* actor,void* sk,const Definition& d){return match(actor,sk,d)==Match::Ready;}
 static FirstPersonRig::FixedShape fixedFor(void* actor,void* sk){
  using FirstPersonRig::FixedShape;
  if(!lock())return FixedShape::Invalid;
@@ -181,7 +186,10 @@ static bool observe(void* actor,void* sk,Layout& out,u32 now=0){
  // A contended read is not an identity change. Never discard a live
  // revision just because a display callback is checking the same owner.
  if(!lock())return false;
- if(same(actor,sk,cache.def)&&(!cache.retry||now-cache.observedAt<250u)){
+ const auto state=match(actor,sk,cache.def);
+ if(state==Match::Changed)cache.def.skeleton=nullptr;
+ if(state==Match::BusyPose){unlock();return false;}
+ if(state==Match::Ready&&(!cache.retry||now-cache.observedAt<250u)){
   out=cache.layout;unlock();return out.count!=0;
  }
  unlock();

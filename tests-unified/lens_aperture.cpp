@@ -8,6 +8,7 @@
 using coverage::Ref;
 static FILE* logFile;
 #define CHECK(x) do{if(!(x)){fprintf(logFile,"FAIL %d %s\n",__LINE__,#x);return __LINE__;}}while(false)
+#include "lens_connected_fixture.hpp"
 #include "model_optic_fixture.hpp"
 #include "model_tube_fixture.hpp"
 template<class Run> static void measure(IDirect3DDevice9* d,const char* path,Run run){
@@ -60,18 +61,95 @@ static int suite(IDirect3DDevice9* d,int w,int h){
     masked_zoom::Context zoom;
     const D3DVIEWPORT9 vp{0,0,UINT(w),UINT(h),0,1};
     bf2oe_aperture::Input in{color.p,ds.p,vp,UINT(w/2),UINT(h/2),80};
+    if(w==320)CHECK(connected_fixture(d,w,h)==0);
+    if(w==1600){
+        // A narrow optical window walking through fractional raster phases.
+        // A 72-pixel projected support panel must not replace the 62-pixel opening.
+        live_mask_capture::Context hint;
+        CHECK(live_mask_capture::prepare(d,hint,desc)==S_OK);
+        for(int frame=0;frame<96;++frame){
+            const bool pure=frame>=48;
+            const float theta=frame*.31f;
+            float cx=800.0f+34*std::sin(theta)+.37f,cy=450.0f+9*std::sin(theta*2)+.15f;
+            if(frame==0){cx=802.734f;cy=450.034f;}
+            if(frame==1){cx=812.673f;cy=453.141f;}
+            if(pure)cx=800.37f+24*std::sin(theta);
+            const int px=int(cx),py=int(cy);
+            std::vector<D3DRECT> wall;
+            std::vector<int> left(h),right(h);
+            for(int y=py-40;y<=py+40;++y){
+                const float dy=y+.5f-cy;
+                if(std::fabs(dy)>=30.65f){wall.push_back({px-42,y,px+43,y+1});continue;}
+                const float dx=std::sqrt(30.65f*30.65f-dy*dy);
+                left[y]=int(std::ceil(cx-dx-.5f));right[y]=int(std::floor(cx+dx-.5f))+1;
+                wall.push_back({px-42,y,left[y],y+1});wall.push_back({right[y],y,px+43,y+1});
+            }
+            CHECK(d->Clear(0,nullptr,D3DCLEAR_ZBUFFER,0,1,0)==S_OK);
+            CHECK(d->Clear(UINT(wall.size()),wall.data(),D3DCLEAR_ZBUFFER,0,.2f,0)==S_OK);
+            // Walk through alternating unobstructed and split scanlines.
+            const bool split=pure&&frame%3!=0;
+            D3DRECT obstruction{px-2,py-2,px+2,py+2};
+            if(split)CHECK(d->Clear(1,&obstruction,D3DCLEAR_ZBUFFER,0,.1f,0)==S_OK);
+            RECT panel{px-36,py-36,px+36,py+36};
+            CHECK(d->ColorFill(hint.target.p,nullptr,0)==S_OK);
+            const int channel=frame%4;
+            const DWORD bits[]={0x00ff0000,0x0000ff00,0x000000ff,0xff000000};
+            CHECK(d->ColorFill(hint.target.p,&panel,bits[channel])==S_OK);
+            bf2oe_aperture::Guides g{};
+            g.count=channel+1;
+            for(int i=0;i<=channel;++i){
+                g.point[i][0]=i==channel?float(px):900.f+50*i;
+                g.point[i][1]=i==channel?float(py):420.f;
+                g.point[i][2]=72;g.point[i][3]=float(i+1);
+            }
+            auto moving=in;moving.support=hint.texture.p;moving.guides=&g;moving.locate=true;
+            moving.x=px;moving.y=py;
+            if(pure){moving=in;moving.locate=true;}
+            CHECK(d->BeginScene()==S_OK);
+            if(frame==0||frame==3){
+                auto fixed=moving;fixed.guides=nullptr;
+                measure(d,"walking_fixed",[&](){return bf2oe_aperture::evaluate(d,c,fixed).bounds!=nullptr;});
+                measure(d,frame?"walking_multi":"walking_local",[&](){return bf2oe_aperture::evaluate(d,c,moving).bounds!=nullptr;});
+            }
+            auto result=bf2oe_aperture::evaluate(d,c,moving);
+            CHECK(result.bounds&&result.restored&&d->EndScene()==S_OK);
+            CHECK(d->GetRenderTargetData(c.bounds.rt.p,box.p)==S_OK);
+            CHECK(d->GetRenderTargetData(c.checked.rt.p,rows.p)==S_OK);
+            D3DLOCKED_RECT b{},r{};
+            CHECK(box.p->LockRect(&b,nullptr,D3DLOCK_READONLY)==S_OK&&rows.p->LockRect(&r,nullptr,D3DLOCK_READONLY)==S_OK);
+            const auto bounds=(float*)b.pBits;
+            const float kind=((float*)r.pBits)[2];
+            int errors=0;
+            for(int y=py-43;y<=py+43;++y)for(int x=px-44;x<=px+44;++x){
+                bool hit=x>=bounds[0]&&x<bounds[2]&&y>=bounds[1]&&y<bounds[3];
+                if(hit){
+                    int k=kind==2?x-int(bounds[0]):y,q=kind==2?y:x;
+                    auto s=(float*)((BYTE*)r.pBits+r.Pitch*k);
+                    hit=(q>=s[0]&&q<s[1])||(kind==3&&q>=s[2]&&q<s[3]);
+                }
+                const bool blocked=split&&x>=px-2&&x<px+2&&y>=py-2&&y<py+2;
+                errors+=hit!=(x>=left[y]&&x<right[y]&&!blocked);
+            }
+            CHECK(box.p->UnlockRect()==S_OK&&rows.p->UnlockRect()==S_OK);
+            if(errors)fprintf(logFile,"walking frame=%d errors=%d mode=%g\n",frame,errors,kind);
+            CHECK(errors==0);
+        }
+        fprintf(logFile,"900p walking 48 guided + 48 depth-only frames exact\n");
+    }
     const bool haveModel=sampleGlass.role==bf2oe_model::Role::Curved;
     bf2oe_model::Pass modelPass;
-    for(int kind=0;kind<(haveModel?25:15);++kind){
+    for(int kind=0;kind<(haveModel?(w==1600?31:25):15);++kind){
         bf2oe_model::Observation proof{};
         modelPass.retire();
         in.modelSeed=kind>=15;
+        const bool tilted=kind>=25;
+        const int sx=(kind==26||kind==28)?-1:1,sy=(kind==27||kind==28)?-1:1;
         const bool hand=kind==19||kind==21||kind==22||kind==24;
         const int radius=kind>=19?h*14/100:kind>=15?h/9:kind==5?4:h/4;
-        const int cx=kind>=19?w/2-(hand?h/15:0):kind>=15?w/2+(kind==15?-2:2)*radius:kind==6?radius:w/2+(kind==2?-radius/2:kind==1?radius*2/3:0);
-        const int cy=h/2+(kind==1?radius/4:0);
+        const int cx=tilted?w/2+sx*86:kind>=19?w/2-(hand?h/15:0):kind>=15?w/2+(kind==15?-2:2)*radius:kind==6?radius:w/2+(kind==2?-radius/2:kind==1?radius*2/3:0);
+        const int cy=h/2+(tilted?sy*20:kind==1?radius/4:0);
         const bool circle=kind==0||kind==1||kind==9||kind==11||kind>=15;
-        const bool accept=kind<=2||kind==9||kind==11||kind==12||kind==13||(kind>=15&&kind!=21&&kind!=22);
+        const bool accept=kind<=2||kind==8||kind==14||kind==9||kind==11||kind==12||kind==13||(kind>=15&&kind!=21&&kind!=22&&kind<29);
         const int half=kind==2?radius*4/3:radius;
         CHECK(d->Clear(0,nullptr,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,0xff181818,1,0)==S_OK);
         if(kind>=15)modelPass.boundary(d,S_OK);
@@ -86,7 +164,31 @@ static int suite(IDirect3DDevice9* d,int w,int h){
             wall.push_back({cx-half-6,y,left[y],y+1});
             wall.push_back({right[y],y,cx+half+7,y+1});
         }
+        int x0=cx-half,x1=cx+half+1,y0=cy-radius,y1=cy+radius+1;
+        if(tilted){
+            // Two separated circular stops projected obliquely. Reference
+            // is their exact discrete intersection, not a fitted ellipse.
+            wall.clear();x0=w;x1=0;y0=h;y1=0;
+            for(int y=0;y<h;++y){
+                left[y]=right[y]=0;
+                for(int x=0;x<w;++x){
+                    const int u=sx*(x-w/2),v=sy*(y-h/2);
+                    if((u-128)*(u-128)+(v-42)*(v-42)>139*139||
+                       (u-57)*(u-57)+(v-4)*(v-4)>123*123)continue;
+                    if(!left[y])left[y]=x;
+                    right[y]=x+1;
+                }
+                if(!right[y]){wall.push_back({0,y,w,y+1});continue;}
+                x0=(std::min)(x0,left[y]);x1=(std::max)(x1,right[y]);
+                y0=(std::min)(y0,y);y1=y+1;
+                wall.push_back({0,y,left[y],y+1});wall.push_back({right[y],y,w,y+1});
+            }
+        }
         if(kind!=4)CHECK(d->Clear(DWORD(wall.size()),wall.data(),D3DCLEAR_ZBUFFER,0,kind==13?.99995f:.3f,0)==S_OK);
+        if(kind==29){
+            D3DRECT leak{right[cy+7],cy+7,w,cy+8};
+            CHECK(d->Clear(1,&leak,D3DCLEAR_ZBUFFER,0,1,0)==S_OK);
+        }
         D3DRECT cut{cx+half,cy+7,cx+half+8,cy+8};
         if(kind==7)cut={cx+12,cy-radius-6,cx+13,cy-radius+1};
         if(kind==3||kind==7)CHECK(d->Clear(1,&cut,D3DCLEAR_ZBUFFER,0,1,0)==S_OK);
@@ -102,6 +204,8 @@ static int suite(IDirect3DDevice9* d,int w,int h){
         D3DRECT extra{cx+radius/2,cy+radius/3,cx+radius*2/3,cy+radius+6};
         if(kind==24)CHECK(d->Clear(1,&extra,D3DCLEAR_ZBUFFER,0,.05f,0)==S_OK);
         auto uncovered=[&](int x,int y){
+            if(kind==8&&x>=blocker.x1&&x<blocker.x2&&y>=blocker.y1&&y<blocker.y2)return false;
+            if(kind==14&&std::abs(x-cx)<=1&&std::abs(y-cy)<=1)return false;
             return (!hand||y<arm.y1||x<arm.x1||x>=arm.x2)&&
                    (kind!=24||y<extra.y1||x<extra.x1||x>=extra.x2);
         };
@@ -111,7 +215,7 @@ static int suite(IDirect3DDevice9* d,int w,int h){
         }
         D3DRECT mark{cx+radius/3,cy-3,cx+radius/3+4,cy+4};
         CHECK(d->Clear(1,&mark,D3DCLEAR_TARGET,0xffeeeeee,1,0)==S_OK);
-        in.x=kind==6?cx:w/2;in.y=h/2;in.maxPercent=kind==10||kind==22?25:80;
+        in.x=kind==6?cx:w/2;in.y=h/2;in.maxPercent=kind==30?20:kind==10||kind==22?25:80;
         if(kind>=15){
             // Real local model, controlled camera and depth wall. The center
             // lies outside the aperture. Derive the seed only from the pose.
@@ -134,6 +238,7 @@ static int suite(IDirect3DDevice9* d,int w,int h){
                 proof.pixel.left=cx-radius*1.62f;proof.pixel.right=cx+radius*1.62f;
                 proof.pixel.top=cy-radius*1.62f;proof.pixel.bottom=cy+radius*1.62f;
                 if(hand){proof.pixel.x-=radius*.25f;proof.pixel.y+=radius*.05f;}
+                if(tilted){proof.pixel.x=w/2+sx*148;proof.pixel.y=h/2+sy*53;}
                 if(kind==23)proof.pixel.x+=radius+2;
             }
             in.x=UINT(proof.pixel.x);in.y=UINT(proof.pixel.y);
@@ -145,7 +250,7 @@ static int suite(IDirect3DDevice9* d,int w,int h){
         CHECK(d->SetRenderState(D3DRS_ZWRITEENABLE,TRUE)==S_OK);
         CHECK(d->SetRenderState(D3DRS_ZFUNC,D3DCMP_LESS)==S_OK);
         CHECK(d->BeginScene()==S_OK);
-        if(kind==0||kind==7||kind==13){
+        if(kind==0||kind==7||kind==8||kind==13||kind==14){
             bf2oe_aperture::Trial trial{};
             bf2oe_fov_probe::Sample p{};p.ads=p.level=p.player=p.actor=p.weapon=p.zoom=1;
             trial.observe_clear(d,E_FAIL,true,false);CHECK(!trial.ready());
@@ -171,6 +276,7 @@ static int suite(IDirect3DDevice9* d,int w,int h){
             p.ads=1;trial.sample(d,p,80,2,"fixture",nullptr,0,&c);
             CHECK(trial.read&&trial.restored&&trial.ordinal==2&&trial.verified==(kind==0));
             CHECK((trial.box[2]>0)==accept&&trial.withinExtent==accept);
+            if(kind==8||kind==14)CHECK(!strcmp(trial.scanDirection,"connected"));
             CHECK(!strcmp(trial.evidence(),accept?"geometry_only":"no_geometry"));
             if(accept){
                 auto control=trial;
@@ -211,6 +317,16 @@ static int suite(IDirect3DDevice9* d,int w,int h){
             CHECK(trial.read&&trial.restored);
             fprintf(logFile,"surface aperture %d case %d %s\n",w,kind,trial.scanDirection);
             CHECK(!strcmp(trial.scanDirection,kind==19?"vertical_recovery":kind==20?"horizontal":"rejected"));
+        }
+        if(w==1600&&(kind==8||kind==9||kind==4)){
+            auto pure=in;pure.locate=true;
+            measure(d,kind==4?"depth_empty":kind==8?"depth_graph":"depth_fast",
+                [&](){return bf2oe_aperture::evaluate(d,c,pure).bounds!=nullptr;});
+            if(kind!=4){
+                auto trusted=in;trusted.modelSeed=true;
+                measure(d,kind==8?"connected":"trusted_fast",[&](){return bf2oe_aperture::evaluate(d,c,trusted).bounds!=nullptr;});
+            }
+            result=bf2oe_aperture::evaluate(d,c,in);
         }
         if(w==1600&&kind==9){
             measure(d,"fixed",[&](){return bf2oe_aperture::evaluate(d,c,in).bounds!=nullptr;});
@@ -266,20 +382,22 @@ static int suite(IDirect3DDevice9* d,int w,int h){
         if(hand&&accept){
             const int reach=int(std::sqrt(double(radius*radius-(thumb+1)*(thumb+1))));
             CHECK(v[0]==cx-radius&&v[1]==cy-radius&&v[2]==cx+radius+1&&v[3]==cy+reach+1);
-        }else if(accept)CHECK(v[0]==cx-half&&v[1]==cy-radius&&v[2]==cx+half+1&&v[3]==cy+radius+1);
+        }else if(accept)CHECK(v[0]==x0&&v[1]==y0&&v[2]==x1&&v[3]==y1);
         else CHECK(v[0]==0&&v[1]==0&&v[2]==0&&v[3]==0);
         CHECK(box.p->UnlockRect()==S_OK);
         CHECK(d->GetRenderTargetData(c.checked.rt.p,rows.p)==S_OK);
         CHECK(rows.p->LockRect(&lock,nullptr,D3DLOCK_READONLY)==S_OK);
         if(accept){
-            const bool columns=((float*)lock.pBits)[2]>1.5f;
+            const float layout=((float*)lock.pBits)[2];
+            const bool columns=layout==2;
+            if(kind==8||kind==14)CHECK(layout==3);
             for(int y=0;y<h;++y)for(int x=0;x<w;++x){
-                const int k=columns?x-(cx-half):y;
+                const int k=columns?x-x0:y;
                 if(k<0||k>=h)continue;
                 const auto r=(float*)((BYTE*)lock.pBits+k*lock.Pitch);
                 const int pos=columns?y:x;
                 const bool expected=x>=left[y]&&x<right[y]&&uncovered(x,y);
-                CHECK((pos>=r[0]&&pos<r[1])==expected);
+                CHECK(((pos>=r[0]&&pos<r[1])||(layout==3&&pos>=r[2]&&pos<r[3]))==expected);
             }
         }
         CHECK(rows.p->UnlockRect()==S_OK);
@@ -293,6 +411,7 @@ static int suite(IDirect3DDevice9* d,int w,int h){
         }
         CHECK(read.p->UnlockRect()==S_OK);
         CHECK(accept==(changed>0));
+        if(tilted)fprintf(logFile,"surface tilted %d changed=%d\n",kind,changed);
         if(hand&&accept){
             // Reuse the exact verified mask. A solid color over the entire HUD
             // scratch makes every leaked, missing or occluded pixel observable.
@@ -320,6 +439,52 @@ static int suite(IDirect3DDevice9* d,int w,int h){
         wrong=in;wrong.view.X=1;CHECK(!bf2oe_aperture::evaluate(d,c,wrong).bounds);
     }
     modelPass.reset();
+    if(w==1600){
+        // Compare the two mask producers on this device, outside readback.
+        // A full disk with a central foreground post must stay a full disk.
+        constexpr DWORD fvf=D3DFVF_XYZRHW|D3DFVF_DIFFUSE;
+        struct Vertex{float x,y,z,rhw;DWORD color;};
+        Ref<IDirect3DVertexBuffer9> vb;Ref<IDirect3DIndexBuffer9> ib;
+        CHECK(d->CreateVertexBuffer(32*sizeof(Vertex),D3DUSAGE_WRITEONLY,fvf,D3DPOOL_DEFAULT,vb.out(),nullptr)==S_OK);
+        CHECK(d->CreateIndexBuffer(180,D3DUSAGE_WRITEONLY,D3DFMT_INDEX16,D3DPOOL_DEFAULT,ib.out(),nullptr)==S_OK);
+        Vertex* vertices=nullptr;WORD* indices=nullptr;
+        CHECK(vb.p->Lock(0,0,(void**)&vertices,0)==S_OK&&ib.p->Lock(0,0,(void**)&indices,0)==S_OK);
+        for(int k=0;k<32;++k){
+            const float angle=k*.19634954f;
+            vertices[k]={800+225*std::cos(angle),450+225*std::sin(angle),.2f,1,0xffffffff};
+            if(k>=2){*indices++=0;*indices++=WORD(k-1);*indices++=WORD(k);}
+        }
+        CHECK(vb.p->Unlock()==S_OK&&ib.p->Unlock()==S_OK);
+        CHECK(d->SetFVF(fvf)==S_OK&&d->SetStreamSource(0,vb.p,0,sizeof(Vertex))==S_OK&&d->SetIndices(ib.p)==S_OK);
+        live_mask_capture::Context raster;
+        live_mask_bounds::Context reduction;
+        masked_zoom::Context warm;
+        CHECK(modelPass.prepare(d,color.p,warm,&raster,&reduction)==S_OK);
+        const auto full=warm.gpu.mask.p,compact=warm.gpu.spare.p;
+        CHECK(full&&compact&&modelPass.eye.p);
+        D3DSURFACE_DESC runs{},glass{};
+        CHECK(full->GetLevelDesc(0,&glass)==S_OK&&compact->GetLevelDesc(0,&runs)==S_OK);
+        auto check=[](HRESULT hr,const char*){return SUCCEEDED(hr);};
+        CHECK(warm.gpu.prepare_surfaces(d,desc,runs,1,check)&&warm.gpu.mask.p==compact);
+        CHECK(warm.gpu.prepare_surfaces(d,desc,glass,1,check)&&warm.gpu.mask.p==full);
+        bf2oe_model::Observation proof{};
+        proof.selection.anchor.role=bf2oe_model::Role::Flat;proof.selection.anchor.filled=true;
+        proof.selection.flat=1;proof.pixel={800,450,575,225,1025,675,true};proof.width=w;proof.height=h;
+        const auto domain=bf2oe_scene::Snapshot::read(d).bound;
+        D3DRECT post{760,430,840,590};
+        CHECK(d->Clear(1,&post,D3DCLEAR_ZBUFFER,0,.01f,0)==S_OK);
+        CHECK(d->BeginScene()==S_OK);
+        auto pane=[&](){
+            modelPass.retire();
+            return modelPass.surface(d,proof,{D3DPT_TRIANGLELIST,0,0,32,0,30},domain,raster,reduction,80,false,{},1,1).ready;
+        };
+        CHECK(pane());
+        measure(d,"pane",pane);
+        CHECK(d->EndScene()==S_OK);
+        CHECK(d->SetIndices(nullptr)==S_OK&&d->SetStreamSource(0,nullptr,0,0)==S_OK);
+        CHECK(d->SetVertexDeclaration(nullptr)==S_OK);
+        modelPass.reset();
+    }
     in.modelSeed=false;
     if(w==1600&&GetFileAttributesW(L"replay.bin")!=INVALID_FILE_ATTRIBUTES){
         FILE* input=fopen("replay.bin","rb");CHECK(input);
@@ -367,10 +532,12 @@ static int suite(IDirect3DDevice9* d,int w,int h){
                     auto row=(float*)((BYTE*)data.pBits+y*data.Pitch);
                     for(int x=0;x<w;++x){
                         bool actual=y>=extent[1]&&y<extent[3]&&x>=extent[0]&&x<extent[2];
-                        if(actual&&static_cast<float*>(data.pBits)[2]>1.5f){
+                        const float layout=static_cast<float*>(data.pBits)[2];
+                        if(actual&&layout==2){
                             auto column=(float*)((BYTE*)data.pBits+(x-int(extent[0]))*data.Pitch);
                             actual=y>=column[0]&&y<column[1];
-                        }else actual=actual&&x>=row[0]&&x<row[1];
+                        }else actual=actual&&((x>=row[0]&&x<row[1])||
+                            (layout==3&&x>=row[2]&&x<row[3]));
                         bool ref=expected[y*w+x]!=0;
                         missing+=ref&&!actual;excess+=actual&&!ref;
                     }
@@ -430,6 +597,25 @@ static int wide_suite(IDirect3DDevice9* d,UINT w,UINT h){
         CHECK(exact);
         return 0;
     };
+    if(h==2160){
+        // The former fixed 1536-pixel ceiling must not override the configured limit.
+        const D3DRECT broad[]={{x-804,y-64,x+804,y-60},{x-804,y+60,x+804,y+64},
+            {x-804,y-60,x-800,y+60},{x+800,y-60,x+804,y+60}};
+        for(UINT limit:{80u,70u}){
+            CHECK(d->Clear(0,nullptr,D3DCLEAR_ZBUFFER,0,1,0)==S_OK);
+            CHECK(d->Clear(4,broad,D3DCLEAR_ZBUFFER,0,.3f,0)==S_OK);
+            CHECK(d->BeginScene()==S_OK);
+            auto wide=in;wide.modelSeed=true;wide.maxPercent=limit;
+            auto graph=bf2oe_aperture::evaluate(d,pass.geometry,wide);
+            CHECK(graph.restored&&graph.bounds&&d->EndScene()==S_OK);
+            CHECK(d->GetRenderTargetData(pass.geometry.bounds.rt.p,readBound.p)==S_OK);
+            D3DLOCKED_RECT data{};CHECK(readBound.p->LockRect(&data,nullptr,D3DLOCK_READONLY)==S_OK);
+            auto b=static_cast<const float*>(data.pBits);
+            fprintf(logFile,"wide cap=%u width=%g\n",limit,b[2]-b[0]);
+            CHECK(b[2]-b[0]==(limit==80?1600:0));
+            CHECK(readBound.p->UnlockRect()==S_OK);
+        }
+    }
     for(bool seedRows:{true,false}){
         CHECK(d->Clear(0,nullptr,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,sceneColor,1,0)==S_OK);
         CHECK(d->Clear(UINT(std::size(walls)),walls,D3DCLEAR_ZBUFFER,0,.3f,0)==S_OK);

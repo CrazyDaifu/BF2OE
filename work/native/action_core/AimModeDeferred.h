@@ -1,16 +1,18 @@
 #pragma once
+#include "SightSwitchPolicy.h"
 static bool McxEntryBundle(void*,void*);
+static bool EquipmentReloadBlockedFor(void*,void*);
 // v3.9.7 native-only candidate. The native SwitchMessageTrigger starts its
 // bundle at priority 10000; AnimationContext::play (>9000) clears ALL instances.
 // A zoom level != 0 is therefore not proof that ADS entry has finished.
 // Keep one target-mode intent, WITHOUT changing bit16 or the root entry slot
 // until the current entry/transition has naturally finished. No BAF edits,
 // priority overrides, retained instance pointers or synthetic Fire are used.
-struct AimModeDeferredState { u32 pending,target,started,limitMs; };
+struct AimModeDeferredState { u32 pending,target,started,limitMs,waitingFire; };
 static AimModeDeferredState aim_mode_deferred;
 static void aim_mode_cancel_deferred() { aim_mode_deferred.pending=0; }
 // -1: unsupported/inconsistent list; 0: ready; 1: animation not settled.
-static int aim_mode_entry_barrier(u32* configuredWaitMs=nullptr) {
+static int aim_mode_entry_barrier(u32* configuredWaitMs=nullptr,SightSwitch::Layers* layers=nullptr) {
     AimModeSwitchState& s=aim_mode_switch_state;
     void* ctx=s.context;
     if(!ctx || !s.root || !s.trigger)return -1;
@@ -25,6 +27,7 @@ static int aim_mode_entry_barrier(u32* configuredWaitMs=nullptr) {
         void* inst=field<void*>(node,8);node=field<void*>(node,0);
         if(!inst)return -1;
         void* tr=field<void*>(inst,0xc);void* b=field<void*>(inst,8);
+        if(layers)layers->read(inst,tr,b);
         bool entry=tr==s.root && (b==s.enterNormal || b==s.enterSide || McxEntryBundle(ctx,b));
         bool transition=tr==s.trigger && (b==s.transition||b==s.authored.authored.nativeTransition);
         if(!entry && !transition)continue;
@@ -46,16 +49,17 @@ static int aim_mode_entry_barrier(u32* configuredWaitMs=nullptr) {
     if(node!=head)return -1;
     return waiting?1:0;
 }
-static bool aim_mode_deferred_conflict(void* packet) {
+static bool aim_mode_deferred_conflict(void* packet,const SightSwitch::Layers* layers=nullptr,bool allowFire=false) {
     const u32 actions[]={8,9,12,13,32,37};
     for(u32 i=0;i<sizeof(actions)/sizeof(actions[0]);i++) {
         u32 a=actions[i],bits=field<u32>(packet,0x100+(a/32)*4);
+        if(allowFire&&a==8)continue;
         if((bits&(1u<<(a%32))) && field<float>(packet,a*4)>0.5f)return true;
     }
     void* ctx=aim_mode_switch_state.context;
     if(field<u8>(ctx,0x59) || field<u8>(ctx,0x5a) || field<u8>(ctx,0x5b))return true;
     // Do not insert a delayed clear-all over a shot/reload already playing.
-    return playing_message(ctx,1) || playing_reload(ctx);
+    return layers?layers->reload:playing_message(ctx,1)||playing_reload(ctx);
 }
 // Called only AFTER the HUD-compatible admission and action14 consumption.
 // A second press toggles the requested target back (cancels), not a FIFO.
@@ -65,19 +69,37 @@ static bool aim_mode_deferred_ready(void* packet,bool edge) {
     bool alreadyPending=d.pending!=0;
     if(edge) {
         if(d.pending)d.target^=1;
-        else {d.pending=1;d.target=current^1;d.started=clock_ms();d.limitMs=2000;}
+        else {d.pending=1;d.waitingFire=0;d.target=current^1;d.started=clock_ms();d.limitMs=2000;}
     }
     if(!d.pending)return false;
     if(d.target==current) {aim_mode_cancel_deferred();return false;}
+    if(d.waitingFire){
+        const auto& aim=aim_mode_switch_state;
+        void* ammo=reload_ammo(aim.weapon);
+        // An ammo transaction can begin before a visible message layer, or
+        // own a segmented/random child. Never replay a previous shot's intent.
+        if(!ammo||field<u32>(ammo,0x3c)>=2||EquipmentReloadBlockedFor(aim.actor,aim.weapon)){
+            aim_mode_cancel_deferred();return false;
+        }
+    }
     u32 configuredWaitMs=0;
-    int barrier=aim_mode_entry_barrier(&configuredWaitMs);
+    SightSwitch::Layers layers={};
+    int barrier=aim_mode_entry_barrier(&configuredWaitMs,&layers);
     // Keep the original stale-intent margin after a verified custom duration.
     if(configuredWaitMs+2000>d.limitMs)d.limitMs=configuredWaitMs+2000;
     if(barrier<0 || clock_ms()-d.started>d.limitMs) {
         aim_mode_cancel_deferred();return false;
     }
-    if((alreadyPending || barrier!=0) && aim_mode_deferred_conflict(packet)) {
+    // Only defer the dedicated switch. Never hold a fire packet, change
+    // the zoom level or restart the action. Reuse the bounded intent slot.
+    const bool waitFire=layers.shot&&!layers.reload;
+    if((alreadyPending||barrier||waitFire)&&aim_mode_deferred_conflict(packet,&layers,waitFire||d.waitingFire)) {
         aim_mode_cancel_deferred();return false;
+    }
+    if(waitFire){
+        if(!d.waitingFire)SightSwitch::observe(aim_mode_switch_state.context,16,0,
+            SightSwitch::Decision::WaitFire,aim_mode_switch_state.trigger,aim_mode_switch_state.transition,layers.shot);
+        d.waitingFire=1;return false;
     }
     if(barrier)return false;
     aim_mode_cancel_deferred();return true;

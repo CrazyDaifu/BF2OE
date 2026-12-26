@@ -19,7 +19,68 @@ inline bool sameAxis(const Anchor& a,const Anchor& b){
     const float r=(std::min)(a.rx,b.rx);
     return a.part==b.part&&std::fabs(a.x-b.x)<.12f*r&&std::fabs(a.y-b.y)<.12f*r;
 }
-inline bool inspect(const Borrowed& source,const Segment& seg,U slot,Anchor& best){
+// A stepped bore can share a cross section with the housing. Its inner
+// lip is then invisible to extrema-based section matching. Follow only
+// actual inward-facing side triangles back from a complete outer section.
+inline bool lip(const Borrowed& mesh,const Segment& seg,const Anchor& axis,Selection& out){
+    struct Edge{Point a,b;uint16_t index;};
+    Edge edges[eyeLimit];U count=0;
+    const auto* base=mesh.vb+48*seg.first;
+    const auto* index=mesh.ib+2*seg.index;
+    // inspect() has already validated every index of this segment.
+    for(U k=0;k<seg.faces;++k){
+        uint16_t tri[3];std::memcpy(tri,index+6*k,6);
+        Vertex v[3];U at=3;bool ok=true;
+        for(U j=0;j<3;++j){
+            const auto* src=base+48*tri[j];
+            std::memcpy(v+j,src,sizeof(Vertex));
+            auto& q=v[j];
+            if(src[24]!=axis.part||!valid(q)){ok=false;break;}
+            q.x-=axis.x;q.y-=axis.y;q.z-=axis.z;
+            const float rr=q.x*q.x+q.y*q.y;
+            if(!(rr>.000016f&&rr<axis.rx*axis.rx&&q.x*q.nx+q.y*q.ny<-.86f*std::sqrt(rr))){ok=false;break;}
+            if(std::fabs(q.z)<.000055f)at=j;
+            else if(q.z>-.0005f||q.z<-.35f){ok=false;break;}
+        }
+        if(!ok||at==3)continue;
+        U a=(at+1)%3,b=(at+2)%3;
+        if(v[a].z>-.0005f||v[b].z>-.0005f||std::fabs(v[a].z-v[b].z)>.0001f)continue;
+        Point p{v[a].x,v[a].y,v[a].z},q{v[b].x,v[b].y,v[b].z};
+        if(p.x*q.y-p.y*q.x<0){std::swap(a,b);std::swap(p,q);}
+        if(count==eyeLimit||p.x*q.x+p.y*q.y<=0)return false;
+        edges[count++]={p,q,tri[a]};
+    }
+    if(count<12)return false;
+    const auto same=[](Point a,Point b){
+        return std::fabs(a.x-b.x)<.00001f&&std::fabs(a.y-b.y)<.00001f&&std::fabs(a.z-b.z)<.00001f;
+    };
+    const auto first=edges[0].a;
+    const float rr=first.x*first.x+first.y*first.y;
+    U crossings=0;
+    for(U i=0;i<count;++i){
+        const auto& edge=edges[i];
+        const auto& p=edge.a;
+        if(std::fabs(p.x*p.x+p.y*p.y-rr)>.12f*rr||std::fabs(p.z-first.z)>.0001f)return false;
+        if(i+1<count){
+            U next=i+1;
+            while(next<count&&!same(edge.b,edges[next].a))++next;
+            if(next==count||same(edge.b,first))return false;
+            std::swap(edges[i+1],edges[next]);
+        }else if(!same(edge.b,first))return false;
+        if(p.y<=0&&edge.b.y>0)++crossings;
+        if(cross(p,edge.b,edges[(i+1)%count].b)<=0)return false;
+    }
+    if(crossings!=1)return false;
+    out.anchor=axis;out.anchor.rx=out.anchor.ry=std::sqrt(rr);out.anchor.z+=first.z;
+    out.eyeFaces=count-2;
+    for(U i=0;i<out.eyeFaces;++i){
+        out.eyeIndices[3*i]=edges[0].index;
+        out.eyeIndices[3*i+1]=edges[i+1].index;
+        out.eyeIndices[3*i+2]=edges[i+2].index;
+    }
+    return true;
+}
+inline bool inspect(const Borrowed& source,const Segment& seg,U slot,Anchor& best,Selection* stepped=nullptr){
     constexpr unsigned Size=512;
     if(seg.n<24||seg.faces<16)return true;
     if(seg.n>32768||seg.first>source.vcount||seg.n>source.vcount-seg.first||
@@ -83,6 +144,7 @@ inline bool inspect(const Borrowed& source,const Segment& seg,U slot,Anchor& bes
         }
         rings[count++]=a;
     }
+    if(stepped&&count==1&&!best.paired)lip(source,seg,rings[0],*stepped);
     return true;
 }
 inline Selection select(const Borrowed& source,U lod,const Anchor* overlay=nullptr){
@@ -102,7 +164,7 @@ inline Selection select(const Borrowed& source,U lod,const Anchor* overlay=nullp
     }
     Selection out{};
     for(U i=0;i<layer.n;++i)
-        if(!layer.segments[i].alpha&&!inspect(source,layer.segments[i],i,out.anchor))return {};
+        if(!layer.segments[i].alpha&&!inspect(source,layer.segments[i],i,out.anchor,layer.n==1?&out:nullptr))return {};
     if(overlay){
         // The flat layer is a separate draw. It can veto the association,
         // never supply a missing tube, and never enters the generated mask.
@@ -115,7 +177,7 @@ inline Selection select(const Borrowed& source,U lod,const Anchor* overlay=nullp
 inline Selection for_lod(const Borrowed& source,U lod,bool opaque,bool normals){
     if(opaque)return normals?select(source,lod,nullptr):Selection{};
     const auto original=bf2oe_model::select(source,lod);
-    if(normals&&!original.anchor.paired&&original.anchor.role==Role::Flat&&original.flat==1&&!original.rings&&!original.curved){
+    if(normals&&!original.anchor.filled&&!original.anchor.paired&&original.anchor.role==Role::Flat&&original.flat==1&&!original.rings&&!original.curved){
         auto combined=select(source,lod,&original.anchor);
         if(combined.unique())return combined;
     }

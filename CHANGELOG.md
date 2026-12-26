@@ -1,5 +1,25 @@
 # 更新记录
 
+## R180
+
+- 改善开镜时隐藏主枪身的武器在通用侧瞄和滑铲中的持枪位置。射击和拉栓沿用同一侧瞄参考，换弹切回主瞄时按枪模交接结果保留或归还临时姿态。
+  Improved weapon positioning in generic alternate aim and during slides for weapons that hide the main mesh while aiming. Firing and bolt cycling share the same reference pose. When returning to the main sight during a reload, the pose follows the model handoff.
+
+- 开镜换弹时，枪身更平缓地转动和回位。快速进退镜、拉栓接续和收枪取消保留动作衔接。瞄准时隐藏主枪身的武器采用轻晃表现，保持瞄准姿态。
+  ADS reloads ease in and settle back on target more smoothly. Rapid sight changes, resumed bolt cycles and cancelled holsters carry through their current motion. Weapons that hide the main mesh retain their aiming pose with slight movement during reloads.
+
+- 专用侧瞄在装备就绪后重新检查资格，切换瞄具时保留符合条件的开镜换弹动作。确认射击动画仍在播放时先暂缓，切枪或另起换弹可取消等待。Ctrl+F10 记录瞄准切换时的动作处理结果。
+  Dedicated alternate sights are checked again once the weapon is ready. Sight switches preserve eligible ADS reload animations and wait while a confirmed firing animation is still playing. Changing weapons or starting a new reload can cancel the wait. Ctrl+F10 records the sight switch decision.
+
+- 改善行走、倾斜换弹和部分遮挡时的镜口识别。主瞄遮罩与侧瞄准星分别核对。武器有独立侧瞄玻璃时可使用 _BF2OELENS_SIDE 标记适配裁剪。
+  Improved aperture tracking while walking, during tilted reloads and under partial occlusion. Main-sight masks and alternate-sight reticles are checked separately. Use _BF2OELENS_SIDE to mark independent alternate-sight glass for reticle clipping.
+
+- 修正切装、输入中断或入水后旧翻越表现继续恢复的问题。骨架结构失效后会重新确认骨骼身份，避免复用旧角色的姿态资格。
+  Fixed stale vault recovery after changing weapons, losing input or entering water. Bone identities are checked again after a skeleton structure becomes invalid, so old pose permissions are discarded.
+
+- 直接引用检视 BAF 时，离线预检与游戏内加载采用同一套文件大小、动画轨道和骨号校验。主窗口的功能控件、帮助和默认值按稳定功能键匹配。
+  Offline checks and in-game loading now apply the same file size, animation track and bone index validation to direct inspect BAFs. Main-window controls, help and defaults are matched by feature key.
+
 ## R179
 
 - 「游戏实时观测」新增「调试快捷键」总开关，默认关闭。关闭时不轮询 F6、F7、F8、F9 或 Ctrl+F10，也不维护按键采样历史。

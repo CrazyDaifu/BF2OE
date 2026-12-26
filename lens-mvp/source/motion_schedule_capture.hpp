@@ -83,6 +83,8 @@ inline std::string json_lines(const Job& job) {
             pose_json(s,n.update);s<<",\"hierarchy\":";pose_json(s,n.hierarchy);
             s<<",\"wristJumpMask\":"<<jump<<",\"action\":";
             action_json(s,n.action,adjacent?&prior->native.action:nullptr);
+            s<<R"(,"lastSightSwitch":)";
+            switch_json(s,n);
             if(n.hierarchy.serial){
                 s<<",\"hierarchyMatrices7_33_54Bits\":[";
                 for(unsigned k=0;k<3;++k){if(k)s<<',';s<<'[';

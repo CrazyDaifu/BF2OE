@@ -13,14 +13,17 @@ static bool still_displayed(const Displayed& saved,const bf2oe_fov_probe::Sample
        bf2oe_sight::Revision(saved.mesh)!=saved.revision)return false;
     __try {
         const auto* mesh=reinterpret_cast<const BYTE*>(saved.instance);
-        return pose::field<uintptr_t>(reinterpret_cast<const BYTE*>(p.weapon),0x38)==saved.instance&&
-               pose::field<uintptr_t>(mesh,0x2ac)==p.weapon&&!pose::field<U>(mesh,0x28c)&&
+        const auto owner=saved.child?saved.child:p.weapon;
+        const auto* object=reinterpret_cast<const BYTE*>(owner);
+        if(saved.child&&(pose::field<uintptr_t>(object,0x28)!=p.weapon||pose::field<BYTE>(object,0x13d)))return false;
+        return pose::field<uintptr_t>(object,0x38)==saved.instance&&
+               pose::field<uintptr_t>(mesh,0x2ac)==owner&&!pose::field<U>(mesh,0x28c)&&
                pose::field<U>(mesh,0x258)==saved.mesh&&pose::field<U>(mesh,0x290)==saved.lod&&
                pose::field<U>(reinterpret_cast<const BYTE*>(p.zoom),0xc)==p.level;
     } __except(pose::read_filter(GetExceptionCode())) {return false;}
 }
-static void observe(Observation& result,const bf2oe_fov_probe::Sample& owner,
-                    uintptr_t wrapper,unsigned width,unsigned height) noexcept {
+static void observe_segment(Observation& result,const bf2oe_fov_probe::Sample& owner,
+                    uintptr_t wrapper,unsigned width,unsigned height,U base,U vertices,U faces) noexcept {
     namespace pose=bf2oe_sight_pose;
     result={};
     result.status="no_current_weapon";
@@ -48,6 +51,7 @@ static void observe(Observation& result,const bf2oe_fov_probe::Sample& owner,
         if(!catalog.get(result.mesh,result.revision,result.lod,result.selection)){
             result.status="no_compact_segment";return;
         }
+        if(vertices)result.selection.guide_for(base,vertices,faces);
         if(!result.selection.unique()){result.status="multiple_candidates";return;}
         const auto& anchor=result.selection.anchor;
         const auto* view=pose::current_view();
@@ -105,5 +109,9 @@ static void observe(Observation& result,const bf2oe_fov_probe::Sample& owner,
             anchor.role==Role::Ring?"ring_only":anchor.role==Role::Dual?"dual_pane":
             anchor.paired?"paired_model":"single_glass";
     } __except(pose::read_filter(GetExceptionCode())) {result={};result.status="model_read_failed";}
+}
+static void observe(Observation& result,const bf2oe_fov_probe::Sample& owner,
+                    uintptr_t wrapper,unsigned width,unsigned height) noexcept {
+    observe_segment(result,owner,wrapper,width,height,0,0,0);
 }
 }

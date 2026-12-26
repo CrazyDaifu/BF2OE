@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Run the production profile checker against extracted sound fixtures in a DLL."""
+"""Run the production profile checker against extracted sound and direct BAF fixtures in a DLL."""
 from pathlib import Path
 import os
 import runpy
+import struct
 import subprocess
 import sys
 import tempfile
@@ -27,7 +28,7 @@ extern "C" void CALLBACK Run(HWND, HINSTANCE, LPSTR, int) {
 '''
 
 
-def run_cases(work, dll):
+def run_sound_cases(work, dll):
     runner = Path(os.environ['WINDIR']) / 'SysWOW64/rundll32.exe'
     profile = work / 'Weapon' / 'BF2OE' / 'Weapon.ini'
     tweak = profile.parent.parent / 'Weapon.tweak'
@@ -89,6 +90,36 @@ def run_cases(work, dll):
     print('PASS 13 offline sound cases (assets, incomplete sources and generic sound capability)')
 
 
+def run_direct_baf_cases(work, dll):
+    runner = Path(os.environ['WINDIR']) / 'SysWOW64/rundll32.exe'
+    weapon = work / 'Weapon'
+    profile = weapon / 'BF2OE/Weapon.ini'
+    profile.write_text('Candidate.inspect.1 first.baf\n', encoding='utf-8')
+    (weapon / 'Weapon.tweak').write_text('ObjectTemplate.create GenericFireArm Weapon\n', encoding='utf-8')
+    path = weapon / 'Animations/1p/first.baf'
+    path.parent.mkdir(parents=True)
+    valid = struct.pack('<IHHIBH', 4, 1, 69, 1, 14, 14) + struct.pack('<HHH', 2, 0x201, 0)*7
+    cases = (
+        (None, 'BAF NOT FOUND / 未找到 BAF', 1),
+        (valid, 'BAF DATA VALID / BAF 数据有效', 0),
+        (b'', 'BAF INVALID DATA / BAF 结构或骨号无效', 1),
+        (b'x', 'BAF INVALID DATA / BAF 结构或骨号无效', 1),
+        (valid[:-1], 'BAF INVALID DATA / BAF 结构或骨号无效', 1),
+        (valid[:6] + struct.pack('<H', 70) + valid[8:], 'BAF INVALID DATA / BAF 结构或骨号无效', 1),
+        (bytes(4*1024*1024 + 1), 'BAF UNREADABLE OR OVER 4 MiB / BAF 无法读取或超过 4 MiB', 1),
+    )
+    output = work / 'result.txt'
+    for data, status, exit_code in cases:
+        if data is not None:
+            path.write_bytes(data)
+        output.unlink(missing_ok=True)
+        subprocess.run([str(runner), f'{dll},Run'], cwd=work, check=True, timeout=15)
+        report = output.read_text(encoding='utf-8')
+        assert f'[{status}] Candidate.inspect.1' in report, report
+        assert f'[FIXTURE EXIT] {exit_code}' in report, report
+    print(f'PASS {len(cases)} offline direct BAF cases')
+
+
 def main():
     if sys.platform != 'win32':
         raise SystemExit('This DLL fixture requires Windows.')
@@ -102,7 +133,8 @@ def main():
         subprocess.run(['cl.exe', '/nologo', '/LD', '/O2', '/MT', '/std:c++17', '/EHsc', '/utf-8',
                         '/I' + str(TOOLS), '/Fe' + str(dll), str(wrapper), '/link', '/machine:x86',
                         '/NOIMPLIB', '/EXPORT:Run=_Run@16'], cwd=work, check=True, timeout=60)
-        run_cases(work, dll)
+        run_sound_cases(work, dll)
+        run_direct_baf_cases(work, dll)
 
 
 if __name__ == '__main__':

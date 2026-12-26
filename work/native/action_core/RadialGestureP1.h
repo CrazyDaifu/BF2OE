@@ -52,24 +52,26 @@ static bool GestureOverlap(void* a,u32 an,void* b,u32 bn){u32 x=(u32)a,y=(u32)b;
 static bool GestureSkeletonProfile(void* skeleton,bool allowDirectHands=false){
  return RootSkeletonProfile(skeleton,allowDirectHands);
 }
-static bool GestureLocalSkeletonProfile(void* actor,void* skeleton,bool observe,bool allowDirectHands=false){
+static bool GestureLocalSkeletonProfile(void* actor,void* skeleton,bool observe,bool allowDirectHands=false,void** sourceOut=nullptr){
  if(!actor||!skeleton||field<u32>(actor,0x2b8)||field<void*>(actor,0x288)!=skeleton||!GestureSkeletonProfile(skeleton,allowDirectHands))return false;
  void* templ=field<void*>(actor,0x164);void* source=templ?field<void*>(templ,0x2e0):0;
  void* pose=field<void*>(skeleton,4);void* palette=field<void*>(skeleton,0x10);void* defs=field<void*>(skeleton,8);
- if(observe){
-  RadialGestureDebug.skeleton=(u32)skeleton;RadialGestureDebug.sourceSkeleton=(u32)source;
-  RadialGestureDebug.pose=(u32)pose;RadialGestureDebug.sourcePose=source?field<u32>(source,4):0;RadialGestureDebug.definition=(u32)defs;RadialGestureDebug.bones=field<u32>(skeleton,0x14);
- }
  // Bind the exact native per-actor clone path (X206): separate instance/local
  // and hierarchy allocations, borrowed read-only definition. No template write.
  if(!source||source==skeleton||!pose||!palette||pose==field<void*>(source,4)||palette==field<void*>(source,0x10)||defs!=field<void*>(source,8)||field<u32>(source,0x14)!=70)return false;
  void* sourceLocal=field<void*>(source,4);void* sourceWorld=field<void*>(source,0x10);
  if(!sourceLocal||!sourceWorld||GestureOverlap(pose,70*72,palette,70*64)||GestureOverlap(pose,70*72,sourceLocal,70*72)||GestureOverlap(pose,70*72,sourceWorld,70*64)||GestureOverlap(palette,70*64,sourceLocal,70*72)||GestureOverlap(palette,70*64,sourceWorld,70*64)||GestureOverlap(pose,70*72,defs,70*36)||GestureOverlap(palette,70*64,defs,70*36))return false;
  // Global name IDs are checked for uniqueness by GestureSkeletonProfile.
+ if(sourceOut)*sourceOut=source;
+ if(observe){
+  RadialGestureDebug.skeleton=(u32)skeleton;RadialGestureDebug.sourceSkeleton=(u32)source;
+  RadialGestureDebug.pose=(u32)pose;RadialGestureDebug.sourcePose=(u32)sourceLocal;RadialGestureDebug.definition=(u32)defs;RadialGestureDebug.bones=field<u32>(skeleton,0x14);
+ }
  return true;
 }
-static bool GestureOwnerProfile(void* actor,void* weapon,void* skeleton,bool observe=true,bool allowDirectHands=false){
- return actor&&skeleton&&weapon&&field<u8>(weapon,0x1cc)&&GestureLocalSkeletonProfile(actor,skeleton,observe,allowDirectHands);
+static bool GestureOwnerProfile(void* actor,void* weapon,void* skeleton,bool observe=true,bool allowDirectHands=false,
+                                void** sourceOut=nullptr){
+ return actor&&skeleton&&weapon&&field<u8>(weapon,0x1cc)&&GestureLocalSkeletonProfile(actor,skeleton,observe,allowDirectHands,sourceOut);
 }
 static bool GestureSameMessage(const volatile char* s,const char* wanted){for(u32 i=0;i<64;i++){if(s[i]!=wanted[i])return false;if(!wanted[i])return true;}return false;}
 static u32 GestureMessageAsset(const RadialFollowRow* row){
@@ -266,7 +268,8 @@ static void GestureOnDispatch(const RadialFollowRow* row){
   ++RadialGestureDebug.ignored;RadialGestureDebug.reason=14;return;
  }
  if(!GestureCanHold(actor,weapon,context)){++RadialGestureDebug.ignored;RadialGestureDebug.reason=15;return;}
- if(!GestureOwnerProfile(actor,weapon,skeleton,true,true)){++RadialGestureDebug.ignored;RadialGestureDebug.reason=3;return;}
+ void* source=nullptr;
+ if(!GestureOwnerProfile(actor,weapon,skeleton,true,true,&source)){++RadialGestureDebug.ignored;RadialGestureDebug.reason=3;return;}
  u32 now=clock_ms();
  if(gesture_session.active&&(!GestureOwnerLive(player,actor,weapon)||GestureExpired(now)))GestureCancel(8);
  if(gesture_session.active||(gesture_session.player==player&&gesture_session.lastStart&&now-gesture_session.lastStart<1100)){++RadialGestureDebug.ignored;RadialGestureDebug.reason=4;return;}
@@ -276,7 +279,7 @@ static void GestureOnDispatch(const RadialFollowRow* row){
  if(!variant||!GestureLoad(variant)){++RadialGestureDebug.ignored;RadialGestureDebug.reason=5;return;}
  if(!ActionBareCapture(gesture_session.owner,actor,weapon)){++RadialGestureDebug.ignored;RadialGestureDebug.reason=6;return;}
  gesture_session.player=player;gesture_session.actor=actor;gesture_session.weapon=weapon;gesture_session.ammo=field<void*>(weapon,0x194);gesture_session.context=context;
- gesture_session.skeleton=skeleton;gesture_session.definition=field<void*>(skeleton,8);gesture_session.source=(void*)RadialGestureDebug.sourceSkeleton;
+ gesture_session.skeleton=skeleton;gesture_session.definition=field<void*>(skeleton,8);gesture_session.source=source;
  gesture_session.eventAt=now;gesture_session.pendingMs=field<u32>(actor,0x2d8)==4?GestureSprintPendingMs:GesturePendingMs;
  gesture_session.active=true;gesture_session.playing=false;
  gesture_session.variant=variant;
@@ -351,8 +354,9 @@ static bool GesturePrepareFrame(void* skeleton,void* actor,u32 caller,u32 now){
  if(GestureExpired(now)){GestureCancel(s.playing?0:8);return false;}
  // A different callback does not revoke a still-live local gesture owner.
  if(actor!=current||skeleton!=s.skeleton)return false;
- if(field<void*>(skeleton,8)!=s.definition||!GestureOwnerProfile(actor,weapon,skeleton,true,true)||
-    (u32)s.source!=RadialGestureDebug.sourceSkeleton){GestureCancel(7);return false;}
+ void* source=nullptr;
+ if(field<void*>(skeleton,8)!=s.definition||!GestureOwnerProfile(actor,weapon,skeleton,true,true,&source)||
+    source!=s.source){GestureCancel(7);return false;}
  if(GestureAimBlocked(current,weapon)){GestureCancel(14);return false;}
  if(!GestureCanHold(current,weapon,s.context)){GestureCancel(15);return false;}
  // Earlier writers must finish their pose and release it on their own frame.
@@ -411,7 +415,9 @@ static void GesturePostBlend(void* skeleton,void* actor,u32 caller){
   if(!PoseRigid(output[bone])){GestureCancel(9);return;}
  }
  if(shortArm&&!ArmRetarget::apply(output,pose+2*72,mask,alpha)){GestureCancel(9);return;}
- if(field<void*>(skeleton,4)!=pose||!GestureOwnerProfile(actor,gesture_session.weapon,skeleton,true,true)||GestureHash(pose,70*72)!=rawHash||gesture_scope_depth!=1){GestureCancel(13);return;}
+ void* source=nullptr;
+ if(field<void*>(skeleton,4)!=pose||!GestureOwnerProfile(actor,gesture_session.weapon,skeleton,true,true,&source)||
+    source!=gesture_session.source||GestureHash(pose,70*72)!=rawHash||gesture_scope_depth!=1){GestureCancel(13);return;}
  if(!GestureWriteBorrow(skeleton,pose,output))return;
  ++RadialGestureDebug.applied;RadialGestureDebug.reason=0;
 }

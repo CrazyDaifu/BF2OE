@@ -174,7 +174,12 @@ static void* GenericHolsterEquipmentContext(void* held){
     void* component=held?field<void*>(held,0x1a4):nullptr;
     return component?field<void*>(component,4):nullptr;
 }
-static bool GestureOwnerProfile(void*,void*,void*,bool=true,bool=false){return profileOkay;}
+static void* gestureSource;
+static bool GestureOwnerProfile(void*,void*,void*,bool=true,bool=false,void** source=nullptr){
+    if(!profileOkay)return false;
+    if(source)*source=gestureSource;
+    return true;
+}
 static bool quick_movement_active(void*){return airborne;}
 static bool EquipmentReloadBlockedFor(void*,void*){return selectionBusy;}
 static bool GenericHolsterDisplayOwns(void*,void*){return holster;}
@@ -329,7 +334,7 @@ static void reset(){
     memory.clear();deployment=nullptr;partCount=probeReads=0;parkedRight=false;
     ++nativeAge;
     RuntimeConfig={0x32434642u,RuntimeConfigVersion,1,0,100};
-    currentActor=actor;currentWeapon=weapon;now=100;
+    currentActor=actor;currentWeapon=weapon;gestureSource=definition;now=100;
     controlled=alive=profileOkay=displayActive=true;
     airborne=swimming=selectionBusy=fireBusy=holster=inspectQueued=inspectStill=false;
     throwEquipment=vaulting=slideOwns=sideLive=false;throwIdle=true;
@@ -387,6 +392,10 @@ static void testPendingActions(){
     field<u32>(zoom,0xc)=0;
     check(!frame()&&!RadialGestureDebug.starts,"exiting main ADS cannot play an old gesture");
     dispatch();ready("a fresh request after exiting ADS can start");
+    RadialGestureDebug.sourceSkeleton=1;
+    check(frame()&&gesture_session.source==definition,"diagnostic source does not control the active gesture");
+    gestureSource=other;
+    check(!frame()&&!gesture_session.active&&RadialGestureDebug.reason==7,"actual source change cancels the gesture");
 
     reset();
     default_side.actor=actor;default_side.weapon=weapon;default_side.contract.context=context;

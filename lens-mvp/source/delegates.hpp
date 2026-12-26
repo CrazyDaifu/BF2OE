@@ -58,10 +58,17 @@ bf2oe_texture_marker::Result read_texture_marker(const r6bridge::Token*,bool man
 unsigned preparationIndex=0;
 bf2oe_model::Pass modelPass;
 bool consume_aperture(const bf2oe_model::Aperture&,const bf2oe_scene::Domain&,
-    const bf2oe_fov_probe::Sample&,unsigned,const char*,masked_zoom::Replay*,const coverage::DrawArgs*);
+    const bf2oe_fov_probe::Sample&,unsigned,const char*,masked_zoom::Replay*,const coverage::DrawArgs*,bool sidePane=false,
+    const bf2oe_model::Displayed* clipSource=nullptr);
+bool publish_aperture_clip(const bf2oe_model::Aperture&,const bf2oe_scene::Domain&,const bf2oe_fov_probe::Sample&,
+    const bf2oe_reticle_clip::Key&,unsigned,bool,const bf2oe_model::Displayed*);
+void capture_late_side_clip(const coverage::DrawArgs&,const bf2oe_scene::Domain&,const bf2oe_fov_probe::Sample&,
+    unsigned,const bf2oe_model::Displayed&);
 bool complete_aperture(const bf2oe_fov_probe::Sample&,unsigned,bool);
-bool draw_model_optic(const coverage::DrawArgs&,const r6bridge::Token&,const r6bridge::MaterialSnapshot&,bool solid=false,masked_zoom::Replay* replay=nullptr);
-live_mask_capture::Context liveCapture;live_mask_bounds::Context liveBounds;
+bool draw_model_optic(const coverage::DrawArgs&,const r6bridge::Token&,const r6bridge::MaterialSnapshot&,bool solid=false,masked_zoom::Replay* replay=nullptr,uintptr_t child=0);
+live_mask_capture::Context liveCapture,lateSideCapture;
+live_mask_bounds::Context liveBounds,lateSideBounds;
+bool seekLateSidePane=false;
 bool currentLiveMask=false;uint64_t currentLiveFrame=0,frameSerial=0;
 masked_zoom::Context zoom;
 bf2oe_reticle_clip::Context reticleClip;

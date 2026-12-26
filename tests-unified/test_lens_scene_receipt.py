@@ -18,7 +18,13 @@ def main():
     hud_gate = r'if\s*\(okay\s*&&\s*\(effects\s*&\s*bf2oe_lens_effect::ComponentFlags\)\)\s*\{'
     assert re.search(hud_gate + r'\s*reticleScopeInstalled\s*=\s*bf2oe_hud_reticle::install', initialize)
     consume = function(source, 'bool Device::consume_aperture(')
-    assert '(configuredEffects&bf2oe_lens_effect::AdsReticleClip)' in consume
+    clip = function(source, 'bool Device::publish_aperture_clip(')
+    late_side = function(source, 'void Device::capture_late_side_clip(')
+    assert 'publish_aperture_clip(mask,domain,current,key,sight,sidePane,clipSource)' in consume
+    assert '(configuredEffects&bf2oe_lens_effect::AdsReticleClip)' in clip
+    assert 'clip_matches(sight,sidePane)' in clip and 'if(clipSource)clipModel=*clipSource;' in clip
+    assert 'lateSideCapture' in late_side and 'lateSideBounds' in late_side
+    assert not any(name in late_side for name in ('consume_aperture(', 'render_gpu_data(', 'effect_query('))
     clear = function(source, 'HRESULT Device::Clear(')
     assert 'finish_shaderredux_world_clear(native,entered)' in clear
     assert 'modelPass.boundary(auxiliary,native,verifiedWorld)' in clear

@@ -3,6 +3,8 @@
 #include "gpu_surface_budget.hpp"
 #include <algorithm>
 #include "aperture_open_shader.hpp"
+#include "aperture_connected_shader.hpp"
+#include "aperture_runs_shader.hpp"
 #include "aperture_origin_shader.hpp"
 #include "aperture_scan_shader.hpp"
 #include "aperture_validate_shader.hpp"
@@ -23,12 +25,12 @@ struct Plane {
     }
 };
 struct Context {
-    Plane open,axis,rows,verified,choices,checked,bounds,origins;
-    Ref<IDirect3DPixelShader9> ps[5];
+    Plane open,axis,rows,verified,choices,checked,bounds,origins,linked;
+    Ref<IDirect3DPixelShader9> ps[7];
     IDirect3DDevice9* device=nullptr;
     UINT width=0,height=0;
     void release_targets(){
-        for(auto* p:{&open,&axis,&rows,&verified,&choices,&checked,&bounds,&origins})p->reset();
+        for(auto* p:{&open,&axis,&rows,&verified,&choices,&checked,&bounds,&origins,&linked})p->reset();
         width=height=0;
     }
     void reset(){
@@ -39,7 +41,7 @@ struct Context {
     HRESULT prepare(IDirect3DDevice9* d,UINT w,UINT h){
         if(device==d&&width==w&&height==h&&open.tex.p)return S_OK;
         // Two scan directions share one depth observation and output mask.
-        const std::uint64_t scratch=16u*(5ull*h+54u);
+        const std::uint64_t scratch=16u*(6ull*h+54u);
         if(!bf2oe_gpu_surface::allows(d,w,h,4,scratch,bf2oe_gpu_surface::ColorTargetBudget))
             return D3DERR_NOTAVAILABLE;
         if(device!=d)reset();else release_targets();
@@ -49,12 +51,17 @@ struct Context {
             hr=p->init(d,p==&checked||p==&bounds?1:2,
                 p==&rows||p==&verified||p==&checked?h:1,D3DFMT_A32B32G32R32F);
         if(SUCCEEDED(hr))hr=origins.init(d,7,7,D3DFMT_A32B32G32R32F);
-        const BYTE* code[]={ApertureopenPS,AperturescanPS,AperturevalidatePS,ApertureboundsPS,ApertureoriginPS};
-        for(int i=0;i<5&&SUCCEEDED(hr);++i)
+        if(SUCCEEDED(hr))hr=linked.init(d,1,h,D3DFMT_A32B32G32R32F);
+        const BYTE* code[]={ApertureopenPS,AperturescanPS,AperturevalidatePS,ApertureboundsPS,ApertureoriginPS,ApertureconnectedPS,AperturerunsPS};
+        for(int i=0;i<7&&SUCCEEDED(hr);++i)
             if(!ps[i].p)hr=d->CreatePixelShader(reinterpret_cast<const DWORD*>(code[i]),ps[i].out());
         if(FAILED(hr)){release_targets();return hr;}
         device=d;width=w;height=h;return S_OK;
     }
+};
+struct Guides {
+    float point[4][4]{}; // current x, y, projected short side, signed channel (negative = predicted)
+    UINT count=0;
 };
 struct Input {
     IDirect3DSurface9* color;
@@ -64,6 +71,7 @@ struct Input {
     bool modelSeed=false; // Position only. No projected size enters validation.
     bool locate=false;
     IDirect3DTexture9* support=nullptr; // Optional geometry, never an output mask.
+    const Guides* guides=nullptr;
 };
 struct Result {
     HRESULT hr=S_FALSE;
@@ -111,7 +119,7 @@ inline Result evaluate(IDirect3DDevice9* d,Context& c,const Input& in,Purpose pu
         AP_TRY(d->SetRenderState(D3DRS_MULTISAMPLEMASK,0xffffffffu));
         AP_TRY(d->SetRenderState(D3DRS_ZFUNC,D3DCMP_EQUAL));
         AP_TRY(d->SetRenderState(D3DRS_ZENABLE,D3DZB_TRUE));
-        for(UINT i=0;i<3;++i){
+        for(UINT i=0;i<4;++i){
             AP_TRY(d->SetTexture(i,nullptr));
             AP_TRY(d->SetSamplerState(i,D3DSAMP_MINFILTER,D3DTEXF_POINT));
             AP_TRY(d->SetSamplerState(i,D3DSAMP_MAGFILTER,D3DTEXF_POINT));
@@ -123,7 +131,7 @@ inline Result evaluate(IDirect3DDevice9* d,Context& c,const Input& in,Purpose pu
         // Observations report an oversized component separately. Never pass
         // a diagnostic result to the effect compositor.
         const UINT percent=purpose==Purpose::DiagnosticOnly?100u:in.maxPercent;
-        const float diameter=float((std::min)(1536u,(std::min)(w,h)*percent/100));
+        const float diameter=float((std::min)(3456u,(std::min)(w,h)*percent/100));
         const float size[]={float(w),float(h),float(in.x),float(in.y)};
         unsigned boundShader=~0u;
         auto draw=[&](UINT width,UINT height,unsigned shader)->HRESULT{
@@ -144,7 +152,9 @@ inline Result evaluate(IDirect3DDevice9* d,Context& c,const Input& in,Purpose pu
         AP_TRY(d->SetRenderState(D3DRS_ZENABLE,D3DZB_FALSE));
         AP_TRY(d->SetPixelShaderConstantF(0,size,1));
         const bool locate=in.locate||in.modelSeed;
-        float mode[]={0,diameter,in.modelSeed?2.f:locate?1.f:0.f,in.support?1.f:0.f};
+        const UINT guides=locate&&in.support&&in.guides&&!in.modelSeed?(std::min)(4u,in.guides->count):0u;
+        float mode[]={0,diameter,in.modelSeed?2.f:locate?1.f:0.f,guides?2.f*guides:in.support?1.f:0.f};
+        if(guides)AP_TRY(d->SetPixelShaderConstantF(2,in.guides->point[0],4));
         AP_TRY(d->SetPixelShaderConstantF(1,mode,1));
         AP_TRY(d->SetRenderTarget(0,locate?c.origins.rt.p:c.axis.rt.p));
         AP_TRY(d->SetTexture(0,c.open.tex.p));
@@ -166,6 +176,25 @@ inline Result evaluate(IDirect3DDevice9* d,Context& c,const Input& in,Purpose pu
         AP_TRY(d->SetRenderTarget(0,c.choices.rt.p));
         AP_TRY(d->SetTexture(0,c.verified.tex.p));
         AP_TRY(draw(2,1,3));
+        if(locate||in.support){
+            // No CPU query: the GPU skips the graph when either fast lane won.
+            AP_TRY(d->SetRenderTarget(0,c.linked.rt.p));
+            AP_TRY(d->SetTexture(0,c.open.tex.p));
+            AP_TRY(d->SetTexture(1,c.choices.tex.p));
+            AP_TRY(d->SetTexture(2,c.verified.tex.p));
+            AP_TRY(draw(1,h,6));
+            AP_TRY(d->SetRenderTarget(0,c.checked.rt.p));
+            AP_TRY(d->SetTexture(3,c.linked.tex.p));
+            mode[0]=5;
+            AP_TRY(d->SetPixelShaderConstantF(1,mode,1));
+            AP_TRY(draw(1,h,5));
+            AP_TRY(d->SetRenderTarget(0,c.bounds.rt.p));
+            AP_TRY(d->SetTexture(3,c.checked.tex.p));
+            if(!in.modelSeed&&in.support)AP_TRY(d->SetTexture(0,in.support));
+            mode[0]=6;
+            AP_TRY(d->SetPixelShaderConstantF(1,mode,1));
+            return draw(1,1,5);
+        }
         AP_TRY(d->SetRenderTarget(0,c.checked.rt.p));
         AP_TRY(d->SetTexture(1,c.choices.tex.p));
         mode[0]=3;

@@ -28,7 +28,7 @@
 
 选中「武器动作」页的武器动作系统后，「武器动作说明」按钮打开 [TutorialForm](../../work/bf2-native/TutorialForm.cs)。教程可打印和导出 HTML，也提供 MCX 示例的查看、复制与 INI 导出。空白模板可复制全文或导出，红色提示标的是相应条件下必填的字段。
 
-教程内的「配置离线预检」先选 `.ini`，可再选对应源动画图。宿主通过 [ProfilePreflight](../../work/bf2-native/Host/Application/ProfilePreflight.cs) 启动嵌入的检查器，也可以直接调用随包的 `BF2OE.ProfileCheck.exe <同名.ini> [源动画图.inc]`。检查器读取逐武器语法、已知适配、同名 `.tweak` 的本地音效声明及可选图的词法引用。游戏 VFS、资源实例绑定和实际播放须另外验证。
+教程内的「配置离线预检」先选 `.ini`，可再选对应源动画图。宿主通过 [ProfilePreflight](../../work/bf2-native/Host/Application/ProfilePreflight.cs) 启动嵌入的检查器，也可以直接调用随包的 `BF2OE.ProfileCheck.exe <同名.ini> [源动画图.inc]`。检查器读取逐武器语法、已知适配、同名 `.tweak` 的本地音效声明及可选图的词法引用。直接引用的检视 BAF 按运行时同一规则检查解压文件的大小、轨道编码和第一人称骨号。游戏 VFS、原生解码、资源实例绑定和实际播放须另外验证。
 
 ## 设置和可执行文件
 
@@ -43,7 +43,7 @@
 
 调整版本、注册表或 ABI 时，需验证是否会触发旧记录重建。更改原生槽位前检查保留槽和已有偏移。修改共享入口时同时检查 [feature-contracts.json](../../work/bf2-native/feature-contracts.json) 的字段、写入和共享所有权，以及 [feature-relations.json](../../build-tools/feature-relations.json) 的生产者、消费者、测试关系。
 
-发布版本读自 [project.json](../../work/bf2-native/project.json)。目录定义中的 `ProductVersion` 和注册表中的 `status`、`sourceBaseline` 保存了早期输入标识。生成器对完整注册表计算身份摘要，修改历史注记也会改变记录身份，整理时应与设置兼容验证一起处理。
+发布版本读自 [project.json](../../work/bf2-native/project.json)。目录定义中的 `ProductVersion` 和注册表中的 `status`、`sourceBaseline` 保存了早期输入标识。`status` 中的 4.9.5 隔离分支说明记录的是注册表来源，当前功能和版本以开发基线与功能索引为准。现有设置记录核对完整注册表的摘要。描述性字段与设置身份的拆分应随着设置迁移一起验证，覆盖旧记录回读和映像重建。
 
 ### 兼容键及保留槽
 

@@ -1,5 +1,6 @@
 #pragma once
 #include "DefaultSideDirection.h"
+#include "ParkedAds.h"
 #include "PoseRotationBridge.h"
 #include "DefaultSideRootFallback.h"
 #include "PresentationClock.h"
@@ -436,7 +437,7 @@ extern "C" void __fastcall DefaultSideInstanceApply(void* instance,void*,void* o
 }
 static bool DefaultSideEndpointHipBone(u32 bone,PoseMatrix& value);
 static bool DefaultSideBasis();
-static bool DefaultSideAssetBone(u32 bone,float phase,PoseMatrix& value){
+static bool DefaultSideRawBone(u32 bone,float phase,PoseMatrix& value){
  if(default_side.contract.endpointReference){
   if(!(phase>=0&&phase<=1))return false;
   PoseMatrix hip,aim;
@@ -451,20 +452,95 @@ static bool DefaultSideAssetBone(u32 bone,float phase,PoseMatrix& value){
  if(frame+1<n){PoseMatrix next;if(!RootReadAssetFrame(animation,bone,frame+1,&next))return false;value=RootArmInterpolate(value,next,sample-frame);}
  return true;
 }
+static bool DefaultSideAssetBone(u32 bone,float phase,PoseMatrix& value);
 static bool DefaultSideAssetReference(float phase,PoseMatrix& reference){
  PoseMatrix camera,root,gun;
  if(!DefaultSideAssetBone(0,phase,camera)||!DefaultSideAssetBone(1,phase,root)||!DefaultSideAssetBone(54,phase,gun))return false;
  reference=PoseMul(PoseMul(gun,root),PoseInv(camera));return PoseRigid(reference);
 }
-static bool DefaultSideReference(void* context,PoseMatrix* output){
- if(!output||!DefaultSidePresentationAdvance()||!DefaultSidePresentationOwns()||context!=default_side.contract.context)return false;
- if(!DefaultSideGraphCurrent()||!DefaultSideVisualZoomReady()||DefaultSidePresentationKeepsScope())return false;
- if(default_side.contract.endpointReference&&!DefaultSideBasis())return false;
- return DefaultSideAssetReference(DefaultSidePresentationPhase(),*output);
-}
 #include "GripSpace.h"
-struct DefaultSideBasisCache {void *hip,*aim,*context;GripSpace::Layout hipStorage,aimStorage;bool incompatible;float phase,morphValue,aimMorphValue;u32 hipValid,aimValid,generation,morphActive,morphAt,endpoint,gripPolicy;PresentationTime::State morphClock;u8 hipBone[70],aimBone[70],previousHipBone[70];PoseMatrix hipPose[70],aimPose[70],previousHipPose[70];};
+// Some optics park the full mesh in ADS and use a shared to-zoom clip
+// already pulled back from this weapon's actual HIP. Restore its missing
+// origin, retaining the authored travel, roll and every child local.
+struct DefaultSideBasisCache;
+static bool DefaultSideWrist(const DefaultSideBasisCache&,PoseMatrix&);
+struct SideOrigin {
+ float delta[3],clearance,startDepth,travel;
+ void measure(void* idle,const PoseMatrix& hip,const DefaultSideBasisCache* basis=nullptr){
+  *this={};
+  PoseMatrix camera,root,gun;
+  if(!idle||!PoseRigid(hip)||!RootReadAssetFrame(idle,54,0,&gun)||
+     !RootReadAssetFrame(idle,0,0,&camera)||!RootReadAssetFrame(idle,1,0,&root))return;
+  const PoseMatrix base=PoseMul(root,PoseInv(camera));
+  bool matched=false;
+  if(!ParkedAds::extent(idle,PoseMul(gun,base),base,default_side.contract.animation,&matched))return;
+  PoseMatrix start;
+  if(!PoseBaseline::sample(default_side.contract.animation,0,camera,start))return;
+  const float x=hip.a[12]-start.a[12],y=hip.a[13]-start.a[13],z=hip.a[14]-start.a[14];
+  if(!(start.a[14]>0&&z>.01f&&z<.3f&&x*x+y*y<.0256f))return;
+  // Only an independently verified endpoint and the actual HIP grip can
+  // justify extra depth. A wrist behind the camera alone proves nothing.
+  PoseMatrix wrist;
+  if(matched&&basis&&DefaultSideWrist(*basis,wrist)&&wrist.a[14]>.05f&&wrist.a[14]<.45f&&
+     DefaultSideRawBone(0,.5f,camera)&&DefaultSideRawBone(1,.5f,root)&&DefaultSideRawBone(54,.5f,gun)){
+   const PoseMatrix mid=PoseMul(PoseMul(gun,root),PoseInv(camera));
+   const PoseMatrix hand=PoseMul(PoseMul(wrist,PoseInv(hip)),mid);
+   if(PoseRigid(mid)&&PoseRigid(hand)&&hand.a[14]<0&&mid.a[14]>0&&mid.a[14]<start.a[14]){
+    // Keep a small, weapon-relative margin. Do not fine-tune a
+    // previously corrected grip already clear of the camera.
+    const float goal=wrist.a[14]<.12f?wrist.a[14]*.5f:.06f;
+    const float need=goal-hand.a[14]-z;
+    if(need>0&&(z<=.05f||hand.a[14]+z<.02f)){
+     startDepth=start.a[14];travel=startDepth-mid.a[14];
+     clearance=need<travel?need:travel;
+    }
+   }
+  }
+  if(z<=.05f&&clearance<=0)return;
+  delta[0]=x;delta[1]=y;delta[2]=z;
+ }
+ void apply(PoseMatrix& root,const PoseMatrix& camera,float phase,const PoseMatrix* gun=nullptr)const{
+  const float gain=phase<=.5f?1.f:RootSmooth(2.f-2.f*phase);
+  // Scale only the authored withdrawal. A time-based ramp can push the
+  // grip forward before the weapon starts moving toward the camera.
+  float depth=delta[2]+clearance;
+  if(clearance>0&&phase<.5f&&gun&&travel>0){
+   const float z=PoseMul(PoseMul(*gun,root),PoseInv(camera)).a[14];
+   const float t=(startDepth-z)/travel;
+   depth=delta[2]+clearance*(t<0?0:t>1?1:t);
+  }
+  for(u32 j=0;j<3;j++)root.a[12+j]+=gain*(delta[0]*camera.a[j]+delta[1]*camera.a[4+j]+depth*camera.a[8+j]);
+ }
+};
+struct DefaultSideBasisCache {SideOrigin origin,previousOrigin;void *definition,*idle,*hip,*aim,*context;GripSpace::Layout hipStorage,aimStorage;bool incompatible;float phase,morphValue,aimMorphValue;u32 hipValid,aimValid,generation,morphActive,morphAt,endpoint,gripPolicy;PresentationTime::State morphClock;u8 hipBone[70],aimBone[70],previousHipBone[70];PoseMatrix hipPose[70],aimPose[70],previousHipPose[70];};
 static DefaultSideBasisCache default_side_basis={0};
+static SideOrigin DefaultSideCurrentOrigin(){
+ const auto& b=default_side_basis;
+ SideOrigin out=b.origin;
+ if(b.morphActive)for(u32 j=0;j<3;j++)
+  out.delta[j]=b.previousOrigin.delta[j]+(out.delta[j]-b.previousOrigin.delta[j])*b.morphValue;
+ if(b.morphActive){
+  out.clearance=b.previousOrigin.clearance+(out.clearance-b.previousOrigin.clearance)*b.morphValue;
+  if(!out.travel){out.travel=b.previousOrigin.travel;out.startDepth=b.previousOrigin.startDepth;}
+ }
+ return out;
+}
+static bool DefaultSideAssetBone(u32 bone,float phase,PoseMatrix& value){
+ if(!DefaultSideRawBone(bone,phase,value))return false;
+ if(bone!=1||phase>=1)return true;
+ const auto& b=default_side_basis;
+ if(!b.hipValid||b.endpoint||b.idle!=default_side.contract.idle||b.generation!=default_side.generation||b.context!=default_side.contract.context||
+    b.aim!=default_side.contract.animation||b.hip!=default_side.contract.hipAnimation)return true;
+ const auto origin=DefaultSideCurrentOrigin();
+ if(origin.delta[2]>0){
+  PoseMatrix camera,gun;if(!DefaultSideRawBone(0,phase,camera))return false;
+  const bool depth=origin.clearance>0&&phase<.5f;
+  if(depth&&!DefaultSideRawBone(54,phase,gun))return false;
+  origin.apply(value,camera,phase,depth?&gun:nullptr);
+  return PoseRigid(value);
+ }
+ return true;
+}
 static PoseMatrix default_side_pose_output[69];
 static float DefaultSideHipMorph(){
  float elapsed=PresentationTime::Elapsed(default_side_basis.morphClock,clock_ms(),display_scope.serial,DisplayPoseCanEvaluate());
@@ -481,6 +557,18 @@ static bool DefaultSideEndpointHipBone(u32 bone,PoseMatrix& value){
  }
  return RootReadAssetFrame(default_side.contract.hipAnimation,bone,0,&value);
 }
+static bool DefaultSideWrist(const DefaultSideBasisCache& b,PoseMatrix& wrist){
+ const u32 first=FirstPersonRig::Right;
+ if(!b.definition)return false;
+ const u32 mask=FirstPersonRig::armMask(b.definition,first);
+ if(!mask)return false;
+ wrist=PoseMul(b.hipPose[1],PoseInv(b.hipPose[0]));
+ for(u32 i=0;i<FirstPersonRig::ArmSlots;i++)if(mask&(1u<<i)){
+  if(!b.hipBone[first+i])return false;
+  wrist=PoseMul(b.hipPose[first+i],wrist);
+ }
+ return PoseRigid(wrist);
+}
 static bool DefaultSideBasis(){
  if(!DefaultSideGraphCurrent()||!DefaultSideVisualZoomReady())return false;
  DefaultSideBasisCache& b=default_side_basis;
@@ -490,21 +578,30 @@ static bool DefaultSideBasis(){
  if(!default_side.contract.hipAnimation||!default_side.contract.animation)return false;
  const auto hipStorage=GripSpace::layout(default_side.contract.hipAnimation);
  const auto aimStorage=GripSpace::layout(default_side.contract.animation);
- bool same=b.context==default_side.contract.context&&b.generation==default_side.generation&&b.endpoint==default_side.contract.endpointReference&&
+ void* sk=default_side.actor?field<void*>(default_side.actor,0x288):nullptr;
+ void* definition=sk&&field<u32>(sk,0x14)==FirstPersonRig::Bones?field<void*>(sk,8):nullptr;
+ bool same=b.definition==definition&&b.idle==default_side.contract.idle&&b.context==default_side.contract.context&&b.generation==default_side.generation&&b.endpoint==default_side.contract.endpointReference&&
     (b.hip!=default_side.contract.hipAnimation||b.hipStorage==hipStorage)&&b.aimStorage==aimStorage;
- b.hipStorage=hipStorage;b.aimStorage=aimStorage;
+ b.definition=definition;b.hipStorage=hipStorage;b.aimStorage=aimStorage;
  if(same&&b.hipValid&&b.hip!=default_side.contract.hipAnimation&&b.aim==default_side.contract.animation){
   for(u32 bone=0;bone<70;bone++){b.previousHipPose[bone]=DefaultSideHipBone(bone);b.previousHipBone[bone]=b.hipBone[bone];}
+  b.previousOrigin=DefaultSideCurrentOrigin();
   b.morphAt=clock_ms();b.morphActive=1;b.morphValue=0;
   PresentationTime::Begin(b.morphClock,b.morphAt,display_scope.serial,DisplayPoseCanEvaluate());
  }else if(!same||b.aim!=default_side.contract.animation)b.morphActive=0;
- if(!same||b.hip!=default_side.contract.hipAnimation){b.endpoint=default_side.contract.endpointReference;b.generation=default_side.generation;b.context=default_side.contract.context;b.hip=default_side.contract.hipAnimation;b.hipValid=b.aimValid=0;}
+ if(!same||b.hip!=default_side.contract.hipAnimation){b.idle=default_side.contract.idle;b.endpoint=default_side.contract.endpointReference;b.generation=default_side.generation;b.context=default_side.contract.context;b.hip=default_side.contract.hipAnimation;b.hipValid=b.aimValid=0;}
  if(b.aim!=default_side.contract.animation){b.aim=default_side.contract.animation;b.aimValid=0;}
  if(!b.hipValid||!b.aimValid)b.gripPolicy=0;
  if(!b.hipValid){for(u32 bone=0;bone<70;bone++)b.hipBone[bone]=RootReadAssetFrame(b.hip,bone,0,&b.hipPose[bone])?1:0;b.hipValid=1;}
  // Compare the actual destination, never an interpolated mid-transition
  // length. Cache this once per HIP/aim asset pair.
  if(!b.aimValid){
+  b.origin={};
+  if(!b.endpoint&&b.hipBone[0]&&b.hipBone[1]&&b.hipBone[54]){
+   b.origin.measure(DefaultSideNativeAnimation(default_side.contract.idle),
+      PoseMul(PoseMul(b.hipPose[54],b.hipPose[1]),PoseInv(b.hipPose[0])),
+      &b);
+  }
   b.incompatible=false;
   const u32 slots[]={4,7,30,33};
   const u32 frames=field<unsigned short>(b.aim,0x3c);
@@ -521,13 +618,32 @@ static bool DefaultSideBasis(){
  // integer-frame references, not the engine's shared time/loop sampler cache.
  if(!b.morphActive)b.morphValue=1;
  float phase=DefaultSidePresentationPhase();
- if(!b.aimValid||b.phase!=phase||(b.endpoint&&b.aimMorphValue!=b.morphValue)){
-  for(u32 bone=0;bone<70;bone++)b.aimBone[bone]=DefaultSideAssetBone(bone,phase,b.aimPose[bone])?1:0;
+ if(!b.aimValid||b.phase!=phase||((b.endpoint||b.origin.delta[2]>0||b.previousOrigin.delta[2]>0)&&b.aimMorphValue!=b.morphValue)){
+  for(u32 bone=0;bone<70;bone++)b.aimBone[bone]=DefaultSideRawBone(bone,phase,b.aimPose[bone])?1:0;
+  if(phase<1&&b.aimBone[0]&&b.aimBone[1]&&b.aimBone[54]){
+   const auto origin=DefaultSideCurrentOrigin();
+   if(origin.delta[2]>0){
+    origin.apply(b.aimPose[1],b.aimPose[0],phase,&b.aimPose[54]);
+    if(!PoseRigid(b.aimPose[1]))b.aimBone[1]=0;
+   }
+  }
   b.phase=phase;b.aimMorphValue=b.morphValue;b.aimValid=1;
  }
  if(b.morphActive&&b.morphValue>=1)b.morphActive=0;
  if(!b.hipBone[0]||!b.hipBone[1]||!b.hipBone[54]||!b.aimBone[0]||!b.aimBone[1]||!b.aimBone[54])return false;
  return true;
+}
+// Used only after a successful DefaultSideBasis in this display pass.
+static bool DefaultSideCachedBone(u32 bone,PoseMatrix& value){
+ if(bone>=70||!default_side_basis.aimBone[bone])return false;
+ value=default_side_basis.aimPose[bone];return true;
+}
+static bool DefaultSideReference(void* context,PoseMatrix* output){
+ if(!output||!DefaultSidePresentationAdvance()||!DefaultSidePresentationOwns()||context!=default_side.contract.context||
+    DefaultSidePresentationKeepsScope()||!DefaultSideBasis())return false;
+ const auto& a=default_side_basis.aimPose;
+ *output=PoseMul(PoseMul(a[54],a[1]),PoseInv(a[0]));
+ return PoseRigid(*output);
 }
 #include "DefaultSideFirePose.h"
 static bool DefaultSideHipReference(void* context,PoseMatrix* output){
@@ -1019,7 +1135,9 @@ static bool DefaultSideAlignedRoot(void* skeleton,u8* pose,const PoseMatrix& cam
   candidate=RootArmInterpolate(default_side_tail.gunRelative,candidate,default_side_tail.blend);
  }
  PoseMatrix shown;
- if(!Continue(next.state,raw,candidate,path,clock_ms(),progress,shown))return false;
+ const bool anchored=DefaultSideVisualLatched()&&default_side_pass.anchor.valid&&
+  DefaultSidePolicy::SourceBlendRemaining(default_side_pass.source)>0;
+ if(!Continue(next.state,raw,candidate,path,clock_ms(),progress,shown,reloadTail||anchored))return false;
  if(path==Full&&!next.state.handoff&&(!reloadTail||default_side_tail.fullSerial==display_scope.serial))return true;
  relative=PoseMul(PoseInv(gun),shown);
  return PoseRigid(relative);

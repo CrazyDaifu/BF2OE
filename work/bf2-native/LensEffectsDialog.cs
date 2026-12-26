@@ -184,6 +184,7 @@ namespace BF2Patcher {
             Note(marker,"1. 复制原镜片 DDS，保留内容和 Alpha 通道。","lensMarkerHelpStep1");
             Note(marker,"2. 在副本名称中加入 BF2OELENS，例如 1p87_BF2OELENS.dds。名称大小写均可。","lensMarkerHelpStep2");
             Note(marker,"MCX 或 SCAR-H 更换主瞄玻璃时，可用 _BF2OELENS_MAIN。MCX 合镜近眼玻璃可用 _BF2OELENS_NEAR。把后缀写在 .dds 前，仅用于对应玻璃的独立材质。","lensMarkerHelpOpticRole");
+            Note(marker,"武器自带的侧瞄如有独立镜片，可在 .dds 前加 _BF2OELENS_SIDE。未匹配侧瞄镜片时，准星按原样显示。","lensMarkerHelpSide");
             Note(marker,"3. 把目标镜片材质的 Texture1 改为副本路径，保持 shader、Technique、Alpha Blend 及其它透明设置。","lensMarkerHelpStep3");
             Note(marker,"4. 把副本放进模型实际加载的资源目录或资源包，重启游戏验证。","lensMarkerHelpStep4");
             var help=new Button{Name="lensMarkerHelpOpenImage",Text="查看标记图例",AutoSize=true};

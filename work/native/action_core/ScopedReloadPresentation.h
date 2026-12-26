@@ -13,7 +13,7 @@ struct Reference {
  void *actor,*weapon,*skeleton,*definition,*animation,*instance;
  GripSpace::Layout storage;
  u32 start;
- bool usable,holdGrip;
+ bool usable,holdGrip;u32 contiguous;
  PoseMatrix locals[LastBone+1];
  u8 present[LastBone+1];
 };
@@ -43,6 +43,8 @@ static bool prepare(void* actor,void* weapon,void* skeleton,void* definition,voi
  reference.instance=instance;reference.start=start;
  for(u32 bone=0;bone<=LastBone;++bone)
   reference.present[bone]=RootReadAssetPose(animation,bone,&reference.locals[bone]);
+ reference.contiguous=0;
+ while(reference.contiguous<=LastBone&&reference.present[reference.contiguous])++reference.contiguous;
  reference.usable=reference.present[0]&&reference.present[1]&&reference.present[MeshRoot];
  return reference.usable;
 }
@@ -61,11 +63,11 @@ static PoseMatrix feedback(PoseMatrix idle,float phase,float weight){
 // Return the number of locals to borrow. A short-wrist rig keeps its whole
 // live grip and follows the same ADS mesh target through the shared root.
 static u32 build(u8* pose,void* definition,const PoseMatrix& camera,const PoseMatrix* locals,const u8* present,
-                 u32 last,float phase,float weight,bool holdGrip=false){
+                 u32 last,float phase,float weight,bool holdGrip=false,bool parked=false){
  if(last<MeshRoot||last>LastBone)return 0;
  const PoseMatrix idle=PoseMul(PoseMul(locals[MeshRoot],locals[1]),PoseInv(locals[0]));
  const PoseMatrix shown=feedback(idle,phase,MovementMath::clamp01(weight));
- const bool nativeGrip=holdGrip||BoltAimNeedsNativeGrip(definition)||GripSpace::anchorMismatch(locals,present,pose);
+ const bool nativeGrip=!parked&&(holdGrip||BoltAimNeedsNativeGrip(definition)||GripSpace::anchorMismatch(locals,present,pose));
  const PoseMatrix mesh=nativeGrip?field<PoseMatrix>(pose,MeshRoot*72):locals[MeshRoot];
  if(!PoseRigid(mesh))return 0;
  output[0]=PoseMul(PoseInv(mesh),PoseMul(shown,camera));
@@ -162,16 +164,18 @@ static bool applyCarry(BoltAimPlayback& s,float weight){
  return written;
 }
 
-static bool publish(void* skeleton,void* actor){
+static bool publish(void* skeleton,void* actor,bool parked){
  void* weapon=root_reload.weapon;
  void* context=root_reload.context;
  u32 parts=0,confirmed=0;
  if(!RootMechanicalOwnerReady(actor,weapon,context)||!RootMechanicalContributes(context)||
-    !root_reload.instance||!verify(root_reload,parts))return false;
+    !root_reload.instance||(!parked&&!verify(root_reload,parts)))return false;
  auto* pose=field<u8*>(skeleton,4);
  void* definition=field<void*>(skeleton,8);
  root_reload.sightStatus=bf2oe_ads_sight::MissingIdle;
- if(!prepare(actor,weapon,skeleton,definition,mainIdle(context),root_reload.instance,root_reload.start)){
+ void* idle=mainIdle(context);
+ if(parked&&(!idle||idle!=root_cache.parkedIdle))return false;
+ if(!prepare(actor,weapon,skeleton,definition,idle,root_reload.instance,root_reload.start)){
   root_reload.sightProof=0;return false;
  }
  root_reload.sightStatus=bf2oe_ads_sight::InvalidPose;
@@ -190,12 +194,18 @@ static bool publish(void* skeleton,void* actor){
   phase=elapsed<w.begin?.5f*elapsed/w.begin:
         elapsed<=w.end?.5f:.5f+.5f*MovementMath::clamp01((elapsed-w.end)/(seconds-w.end));
  }
- const u32 last=MeshRoot+parts-1;
- const u32 count=build(pose,definition,camera,reference.locals,reference.present,last,phase,weight,reference.holdGrip);
+ const u32 last=parked?root_cache.parkedLast:MeshRoot+parts-1;
+ if(parked&&(last<56||last>ParkedAds::Last||reference.contiguous<=last))return false;
+ const u32 count=build(pose,definition,camera,reference.locals,reference.present,last,phase,weight,reference.holdGrip,parked);
+ void* zoom=parked?field<void*>(weapon,0x18c):nullptr;
  if(!count||
     !RootMechanicalOwnerReady(actor,weapon,context)||
     !RootMechanicalContributes(context)||reference.instance!=root_reload.instance||
-    !verify(root_reload,confirmed)||parts!=confirmed)return false;
+    (parked?(!root_cache.valid||idle!=root_cache.parkedIdle||!zoom||field<u32>(zoom,0xc)!=1||
+       root_cache.actor!=actor||root_cache.weapon!=weapon||root_cache.context!=context||
+       root_cache.skeleton!=skeleton||root_cache.pose!=pose||root_cache.definition!=definition||
+       !ActionOwnerLive(root_cache_owner,actor,weapon)||!RootSkeletonProfile(skeleton)):
+       (!verify(root_reload,confirmed)||parts!=confirmed)))return false;
  const bool written=DisplayLocalsPublish(skeleton,pose,definition,rawHash,1,count,output,true);
  if(written)reference.holdGrip=count==1;
  root_reload.sightStatus=written?bf2oe_ads_sight::Published:bf2oe_ads_sight::PublishFailed;
@@ -217,7 +227,8 @@ static bool apply(void* skeleton,void* actor,u32 caller){
   }
   return false;
  }
+ if(!default_side.owns&&root_cache.valid&&root_cache.parkedIdle&&root_cache.actor==actor&&root_cache.weapon==root_reload.weapon)return false;
  return RootSkeletonProfile(skeleton)&&!GestureOwnsPresentation()&&
-    !GenericHolsterDisplayOwns(actor,root_reload.weapon)&&publish(skeleton,actor);
+    !GenericHolsterDisplayOwns(actor,root_reload.weapon)&&publish(skeleton,actor,false);
 }
 }

@@ -1,4 +1,5 @@
 #pragma once
+#include "SightInertia.h"
 
 static bool BoltAimSampleBone(void* asset,u32 bone,float seconds,PoseMatrix& value){
  if(!asset||!field<u8>(asset,0))return false;

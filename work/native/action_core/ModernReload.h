@@ -544,12 +544,49 @@ static int ReloadAcceptedZoomGuard(void* zoom){
        ModernReloadState.actor==actor&&ModernReloadState.weapon==weapon&&zoom==field<void*>(weapon,0x18c)&&field<u32>(zoom,0xc))return 1;
     return 0;
 }
+// The native SwitchMessageTrigger has already committed its mask. Its
+// priority-10000 Play clears the whole context, including the reload body.
+// Match the bound graph before resource remapping, never just bit 16.
+static bool ReloadDedicatedSwitch(void* context,void* trigger,void* bundle,u32 priority){
+    const auto& aim=aim_mode_switch_state;
+    if(!aim.checked||!context||!trigger||!bundle||priority!=10000||context!=aim.context||trigger!=aim.trigger||
+       !(field<u32>(context,8)&4)||
+       aim.profileFactory!=field<void*>(context,0x48)||!ActionOwnerLive(aim_switch_owner,aim.actor,aim.weapon))return false;
+    void* original=aim.authored.authored.nativeTransition;
+    return bundle==(original?original:aim.transition);
+}
+static float ReloadSwitchSeconds(void* context,void* bundle){
+    const auto& route=aim_mode_switch_state.authored.authored;
+    const float configured=route.nativeTransition?route.playback[WeaponProfile::AuthoredSideTransition].seconds:
+        WeaponProfilePlayback(context,WeaponProfile::MainToSide).seconds;
+    void* clip=route.nativeTransition?aim_mode_switch_state.transition:bundle;
+    if(!clip)return 0;
+    float speed=1;
+    if(WeaponActionSetRateForLength(clip,configured,speed))return configured;
+    return field<float>(clip,0x1c);
+}
 extern "C" void* __fastcall ModernReloadZoomTransition(void* context,void*,void* trigger,void* bundle,u32 priority,float start,float speed) {
-    if(RootPresentationLive(context)&&field<u32>(trigger,0x30)==4)return 0;
+    using Decision=SightSwitch::Decision;
+    const u32 message=SightSwitch::message(trigger,priority);
+    const bool side=message==16&&ReloadDedicatedSwitch(context,trigger,bundle,priority);
+    const bool protect=message==4||side;
+    if(protect&&RootPresentationLive(context)){
+        if(side){
+            auto& blend=root_reload.sightSwitch;
+            blend.duration=0;
+            if(root_cache.valid&&root_cache.context==context&&root_cache.weapon==root_reload.weapon&&
+               root_cache.actor==root_reload.actor&&root_cache.hasLastShown&&root_cache.hasLastAdsShown&&root_cache.hasLastShownAim)
+                blend.begin(root_cache.lastShownAim,root_cache.lastShownAt,clock_ms(),field<u32>(context,8)&16,ReloadSwitchSeconds(context,bundle));
+        }
+        SightSwitch::observe(context,message,priority,Decision::KeepReload,trigger,bundle,root_reload.instance);
+        return 0;
+    }
     // Manual zoom exit remains native during shift; only its generated
     // post-fire event is consumed by HoldEvent. Never freeze an aimed pose.
-    if(field<u32>(trigger,0x30)==4) {
-        void* instance=ModernReloadPresentation(context);if(instance)return instance;
+    if(message){
+        void* instance=protect?ModernReloadPresentation(context):nullptr;
+        SightSwitch::observe(context,message,priority,instance?Decision::KeepModern:Decision::Native,trigger,bundle,instance);
+        if(instance)return instance;
     }
     typedef void* (__thiscall* Play)(void*,void*,void*,u32,float,float);
     return engine<Play>(0x7f7a20)(context,trigger,bundle,priority,start,speed);

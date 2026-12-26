@@ -1282,6 +1282,10 @@ static bool VaultBlocksAim(void* zoom);
 static bool VaultOwnsJump(void* actor);
 static void VaultInput(void*,void*,bool,u32&);
 static void VaultSuspendForSwim();
+namespace VaultPresentation {
+    static long publishedGeneration();
+    static void cancelObserved(long);
+}
 static void reconcile(void* z, bool notify) {
     if(RuntimeConfig.aimMode==2 && z!=last_zoom) {
         if(aim_cycle_zoom&&aim_cycle_zoom!=z)aim_cycle_zoom=0;
@@ -1495,8 +1499,15 @@ extern "C" void* __fastcall HoldInput(void* input_ring, void*) {
     void* packet = engine<PtrMethod>(0x6a47d0)(input_ring);
     const u32 diagnosticCall=InputFocusSample(InputFocusDiag::Entry,input_ring,packet,0);
     u32 diagnosticReasons=0;
+    // Landing returns movement ownership before visual recovery ends. Observe
+    // the existing publication before refreshing ownership or reading swim input.
+    const long vaultGeneration=VaultPresentation::publishedGeneration();
+    const u32 previousWeaponEpoch=ActionCoreFrame.facts.weaponEpoch;
     CaptureActionCore(input_ring,packet,DiveP0::pendingBindingEdge());
     const unsigned swimControls=SwimRuntime::readInput(input_ring,packet);
+    if(vaultGeneration&&(previousWeaponEpoch!=ActionCoreFrame.facts.weaponEpoch||
+       ActionCoreFrame.facts.inputBlocked||(swimControls&SwimVerticalPolicy::Owns)))
+        VaultPresentation::cancelObserved(vaultGeneration);
     AirborneP0::input();
     JetP1::input(swimControls);
     if(swimControls&SwimVerticalPolicy::Crouch){
@@ -2351,21 +2362,28 @@ static bool AuthoredAimCached(void* weapon,void* context){
 static bool AuthoredAimCurrent(void* weapon,void* context){
     return aim_mode_switch_state.authored.context&&AuthoredAimCached(weapon,context);
 }
-__declspec(noinline) static bool aim_mode_capability(void* weapon,AimModeContract& out){
+enum class AimModeAdmission { Pending,Unsupported,Supported };
+__declspec(noinline) static AimModeAdmission aim_mode_admission(void* weapon,AimModeContract& out){
     if(WeaponProfileIndex(weapon)>=0)
-        return aim_mode_contract(weapon,out)&&WeaponProfileAimEnabled(weapon,out.context);
+        return aim_mode_contract(weapon,out)&&WeaponProfileAimEnabled(weapon,out.context)?
+            AimModeAdmission::Supported:AimModeAdmission::Unsupported;
     void* actor=local_actor();
+    // The same graph may become usable once this equipment deploys or input control returns.
     if(!actor||!weapon||inspect_weapon(actor)!=weapon||!LocalInfantryAccess::aliveAndControlled(actor)||
-       !field<u8>(weapon,0x1cc))return false;
+       !field<u8>(weapon,0x1cc))return AimModeAdmission::Pending;
     void* component=field<void*>(weapon,0x1a4);
     void* context=component&&field<void*>(component,0)==engine<void*>(0x8f6ca0)?field<void*>(component,4):0;
-    if(!context)return false;
+    if(!context||!field<void*>(context,0x48))return AimModeAdmission::Pending;
     if(AuthoredAimCached(weapon,context)){
-        out=aim_mode_switch_state.authored;return out.context!=0;
+        out=aim_mode_switch_state.authored;
+        return out.context?AimModeAdmission::Supported:AimModeAdmission::Unsupported;
     }
     u32 length=0;const char* name=WeaponProfileTemplateName(weapon,length);
     const auto* profile=name?AmmoProfile::LookupAuthoredSide(name,length):0;
-    return profile&&AuthoredAimGraph(context,*profile,out);
+    return profile&&AuthoredAimGraph(context,*profile,out)?AimModeAdmission::Supported:AimModeAdmission::Unsupported;
+}
+static bool aim_mode_capability(void* weapon,AimModeContract& out){
+    return aim_mode_admission(weapon,out)==AimModeAdmission::Supported;
 }
 #include "action_core/AimModeDeferred.h"
 #include "action_core/AimModeMemory.h"
@@ -2439,7 +2457,8 @@ static void AimModeSwitchInput(void* ring,void* packet,void* actor) {
     }
     if(!aim_mode_switch_state.checked) {
         AimModeContract contract;
-        if(aim_mode_capability(weapon,contract)) {
+        const auto admission=aim_mode_admission(weapon,contract);
+        if(admission==AimModeAdmission::Supported) {
             aim_mode_switch_state.context=contract.context;
             aim_mode_switch_state.trigger=contract.modeTrigger;
             aim_mode_switch_state.root=contract.rootTrigger;
@@ -2453,7 +2472,7 @@ static void AimModeSwitchInput(void* ring,void* packet,void* actor) {
             aim_mode_sync_entry();
             aim_mode_disable_transition();
         }
-        aim_mode_switch_state.checked=1;
+        aim_mode_switch_state.checked=admission!=AimModeAdmission::Pending;
     }
     const bool authoredOptic=AuthoredOpticBind(actor,weapon,liveContext,meleeHeld);
     if(McxM3Input(packet,actor,weapon,liveContext,meleeHeld))return;

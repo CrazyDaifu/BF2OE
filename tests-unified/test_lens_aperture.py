@@ -23,7 +23,10 @@ def main():
     parser.add_argument('--mod',type=Path,help='Optional BF2 mod with model regression assets')
     parser.add_argument('--aatw',type=Path,help='Optional AATW weapons_objects.zip for --mod tests')
     parser.add_argument('--feedback',type=Path,help='Optional 20261221 F7 reference directory')
+    parser.add_argument('--panes',type=Path,help='AP weapons_client.zip for R179 pane tests with --mod')
     args=parser.parse_args()
+    if args.panes and not args.mod:
+        parser.error('--panes requires --mod')
     if args.aatw and not args.mod:
         parser.error('--aatw requires --mod')
     temp=ROOT.parents[3]/'temp' if ROOT.parent.name=='BF2OE-5.2.0' else ROOT/'temp'
@@ -44,14 +47,13 @@ def main():
         (d/contract).parent.mkdir(parents=True,exist_ok=True)
         shutil.copy2(ROOT/contract,d/contract)
         tests.mkdir()
-        for name in ('lens_aperture.cpp','lens_model_binding.cpp','model_optic_fixture.hpp','model_tube_fixture.hpp',
+        for name in ('lens_connected_fixture.hpp','lens_aperture.cpp','lens_model_binding.cpp','model_optic_fixture.hpp','model_tube_fixture.hpp',
                      'thermal_native_capture.cpp'):
             shutil.copy2(Path(__file__).with_name(name),tests)
         recipe=(ROOT/'build-tools/build.py').read_text(encoding='utf-8')
         for name,header,symbol in re.findall(r"\('([^']+\.hlsl)', '([^']+\.hpp)', '([^']+)'\)",recipe):
-            # Both the lens aperture and heat decoder need their current kernels.
-            if name!='ads_reticle_clip.hlsl' and not name.startswith('aperture_') and b'lens_thermal_grade.hlsli' not in (source/name).read_bytes():
-                continue
+            # Model tests include the component and need the entire graph,
+            # including the headers absent from a clean source checkout.
             variants=[(header,symbol,[])]
             if symbol in RAW_SHADERS:
                 variants.append((header.replace('.hpp','_raw.hpp'),symbol+'Raw',['/D','BF2OE_UNSCALED=1']))
@@ -92,6 +94,9 @@ DepthColor depthPS(float2 uv:TEXCOORD0) {
         if args.mod:
             from model_optic_assets import prepare as prepare_models
             prepare_models(args.mod,d)
+            if args.panes:
+                from model_optic_assets import prepare_panes
+                prepare_panes(args.panes,d)
             if args.feedback:
                 from model_optic_assets import prepare_feedback
                 prepare_feedback(args.feedback,args.mod,d)
@@ -120,7 +125,7 @@ DepthColor depthPS(float2 uv:TEXCOORD0) {
                     raw=(d/('selected-'+side+'.png')).read_bytes()
                     assert raw[:8]==b'\x89PNG\r\n\x1a\n' and int.from_bytes(raw[16:20],'big')==320 and int.from_bytes(raw[20:24],'big')==240
             print(backend or 'system',body.count('case='),'cases PASS')
-            print(*[x for x in body.splitlines() if x.startswith(('900p ','replay ','assets ','binding ','opaque ','prewarm','solid ','surface ','feedback ','native heat ','wide '))],sep='\n')
+            print(*[x for x in body.splitlines() if x.startswith(('connected ','900p ','replay ','assets ','binding ','opaque ','prewarm','solid ','surface ','feedback ','native heat ','wide '))],sep='\n')
 
 
 if __name__=='__main__':

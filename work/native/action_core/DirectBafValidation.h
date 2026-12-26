@@ -85,3 +85,11 @@ inline bool DirectBafValidate(const unsigned char* bytes,unsigned size,DirectBaf
  out={frames,tracks,maximumBone};
  return true;
 }
+
+// Direct inspection only accepts first-person bone slots. This check is
+// independent of VFS mounts, native decoding and the factory in use.
+constexpr unsigned DirectInspectBafMaxBytes=4u*1024*1024;
+inline bool DirectInspectBafValidate(const unsigned char* bytes,unsigned size,DirectBafInfo& out){
+ out={};
+ return size<=DirectInspectBafMaxBytes&&DirectBafValidate(bytes,size,out)&&out.tracks<=70&&out.maximumBone<70;
+}

@@ -48,13 +48,12 @@ static bool DirectInspectValidate(const char* path,DirectBafInfo& info){
  void* fs=WeaponProfileVfs();
  void* file=fs?WeaponProfileOpen(fs,path):0;
  if(!file)return false; // The native BAF loader aborts on an absent file.
- const U capacity=4*1024*1024+1;
+ const U capacity=DirectInspectBafMaxBytes+1;
  char* bytes=(char*)DirectInspectAllocate(capacity);
  if(!bytes){WeaponProfileClose(file);return false;}
  U length=WeaponProfileReadBounded(file,bytes,capacity);
  WeaponProfileClose(file);
- bool ok=length<capacity&&DirectBafValidate((const B*)bytes,length,info)&&
-         info.tracks<=70&&info.maximumBone<70;
+ const bool ok=DirectInspectBafValidate((const B*)bytes,length,info);
  DirectInspectFree(bytes);
  return ok;
 }

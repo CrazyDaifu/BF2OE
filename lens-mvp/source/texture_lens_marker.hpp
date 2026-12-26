@@ -41,7 +41,7 @@ inline bool current_binding(const Result& value){
  return value.reason==Reason::None&&(value.status==Status::Marked||value.status==Status::Unmarked)&&
     value.nativeTextureId&&value.nativeTextureId==value.bindingTextureId&&value.bindingShaderId;
 }
-enum class OpticRole { None, Main, Near };
+enum class OpticRole { None, Main, Near, Side };
 inline OpticRole optic_role_hint(const Result& value){
  const unsigned n=canonical_length(value);
  if(n>=MaxName)return OpticRole::None;
@@ -51,7 +51,8 @@ inline OpticRole optic_role_hint(const Result& value){
         if(lower(static_cast<unsigned char>(value.name[n-length+i]))!=suffix[i])return false;
     return true;
  };
- constexpr char main[]="_bf2oelens_main",near[]="_bf2oelens_near";
+ constexpr char main[]="_bf2oelens_main",near[]="_bf2oelens_near",side[]="_bf2oelens_side";
+ if(suffix_matches(side,sizeof(side)-1))return OpticRole::Side;
  if(suffix_matches(main,sizeof(main)-1))return OpticRole::Main;
  if(suffix_matches(near,sizeof(near)-1))return OpticRole::Near;
  return OpticRole::None;

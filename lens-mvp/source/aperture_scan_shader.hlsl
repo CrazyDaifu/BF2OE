@@ -10,26 +10,32 @@ static bool vertical;
 float emptyAt(float2 p){
     return tex2Dlod(Open,float4(((vertical?p.yx:p)+.5)/Size.xy,0,0)).a;
 }
-// A rounded or angled end may extend one row beyond the middle column.
-// Only cross to that row through an open pixel of the connected interior.
-// A missing, disconnected or wider branch must still pass closure validation.
-float capOffset(float x,float y,float side){
+// Trace each off-axis cap through actual four-connected pixels. A tilted
+// opening may extend over many scanlines past the seed chord. Bound total
+// work per end; a truncated walk still has to pass the full closure test.
+float2 traceCap(float x,float y,float side){
     float2 valid=1;
-    float delta=0;
-    [loop]for(int i=1;i<=64;++i){
-        float2 q=float2(x-i,x+i);
-        valid*=float2(emptyAt(float2(q.x,y)),emptyAt(float2(q.y,y)));
-        float2 adjacent=float2(emptyAt(float2(q.x,y+side)),emptyAt(float2(q.y,y+side)))*valid;
-        if(delta==0)delta=adjacent.x>.5?-float(i):adjacent.y>.5?float(i):0;
+    float stepX=0,dx=0,dy=0;
+    [loop]for(int i=0;i<192;++i){
+        float2 q=x+dx+float2(-stepX,stepX);
+        valid*=float2(emptyAt(float2(q.x,y+dy)),emptyAt(float2(q.y,y+dy)));
+        if(valid.x+valid.y<.5)break;
+        float next=y+dy+side;
+        float2 adjacent=valid*float2(emptyAt(float2(q.x,next)),emptyAt(float2(q.y,next)));
+        if(adjacent.x+adjacent.y>.5){
+            dx+=adjacent.x>.5?-stepX:stepX;
+            dy+=side;
+            stepX=0;valid=1;
+        }else stepX+=1;
     }
-    return delta;
+    return float2(dx,dy);
 }
 float2 scan(float2 p,float2 dir){
     if(emptyAt(p)<.5)return 0;
     float center=dot(p,dir),limit=dot(vertical?Size.yx:Size.xy,dir);
     float left=-1,right=limit;
     // A missing wall, including one beyond the work budget, never closes a run.
-    [loop]for(int block=0;block<4;++block){
+    [loop]for(int block=0;block<9;++block){
         [loop]for(int k=0;k<192;++k){
             float start=block*384+k*2;
             if(start>=Mode.y)break;
@@ -54,10 +60,11 @@ float4 main(float2 pos:VPOS):COLOR0 {
         float4 a=tex2Dlod(Axis,float4(vertical?.75:.25,.5,0,0));
         p=float2(a.w,floor(pos.y)+(vertical?a.x:0));
         if(a.z<.5||p.y<a.x||p.y>=a.y)return 0;
-        float high=floor(a.z/256);
-        float top=a.z-high*256-65;
-        float bottom=high-65;
-        p.x=a.w+(p.y==a.x?top:p.y==a.y-1?bottom:0);
+        if(emptyAt(p)<.5){
+            float high=floor(a.z/512);
+            float dx=p.y<(a.x+a.y)*.5?a.z-high*512-193:high-193;
+            p.x+=dx;
+        }
     }
     else if(Mode.z>.5&&(vertical||Mode.z<1.5)){
         float4 best=0,runner=0;
@@ -77,7 +84,13 @@ float4 main(float2 pos:VPOS):COLOR0 {
     }
     if(vertical&&Mode.x<.5)p=p.yx;
     float2 chord=scan(p,float2(1,0));
-    if(chord.y<=chord.x)return 0;
+    if(chord.y<=chord.x){
+        // An open ADS pixel with no bounded chord cannot belong to a
+        // size-limited closed component. Preserve recovery for occluded axes.
+        if(Mode.x<.5&&Mode.z==1&&Mode.w==0&&all(p==(vertical?Size.wz:Size.zw))&&emptyAt(p)>.5)
+            return float4(0,0,0,-1);
+        return 0;
+    }
     [branch]if(Mode.x>.5)return float4(chord,1,0);
     if(chord.y-chord.x<12)return 0;
     // A hand entering from below moves the midpoint of the vertical
@@ -87,9 +100,12 @@ float4 main(float2 pos:VPOS):COLOR0 {
         Size.w:floor((chord.x+chord.y-1)*.5);
     float2 span=scan(p,float2(0,1));
     if(span.y-span.x<12)return 0;
-    float above=capOffset(p.x,span.x,-1);
-    float below=capOffset(p.x,span.y-1,1);
-    float lo=span.x-(above!=0?1:0),hi=span.y+(below!=0?1:0);
-    if(lo<2||hi>=(vertical?Size.x:Size.y)-1||hi-lo>Mode.y)return 0;
-    return float4(lo,hi,(above+65)+(below+65)*256,p.x);
+    float ends=0;
+    [loop]for(int j=0;j<2;++j){
+        float2 extra=traceCap(p.x,j==0?span.x:span.y-1,j==0?-1:1);
+        if(j==0)span.x+=extra.y;else span.y+=extra.y;
+        ends+=extra.x*(j==0?1:512);
+    }
+    if(span.x<2||span.y>=(vertical?Size.x:Size.y)-1||span.y-span.x>Mode.y)return 0;
+    return float4(span,ends+193*513,p.x);
 }

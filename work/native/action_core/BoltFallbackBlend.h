@@ -1,5 +1,6 @@
 #pragma once
 #include "PoseRotationBridge.h"
+#include "ActionInertia.h"
 // Display-entrance only. M40's right wrist crosses 180 degrees relative to
 // ADS during a legal 600 ms bridge. Independently choosing the shortest arc
 // each frame flips branches. Lift that relative quaternion continuously;

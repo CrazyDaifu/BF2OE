@@ -1,0 +1,294 @@
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <intrin.h>
+#include <cmath>
+#include <cstdio>
+#include <cstring>
+using u32=unsigned;
+using u8=unsigned char;
+#include "UniversalRigidPose.h"
+template<class T>static T& field(void* p,u32 off){return *(T*)((u8*)p+off);}
+template<class T>static T engine(u32){static auto f=&GetCurrentThreadId;return (T)&f;}
+static u32 RootBytesHash(const u8*,u32){return 1;}
+static void SideZoomLodPresent(void*,float,bool){}
+static void GestureRestoreVaultLayer(void*){}
+static void RootLocalRestoreOwned(void*){}
+#include "UnifiedDisplayScope.h"
+#include "GripSpace.h"
+static u8 sk[64],defs[70*36],pose[70*72],clip[96]={1},weapon[512],zoom[64],bundle[64],instance[80];
+static PoseMatrix idle[59];
+static u8 hipClip[96],aimClip[96];
+static PoseMatrix entry[3],hipSample[3],mid[2][3];
+static PoseMatrix arm[6],endpoint[3];
+static bool replay;
+static u32 reads;
+static int missing=-1;
+static bool RootReadAssetFrame(void* asset,u32 i,u32 frame,PoseMatrix* out){
+ ++reads;
+ if(asset==hipClip||asset==aimClip){
+  if(replay&&asset==hipClip&&i>=28&&i<=33){*out=arm[i-28];return PoseRigid(*out);}
+  if(i>1&&i!=54)return false;
+  const u32 k=i==54?2:i;
+  *out=asset==hipClip?hipSample[k]:replay&&frame==3?endpoint[k]:frame==0?entry[k]:mid[frame==1?0:1][k];
+  return PoseRigid(*out);
+ }
+ if(asset!=clip||i>=59||frame||i==(u32)missing)return false;
+ *out=idle[i];return PoseRigid(*out);
+}
+static bool RootReadAssetPose(void* a,u32 i,PoseMatrix* out){return RootReadAssetFrame(a,i,0,out);}
+#include "ParkedAds.h"
+static float RootSmooth(float x){return x<0?0:x>1?1:x*x*(3-2*x);}
+#include "PresentationClock.h"
+namespace OriginFixture {
+static float phase;
+static struct {
+ struct {void *context,*idle,*hipAnimation,*animation;u32 endpointReference;}contract;
+ u32 generation;void* actor;
+}default_side={{defs,clip,hipClip,aimClip,0},1};
+static bool DefaultSideGraphCurrent(){return true;}
+static bool DefaultSideVisualZoomReady(){return true;}
+static bool DefaultSidePresentationAdvance(){return true;}
+static bool DefaultSidePresentationOwns(){return true;}
+static bool DefaultSidePresentationKeepsScope(){return false;}
+static float DefaultSidePresentationPhase(){return phase;}
+static float DefaultSideDuration(){return .2f;}
+static u32 clock_ms(){return 0;}
+static void* DefaultSideNativeAnimation(void* b){return b;}
+static PoseMatrix RootArmInterpolate(const PoseMatrix& a,const PoseMatrix& b,float t){
+ PoseMatrix m=PoseFromQuat(PoseSlerp(PoseFromMatrix(a),PoseFromMatrix(b),t));
+ for(int i=12;i<15;i++)m.a[i]=a.a[i]+t*(b.a[i]-a.a[i]);
+ return m;
+}
+#include "origin.inc"
+}
+using OriginFixture::SideOrigin;
+
+namespace MovementMath {static float clamp01(float x){return x<0?0:x>1?1:x;}}
+namespace bf2oe_ads_sight {enum {MissingIdle,InvalidPose,Published,PublishFailed};}
+struct Action {void *weapon,*context,*instance,*bundle;u32 start,sightProof,sightStatus,segmented;struct{float begin,end;}cycle;};
+static Action root_reload={weapon,defs,instance,bundle};
+static struct {void *weapon,*actor,*context,*skeleton,*pose,*definition,*sightIdle,*parkedIdle;bool valid;u32 parkedLast;}
+ root_cache={weapon,sk,defs,sk,pose,defs,clip,clip,true,58};
+static int root_cache_owner;
+static bool RootMechanicalOwnerReady(void*,void*,void*){return true;}
+static bool RootMechanicalContributes(void*){return true;}
+static bool ActionOwnerLive(int,void*,void*){return true;}
+static bool RootSkeletonProfile(void*){return true;}
+static bool BoltAimNeedsNativeGrip(void*){return true;}
+static void* mainIdle(void*){return clip;}
+static bool verify(Action&,u32&){return false;}
+namespace Scope {
+#include "scope.inc"
+}
+static bool detect(){
+ auto base=PoseMul(idle[1],PoseInv(idle[0]));
+ return ParkedAds::extent(clip,PoseMul(idle[54],base),base,nullptr)==58;
+}
+static int test(unsigned& checks){
+#define CHECK(x) do{++checks;if(!(x))return __LINE__;}while(0)
+ for(auto& m:idle)m=PoseIdentity();
+ CHECK(!detect());idle[54].a[13]=1;CHECK(detect());
+ idle[58].a[12]=.2f;CHECK(!detect());idle[58].a[12]=0;
+ missing=55;CHECK(!detect());missing=-1;
+ idle[54].a[13]=.55f;CHECK(!detect());idle[54].a[13]=1;
+ field<unsigned short>(aimClip,0x3c)=4;
+ for(auto& m:entry)m=PoseIdentity();
+ for(auto& pair:mid)for(auto& m:pair)m=PoseIdentity();
+ entry[2].a[14]=.21f;
+ auto hip=PoseIdentity();hip.a[14]=.38f;
+ SideOrigin origin={};
+ origin.measure(clip,hip);CHECK(std::fabs(origin.delta[2]-.17f)<.00001f);
+ const auto cam=PoseFromQuat(PoseUnit({.2f,.3f,.1f,.8f}));
+ for(int j=0;j<=40;j++){
+  auto root=cam;origin.apply(root,cam,j/40.f);
+  const auto shown=PoseMul(root,PoseInv(cam));
+  CHECK(std::fabs(shown.a[14]-.17f*RootSmooth(2-j/20.f))<.00001f);
+  CHECK(std::fabs(shown.a[12])+std::fabs(shown.a[13])<.00001f);
+ }
+ missing=55;origin.measure(clip,hip);CHECK(!origin.delta[2]);missing=-1;
+ origin.measure(clip,entry[2]);CHECK(!origin.delta[2]);
+ {
+  namespace o=OriginFixture;
+  hipSample[0]=hipSample[1]=PoseIdentity();hipSample[2]=hip;
+  mid[0][2].a[14]=mid[1][2].a[14]=.123f;
+  o::phase=.5f;PoseMatrix side;
+  CHECK(o::DefaultSideReference(defs,&side)&&std::fabs(side.a[14]-.293f)<.0001f);
+  o::default_side.contract.idle=nullptr;
+  CHECK(o::DefaultSideReference(defs,&side)&&std::fabs(side.a[14]-.123f)<.0001f);
+  o::default_side.contract.idle=clip;
+  CHECK(o::DefaultSideReference(defs,&side)&&std::fabs(side.a[14]-.293f)<.0001f);
+  o::phase=1;
+  CHECK(o::DefaultSideReference(defs,&side)&&std::fabs(side.a[14]-.123f)<.0001f);
+ }
+ idle[54].a[13]=0;origin.measure(clip,hip);CHECK(!origin.delta[2]);idle[54].a[13]=1;
+ field<void*>(sk,4)=pose;field<void*>(sk,8)=defs;field<u32>(sk,0x14)=70;
+ field<void*>(weapon,0x18c)=zoom;field<u32>(zoom,12)=1;
+ field<float>(bundle,0x1c)=1;field<float>(instance,0x28)=1;
+ for(u32 j=0;j<70;j++)field<PoseMatrix>(pose,j*72)=PoseIdentity();
+ FILE* f=nullptr;fopen_s(&f,"samples.dat","rb");
+ int passes=0;
+ do{
+  if(f&&fread(idle,sizeof(idle),1,f)!=1)break;
+  ++passes;root_reload.start++;CHECK(detect());
+  CHECK(!RootReadAssetPose(clip,59,&idle[0]));
+  for(unsigned j=0;j<=40;j++){
+   field<float>(instance,0x10)=j/40.f;
+   field<PoseMatrix>(pose,54*72).a[14]=.4f;
+   u8 raw[sizeof(pose)];memcpy(raw,pose,sizeof(pose));
+   DisplayPoseBegin(sk);CHECK(Scope::publish(sk,sk,true));
+   CHECK(side_temporary.boneCount==58);
+   CHECK(!memcmp(raw,pose,72)&&!memcmp(raw+59*72,pose+59*72,11*72));
+   for(unsigned k=2;k<=58;k++)CHECK(!memcmp(&idle[k],pose+k*72,64));
+   auto root=field<PoseMatrix>(pose,72),base=PoseMul(idle[1],PoseInv(idle[0]));
+   for(int k=0;k<16;k++)CHECK(std::fabs(root.a[k]-base.a[k])<.003f);
+   DisplayPoseEnd(sk);CHECK(!memcmp(raw,pose,sizeof(pose)));
+  }
+ }while(f);
+ if(f){fclose(f);CHECK(passes>=3);}
+ DisplayPoseBegin(sk);
+ field<u32>(zoom,12)=0;CHECK(!Scope::publish(sk,sk,true));
+ field<u32>(zoom,12)=1;missing=7;root_reload.start++;CHECK(!Scope::publish(sk,sk,true));
+ missing=-1;root_reload.start++;CHECK(!Scope::publish(sk,sk,false));
+ CHECK(!side_temporary.active);DisplayPoseEnd(sk);
+ // A short cluster needs an independently matching endpoint. No sparse
+ // hole, stale temporary write or damaged arm may extend the held range.
+ for(auto& m:idle)m=PoseIdentity();
+ missing=58;idle[54].a[13]=1;
+ for(auto& m:mid[1])m=PoseIdentity();
+ CHECK(ParkedAds::extent(clip,idle[54],idle[1],nullptr)==0);
+ CHECK(ParkedAds::extent(clip,idle[54],idle[1],aimClip)==57);
+ mid[1][2].a[14]=.2f;CHECK(!ParkedAds::extent(clip,idle[54],idle[1],aimClip));
+ mid[1][2].a[14]=0;missing=56;CHECK(!ParkedAds::extent(clip,idle[54],idle[1],aimClip));
+ missing=58;root_cache.parkedLast=57;root_reload.start++;
+ DisplayPoseBegin(sk);CHECK(Scope::publish(sk,sk,true)&&side_temporary.boneCount==57);
+ DisplaySideRestore(sk);CHECK(!side_temporary.active);DisplayPoseEnd(sk);
+ missing=-1;root_cache.parkedLast=58;
+ // Some high-power optics park all three secondary parts below view.
+ missing=58;
+ for(int j=55;j<=57;j++)idle[j].a[13]=-1;
+ CHECK(!ParkedAds::extent(clip,idle[54],idle[1],aimClip));
+ mid[1][2].a[14]=.19f;
+ CHECK(ParkedAds::extent(clip,idle[54],idle[1],aimClip)==57);
+ idle[56].a[13]=0;CHECK(!ParkedAds::extent(clip,idle[54],idle[1],aimClip));
+ for(int j=55;j<=57;j++)idle[j].a[13]=0;
+ missing=-1;mid[1][2].a[14]=0;
+ // Full and short wrist layouts must never borrow a previous definition.
+ {
+  namespace o=OriginFixture;
+  static u8 actor[700];
+  field<void*>(actor,0x288)=sk;o::default_side.actor=actor;
+  field<unsigned short>(defs,33*36+6)=32;
+  replay=true;
+  for(auto& m:arm)m=PoseIdentity();
+  for(auto& m:endpoint)m=PoseIdentity();
+  arm[5].a[14]=.06f;hipSample[2].a[14]=.254f;
+  entry[2].a[14]=.214f;mid[0][2].a[14]=mid[1][2].a[14]=.123f;
+  ++o::default_side.generation;o::phase=.5f;PoseMatrix shown;
+  CHECK(o::DefaultSideReference(defs,&shown)&&std::fabs(shown.a[14]-.224f)<.0001f);
+  CHECK(o::default_side_basis.origin.clearance>0);
+  float prior=1;
+  for(int j=0;j<=100;j++){
+   o::phase=j*.005f;CHECK(o::DefaultSideReference(defs,&shown));
+   CHECK(shown.a[14]<=prior+.00001f);prior=shown.a[14];
+   PoseMatrix direct;CHECK(o::DefaultSideAssetReference(o::phase,direct));
+   CHECK(!memcmp(&shown,&direct,sizeof(shown)));
+  }
+  o::phase=.5f;
+  static u8 shortDefs[70*36];field<unsigned short>(shortDefs,33*36+6)=30;
+  field<void*>(sk,8)=shortDefs;
+  CHECK(o::DefaultSideReference(defs,&shown)&&o::default_side_basis.definition==shortDefs);
+  field<void*>(sk,8)=defs;
+  idle[54].a[13]=0;++o::default_side.generation;
+  CHECK(o::DefaultSideReference(defs,&shown)&&std::fabs(shown.a[14]-.123f)<.0001f);
+  idle[54].a[13]=1;arm[5]={};++o::default_side.generation;
+  CHECK(o::DefaultSideReference(defs,&shown)&&std::fabs(shown.a[14]-.123f)<.0001f);
+  replay=false;o::default_side.actor=nullptr;
+ }
+
+ // Optional rows: idle (0,1,54..58), then camera/root/gun triples for HIP,
+ // entry, and the two frames surrounding the side midpoint.
+ FILE* rows=nullptr;fopen_s(&rows,"origins.dat","rb");
+ if(rows){
+  PoseMatrix row[19];int total=0,changed=0;missing=-1;
+  while(fread(row,sizeof(row),1,rows)==1){
+   total++;idle[0]=row[0];idle[1]=row[1];memcpy(idle+54,row+2,5*sizeof(PoseMatrix));
+   memcpy(entry,row+10,sizeof(entry));
+   hip=PoseMul(PoseMul(row[9],row[8]),PoseInv(row[7]));
+   origin.measure(clip,hip);
+   {
+    namespace o=OriginFixture;
+    memcpy(hipSample,row+7,sizeof(entry));memcpy(mid,row+13,sizeof(mid));
+    ++o::default_side.generation;
+    for(int step=0;step<=10;step++){
+     o::phase=step*.1f;
+     PoseMatrix shown,again;
+     CHECK(o::DefaultSideReference(defs,&shown));
+     u32 before=reads;CHECK(o::DefaultSideReference(defs,&again)&&reads==before);
+     CHECK(!memcmp(&again,&shown,sizeof(again)));
+     PoseMatrix c,r,g;CHECK(o::DefaultSideRawBone(0,o::phase,c)&&o::DefaultSideRawBone(1,o::phase,r)&&o::DefaultSideRawBone(54,o::phase,g));
+     PoseMatrix raw=PoseMul(PoseMul(g,r),PoseInv(c));
+     if(!origin.delta[2]||step==10){CHECK(!memcmp(&raw,&shown,sizeof(raw)));}
+     else CHECK(std::fabs(shown.a[14]-raw.a[14]-origin.delta[2]*RootSmooth(2-2*o::phase))<.0001f);
+    }
+   }
+   if(!origin.delta[2])continue;
+   CHECK(detect());changed++;
+   for(int j=10;j<=16;j+=3){
+    auto root=row[j+1];origin.apply(root,row[j],j==10?0:.5f);
+    auto shown=PoseMul(PoseMul(row[j+2],root),PoseInv(row[j]));
+    CHECK(PoseRigid(shown));
+    if(j==10){for(int i=12;i<15;i++)CHECK(std::fabs(shown.a[i]-hip.a[i])<.001f);}
+    else CHECK(shown.a[14]>.15f&&shown.a[14]<hip.a[14]);
+   }
+  }
+  fclose(rows);CHECK(changed>0&&changed<total);
+  FILE* log=nullptr;if(!fopen_s(&log,"coverage.txt","w")){fprintf(log,"%d %d",total,changed);fclose(log);}
+ }
+ // Optional real assets. Keep the current camera, root, equipment, HIP
+ // wrist chain and both center samples separate from the actual endpoint.
+ FILE* assets=nullptr;fopen_s(&assets,"poses.dat","rb");
+ if(assets){
+  namespace o=OriginFixture;
+  static u8 actor[700];field<void*>(actor,0x288)=sk;o::default_side.actor=actor;
+  FILE* log=nullptr;fopen_s(&log,"detail.txt","w");CHECK(log);
+  replay=true;PoseMatrix row[28];int num=0;
+  while(fread(row,sizeof(row),1,assets)==1){
+   idle[0]=row[0];idle[1]=row[1];memcpy(idle+54,row+2,5*sizeof(PoseMatrix));
+   memcpy(hipSample,row+7,sizeof(hipSample));memcpy(arm,row+10,sizeof(arm));
+   memcpy(entry,row+16,sizeof(entry));memcpy(mid,row+19,sizeof(mid));memcpy(endpoint,row+25,sizeof(endpoint));
+   ++o::default_side.generation;
+   auto base=PoseMul(idle[1],PoseInv(idle[0]));
+   const u32 last=ParkedAds::extent(clip,PoseMul(idle[54],base),base,aimClip);
+   if(last){
+    root_cache.parkedLast=last;root_reload.start++;
+    u8 raw[sizeof(pose)];memcpy(raw,pose,sizeof(pose));
+    DisplayPoseBegin(sk);CHECK(Scope::publish(sk,sk,true));
+    CHECK(side_temporary.boneCount==last);
+    CHECK(!memcmp(raw+(last+1)*72,pose+(last+1)*72,(69-last)*72));
+    DisplayPoseEnd(sk);CHECK(!memcmp(raw,pose,sizeof(pose)));
+   }
+   for(int i=0;i<=20;i++){
+    o::phase=i/20.f;PoseMatrix shown,again,gun,c,r;
+    CHECK(o::DefaultSideReference(defs,&shown));
+    u32 cold=reads;CHECK(o::DefaultSideReference(defs,&again)&&reads==cold);
+    CHECK(!memcmp(&shown,&again,sizeof(shown)));
+    CHECK(o::DefaultSideRawBone(0,o::phase,c)&&o::DefaultSideRawBone(1,o::phase,r)&&o::DefaultSideRawBone(54,o::phase,gun));
+    PoseMatrix raw=PoseMul(PoseMul(gun,r),PoseInv(c));
+    const auto& shift=o::default_side_basis.origin;
+    CHECK(!memcmp(&raw,&shown,12*sizeof(float)));
+    if(!last||!shift.delta[2]||i==20)CHECK(!memcmp(&raw,&shown,sizeof(raw)));
+    if(i==10){
+     CHECK(std::fabs(shown.a[14]-raw.a[14]-shift.delta[2]-shift.clearance)<.0001f);
+     fprintf(log,"%d %u %.6f %.6f %.6f %.6f\n",num,last,shift.delta[2],shift.clearance,raw.a[14],shown.a[14]);
+    }
+   }
+   num++;
+  }
+  fclose(log);fclose(assets);CHECK(num>0);
+ }
+ return 0;
+}
+extern "C" void CALLBACK Run(HWND,HINSTANCE,LPSTR,int){
+ unsigned checks=0;int line=test(checks);
+ FILE* f=nullptr;if(!fopen_s(&f,"report.txt","w")){fprintf(f,"%d %u",line,checks);fclose(f);}
+}

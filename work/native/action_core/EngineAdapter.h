@@ -78,17 +78,23 @@ static void CaptureActionCore(void* ring,void* packet,bool force=false) {
     Frame& f=ActionCoreFrame;
     Word serial=ring?field<u32>(ring,0x28):0,blocked=ring?field<u32>(ring,0x38):1;
     bool actorIdentityChange=false,weaponIdentityChange=false;bool identityChanged=ActionFrameIdentityScan(ring,packet,actorIdentityChange,weaponIdentityChange);
-    if(!force&&f.captures&&f.input.ring==(Word)ring&&f.input.packet==(Word)packet&&
-       f.input.serial==serial&&f.input.blocked==blocked&&!identityChanged)return;
+    const bool samePacket=f.captures&&f.input.ring==(Word)ring&&f.input.packet==(Word)packet&&
+        f.input.serial==serial&&f.input.blocked==blocked;
+    if(!force&&samePacket&&!identityChanged)return;
     ++f.revision; // odd while publishing; external readers retry mismatched revisions
-    f.input.ring=(Word)ring;f.input.packet=(Word)packet;f.input.serial=serial;f.input.blocked=blocked;
-    f.input.now=clock_ms();
-    // Volatile reads prevent the compiler from emitting an imported memcpy.
-    const volatile Word* data=(const volatile Word*)packet;
-    for(Word i=0;i<70;i++)f.input.words[i]=packet?data[i]:0;
-    f.input.reloadHeld=packet&&(shortcut_down(&inspect_source)||shortcut_down(&inspect_default_source));
-    f.input.knifeHeld=packet&&shortcut_down(&melee_source);
-    f.input.grenadeHeld=packet&&shortcut_down(&grenade_source);
+    // An owner change refreshes facts even on a duplicate packet. Its words may
+    // already contain action-handler output, so retain the first raw input copy.
+    // A pending native dive binding edge can request a deliberate recapture.
+    if(!samePacket||force){
+        f.input.ring=(Word)ring;f.input.packet=(Word)packet;f.input.serial=serial;f.input.blocked=blocked;
+        f.input.now=clock_ms();
+        // Volatile reads prevent the compiler from emitting an imported memcpy.
+        const volatile Word* data=(const volatile Word*)packet;
+        for(Word i=0;i<70;i++)f.input.words[i]=packet?data[i]:0;
+        f.input.reloadHeld=packet&&(shortcut_down(&inspect_source)||shortcut_down(&inspect_default_source));
+        f.input.knifeHeld=packet&&shortcut_down(&melee_source);
+        f.input.grenadeHeld=packet&&shortcut_down(&grenade_source);
+    }
     EngineAdapter::build(f.facts,f.input);
     action_core_context.update(f.facts.actor,f.facts.weapon,(Word)ring,f.facts.inputBlocked,actorIdentityChange,weaponIdentityChange);
     f.facts.actorEpoch=action_core_context.actorEpoch;f.facts.weaponEpoch=action_core_context.weaponEpoch;

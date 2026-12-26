@@ -32,7 +32,8 @@ struct Context {
     std::vector<Level*> levels;
     Level winners[2],selected;
     UINT previous=0;
-    bool multi=false;
+    bool multi=false,formatChecked=false;
+    D3DFORMAT matchedDepth=D3DFMT_UNKNOWN;
     coverage::Ref<IDirect3DPixelShader9> components;
     coverage::Ref<IDirect3DPixelShader9> first,merge;
     coverage::Ref<IDirect3DStateBlock9> state;
@@ -44,7 +45,7 @@ struct Context {
     ~Context(){reset_all();}
     void reset_default(){
         for(auto p:{&winners[0],&winners[1],&selected}){p->surface.reset();p->texture.reset();}
-        previous=0;multi=false;
+        previous=0;multi=false;formatChecked=false;matchedDepth=D3DFMT_UNKNOWN;
         for(auto* l:levels)delete l;levels.clear();state.reset();width=height=0;}
     void reset_all(){reset_default();components.reset();first.reset();merge.reset();device=nullptr;}
 };
@@ -103,7 +104,7 @@ inline Result prepare(IDirect3DDevice9* d,Context& ctx,UINT fullWidth,UINT fullH
     return out;
 }
 inline Result evaluate(IDirect3DDevice9* d,Context& ctx,IDirect3DTexture9* source,UINT fullWidth,UINT fullHeight,
-                       UINT lanes=0,UINT percent=0,bool continuity=false,IDirect3DSurface9* resolved=nullptr){
+                       UINT lanes=0,UINT percent=0,bool continuity=false,IDirect3DSurface9* resolved=nullptr,bool insideCapture=false){
     Result out;
     auto check=[&](HRESULT hr,const char* stage){if(FAILED(hr)){out.hr=hr;out.stage=stage;return false;}return true;};
     auto reject=[&](const char* stage){out.hr=D3DERR_NOTAVAILABLE;out.stage=stage;};
@@ -136,20 +137,31 @@ inline Result evaluate(IDirect3DDevice9* d,Context& ctx,IDirect3DTexture9* sourc
         if(!check(depth.p->GetDesc(&dd),"live_bounds_depth_desc"))return out;
         if(dd.Width<fullWidth||dd.Height<fullHeight||dd.MultiSampleType!=D3DMULTISAMPLE_NONE){reject("live_bounds_depth_domain");return out;}
     }
-    D3DDEVICE_CREATION_PARAMETERS creation{};
-    D3DDISPLAYMODE display{};
-    if(!check(d->GetDirect3D(api.out()),"live_bounds_api")||!check(d->GetCreationParameters(&creation),"live_bounds_creation")||
-       !check(api.p->GetAdapterDisplayMode(creation.AdapterOrdinal,&display),"live_bounds_display"))return out;
-    if(!check(api.p->CheckDeviceFormat(creation.AdapterOrdinal,creation.DeviceType,display.Format,D3DUSAGE_RENDERTARGET,D3DRTYPE_TEXTURE,D3DFMT_A32B32G32R32F),"live_bounds_float_support"))return out;
-    if(depth.p&&!check(api.p->CheckDepthStencilMatch(creation.AdapterOrdinal,creation.DeviceType,display.Format,D3DFMT_A32B32G32R32F,dd.Format),"live_bounds_depth_match"))return out;
+    // Adapter and format capabilities survive draws, never a device reset.
+    // Target identity, dimensions, MRT, depth and viewport stay live checks.
+    const auto depthFormat=depth.p?dd.Format:D3DFMT_UNKNOWN;
+    if(!ctx.formatChecked||ctx.matchedDepth!=depthFormat){
+        D3DDEVICE_CREATION_PARAMETERS creation{};
+        D3DDISPLAYMODE display{};
+        if(!check(d->GetDirect3D(api.out()),"live_bounds_api")||!check(d->GetCreationParameters(&creation),"live_bounds_creation")||
+           !check(d->GetDisplayMode(0,&display),"live_bounds_display"))return out;
+        if(!check(api.p->CheckDeviceFormat(creation.AdapterOrdinal,creation.DeviceType,display.Format,D3DUSAGE_RENDERTARGET,D3DRTYPE_TEXTURE,D3DFMT_A32B32G32R32F),"live_bounds_float_support"))return out;
+        if(depth.p&&!check(api.p->CheckDepthStencilMatch(creation.AdapterOrdinal,creation.DeviceType,display.Format,D3DFMT_A32B32G32R32F,dd.Format),"live_bounds_depth_match"))return out;
+    }
     if(lanes&&(!resolved||lanes>4||!percent||percent>85)){reject("invalid_component_input");return out;}
     const auto prepared=prepare(d,ctx,fullWidth,fullHeight,lanes!=0);
     if(FAILED(prepared.hr))return prepared;
-    if(!ctx.state.p&&!check(d->CreateStateBlock(D3DSBT_ALL,ctx.state.out()),"live_bounds_create_state"))return out;
-    if(!check(d->GetVertexDeclaration(savedDeclaration.out()),"bounds_original_decl")||
-       !check(d->GetViewport(&savedViewport),"live_bounds_viewport")||!check(d->GetScissorRect(&savedScissor),"live_bounds_scissor")||
-       !check(d->GetRenderState(D3DRS_SCISSORTESTENABLE,&savedScissorEnabled),"live_bounds_scissor_enabled")||
-       !check(d->GetPixelShaderConstantF(0,savedC0,1),"live_bounds_constant")||!check(ctx.state.p->Capture(),"live_bounds_capture"))return out;
+    ctx.matchedDepth=depthFormat;ctx.formatChecked=true;
+    // A single native sheet can reduce before its capture restores the
+    // device. Standalone and competing reductions own their own state.
+    if(insideCapture&&lanes){reject("invalid_nested_components");return out;}
+    if(!insideCapture){
+        if(!ctx.state.p&&!check(d->CreateStateBlock(D3DSBT_ALL,ctx.state.out()),"live_bounds_create_state"))return out;
+        if(!check(d->GetVertexDeclaration(savedDeclaration.out()),"bounds_original_decl")||
+           !check(d->GetViewport(&savedViewport),"live_bounds_viewport")||!check(d->GetScissorRect(&savedScissor),"live_bounds_scissor")||
+           !check(d->GetRenderState(D3DRS_SCISSORTESTENABLE,&savedScissorEnabled),"live_bounds_scissor_enabled")||
+           !check(d->GetPixelShaderConstantF(0,savedC0,1),"live_bounds_constant")||!check(ctx.state.p->Capture(),"live_bounds_capture"))return out;
+    }
     bool ready=true;
     // A previously consumed bounds texture may still occupy any pixel sampler.
     for(UINT i=0;i<16&&ready;++i)ready=check(d->SetTexture(i,nullptr),"live_bounds_unbind_sampler");
@@ -202,14 +214,19 @@ inline Result evaluate(IDirect3DDevice9* d,Context& ctx,IDirect3DTexture9* sourc
         if(ready)ctx.previous=next;
     }else for(auto* l:ctx.levels){
         if(!ready)break;
-        const D3DVIEWPORT9 vp{0,0,l->width,l->height,0,1};
+        // The next target is always a different level. Binding RT0 sets
+        // its full viewport. The input sampler still holds the prior level.
         const float c[4]{float(width),float(height),float(fullWidth),float(fullHeight)};
-        ready=check(d->SetTexture(0,nullptr),"live_bounds_unbind_source")&&check(d->SetRenderTarget(0,l->surface.p),"live_bounds_target")&&
-            check(d->SetViewport(&vp),"live_bounds_reduction_view")&&check(d->SetTexture(0,previous),"live_bounds_source")&&
+        ready=check(d->SetRenderTarget(0,l->surface.p),"live_bounds_target")&&
+            check(d->SetTexture(0,previous),"live_bounds_source")&&
             check(d->SetPixelShader(first?ctx.first.p:ctx.merge.p),"live_bounds_ps")&&check(d->SetPixelShaderConstantF(0,c,1),"live_bounds_size");
         const Quad q[]={{-.5f,-.5f,0,1,0,0},{float(l->width)-.5f,-.5f,0,1,1,0},{-.5f,float(l->height)-.5f,0,1,0,1},{float(l->width)-.5f,float(l->height)-.5f,0,1,1,1}};
         if(ready)ready=check(d->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP,2,q,sizeof(Quad)),"live_bounds_draw");
         previous=l->texture.p;width=l->width;height=l->height;first=false;
+    }
+    if(insideCapture){
+        if(ready){out.texture=ctx.levels.back()->texture.p;out.eligible=true;out.hr=S_OK;out.stage="sheet_bounds";}
+        return out;
     }
     HRESULT restoration=S_OK;
     auto put=[&](HRESULT hr){if(FAILED(hr)&&SUCCEEDED(restoration))restoration=hr;};

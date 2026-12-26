@@ -1,6 +1,7 @@
 #pragma once
 #include "coverage.hpp"
 #include "gpu_surface_budget.hpp"
+#include "live_mask_bounds.hpp"
 
 
 // D4 already-proven Legacy whole-draw follow capture. Exact ID1 geometry,
@@ -31,7 +32,7 @@ inline HRESULT prepare(IDirect3DDevice9* d,Context& c,const D3DSURFACE_DESC& des
 }
 // Only after synchronous model, owner and material verification.
 struct ModelDraw {IDirect3DIndexBuffer9* eye=nullptr;bool isolatedSheet=false;UINT lanes=0,counts[4]{},hintChannel=0;};
-inline Result capture(IDirect3DDevice9* d,Context& ctx,const DrawArgs& args,bool directNativeDevice,IDirect3DSurface9* expectedTarget,IDirect3DSurface9* expectedDepth,UINT id=1,FailPoint fail=FailPoint::none,const ModelDraw* model=nullptr){
+inline Result capture(IDirect3DDevice9* d,Context& ctx,const DrawArgs& args,bool directNativeDevice,IDirect3DSurface9* expectedTarget,IDirect3DSurface9* expectedDepth,UINT id=1,FailPoint fail=FailPoint::none,const ModelDraw* model=nullptr,live_mask_bounds::Context* bounds=nullptr){
     Result r;
     auto check=[&](HRESULT h,const char* stage){if(FAILED(h)){r.hr=h;r.stage=stage;return false;}return true;};
     if(!directNativeDevice&&!model){r.hr=S_FALSE;r.stage="live_capture_native_domain_or_clip_depth_unproven";return r;}
@@ -71,7 +72,13 @@ inline Result capture(IDirect3DDevice9* d,Context& ctx,const DrawArgs& args,bool
     if(model){ctx.matchedDevice=d;ctx.matchedDepth=dd.Format;}
     if(!ctx.pixel.p&&!check(d->CreatePixelShader(reinterpret_cast<const DWORD*>(CoverageIDPS),ctx.pixel.out()),"live_capture_create_id_ps"))return r;
     IDirect3DPixelShader9* idShader=ctx.pixel.p;
-    if(!check(d->CreateStateBlock(D3DSBT_ALL,state.out()),"live_capture_stateblock"))return r;
+    DWORD scissorEnabled=FALSE;
+    Ref<IDirect3DVertexDeclaration9> declaration;
+    float c0[4]{};
+    if(!check(d->GetRenderState(D3DRS_SCISSORTESTENABLE,&scissorEnabled),"capture_scissor")||
+       (bounds&&(!check(d->GetVertexDeclaration(declaration.out()),"sheet_decl")||
+                 !check(d->GetPixelShaderConstantF(0,c0,1),"sheet_c0")))||
+       !check(d->CreateStateBlock(D3DSBT_ALL,state.out()),"live_capture_stateblock"))return r;
     // Do NOT call SetDepthStencilSurface, even to restore the same pointer:
     // DISCARD=TRUE native depth can become invalid when switched away.
     bool ready=true;for(UINT i=1;i<slots&&ready;++i)ready=check(d->SetRenderTarget(i,nullptr),"live_capture_detach_mrt");
@@ -80,7 +87,7 @@ inline Result capture(IDirect3DDevice9* d,Context& ctx,const DrawArgs& args,bool
     if(ready&&(!model||model->hintChannel<=1)){D3DVIEWPORT9 full{0,0,ctx.width,ctx.height,0,1};
         ready=check(d->SetViewport(&full),"live_capture_clear_viewport")&&check(d->SetRenderState(D3DRS_SCISSORTESTENABLE,FALSE),"live_capture_clear_scissor")&&
             check(d->Clear(0,nullptr,D3DCLEAR_TARGET,0,1,0),"live_capture_clear_color_only")&&
-            check(state.p->Apply(),"live_capture_reapply_state")&&check(d->SetViewport(&viewport),"live_capture_draw_viewport")&&check(d->SetScissorRect(&scissor),"live_capture_draw_scissor");}
+            check(d->SetRenderState(D3DRS_SCISSORTESTENABLE,scissorEnabled),"live_capture_draw_scissor_enable")&&check(d->SetViewport(&viewport),"live_capture_draw_viewport")&&check(d->SetScissorRect(&scissor),"live_capture_draw_scissor");}
     const float color[4]{float(id)/255.f,0,0,1};
     ready=ready&&check(d->SetPixelShader(idShader),"live_capture_id_ps")&&check(d->SetPixelShaderConstantF(idConstant,color,1),"live_capture_id")&&
         check(d->SetRenderState(D3DRS_COLORWRITEENABLE,15),"live_capture_color_write")&&check(d->SetRenderState(D3DRS_SRGBWRITEENABLE,FALSE),"live_capture_srgb")&&
@@ -115,10 +122,20 @@ inline Result capture(IDirect3DDevice9* d,Context& ctx,const DrawArgs& args,bool
         if(ready){r.stage="component_capture";r.hr=S_OK;}
     }else if(ready){r.captured=check(d->DrawIndexedPrimitive(args.type,args.base,args.minimum,args.vertices,args.first,args.primitives),"live_capture_draw");
         if(r.captured){r.stage="live_capture_captured";if(fail==FailPoint::after_draw){r.hr=E_FAIL;r.stage="live_capture_injected_after_draw";}}}
+    if(bounds&&r.captured&&r.hr==S_OK){
+        const auto box=live_mask_bounds::evaluate(d,*bounds,ctx.texture.p,ctx.width,ctx.height,0,0,false,nullptr,true);
+        if(!box.eligible){r.captured=false;r.hr=box.hr;r.stage=box.stage;}
+    }
     HRESULT restored=S_OK;auto restore=[&](HRESULT h){if(FAILED(h)&&SUCCEEDED(restored))restored=h;};
     for(UINT i=1;i<slots;++i)restore(d->SetRenderTarget(i,nullptr));
     restore(d->SetRenderTarget(0,targets[0].p));for(UINT i=1;i<slots;++i)restore(d->SetRenderTarget(i,targets[i].p));
-    restore(state.p->Apply());if(original.p)restore(d->SetIndices(original.p));restore(d->SetViewport(&viewport));restore(d->SetScissorRect(&scissor));
+    restore(state.p->Apply());
+    if(bounds){
+        if(!declaration.p)restore(d->SetVertexDeclaration(nullptr));
+        restore(d->SetPixelShaderConstantF(0,c0,1));
+        restore(d->SetRenderState(D3DRS_SCISSORTESTENABLE,scissorEnabled));
+    }
+    if(original.p)restore(d->SetIndices(original.p));restore(d->SetViewport(&viewport));restore(d->SetScissorRect(&scissor));
 
     r.restored=SUCCEEDED(restored);if(!r.restored){r.hr=restored;r.stage="live_capture_restore_failed";}return r;
 }

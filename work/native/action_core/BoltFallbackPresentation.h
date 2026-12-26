@@ -10,11 +10,12 @@ struct BoltFallbackCache {
  u32 valid;PoseMatrix hip[70],aim[70];u8 bones[70];
 };
 struct BoltFallbackShown {
- void *actor,*weapon,*context,*skeleton,*pose,*defs;u32 valid,at,serial,rawHash,pending,last;PoseMatrix bone[69];
+ void *actor,*weapon,*context,*skeleton,*pose,*defs;u32 valid,at,serial,rawHash,pending,last,interval;PoseMatrix previousRoot,bone[69];
 };
 struct BoltFallbackReceipt {
  ActionOwnerSession owner;void *actor,*weapon,*context,*skeleton,*pose,*defs,*trigger,*bundle,*instance;
- u32 sightProof,sightSerial,sightSince;int sightEntry,sightStatus;bool sightPending,holdGrip;
+ u32 sightProof,sightSerial,sightSince;int sightEntry,sightStatus;bool sightPending,holdGrip,routeKnown,lastSide;
+ ActionInertia::Tangent tangent;
  u32 valid,hasEntry,entryLast;float elapsed,aimPhase,aimFrom,aimTarget;PoseMatrix entry[69];PresentationTime::State entryClock,aimClock;BoltFallbackLift entryLift;
 };
 static BoltFallbackCache bolt_fallback_cache={0};
@@ -23,6 +24,8 @@ static BoltFallbackReceipt bolt_fallback_receipt={0};
 static PoseMatrix bolt_fallback_output[69];static BoltFallbackLift bolt_fallback_next_lift;
 static void BoltFallbackCopyEntry(BoltFallbackReceipt& r){
  r.entryLast=bolt_fallback_shown.last;
+ r.tangent.capture(bolt_fallback_shown.previousRoot,bolt_fallback_shown.bone[0],
+                   bolt_fallback_shown.interval,(float)RootReloadBlendMs());
  for(u32 i=0;i<r.entryLast;i++){
   r.entry[i]=bolt_fallback_shown.bone[i];r.entryLift.valid[i]=0;
  }
@@ -164,7 +167,7 @@ static void BoltFallbackObservePlayback(void* context,void* trigger,void* bundle
  // Native may keep the same still-running member without restarting it.
  // Do not turn that into a second visual entrance or invent a new event epoch.
  if(r.valid&&r.instance==instance&&r.context==context&&r.trigger==trigger&&r.bundle==bundle&&r.skeleton==c.skeleton&&r.pose==c.pose&&r.defs==c.defs&&elapsed>=r.elapsed&&ActionOwnerLive(r.owner,c.actor,c.weapon))return;
- r.valid=0;r.holdGrip=false;if(!ActionOwnerCapture(r.owner,c.actor,c.weapon))return;
+ r.valid=0;r.holdGrip=false;r.routeKnown=false;if(!ActionOwnerCapture(r.owner,c.actor,c.weapon))return;
  r.actor=c.actor;r.weapon=c.weapon;r.context=context;r.skeleton=c.skeleton;r.pose=c.pose;r.defs=c.defs;
  r.trigger=trigger;r.bundle=bundle;r.instance=instance;r.elapsed=elapsed;r.hasEntry=1;
  r.sightProof=r.sightSerial=0;r.sightEntry=r.sightStatus=0;r.sightPending=true;r.sightSince=clock_ms();
@@ -179,7 +182,7 @@ static bool BoltFallbackApply(void* skeleton,void* actor,u32 caller,bool* sideSa
  if(!DisplayPoseCanEvaluate()||display_scope.skeleton!=skeleton||caller!=(u32)RootHierarchyReturnAddress||actor!=r.actor||skeleton!=r.skeleton||
     !RootSkeletonProfile(skeleton)||!BoltFallbackCacheLive()||c.context!=r.context||!BoltFallbackContributes(r.context,&weight)||GestureOwnsPresentation())return false;
  u8* pose=(u8*)c.pose;bool side=DefaultSideGraphCurrent()&&DefaultSideVisualZoomReady()&&default_side.owns&&default_side.weapon==c.weapon&&!DefaultSidePresentationKeepsScope();
- if(side&&!DefaultSideMechanicalBatchReady(skeleton,pose))return false;
+ if(side&&(!DefaultSideMechanicalBatchReady(skeleton,pose)||!DefaultSideBasis()))return false;
  u32 hash=RootBytesHash(pose,70*72);PoseMatrix camera;for(u32 j=0;j<16;j++)camera.a[j]=field<float>(pose,j*4);if(!PoseRigid(camera))return false;
  // Reuse the guarded, unpublished output slots for targets, then replace
  // each slot with its shown result below. Keep only camera0 on the stack:
@@ -192,7 +195,7 @@ static bool BoltFallbackApply(void* skeleton,void* actor,u32 caller,bool* sideSa
   PoseMatrix& target=bone?bolt_fallback_output[bone-1]:targetCamera;
   if(!c.bones[bone]||(rootOnly&&bone>1&&bone<54))continue;
   target=c.aim[bone];
-  if(side&&!DefaultSideAssetBone(bone,DefaultSidePresentationPhase(),target)){
+  if(side&&!DefaultSideCachedBone(bone,target)){
    if(bone<=54)return false;
    last=54;break;
   }
@@ -200,14 +203,17 @@ static bool BoltFallbackApply(void* skeleton,void* actor,u32 caller,bool* sideSa
  // Explicit user unADS stays native. Its authored transition is never held:
  // presentation follows the live current level, not a retained aim flag.
  bool aimed=field<u32>(field<void*>(c.weapon,0x18c),0xc)!=0;
+ const bool switched=r.routeKnown&&side!=r.lastSide;
+ // A SIDE switch need not generate a zoom edge. Rebase the existing single
+ // entrance from the last restored contribution rather than adding a filter.
+ if(switched||(!side&&(aimed?1.f:0.f)!=r.aimTarget)){
+  r.hasEntry=BoltFallbackFresh()?1:0;
+  if(r.hasEntry){BoltFallbackCopyEntry(r);PresentationTime::Begin(r.entryClock,clock_ms(),display_scope.serial,true);}
+ }
  if(!side){
   float desired=aimed?1.0f:0.0f;
   if(desired!=r.aimTarget){
    r.aimFrom=r.aimPhase;r.aimTarget=desired;PresentationTime::Begin(r.aimClock,clock_ms(),display_scope.serial,true);
-   // Cancel the old ADS entrance. A fresh already-displayed pose can bridge
-   // to the live new target, never keep the pre-shot ADS snapshot alive.
-   r.hasEntry=BoltFallbackFresh()?1:0;
-   if(r.hasEntry){BoltFallbackCopyEntry(r);PresentationTime::Begin(r.entryClock,clock_ms(),display_scope.serial,true);}
   }
   r.aimPhase=r.aimFrom+(r.aimTarget-r.aimFrom)*RootSmooth(PresentationTime::Elapsed(r.aimClock,clock_ms(),display_scope.serial,true)/(float)RootReloadBlendMs());
   for(u32 bone=0;bone<=last;bone++)if(c.bones[bone]&&(!rootOnly||bone<=1||bone==54)){PoseMatrix& target=bone?bolt_fallback_output[bone-1]:targetCamera;target=RootArmInterpolate(c.hip[bone],c.aim[bone],r.aimPhase);}
@@ -218,7 +224,8 @@ static bool BoltFallbackApply(void* skeleton,void* actor,u32 caller,bool* sideSa
   baseRoot=PoseMul(RootArmInterpolate(bolt_fallback_output[0],c.hip[1],weight),PoseInv(baseCamera));baseGun=RootArmInterpolate(bolt_fallback_output[53],baseGun,weight);}
  PoseMatrix correction=PoseMul(PoseInv(PoseMul(baseGun,baseRoot)),PoseMul(bolt_fallback_output[53],aimRoot));
  bolt_fallback_next_lift=r.entryLift;
- float entry=RootSmooth(PresentationTime::Elapsed(r.entryClock,clock_ms(),display_scope.serial,true)/(float)RootReloadBlendMs());
+ const float age=PresentationTime::Elapsed(r.entryClock,clock_ms(),display_scope.serial,true);
+ const float entry=ActionInertia::ease(age/(float)RootReloadBlendMs());
  for(u32 bone=1;bone<=last;bone++){
   if(rootOnly&&bone!=1&&bone!=54)continue;
   PoseMatrix raw;for(u32 j=0;j<16;j++)raw.a[j]=field<float>(pose,bone*72+j*4);if(!PoseRigid(raw)){if(bone<=54)return false;last=54;break;}
@@ -232,6 +239,10 @@ static bool BoltFallbackApply(void* skeleton,void* actor,u32 caller,bool* sideSa
    if(!BoltFallbackBridge(from,shown,entry,bone-1,bolt_fallback_next_lift,shown)){
     if(bone<=54)return false;
     last=54;break;
+   }
+   if(bone==1&&age<r.tangent.span){
+    PoseMatrix relative=PoseMul(shown,PoseInv(camera));
+    if(r.tangent.offset(relative,age))shown=PoseMul(relative,camera);
    }
   }
   bolt_fallback_output[bone-1]=shown;
@@ -248,10 +259,22 @@ static bool BoltFallbackApply(void* skeleton,void* actor,u32 caller,bool* sideSa
  if(published){
   // Do not carry an unsubmitted attachment arc into the next frame.
   if(!rootOnly&&r.hasEntry&&last<r.entryLast)r.entryLast=last;
+  r.routeKnown=true;r.lastSide=side;
   r.holdGrip=rootOnly;r.entryLift=bolt_fallback_next_lift;
   if(sideSample)*sideSample=side;
  }
  return published;
+}
+// Native zoom_shift and missing-shift fallback are mutually exclusive.
+// Both sample before SIDE's common lower/roll stage and commit on restore.
+static void BoltAimRemember(void*,void*,u32);
+static void BoltAimCommit(void*,u32);
+static PoseMatrix BoltPreLowerRoot(void* skeleton,void* pose,void* defs){
+ PoseMatrix m=field<PoseMatrix>(pose,72);
+ if(lower_temporary.active&&lower_temporary.skeleton==skeleton&&lower_temporary.pose==pose&&
+    lower_temporary.definition==defs&&lower_temporary.thread==DisplayPoseThread())
+  for(u32 j=0;j<16;j++)m.a[j]=lower_temporary.original[j];
+ return m;
 }
 // Stage only the pose actually submitted by this hierarchy. Commit it only
 // after the same scope restores its raw matrices. No raw cache is called ADS.
@@ -262,21 +285,29 @@ static u32 BoltFallbackRawHash(void* skeleton,void* actor,u32 caller){
 }
 static void BoltFallbackRemember(void* skeleton,void* actor,u32 caller,u32 rawHash){
  BoltFallbackShown& p=bolt_fallback_pending;p.pending=0;
- if(!rawHash||!actor||!DisplayPoseCanEvaluate()||display_scope.skeleton!=skeleton||caller!=(u32)RootHierarchyReturnAddress||actor!=local_actor()||
-    !BoltFallbackPrepare(inspect_weapon(actor))||!BoltFallbackCacheLive())return;
+ if(!rawHash||!actor||!DisplayPoseCanEvaluate()||display_scope.skeleton!=skeleton||caller!=(u32)RootHierarchyReturnAddress||actor!=local_actor())return;
+ BoltAimRemember(skeleton,actor,display_scope.serial);
+ if(!BoltFallbackPrepare(inspect_weapon(actor))||!BoltFallbackCacheLive())return;
  BoltFallbackCache& c=bolt_fallback_cache;if(skeleton!=c.skeleton)return;
  PoseMatrix camera;for(u32 j=0;j<16;j++)camera.a[j]=field<float>(c.pose,j*4);if(!PoseRigid(camera))return;
+ // The SIDE roll/lower writer consumes the bolt pose later. Record its
+ // input instead of applying that correction a second time on the next entry.
  p.last=69;
  for(u32 bone=1;bone<=p.last;bone++){
-  PoseMatrix m;for(u32 j=0;j<16;j++)m.a[j]=field<float>(c.pose,bone*72+j*4);
+  PoseMatrix m=bone==1?BoltPreLowerRoot(skeleton,c.pose,c.defs):field<PoseMatrix>(c.pose,bone*72);
   if(!PoseRigid(m)){if(bone<=54)return;p.last=54;break;}
   p.bone[bone-1]=bone==1?PoseMul(m,PoseInv(camera)):m;
  }
  p.actor=actor;p.weapon=c.weapon;p.context=c.context;p.skeleton=skeleton;p.pose=c.pose;p.defs=c.defs;p.at=clock_ms();p.serial=display_scope.serial;p.rawHash=rawHash;p.pending=1;p.valid=1;
 }
 static void BoltFallbackCommit(void* skeleton,u32 serial){
+ BoltAimCommit(skeleton,serial);
  BoltFallbackShown& p=bolt_fallback_pending;
  if(!p.pending||p.skeleton!=skeleton||p.serial!=serial||!BoltFallbackCacheLive()||
     field<void*>(skeleton,4)!=p.pose||field<void*>(skeleton,8)!=p.defs||RootBytesHash((u8*)p.pose,70*72)!=p.rawHash)return;
+ // Cache invalidation retires the last sample on every owner, rig or
+ // asset change. Never estimate velocity from a failed/foreign scope.
+ p.interval=bolt_fallback_shown.valid?p.at-bolt_fallback_shown.at:0;
+ if(p.interval)p.previousRoot=bolt_fallback_shown.bone[0];
  bolt_fallback_shown=p;p.pending=0;
 }

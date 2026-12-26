@@ -98,6 +98,7 @@ static int checks;
 // Synthetic native owner, name vector and action state. Use the actual
 // local process copy API and production resolver, gates, borrow and restore.
 static struct {Layout rig;void* definition;} root_cache;
+static struct {bool adsReloadAntiClipEnabled=true;} RuntimeConfig;
 namespace LocalInfantryAccess { static bool aliveAndControlled(void* p){return p==actor;} }
 namespace AdsReloadGrip {
  enum {Count=6,First=28};
@@ -312,10 +313,35 @@ static int verify(){
  RootRigInput(actor,383);CHECK(RootSkeletonProfile(sk)&&profile(actor,sk,l)&&!l.revision);
  const int readyReads=lookups;
  RootRigInput(actor,384);CHECK(lookups==readyReads);
- init(bf2_31);entry(38,"NO_WRIST");clear();
+ // A temporary borrow denies writers, then the same valid definition may resume.
+ field<u32>(pose,64)=1;RootRigInput(actor,384);
+ CHECK(!RootSkeletonProfile(sk)&&!profile(actor,sk,l)&&lookups==readyReads);
+ field<u32>(pose,64)=0;RootRigInput(actor,384);
+ CHECK(RootSkeletonProfile(sk)&&lookups==readyReads);
+ // A confirmed loss of structure invalidates the old approval even when
+ // the same addresses and name IDs return under a changed registry.
+ field<u32>(sk,0x14)=0;RootRigInput(actor,384);
+ CHECK(!RootSkeletonProfile(sk)&&!profile(actor,sk,l)&&lookups==readyReads);
+ field<u32>(sk,0x14)=70;entry(38,"NO_WRIST");
  RootRigInput(actor,385);CHECK(profile(actor,sk,l)&&l.revision&&!l.arms[0].count&&!RootSkeletonProfile(sk));
+ CHECK(lookups>readyReads);
  init(bf2_31);entry(86,"L_wrist");clear();
  RootRigInput(actor,386);CHECK(profile(actor,sk,l)&&l.revision&&!l.arms[0].count&&!RootSkeletonProfile(sk));
+ init(bf2_31);
+ root_cache.rig={};root_cache.definition=defs;
+ for(u32 bone=0;bone<70;bone++)field<PoseMatrix>(pose,72*bone)=PoseIdentity();
+ const PoseMatrix camera=PoseIdentity();
+ PoseMatrix raw=camera, target=camera;raw.a[14]=.30f;target.a[14]=.04f;
+ PoseMatrix limited=target, legacy=target;
+ float gain=1;
+ CHECK(RootArmNearLimitWithGain(pose,&camera,&raw,&limited,gain)&&gain>0&&gain<1);
+ CHECK(RootArmNearLimit(pose,&camera,&raw,&legacy)&&memcmp(&limited,&legacy,sizeof(limited))==0);
+ NativeArmEnvelopeDebug.gainBits=0;
+ float nextGain=1;limited=target;
+ CHECK(RootArmNearLimitWithGain(pose,&camera,&raw,&limited,nextGain)&&nextGain==gain);
+ PoseMatrix bad=raw;bad.a[15]=0;
+ nextGain=.25f;limited=target;
+ CHECK(!RootArmNearLimitWithGain(pose,&camera,&bad,&limited,nextGain)&&nextGain==.25f&&memcmp(&limited,&target,sizeof(target))==0);
  init(bf2_31);clear();module=nullptr;
  RootRigInput(actor,500);CHECK(!RootSkeletonProfile(sk)&&!profile(actor,sk,l));
  module=&GetModuleHandleA;

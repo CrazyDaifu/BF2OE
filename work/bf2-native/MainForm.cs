@@ -251,7 +251,7 @@ namespace BF2Patcher {
             healthDelay.ValueChanged+=(s,e)=>{if(!syncing){settingsDraft.HealthRegenDelayMs=(int)(healthDelay.Value*1000m);UpdateApply();}};
             healthSegment.ValueChanged+=(s,e)=>{if(!syncing){settingsDraft.HealthRegenSegmentMs=(int)(healthSegment.Value*1000m);UpdateApply();}};
             healthKillSkipDelay.CheckedChanged+=(s,e)=>{if(!syncing){settingsDraft.HealthRegenKillSkipDelayEnabled=healthKillSkipDelay.Checked;UpdateApply();}};
-            diveParameters.Click+=(s,e)=>{if(!Ready||Row!=23)return;using(var dialog=new DiveParameterDialog(settingsDraft.Clone())){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
+            diveParameters.Click+=(s,e)=>{if(!Ready||Row!=FeatureUiRows.Index("prone-dive"))return;using(var dialog=new DiveParameterDialog(settingsDraft.Clone())){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
             vaultParameters.Click+=(s,e)=>{
                 if(!Ready||applyInProgress||Row!=InfantryVaultRow)return;
                 using(var dialog=new VaultParameterDialog(settingsDraft.Clone())){
@@ -260,14 +260,14 @@ namespace BF2Patcher {
                     UpdateApply();
                 }
             };
-            jetpackParameters.Click+=(s,e)=>{if(!Ready||Row!=25)return;using(var dialog=new JetpackParameterDialog(settingsDraft.Clone())){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
+            jetpackParameters.Click+=(s,e)=>{if(!Ready||Row!=FeatureUiRows.Index("jetpack"))return;using(var dialog=new JetpackParameterDialog(settingsDraft.Clone())){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
             parameters.Controls.Add(gestureParameters);gestureParameters.Click+=(sender,e)=>{using(var dialog=new GestureParameterDialog(settingsDraft.RadialGestureEnterPercent,settingsDraft.RadialGestureExitPercent,settingsDraft.RadialGestureOffsetXMm,settingsDraft.RadialGestureOffsetYMm,settingsDraft.RadialGestureOffsetZMm)){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){settingsDraft.RadialGestureEnterPercent=dialog.EnterPercent;settingsDraft.RadialGestureExitPercent=dialog.ExitPercent;settingsDraft.RadialGestureOffsetXMm=dialog.XMm;settingsDraft.RadialGestureOffsetYMm=dialog.YMm;settingsDraft.RadialGestureOffsetZMm=dialog.ZMm;UpdateApply();}}};
             parameters.Controls.Add(crawlParameters);crawlParameters.Click+=(sender,e)=>{using(var dialog=new CrawlParameterDialog(settingsDraft.Clone())){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
-            parameters.Controls.Add(customKitParameters);customKitParameters.Click+=(sender,e)=>{if(!Ready||Row!=32)return;using(var dialog=new CustomKitParameterDialog(settingsDraft.Clone()){GameExecutablePath=target.Text}){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
-            parameters.Controls.Add(customKitLayout);customKitLayout.Click+=(sender,e)=>{if(!Ready||Row!=32)return;var value=DraftSettings();if(CustomKitParameterDialog.EditLayout(this,value,target.Text)){settingsDraft.CopyCustomKitParameters(value);UpdateApply();}};
-            parameters.Controls.Add(customKitEquipmentRules);customKitEquipmentRules.Click+=(sender,e)=>{if(!Ready||Row!=32)return;using(var dialog=new CustomKitUnlockDialog(settingsDraft.Clone())){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
+            parameters.Controls.Add(customKitParameters);customKitParameters.Click+=(sender,e)=>{if(!Ready||Row!=FeatureUiRows.Index("custom-kit"))return;using(var dialog=new CustomKitParameterDialog(settingsDraft.Clone()){GameExecutablePath=target.Text}){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
+            parameters.Controls.Add(customKitLayout);customKitLayout.Click+=(sender,e)=>{if(!Ready||Row!=FeatureUiRows.Index("custom-kit"))return;var value=DraftSettings();if(CustomKitParameterDialog.EditLayout(this,value,target.Text)){settingsDraft.CopyCustomKitParameters(value);UpdateApply();}};
+            parameters.Controls.Add(customKitEquipmentRules);customKitEquipmentRules.Click+=(sender,e)=>{if(!Ready||Row!=FeatureUiRows.Index("custom-kit"))return;using(var dialog=new CustomKitUnlockDialog(settingsDraft.Clone())){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
             parameters.Controls.Add(customKitPythonRules);parameters.SetFlowBreak(customKitPythonRules,true);parameters.Controls.Add(customKitRuleHint);parameters.SetFlowBreak(customKitRuleHint,true);parameters.SizeChanged+=(s,e)=>customKitRuleHint.MaximumSize=new Size(Math.Max(120,parameters.ClientSize.Width-12),0);
-            customKitPythonRules.Click+=(sender,e)=>{if(!Ready||Row!=32)return;using(var dialog=new CustomKitPythonRulesDialog(CustomKitUnlockDocument.Read(settingsDraft.CustomKitUnlockRules))){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){settingsDraft.CustomKitUnlockRules=dialog.Result.Write();UpdateApply();}}};
+            customKitPythonRules.Click+=(sender,e)=>{if(!Ready||Row!=FeatureUiRows.Index("custom-kit"))return;using(var dialog=new CustomKitPythonRulesDialog(CustomKitUnlockDocument.Read(settingsDraft.CustomKitUnlockRules))){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){settingsDraft.CustomKitUnlockRules=dialog.Result.Write();UpdateApply();}}};
             defaults.Click+=(s,e)=>{
                 if(!Ready||Row<0)return;
                 if(Row==WeaponActionsRow){var value=DraftSettings();WeaponActionModule.ResetDefaults(value);ApplyWeaponActions(value);return;}
@@ -815,7 +815,8 @@ namespace BF2Patcher {
             int smokeRow=SmokeRow;
             otherPendingCount=0;otherChoicesCompatible=true;bool smokeRowPending=false;
             if(Ready)for(int r=0;r<categories.Length;r++) {
-                if(r==12||r==13||IsWeaponActionMember(r))continue;
+                string rowKey=uiRows[r].Key;
+                if(rowKey=="quick-fast"||rowKey=="melee-fast"||IsWeaponActionMember(r))continue;
                 bool pending=Pending(r);
                 if(r==smokeRow)smokeRowPending=pending;
                 else if(pending){otherPendingCount++;if(!CompatibleChoice(r,Choice(r)))otherChoicesCompatible=false;}
@@ -1103,16 +1104,25 @@ namespace BF2Patcher {
                 UpdateApply();
                 return;
             }
-            bool audioSelected=Row==FeatureUiRows.Index("audio-enhancement");
+            int r=Row;
+            string rowKey=r>=0?uiRows[r].Key:null;
+            bool audioSelected=rowKey=="audio-enhancement";
             audioHardwareWarning.Visible=audioSelected;
             weaponActionsParameters.Visible=weaponActionsHelp.Visible=weaponActionsTemplate.Visible=Row>=0&&(Row==WeaponActionsRow||IsWeaponActionMember(Row));weaponActionsParameters.Enabled=Ready;weaponActionsHelp.Enabled=weaponActionsTemplate.Enabled=true;
-            customKitParameters.Visible=Row==32;customKitParameters.Enabled=Ready&&Row==32;customKitPythonRules.Visible=Row==32;customKitPythonRules.Enabled=Ready&&Row==32;customKitLayout.Visible=Row==32;customKitLayout.Enabled=Ready&&Row==32;customKitEquipmentRules.Visible=Row==32;customKitEquipmentRules.Enabled=Ready&&Row==32;customKitRuleHint.Visible=Row==32;customKitRuleHint.Text=Choice(32)>0?"规则与界面修改先保存草稿，再点击主界面应用；列表状态只表示本配置的优先级。":"配装功能当前关闭：仍可编辑草稿。需要开启此功能并点击应用，已启用的规则才会加载。";
- gestureParameters.Visible=Row==31;gestureParameters.Enabled=Ready&&Row==31;
-            bool crawl=Row==CrawlRow;
+            bool customKit=rowKey=="custom-kit";
+            customKitParameters.Visible=customKitPythonRules.Visible=customKitLayout.Visible=
+                customKitEquipmentRules.Visible=customKitRuleHint.Visible=customKit;
+            customKitParameters.Enabled=customKitPythonRules.Enabled=customKitLayout.Enabled=
+                customKitEquipmentRules.Enabled=Ready&&customKit;
+            if(customKit)customKitRuleHint.Text=Choice(r)>0?"规则与界面修改先保存草稿，再点击主界面应用；列表状态只表示本配置的优先级。":"配装功能当前关闭：仍可编辑草稿。需要开启此功能并点击应用，已启用的规则才会加载。";
+            bool gesture=rowKey=="radial-gestures";
+            gestureParameters.Visible=gesture;gestureParameters.Enabled=Ready&&gesture;
+            bool crawl=r==CrawlRow;
             crawlParameters.Visible=crawl;crawlParameters.Enabled=Ready&&crawl;
-            dropParameters.Visible=Row==27;dropParameters.Enabled=Ready;
-            smokeNames.Visible=smokeRetry.Visible=smokeResourceStatus.Visible=Row==SmokeRow;smokeNames.Enabled=Ready;smokeRetry.Enabled=Ready;
-            if(syncing)return;int r=Row;
+            bool drop=rowKey=="real-equipment-drop";
+            dropParameters.Visible=drop;dropParameters.Enabled=Ready;
+            smokeNames.Visible=smokeRetry.Visible=smokeResourceStatus.Visible=r==SmokeRow;smokeNames.Enabled=Ready;smokeRetry.Enabled=Ready;
+            if(syncing)return;
             bool lens=r==FeatureUiRows.Index("lens-magnification-prototype");
             bool ai=r==FeatureUiRows.Index("ai-enhancement");bool aiEditable=Ready&&ai&&Choice(r)==1&&CompatibleChoice(r,Choice(r));
             aiParameterRow.Visible=ai;aiParameterRow.Enabled=Ready&&ai;
@@ -1122,16 +1132,18 @@ namespace BF2Patcher {
             bool transition=r==FeatureUiRows.Index("first-person-transition");
             bool vault=r==InfantryVaultRow;
             bool swim=r==InfantrySwimRow;
-            string rowKey=r>=0?uiRows[r].Key:null;
             bool adsSpeed=rowKey=="ads-speed",adsMouse=rowKey=="ads-mouse",inspectHold=rowKey=="hold-reload-idle";
             bool hybrid=fovTiming||reloadReuse||adsSpeed||adsMouse||inspectHold||rowKey=="aim"||rowKey=="sprint"||rowKey=="crouch";
-            bool slide=r==22;bool dive=r==23;bool health=r==24;bool jetpack=r==25;bool drop=r==27;bool nativeError=r==FeatureUiRows.Index("fullscreen-native-error");bool special=r==SmokeRow||slide||dive||vault||swim||health||jetpack||drop||r==28||r==29||r==32||nativeError||ai||lens||r==WeaponActionsRow;
+            bool slide=rowKey=="slide",dive=rowKey=="prone-dive",health=rowKey=="health-regen",jetpack=rowKey=="jetpack";
+            bool nativeError=rowKey=="fullscreen-native-error";
+            bool special=r==SmokeRow||slide||dive||vault||swim||health||jetpack||drop||customKit||
+                rowKey=="ads-reload"||rowKey=="fire-ads"||nativeError||ai||lens||r==WeaponActionsRow;
             bool holster=r==FeatureUiRows.Index("generic-holster");
             bool fixedParameter=reloadReuse||r==FeatureUiRows.Index("hold-reload-idle");
             bool plainDetails=r==FeatureUiRows.Index("large-address")||nativeError||audioSelected;
             bool fixedChoice=r>=0&&SettingsRegistry.IsFixedFeature(uiRows[r].Key);
             defaults.Visible=r!=SmokeRow&&!plainDetails&&!fixedChoice&&r!=WeaponActionsRow&&!lens;
-            parameterName.Visible=threshold.Visible=!plainDetails&&(!fixedChoice||fixedParameter)&&!special&&!holster&&!crawl&&!ammoCounting&&!transition&&r!=11;
+            parameterName.Visible=threshold.Visible=!plainDetails&&(!fixedChoice||fixedParameter)&&!special&&!holster&&!crawl&&!ammoCounting&&!transition&&rowKey!="quick-melee";
             parameterHint.Visible=r!=SmokeRow&&!plainDetails&&(!fixedChoice||fixedParameter)&&!holster&&!crawl&&!vault&&!ammoCounting&&!transition;
             slideParameterRow.Visible=slide;
             commonMovementRow.Visible=slide||dive;
@@ -1149,7 +1161,7 @@ namespace BF2Patcher {
             healthDelay.Enabled=healthSegment.Enabled=healthKillSkipDelay.Enabled=healthEditable;
             threshold.Enabled=Ready&&hybrid&&CompatibleChoice(r,Choice(r));
             if(fovTiming)threshold.Enabled=threshold.Enabled&&Choice(r)==1;
-            defaults.Enabled=Ready&&(RequestedDefaultRow(r)&&CompatibleChoice(r,uiRows[r].Read(new Settings()))||(nativeError?CompatibleChoice(r,1):lens?true:ai?aiEditable:r==32?customKitParameters.Enabled:r==31?gestureParameters.Enabled:slide?slideEditable:dive?diveEditable:health?healthEditable:jetpack?jetpackParameters.Enabled:(hybrid&&CompatibleChoice(r,Choice(r)))));syncing=true;
+            defaults.Enabled=Ready&&(RequestedDefaultRow(r)&&CompatibleChoice(r,uiRows[r].Read(new Settings()))||(nativeError?CompatibleChoice(r,1):lens?true:ai?aiEditable:customKit?customKitParameters.Enabled:gesture?gestureParameters.Enabled:slide?slideEditable:dive?diveEditable:health?healthEditable:jetpack?jetpackParameters.Enabled:(hybrid&&CompatibleChoice(r,Choice(r)))));syncing=true;
             if(vault||swim)defaults.Enabled=Ready&&!applyInProgress&&CompatibleChoice(r,1);
             bool trajectoryAvailable=ai&&(settingsDraft.AiAsyncEnabled?AiEnhancementComponentInfo.AsyncTrajectory:AiEnhancementComponentInfo.Trajectory);
             aiTrajectory.Enabled=aiEditable&&trajectoryAvailable;
@@ -1165,7 +1177,7 @@ namespace BF2Patcher {
             threshold.Minimum=reloadReuse?1:inspectHold?200:fovTiming?0:(adsSpeed||adsMouse)?0.25m:50;threshold.Maximum=fovTiming?75:adsSpeed?4:adsMouse?2:reloadReuse?3:1000;threshold.Increment=fovTiming?5:reloadReuse?.01m:multiplier?.05m:10;
             parameterName.Text=fovTiming?"入瞄延后比例（%）":reloadReuse?WeaponActionModule.FastReloadReuseLabel:inspectHold?"长按判定时间（ms）":adsSpeed?"ADS 移速倍率（×）":adsMouse?"FOV 匹配微调（×）":"短按判定时间（ms）";
             parameterHint.Text=drop?"默认物理2.5秒，总保留20秒（含物理阶段）；拾取交换整套装备。":jetpack?"默认燃料 4 秒；耗尽后等待 2 秒，落地后 2 秒回满。点击按钮可调。":dive?"默认前冲 2.80 倍、向上 5.5 m/s、持续 0.90 秒、FOV 扩张 30%（范围 0–50%）；触发速度和伤害阈值与滑铲共用。":slide?"默认持续 1.2 秒、速度 2.20 倍；触发速度 5.0 m/s，伤害阈值 20 m/s 与飞扑共用。":health?"默认四段回血：等待 5.0 秒，每 25% 回血 0.80 秒。":inspectHold?"默认 350；范围 200–1000。恢复后点应用保存。":adsSpeed?"默认 2.00×；0.25–4.00×，按普通移速封顶。":adsMouse?"默认 1.00×；0.25–2.00×；移除武器原 mouseSpeedMod，仅保留 BF2 当前 FOV 比例，不再重复缩放。":"默认 180；范围 50–1000。恢复后点应用保存。";
-            if(r==32)parameterHint.Text="默认包括敌对阵营装备，不限制兵种。更改后点击应用保存。";
+            if(customKit)parameterHint.Text="默认包括敌对阵营装备，不限制兵种。更改后点击应用保存。";
             if(reloadReuse)parameterHint.Text=WeaponActionModule.FastReloadReuseHint;
             if(fovTiming)parameterHint.Text="默认 40%，范围 0–75%。";
             if(nativeError)parameterHint.Text="应用后持续生效，无需修改器常驻。";
@@ -1175,27 +1187,27 @@ namespace BF2Patcher {
             syncing=false;
             if(r>=0){
                 int c=Choice(r);string text;
-                if(r==17&&c==0)text="不额外创建载具复活点；完全沿用各载具资源原有定义。";
-                else if(r==16&&c==0)text="使用 BF2 原版射速时序。";
-                else if(r==14&&c==0)text="关闭主动空闲动作，保留原版自动空闲动画与换弹。";
-                else if(r==12&&c==0)text="快捷投雷保留原版前摇、投掷后恢复和回切取出时序。";
-                else if(r==13&&c==0)text="快捷出刀保留原版前摇、攻击后恢复和回切取出时序。";
-                else if(c==0&&r<3)text=r==0?"原版瞄准：单击切换开镜 / 退镜。":"原版操作：按住执行，松开结束。";
-                else if((r==10||r==11)&&c>0)text=UiLanguage.Translate(r==10?"快速投雷：使用手雷快捷键投掷，完成后自动回切原装备。":"快速近战：使用装备栏 1（近战武器）的快捷键攻击，完成后自动回切原装备。快捷键跟随游戏按键设置。")+UiLanguage.Translate("开启时默认采用利落动作节奏；可在右侧切换原版节奏或分别调整前摇、后摇和回切倍率。");
-                else if(r==11&&c==0)text="按近战栏位快捷键只切换装备，攻击和再次切换沿用原版操作。";
-                else if(r==10&&c==0)text="原版投雷：先切换手雷；左键立即投掷，右键可短按低抛、长按准备后松开投掷。";
-                else if(r==9&&c==0)text="下一把武器：按原版顺序循环全部可用装备。此项不改变滚轮或武器槽快捷键。";
-                else if(r==8&&c==0)text="原版装备选择：滚轮或上一项／下一项选中装备，点击确认后切换。";
-                else if(r==5&&c==0)text="原版奔跑方向：必须向前，奔跑时不允许横移。";
-                else if(r==6&&c==0)text="使用原版开镜移速；移速调整指令会撤除。";
-                else if(r==21&&c==0)text="完全使用 BF2 原生 ADS 鼠标灵敏度，包括武器自己的 zoom.mouseSpeedMod。";
-                else if(r==22&&c==0)text="关闭原生滑铲；奔跑中蹲下继续使用 BF2 原生姿态切换。";
-                else if(r==26&&c==0)text="关闭 AI运算分离，恢复原版 CPU 调度；应用后写入 EXE。";
-                 else if(r==25&&c==0)text="喷气背包关闭。本地步兵下落时可继续使用装备，主动开伞仍按原版条件。";
-                else if(r==24&&c==0)text="关闭呼吸回血；生命值、Medic / Supply、倒地与复活完全沿用 BF2 原版规则。";
-                else if(r==24&&c==1)text="四段式回血：真实受伤并等待设定时间后，只恢复到当前 25/50/75/100 段的上限；再次受伤重新计时。原版医疗可跨段，倒地和死亡不回血。";
-                else if(r==24&&c==2)text="COD式完全回血：真实受伤并等待设定时间后，以同一回血速度持续恢复直到满血；再次受伤重新计时。原版医疗、倒地、死亡和复活规则保持原版。";
-                else if(r==22&&c>0)text="BF2 原版没有奔跑接蹲的滑铲。开启后，本地玩家在真实奔跑中触发蹲下会进入短时滑铲；保留原生碰撞、姿态和物理，只覆盖滑铲期间的水平移动目标。滑铲支持碰墙快速停止、坡度阻力，并在跳跃／离地、游泳或死亡等情况下退出；切换武器或装备不会主动结束滑铲。滑铲默认使用通用侧瞄姿态，不再提供原持枪姿态选项；有专用侧瞄动作的武器也使用通用滑铲姿态。滑铲退出平滑恢复当前瞄准目标；资源或安全条件不满足时保留原生。滑铲中可以继续 ADS、开火和换弹；WASD 按当前视角提供即时平行方向分量，不改变滑铲标量速度。当前仅支持本地玩家第一人称；BOT、LAN / dedicated 暂不适配。";
+                if(rowKey=="vehicle-ai-spawn"&&c==0)text="不额外创建载具复活点；完全沿用各载具资源原有定义。";
+                else if(rowKey=="fine-rpm"&&c==0)text="使用 BF2 原版射速时序。";
+                else if(inspectHold&&c==0)text="关闭主动空闲动作，保留原版自动空闲动画与换弹。";
+                else if(rowKey=="quick-fast"&&c==0)text="快捷投雷保留原版前摇、投掷后恢复和回切取出时序。";
+                else if(rowKey=="melee-fast"&&c==0)text="快捷出刀保留原版前摇、攻击后恢复和回切取出时序。";
+                else if(c==0&&(rowKey=="aim"||rowKey=="sprint"||rowKey=="crouch"))text=rowKey=="aim"?"原版瞄准：单击切换开镜 / 退镜。":"原版操作：按住执行，松开结束。";
+                else if((rowKey=="quick-grenade"||rowKey=="quick-melee")&&c>0)text=UiLanguage.Translate(rowKey=="quick-grenade"?"快速投雷：使用手雷快捷键投掷，完成后自动回切原装备。":"快速近战：使用装备栏 1（近战武器）的快捷键攻击，完成后自动回切原装备。快捷键跟随游戏按键设置。")+UiLanguage.Translate("开启时默认采用利落动作节奏；可在右侧切换原版节奏或分别调整前摇、后摇和回切倍率。");
+                else if(rowKey=="quick-melee"&&c==0)text="按近战栏位快捷键只切换装备，攻击和再次切换沿用原版操作。";
+                else if(rowKey=="quick-grenade"&&c==0)text="原版投雷：先切换手雷；左键立即投掷，右键可短按低抛、长按准备后松开投掷。";
+                else if(rowKey=="two-weapon"&&c==0)text="下一把武器：按原版顺序循环全部可用装备。此项不改变滚轮或武器槽快捷键。";
+                else if(rowKey=="direct-switch"&&c==0)text="原版装备选择：滚轮或上一项／下一项选中装备，点击确认后切换。";
+                else if(rowKey=="direction"&&c==0)text="原版奔跑方向：必须向前，奔跑时不允许横移。";
+                else if(adsSpeed&&c==0)text="使用原版开镜移速；移速调整指令会撤除。";
+                else if(adsMouse&&c==0)text="完全使用 BF2 原生 ADS 鼠标灵敏度，包括武器自己的 zoom.mouseSpeedMod。";
+                else if(slide&&c==0)text="关闭原生滑铲；奔跑中蹲下继续使用 BF2 原生姿态切换。";
+                else if(rowKey=="bot-affinity"&&c==0)text="关闭 AI运算分离，恢复原版 CPU 调度；应用后写入 EXE。";
+                 else if(jetpack&&c==0)text="喷气背包关闭。本地步兵下落时可继续使用装备，主动开伞仍按原版条件。";
+                else if(health&&c==0)text="关闭呼吸回血；生命值、Medic / Supply、倒地与复活完全沿用 BF2 原版规则。";
+                else if(health&&c==1)text="四段式回血：真实受伤并等待设定时间后，只恢复到当前 25/50/75/100 段的上限；再次受伤重新计时。原版医疗可跨段，倒地和死亡不回血。";
+                else if(health&&c==2)text="COD式完全回血：真实受伤并等待设定时间后，以同一回血速度持续恢复直到满血；再次受伤重新计时。原版医疗、倒地、死亡和复活规则保持原版。";
+                else if(slide&&c>0)text="BF2 原版没有奔跑接蹲的滑铲。开启后，本地玩家在真实奔跑中触发蹲下会进入短时滑铲；保留原生碰撞、姿态和物理，只覆盖滑铲期间的水平移动目标。滑铲支持碰墙快速停止、坡度阻力，并在跳跃／离地、游泳或死亡等情况下退出；切换武器或装备不会主动结束滑铲。滑铲默认使用通用侧瞄姿态，不再提供原持枪姿态选项；有专用侧瞄动作的武器也使用通用滑铲姿态。滑铲退出平滑恢复当前瞄准目标；资源或安全条件不满足时保留原生。滑铲中可以继续 ADS、开火和换弹；WASD 按当前视角提供即时平行方向分量，不改变滑铲标量速度。当前仅支持本地玩家第一人称；BOT、LAN / dedicated 暂不适配。";
                 else if(r==InfantrySwimRow)text=UiLanguage.Translate("默认开启。入水后沿用原版的水面游动。按住下蹲或卧倒潜水，按住跳跃上浮。")+
                     UiLanguage.Translate("潜水时随视角穿过水线渐变显示水下效果。原版 BF2 渲染器支持此效果，镜片效果可单独设置。");
                 else if(r==SmokeRow)text="根据烟雾效果模板和公共网格动态遮挡 Bot 视线，可独立于 AI 增强开启。";
@@ -1203,7 +1215,7 @@ namespace BF2Patcher {
                 else if(holster)text=WeaponActionModule.Capabilities.Single(x=>x.Key=="generic-holster").Hint;
                 else text=engine.Catalog.Modules.Single(x=>x.Id==Module(r,c)).Description;
                 if(Ready&&r!=WeaponActionsRow&&!CompatibleChoice(r,c==0?1:c))text=UiLanguage.Translate("此方案不兼容：")+UiLanguage.Translate(ChoiceBlockReason(r))+Environment.NewLine+UiLanguage.Translate(text);
-                details.Text=UiLanguage.Translate(text)+Environment.NewLine+Environment.NewLine+UiLanguage.Translate(r==22&&c>0?"滑铲时间决定最长持续时间；速度倍率以入滑前实际水平奔跑速度为基准；FOV 为相对扩张率并保留 1.50 rad 内部安全上限；视角高度 0=趴下、1=蹲下；速度伤害阈值会把四个相关 BF2 阈值一起设置为同一个 7–50 m/s 数值。":r==24&&c==1?"四段式模式固定 4 段；再次真实掉血重置等待。原版有效医疗可跨段，但不会让新出生/刚复活角色凭空启动被动回血。":r==24&&c==2?"完全回血模式在延迟结束后不再使用分段 cap，会持续恢复到 maxHP；仍必须先有一次真实伤害事务才会启动。":r==14&&hybrid?"短按松开时换弹；长按达到阈值触发空闲动作，松开不补换弹。":r==6&&hybrid?"1.00× = 当前武器原本 ADS 移速；按同姿态普通移速封顶。":r==21&&hybrid?"1.00× = 保留 BF2 当前 FOV 比例并移除武器 mouseSpeedMod；X/Y 同倍率，不影响 hipfire。":crawl?"点击「设置匍匐栏位」可调整整体方案及各装备栏位。":reloadReuse?WeaponActionModule.FastReloadReuseHint:r==FeatureUiRows.Index("equipment-lifecycle")||holster||r==FeatureUiRows.Index("mcx-chamber")?"点击「配置武器动作」可调整本项参数。":swim?"满体力耗尽时间可设为 1–120 秒，默认 15 秒。":hybrid?"短于阈值：切换锁定；达到阈值：按住模式。按下立即响应。":"此方案没有可调参数。")+Environment.NewLine+UiLanguage.Translate("点击按钮将统一应用所有行的待修改方案和参数；黄色表示尚未应用。");
+                details.Text=UiLanguage.Translate(text)+Environment.NewLine+Environment.NewLine+UiLanguage.Translate(slide&&c>0?"滑铲时间决定最长持续时间；速度倍率以入滑前实际水平奔跑速度为基准；FOV 为相对扩张率并保留 1.50 rad 内部安全上限；视角高度 0=趴下、1=蹲下；速度伤害阈值会把四个相关 BF2 阈值一起设置为同一个 7–50 m/s 数值。":health&&c==1?"四段式模式固定 4 段；再次真实掉血重置等待。原版有效医疗可跨段，但不会让新出生/刚复活角色凭空启动被动回血。":health&&c==2?"完全回血模式在延迟结束后不再使用分段 cap，会持续恢复到 maxHP；仍必须先有一次真实伤害事务才会启动。":inspectHold&&hybrid?"短按松开时换弹；长按达到阈值触发空闲动作，松开不补换弹。":adsSpeed&&hybrid?"1.00× = 当前武器原本 ADS 移速；按同姿态普通移速封顶。":adsMouse&&hybrid?"1.00× = 保留 BF2 当前 FOV 比例并移除武器 mouseSpeedMod；X/Y 同倍率，不影响 hipfire。":crawl?"点击「设置匍匐栏位」可调整整体方案及各装备栏位。":reloadReuse?WeaponActionModule.FastReloadReuseHint:r==FeatureUiRows.Index("equipment-lifecycle")||holster||r==FeatureUiRows.Index("mcx-chamber")?"点击「配置武器动作」可调整本项参数。":swim?"满体力耗尽时间可设为 1–120 秒，默认 15 秒。":hybrid?"短于阈值：切换锁定；达到阈值：按住模式。按下立即响应。":"此方案没有可调参数。")+Environment.NewLine+UiLanguage.Translate("点击按钮将统一应用所有行的待修改方案和参数；黄色表示尚未应用。");
             }
             if(nativeError)details.Text="全屏报错弹窗：默认开启。应用后，原生报错时让出全屏以显示错误弹窗；同时开启缺失贴图容错，用紫黑方格替代已支持路径中的缺失贴图，让游戏可以继续运行，并保留首次缺图提醒和缺失清单。关闭此项会同时关闭报错显示增强和缺图容错。";
             if(health)details.Text+=Environment.NewLine+Environment.NewLine+UiLanguage.Translate("击杀后跳过回血等待：默认关闭；开启后，仅本地玩家击杀敌人时跳过当前受伤后的回血等待，按所选模式及设定速度开始回血。不会直接补满生命值；再次受伤重新等待。关闭呼吸回血时保留此选项，但不生效。");
@@ -1214,7 +1226,7 @@ namespace BF2Patcher {
             if(r>=0&&FeatureUiRows.IsAudio(r))details.Text=UiLanguage.Translate(AudioEnhancementReadiness.Description)+(Ready&&inspection.Snapshot!=null&&inspection.Snapshot.Audio!=null?"\r\n\r\n"+UiLanguage.Translate(inspection.Snapshot.Audio.Status):"");
             if(ai)details.Text=UiLanguage.Translate("AI 增强默认开启；更新预算因子默认 0.30，Bot 增强跟随默认开启。应用后下次启动游戏生效。\r\n\r\nAI 运算分离和实验性 AI 异步寻路默认关闭，二者互斥，开启一项会关闭另一项。异步寻路需要开启 AI 增强；运算分离可独立使用。\r\n\r\n远距 Bot 碰撞精度优化默认关闭，可独立于 AI 增强和异步寻路使用。")+"\r\n\r\n"+UiLanguage.Translate("Bot 弹道预测优化默认关闭，需要 AI 增强。支持的弹道只计算预测所需的高度，无需开启异步寻路。")
                 +(trajectoryAvailable?"":"\r\n"+UiLanguage.Translate("当前 AI 组件不支持弹道优化，游戏沿用原有计算。"));
-            if(r==25&&Choice(r)>0)details.Text=UiLanguage.Translate(engine.Catalog.Modules.Single(x=>x.Id=="jetpack").Description)+Environment.NewLine+Environment.NewLine+UiLanguage.Translate("点击「设置喷气背包参数」可调燃料、回充、升力、水平速度、转向响应和速降力度；修改后点击「确认并应用」写入。");
+            if(jetpack&&Choice(r)>0)details.Text=UiLanguage.Translate(engine.Catalog.Modules.Single(x=>x.Id=="jetpack").Description)+Environment.NewLine+Environment.NewLine+UiLanguage.Translate("点击「设置喷气背包参数」可调燃料、回充、升力、水平速度、转向响应和速降力度；修改后点击「确认并应用」写入。");
             if(vault){
                 details.Text=UiLanguage.Translate("默认开启。在单人模式中，站立面向合适的低障碍时按原跳跃键翻越；普通跳跃刚起升时也可再按一次接翻越。开镜时先退镜。适用于支持的第一人称装备。")
                     +UiLanguage.Translate("没有合适的障碍或落脚点时照常跳跃。关闭时保留参数。");

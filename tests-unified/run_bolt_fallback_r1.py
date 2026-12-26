@@ -18,6 +18,8 @@ s=s.replace('static bool mechanicalPresentation=false;static bool DefaultSideMec
 extra=r'''
 static u8 ammoData[128],animTemp[128],controlVtable[512],shiftNode[96],shiftBundle[96],shiftHead[24],shiftRecord[24],shiftAsset[128];
 static void* adsReloadDisabledWeapon;
+static void BoltAimRemember(void*,void*,u32){}
+static void BoltAimCommit(void*,u32){}
 static bool AdsReloadEnabledFor(void* weapon){return RuntimeConfig.adsReloadEnabled&&weapon&&weapon!=adsReloadDisabledWeapon;}
 static void* hipFour[4];static void* shiftBundles[1];static u32 have_input=1,aim_held=1,nativeShifts=0,nativeFire=0;static bool nativeRestart=true;
 typedef bool (*BoolMethod)(void*);static bool sprint(void*){return false;}

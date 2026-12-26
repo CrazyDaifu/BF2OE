@@ -5,6 +5,7 @@
 // Settings are captured on admission; native deploy/reload stays untouched.
 #include "GenericHolsterPose.h"
 #include "PresentationClock.h"
+#include "ActionInertia.h"
 #include "GenericHolsterFireIdle.h"
 static bool GenericHolsterCaptureLine(void* weapon,void* context,bool departingSide,PoseMatrix& localLine);
 static bool GestureOwnsPresentation();
@@ -23,7 +24,7 @@ static void* GenericHolsterEquipmentContext(void* equipment){
 }
 struct GenericHolsterScene {volatile u32 sequence;void *actor,*weapon,*context,*component,*kit,*skeleton,*pose,*defs;u32 actorId,weaponId,thread,at;};
 static GenericHolsterScene generic_holster_scene={0};
-struct GenericHolsterState {ActionBareOwner owner;void *actor,*weapon,*context,*component,*kit,*skeleton,*pose,*defs;u32 stage,thread,began,duration,draws,lastDraw,failed;float from,lastPhase;PoseMatrix localLine;GenericHolsterParams settings;PresentationTime::State visualClock;};
+struct GenericHolsterState {ActionBareOwner owner;void *actor,*weapon,*context,*component,*kit,*skeleton,*pose,*defs;u32 stage,thread,began,duration,draws,lastDraw,failed;float from,lastPhase,carryRate,carryMs;PoseMatrix localLine;GenericHolsterParams settings;PresentationTime::State visualClock;};
 static GenericHolsterState generic_holster={0};
 struct GenericHolsterTrace {volatile u32 admissions,reason,starts,cancels,draws,failed,ready,actor,weapon,skeleton,stage,phaseBits;};
 extern "C" GenericHolsterTrace GenericHolsterDebug={0};
@@ -62,9 +63,44 @@ static bool GenericHolsterAdmit(void* actor,void* weapon,void* context){
 static GenericHolsterParams GenericHolsterReadParams(){
  return GenericHolsterMakeParams(RuntimeConfig.genericHolsterDurationMs,(int)RuntimeConfig.genericHolsterPitchMilliDegrees,(int)RuntimeConfig.genericHolsterAdsRollMilliDegrees,(int)RuntimeConfig.genericHolsterScreenRollMilliDegrees,RuntimeConfig.genericHolsterLoweringMm,RuntimeConfig.genericHolsterRetreatMm,RuntimeConfig.genericHolsterRotationLeadPercent,RuntimeConfig.genericHolsterLoweringExponent,RuntimeConfig.genericHolsterRetreatExponent);
 }
+// The weapon and its deployment remain native. Only the scalar amount of
+// our camera-relative holster offset has a velocity to carry on reversal.
+static float GenericHolsterPhase(const GenericHolsterState& g,float age,float* rate=nullptr){
+ const float u=age/(float)g.duration,t=GenericHolsterEase(u);
+ float phase=g.stage==1?g.from+(1-g.from)*t:g.from*(1-t);
+ if(rate){
+  const float d=(u>0&&u<1)?u*(1-u):0;
+  *rate=(g.stage==1?1-g.from:-g.from)*30*d*d/(float)g.duration;
+ }
+ if(age<g.carryMs){
+  FinitePose::Vec3 residual,velocity;
+  FinitePose::Quintic({0,0,0},{g.carryRate,0,0},g.carryMs,age/g.carryMs,residual,velocity);
+  phase+=residual.x;
+  if(rate)*rate+=velocity.x;
+ }
+ return phase;
+}
+static float GenericHolsterOutgoing(const GenericHolsterState& g,u32 now){
+ if(g.failed||now-g.lastDraw>100)return 0;
+ // Back-to-back requests can precede the next hierarchy. Do not advance
+ // the velocity or its freshness without a successful draw.
+ if(!g.draws)return g.carryRate;
+ float rate=0;GenericHolsterPhase(g,g.visualClock.elapsed,&rate);
+ return rate;
+}
+static void GenericHolsterSetCarry(GenericHolsterState& g,float rate){
+ g.carryMs=0;g.carryRate=0;
+ if(!rate)return;
+ const float span=ActionInertia::coastMs(g.from,rate,(float)g.duration);
+ if(span>0){g.carryMs=span;g.carryRate=rate;}
+}
 static bool GenericHolsterBegin(void* actor,void* weapon,void* context,bool departingSide=false){
  if(!GenericHolsterAdmit(actor,weapon,context))return false;
- PoseMatrix localLine;if(!GenericHolsterCaptureLine(weapon,context,departingSide,localLine)){
+ const bool continuing=generic_holster.actor==actor&&generic_holster.weapon==weapon&&
+   generic_holster.context==context&&GenericHolsterLive();
+ PoseMatrix localLine;
+ if(continuing)localLine=generic_holster.localLine;
+ else if(!GenericHolsterCaptureLine(weapon,context,departingSide,localLine)){
   // Without a proven optical resource, use the observed rigid 1P
   // camera frame transported into mesh-local space, not a fabricated ADS pose.
   // Admission already proves this exact actor/equipment/context/pose binding.
@@ -74,18 +110,21 @@ static bool GenericHolsterBegin(void* actor,void* weapon,void* context,bool depa
   localLine=PoseMul(camera,PoseInv(PoseMul(gun,root)));
   if(!PoseRigid(localLine)){GenericHolsterDebug.reason=4;return false;}
  }
- bool continuing=GenericHolsterLive();float from=continuing?generic_holster.lastPhase:0;
+ const float from=continuing?generic_holster.lastPhase:0;
+ const float rate=continuing?GenericHolsterOutgoing(generic_holster,clock_ms()):0;
+ const u32 priorDraw=continuing?generic_holster.lastDraw:0;
  GenericHolsterParams settings=continuing?generic_holster.settings:GenericHolsterReadParams();
  GenericHolsterClear();ActionBareOwner owner={0};if(!ActionBareCapture(owner,actor,weapon))return false;
  GenericHolsterState& g=generic_holster;GenericHolsterScene& s=generic_holster_scene;g.owner=owner;g.localLine=localLine;g.settings=settings;g.actor=actor;g.weapon=weapon;g.context=context;g.component=s.component;g.kit=s.kit;g.skeleton=s.skeleton;g.pose=s.pose;g.defs=s.defs;
- g.thread=__readfsdword(0x24);g.began=clock_ms();PresentationTime::Begin(g.visualClock,g.began);g.duration=GenericHolsterRemainingMs(1-from,g.settings);g.draws=g.lastDraw=g.failed=0;g.from=g.lastPhase=from;g.stage=1;GenericHolsterDebug.stage=1;
+ g.thread=__readfsdword(0x24);g.began=clock_ms();PresentationTime::Begin(g.visualClock,g.began);g.duration=GenericHolsterRemainingMs(1-from,g.settings);g.draws=g.failed=0;g.lastDraw=priorDraw;g.from=g.lastPhase=from;GenericHolsterSetCarry(g,rate);g.stage=1;GenericHolsterDebug.stage=1;
  ++GenericHolsterDebug.starts;GenericHolsterDebug.reason=0;GenericHolsterDebug.actor=(u32)actor;GenericHolsterDebug.weapon=(u32)weapon;GenericHolsterDebug.skeleton=(u32)g.skeleton;return true;
 }
 static void GenericHolsterCancel(){
  GenericHolsterState& g=generic_holster;if(!g.stage)return;
- if(!GenericHolsterLive()||!g.draws){GenericHolsterClear();return;}
+ if(!GenericHolsterLive()||(!g.draws&&g.from==0)){GenericHolsterClear();return;}
  if(g.stage==2)return;
- g.from=g.lastPhase;g.began=clock_ms();PresentationTime::Begin(g.visualClock,g.began);g.duration=GenericHolsterRemainingMs(g.from,g.settings);g.stage=2;GenericHolsterDebug.stage=2;g.failed=0;++GenericHolsterDebug.cancels;
+ const u32 now=clock_ms();const float rate=GenericHolsterOutgoing(g,now);
+ g.from=g.lastPhase;g.began=now;PresentationTime::Begin(g.visualClock,g.began);g.duration=GenericHolsterRemainingMs(g.from,g.settings);GenericHolsterSetCarry(g,rate);g.stage=2;GenericHolsterDebug.stage=2;g.failed=0;++GenericHolsterDebug.cancels;
 }
 static bool GenericHolsterReady(){return GenericHolsterLive()&&generic_holster.stage==1&&generic_holster.draws&&generic_holster.lastPhase>=.99999f;}
 static bool GenericHolsterLost(){
@@ -94,7 +133,7 @@ static bool GenericHolsterLost(){
 }
 static bool GenericHolsterTransform(void* skeleton,void* actor,PoseMatrix& relative,float& phase){
  if(!GenericHolsterDisplayOwns(actor,inspect_weapon(actor))||generic_holster.skeleton!=skeleton)return false;
- GenericHolsterState& g=generic_holster;float t=GenericHolsterEase(PresentationTime::Elapsed(g.visualClock,clock_ms(),display_scope.serial,DisplayPoseCanEvaluate())/(float)g.duration);phase=g.stage==1?g.from+(1-g.from)*t:g.from*(1-t);
+ GenericHolsterState& g=generic_holster;phase=GenericHolsterPhase(g,PresentationTime::Elapsed(g.visualClock,clock_ms(),display_scope.serial,DisplayPoseCanEvaluate()));
  PoseMatrix gun;for(u32 j=0;j<16;j++)gun.a[j]=field<float>(g.pose,54*72+j*4);
  if(!PoseRigid(gun))return false;
  // relative already contains any SIDE display delta. Transport the optical

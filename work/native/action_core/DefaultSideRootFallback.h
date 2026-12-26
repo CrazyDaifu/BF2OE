@@ -1,4 +1,5 @@
 #pragma once
+#include "SightInertia.h"
 
 namespace DefaultSideRootFallback {
 // Only camera-relative presentation data. Keep the original motion as the
@@ -61,14 +62,15 @@ static bool Adapt(const PoseMatrix& actual,const PoseMatrix& hip,const PoseMatri
 enum Path {Native=0,Root=1,Full=2};
 struct Continuity {
  PoseMatrix displayed,raw,correction;
- u32 at,verifiedAt,handoffAt;float verifiedProgress;
+ SightInertia::Seam seam;
+ u32 at,verifiedAt;float verifiedProgress;
  Path path;bool valid,verified,handoff;
 };
 // The full pose and Root1-only writer share one camera-space handoff. The
 // carry uses the difference of a verified pose, not a frozen visible weapon;
 // raw movement/recoil stays live even during a short missed sample.
 static bool Continue(Continuity& state,const PoseMatrix& raw,const PoseMatrix& candidate,
-                     Path path,u32 now,float progress,PoseMatrix& output){
+                     Path path,u32 now,float progress,PoseMatrix& output,bool alreadyBridged=false){
  constexpr u32 CarryMs=90,HandoffMs=80;
  if(!(progress>0&&progress<=1)||!PoseRigid(raw)||!PoseRigid(candidate))return false;
  if(!state.valid||now-state.at>CarryMs)state={};
@@ -84,12 +86,24 @@ static bool Continue(Continuity& state,const PoseMatrix& raw,const PoseMatrix& c
   }
  }
  if(!state.valid&&path==Native)return false;
- if(state.valid&&state.path!=path){state.handoffAt=now;state.handoff=true;}
- if(state.handoff&&now-state.handoffAt>=HandoffMs)state.handoff=false;
- if(state.valid&&state.handoff){
-  float dt=(float)(now-state.at);
-  target=RootArmInterpolate(state.displayed,target,dt/(dt+12.0f));
+ if(alreadyBridged)state.seam.duration=0;
+ else if(state.valid&&state.path!=path){
+  // A small native motion is independent of the path change. A different
+  // source baseline, however, must not be mistaken for that motion.
+  const Distance step=Compare(raw,state.raw);
+  const PoseMatrix from=step.translationSquared<.04f*.04f&&step.rotationSquared<.039f?
+   PoseMul(raw,PoseMul(PoseInv(state.raw),state.displayed)):state.displayed;
+  const Distance gap=Compare(from,target);
+  state.seam.duration=0;
+  if(gap.translationSquared>1.e-8f||gap.rotationSquared>1.e-6f){
+   // Count the outgoing frame interval so rapid reversals cannot freeze
+   // the handoff. A missing sample never consumes more than half the seam.
+   const u32 dt=now-state.at;
+   if(!SightInertia::begin(state.seam,from,target,now-(dt>HandoffMs/2?HandoffMs/2:dt),(float)HandoffMs))return false;
+  }
  }
+ if(state.seam.duration&&!SightInertia::apply(state.seam,target,now))return false;
+ state.handoff=state.seam.duration>0;
  if(!PoseRigid(target))return false;
  state.displayed=target;state.raw=raw;state.path=path;state.at=now;state.valid=true;
  output=target;

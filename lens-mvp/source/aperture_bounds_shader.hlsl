@@ -20,9 +20,9 @@ float4 main(float2 pos:VPOS):COLOR0{
     bool vertical=floor(pos.x)>.5;
     float lane=vertical?.75:.25;
     float4 a=tex2Dlod(Axis,float4(lane,.5,0,0));
-    if(a.z<.5)return 0;
+    if(a.z<.5)return a; // Carry the depth-only open-axis rejection to the run pass.
     float l=vertical?Size.y:Size.x,r=0,area=0;
-    [loop]for(int group=0;group<8;++group){
+    [loop]for(int group=0;group<18;++group){
         [loop]for(int i=0;i<192;++i){
             float y=a.x+group*192+i;
             if(y>=a.y)break;

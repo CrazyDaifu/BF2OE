@@ -42,7 +42,7 @@ BF2OE 从 `GetModuleFileNameW` 取得游戏安装目录。直接读盘和日志�
 
 单片段逐发换弹再进入准备状态时，[保镜判定](../../work/native/action_core/NativeRootReloadPolicy.h) 仍要求已有保镜意图、同一有效实例及足够的机械动画权重。实机可先检查 bf2 AKS-74U 和 PW M2 的回握，再用 SCAR-H 复测换弹中保镜。PW 喷火器的低帧率跑动样本仍需观察肘袖。
 
-ADS 换弹开始时，[ScopedReloadPresentation.h](../../work/native/action_core/ScopedReloadPresentation.h) 只接受当前瞄具已有的类 2D 识别结果。通过布局检查的渲染器在顶点上传前复制有限的 CPU 几何，在稳定的第一人称瞄准绘制中取得近景投影和部件矩阵。后台分别验证四角遮罩的中央开窗和独立透明层。模型、瞄准分支、档位或投影失配时走正常 ADS 换弹。简化分支保留有效瞄准待机轨道，包含独立准星槽，仅加入微幅晃动。识别与镜内放大有各自的启用条件。[渲染绑定](../../lens-mvp/source/sight_render_binding.hpp)
+ADS 换弹的简化显示由 [ScopedReloadPresentation.h](../../work/native/action_core/ScopedReloadPresentation.h) 处理。隐藏主枪身的武器需要独立的待机姿态证据，并在发布时复核相同待机资源、当前换弹实例和连续轨道。类 2D 瞄具使用当前瞄具的识别结果。通过布局检查的渲染器在顶点上传前复制有限的 CPU 几何，在稳定的第一人称瞄准绘制中取得近景投影和部件矩阵。后台分别验证四角遮罩的中央开窗和独立透明层。模型、瞄准分支、档位或投影失配时走正常 ADS 换弹。简化分支保留有效瞄准待机轨道，包含独立准星槽，仅加入微幅晃动。识别与镜内放大有各自的启用条件。[渲染绑定](../../lens-mvp/source/sight_render_binding.hpp)
 
 RendDX9 兼容性按功能核对已加载模块。全屏镜检查网格加载、销毁、上传和近景投影的指令与虚表，允许文件大小、校验和及附加节变化。材质绘制入口分别识别原生间接调用、既有 R6 和 ShaderRedux 地形扩展。地形扩展可随附加节整体移动，转发时保留其原始分支和设备回退。绘制入口、近景深度分界、全屏镜和热成像各有准入条件；诊断中 `nearClears=0` 时先检查材质桥与深度分界。参见 [绘制识别](../../lens-mvp/source/renderer_profiles.hpp) 和 [渲染节检查](../../lens-mvp/source/renderer_layout.hpp)。
 
@@ -66,6 +66,21 @@ RendDX9 兼容性按功能核对已加载模块。全屏镜检查网格加载、
 py -3 -B tests-495/verify_renderer_contract.py --stock "$Stock" --redux "$Redux024" --vulkan "$VulkanV1" --provider "$D3D9" --temp "$TempRoot"
 ~~~
 
+### 第一人称姿态交接
+
+展示使用的骨架资格按当前角色序号、骨架实例、定义和父链复核。已确认的结构或所有者失效会撤销缓存，恢复后重新核对骨名。借用中的局部姿态暂时拒绝写入，结构一致时可以继续使用原资格。名称确认不足的语义读取与固定槽写入各有准入。 [骨架缓存](../../work/native/action_core/FirstPersonRigResolver.h) · [骨架夹具](../../tests-unified/test_first_person_rig.py)
+
+物理输入按输入环、包、序号和阻塞状态去重。同包遇到角色或装备换代时刷新对象事实与动作代次，保留首次读取的输入。原生飞扑绑定仍可主动请求重读。翻越移动归还后，旧相机和手臂恢复按输入已观察到的发布代次撤销，换主、中断或游泳接管只影响该旧代次。 [输入快照](../../work/native/action_core/EngineAdapter.h) · [翻越回放](../../tests-unified/test_vault_recovery_owner.py)
+
+| 阶段 | 写入范围与优先关系 |
+| --- | --- |
+| 提前接管 | 入水收枪和游泳先判断是否接管表现。 |
+| 枪身与机械动作 | 拉栓接续、保镜和拉栓回退择一。没有这些写入时，才尝试 ADS 换弹或通用侧瞄的当前姿态。瞄准姿态与对应模型配对失败时，先归还临时写入，再维持有效配对。 |
+| 后续姿态 | 在既有归属检查下应用专用瞄具、翻越、轮盘手势。翻越可借用根骨及左臂。轮盘手势只写左臂。 |
+| 归还 | 先归还翻越借用，再归还压低根骨、镜片附件、换弹和侧瞄；最后结束手势借用。归还仍核对线程、骨架、缓冲和定义。 |
+
+[姿态调度](../../work/native/action_core/NativeRootReloadPolicy.h) · [归还顺序](../../work/native/action_core/UnifiedDisplayScope.h)。防穿模系数与手势源骨架由实际计算和校验返回，诊断字段只用于记录。调试快捷键继续单独控制主动采集。
+
 ### 第一人称调度诊断
 
 在「游戏实时观测」开启「调试快捷键」，应用并重启游戏后再使用本页的 F6、F7、F8、F9 或 Ctrl+F10。采集第一人称动作时，在本地单人第一人称腰射状态按一次 `Ctrl+F10`。先静止约 2 秒，再持续移动、冲刺与短暂停速约 12 秒。采集自动结束，日志写到游戏目录 `BF2OE/logs/motion-schedule/motion-*.jsonl`。读数区分原生动画更新、骨架计算完成、原始手部网格提交和主交换链成功提交。只在已验证的原始材质作用域、当前本地骨架及第一人称深度分界均匹配时计入绘制记录。材质表槽数表示表长，实际贡献槽和所消费的骨架版本无法确认时记为未知。此时复用和混代同样记为未知。
@@ -75,6 +90,10 @@ py -3 -B tests-495/verify_renderer_contract.py --stock "$Stock" --redux "$Redux0
 `native.action` 与当前层级配对。它记录武器模板、瞄准层级、原生消息位、默认侧瞄状态、弹药状态及已匹配的换弹事务。原生消息位 2、4、16 分别为换弹、瞄准和侧瞄选择，侧瞄选择位可在腰射时保留。`layers` 按当前列表顺序最多记录 8 项，含 Trigger、Bundle、实例、单片段地址、时间、时长、速度、原生混合权重和乘数。动作名来自当前工厂的注册名，无法解析时为 null。多片段 Bundle 的 `singleClip` 为 0。`progress` 为 elapsed/duration，分母无效时为 null。权重为实例字段，不能直接当作骨骼最终贡献。仅在相邻记录同源且列表均完整时提供 `entered` 和 `left` 的实例差集；这些变化不能单独认定为按键或取消原因。
 
 `beforeWriters` 和 `afterWriters` 在原生局部混合返回后、RootLocalApply 调用前后采样，各有四个行向量矩阵，依次为根空间的左腕 7、右腕 33、装备 54，以及相机空间的根 1。缺失阶段为 null。将这两组与 `hierarchyMatrices7_33_54Bits` 对照，可以定位变化出现在哪一步。已有采样权重调整先于这两个观测点。诊断协议由原生端与镜片组件配套使用。
+
+`native.lastSightSwitch` 记录最近一次瞄准切换决策。只有角色、装备和动画上下文与当前层级一致，且处于 250 毫秒窗口内才会输出事件。`WaitFire`、`KeepReload`、`KeepModern`、`CarryBolt` 分别表示等待射击、保留原生换弹、保留改进换弹和承接拉栓。该字段记录动作层决策，最终画面仍要与层级和实际绘制证据对照。
+
+[快照协议](../../lens-mvp/source/motion_schedule_protocol.hpp) 在原 2684 字节之后追加 44 字节事件，现为 2728 字节。新原生端按旧请求长度返回原前缀，新镜片端读取 2728 字节。正式构建需要同步更新原生运行时、启动桥、镜片组件和宿主，按构建产物校验内嵌配对。
 
 ## 轮盘、移动态与游泳
 
@@ -98,11 +117,13 @@ py -3 -B tests-495/verify_renderer_contract.py --stock "$Stock" --redux "$Redux0
 
 设备变化诊断由 [`device_trace.hpp`](../../work/hud-product/component/src/device_trace.hpp) 记录主色面、视口和首个可信提交。手头没有实际 Reset 代次时保留为未知。离线回执对照工具用同一运行和线程的 Lens Reset 请求及返回辅助定位。 [回执对照](../../work/hud-product/component/tests/compare_reset_receipts.py)
 
-- **镜内效果**。[Lens MVP 入口](../../lens-mvp/source/component.cpp) 通过 [R6BridgeX86.cpp](../../lens-mvp/source/R6BridgeX86.cpp) 接收原生相机、瞄具和材质数据。普通模式用已核实的模型表面、闭孔或手动标记生成当帧遮罩。准星裁剪用原始遮罩，镜内放大还需满足相机条件。逐武器 `Lens.PostProcess` 填 1 选择热成像、填 2 选择敌人高亮，留空或填 0 关闭后处理。后处理根据当帧遮罩和热源独立判断。设备重置时清理私有资源。 [当前识别路径](lens-gpu-aperture-p0-p3.md#r175-实测后的入口替换) · [世界遮罩](../../lens-mvp/source/world_thermal_mask.hpp) · [镜口发布时序与 F6/F7 复测](lens-stage-scheduling.md)
+- **镜内效果**。[Lens MVP 入口](../../lens-mvp/source/component.cpp) 通过 [R6BridgeX86.cpp](../../lens-mvp/source/R6BridgeX86.cpp) 接收原生相机、瞄具和材质数据。普通模式用已核实的模型表面、闭孔或手动标记生成当帧遮罩。准星裁剪用原始遮罩，镜内放大还需满足相机条件。逐武器 `Lens.PostProcess` 填 1 选择热成像、填 2 选择敌人高亮，留空或填 0 关闭后处理。后处理根据当帧遮罩和热源独立判断。设备重置时清理私有资源。 [当前识别路径](lens-gpu-aperture-p0-p3.md#r175-实测后的入口替换) · [世界遮罩](../../lens-mvp/source/world_thermal_mask.hpp) · [镜口发布时序与 F6/F7 复测](lens-stage-scheduling.md) · [镜口连通恢复](lens-connectivity.md) · [行走定位](lens-walking.md)
 - **水下和出水渲染**。游泳也使用 Lens MVP。由 [水下场景样本](../../lens-mvp/source/swim_scene_sample.hpp) 与 [出水后处理](../../lens-mvp/source/underwater_postprocess.hpp) 接通实际下潜、出水状态和镜头污渍。原版沿用已核验的 HUD 前入口。搭配 ShaderRedux Vulkan（DXVK）时，可按需注册 [V1 阶段回调](../../lens-mvp/source/shaderredux_render_stage.hpp)。水效消费 HUD 前阶段，在合成入口核对设备和主背缓冲。世界清深前后回调用于镜片视图和热源遮罩。
 - **水下音频与电台**。[SwimAudioMix.h](../../work/native/action_core/SwimAudioMix.h) 与 [swim_audio_filter.hpp](../../work/native/missing_texture_startup/swim_audio_filter.hpp) 使用有效水下视点调节音色，[audio_route.hpp](../../work/native/missing_texture_startup/audio_route.hpp) 管理 AudioRedux 组件的选择与验证。潜水时的阵营无线电与近身播报由 [SwimCommandGate.h](../../work/native/action_core/SwimCommandGate.h)、[SwimRadioPlayback.h](../../work/native/action_core/SwimRadioPlayback.h) 处理，离开水下恢复原生播放路由，轮盘文字与语音有各自的边界。改滤镜须分别验证原版音频、AudioRedux 和离水后的原声恢复。
 - **武器激光与烟雾**。[HandheldLaserLifetime.h](../../work/native/action_core/HandheldLaserLifetime.h) 管理 `e_Laser+` 随本地武器选择启停，视觉参数来自模组特效。独立烟雾遮蔽走 [SmokeIndependent.cs](../../work/native/smoke_occlusion/host/SmokeIndependent.cs) 和 [原生烟雾控制器](../../work/native/smoke_occlusion/runtime.hpp)。[挂载入口](../../work/native/smoke_occlusion/mount.hpp) 将公共 `Smoke.zip` 映射到虚拟目录 `bf2oe_fog_v1`。手持烟失效或换图后异常时，先查 `BF2OE/logs/BF2OE.Smoke.log` 的模板登记与代理创建记录。控制器按直接效果模板或当前模组内唯一匹配的别名，结合已核实的主烟层和有效寿命选择公共网格。嵌套深度有上限，支持子层旋转；实例创建及清退跟随模拟步。公共资源含 11 档网格，最大遮蔽时长默认 90 秒，已保存的自定义上限继续生效。详见[烟雾遮蔽](../../work/native/smoke_occlusion/README.md)。原生可见性和查询边界见 [particle_gas/live.hpp](../../work/native/particle_gas/live.hpp)。
 - **资源容错与全屏报错**。界面把全屏报错与缺失贴图容错投影到同一方案。受支持的缺图路径使用替代纹理并报告缺图名称。全屏报错包装在显示原生错误框前尝试最小化游戏窗口。 [缺图实现](../../work/native/missing_texture/missing_texture_runtime.cpp) · [报错包装源码](../../work/native-error-wrapper/source/)
+
+武器自带侧瞄使用独立的 HUD 瞄具身份，主瞄遮罩与普通标记只用于其所属分支。配置了独立镜片的侧瞄可通过 `_BF2OELENS_SIDE` 标记取得裁剪。主镜片先完成同帧合成时，主色面上后一笔符合条件的独立侧镜仅生成专用裁剪遮罩。发布时记下当前模型，绘制准星时再复核实例、附件、LOD 与瞄具。共享多面材质仍按既有分片逻辑处理。 [标记识别](../../lens-mvp/source/texture_lens_marker.hpp) · [HUD 瞄具身份](../../lens-mvp/source/hud_gui_reference.hpp)
 
 ### 热成像与敌人高亮
 

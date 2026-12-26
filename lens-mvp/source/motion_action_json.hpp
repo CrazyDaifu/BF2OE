@@ -7,6 +7,23 @@
 
 namespace bf2oe_motion_schedule {
 // All formatting, trigonometry and comparisons run on the existing writer thread.
+inline void switch_json(std::ostream& out,const Snapshot& n){
+    const auto& e=n.lastSwitch;
+    const auto& h=n.hierarchy;
+    if(!e.serial||!h.serial||e.actor!=h.actor||e.weapon!=h.weapon||e.context!=h.context||
+       h.tick-e.tick>250){out<<"null";return;}
+    const char* name="Unknown";
+    switch(e.decision){
+    case SwitchDecision::Native:name="Native";break;
+    case SwitchDecision::WaitFire:name="WaitFire";break;
+    case SwitchDecision::KeepReload:name="KeepReload";break;
+    case SwitchDecision::KeepModern:name="KeepModern";break;
+    case SwitchDecision::CarryBolt:name="CarryBolt";break;
+    }
+    out<<R"({"serial":)"<<e.serial<<R"(,"tick":)"<<e.tick<<R"(,"message":)"<<e.message
+       <<R"(,"priority":)"<<e.priority<<R"(,"decision":")"<<name<<R"(","trigger":)"<<e.trigger
+       <<R"(,"bundle":)"<<e.bundle<<R"(,"instance":)"<<e.instance<<'}';
+}
 inline const char* sight_status(int status){
     switch(status){
     case bf2oe_ads_sight::NotChecked:return "NotChecked";

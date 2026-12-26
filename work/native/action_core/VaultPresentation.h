@@ -28,7 +28,15 @@ static volatile long sessionLock=0;
 
 static bool acquire(){return _InterlockedCompareExchange(&sessionLock,1,0)==0;}
 static void release(){_InterlockedExchange(&sessionLock,0);}
-static bool hasPublication(){return vaultPresentationPublished==vaultPresentationGeneration;}
+static long publishedGeneration(){
+    const long published=vaultPresentationPublished;
+    return published==vaultPresentationGeneration?published:0;
+}
+static bool hasPublication(){return publishedGeneration()!=0;}
+static void cancelObserved(long observed){
+    if(observed)_InterlockedCompareExchange(&vaultPresentationGeneration,
+        static_cast<long>(static_cast<u32>(observed)+1u),observed);
+}
 static void cancel(){_InterlockedIncrement(&vaultPresentationGeneration);}
 static bool enabled(){return RadialGestureMode==1&&RuntimeConfig.vaultEnabled==1;}
 

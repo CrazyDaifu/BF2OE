@@ -75,6 +75,15 @@ static u32 LensReticleSight(void* weapon,void* zoom){
  default:return NativeAim;
  }
 }
+// Request 39 only. Camera/FOV queries continue using LensReticleSight.
+// A configured side HUD may use the very same GUI index as the main sight.
+static u32 LensHudSight(void* weapon,void* zoom){
+ const u32 sight=LensReticleSight(weapon,zoom);
+ void* context=aim_mode_switch_state.context;
+ if(sight==bf2oe_hud_gui::NativeAim&&context&&AuthoredAimCurrent(weapon,context)&&
+    (field<u32>(context,8)&16))return bf2oe_hud_gui::AuthoredSide;
+ return sight;
+}
 static bool ProfileSideHudIndex(void* weapon,void* hud,u32& index){
  if(!weapon||!hud)return false;
  void* actor=local_actor();

@@ -31,11 +31,18 @@ struct ActionSample {
 };
 // Native hierarchy evidence and render evidence are independent. These
 // matrices are the hierarchy's output, not the vertices consumed by a draw.
+enum class SwitchDecision : uint32_t { Native, WaitFire, KeepReload, KeepModern, CarryBolt };
+struct SwitchEvent {
+    uint32_t serial, tick, actor, weapon, context, message, priority;
+    SwitchDecision decision;
+    uint32_t trigger, bundle, instance;
+};
 struct Snapshot {
     Pose update, hierarchy;
     uint32_t dropped, mesh, paletteHash;
     uint32_t matrices[3][16]; // left wrist 7, right wrist 33, weapon bone 54
     ActionSample action;
+    SwitchEvent lastSwitch; // Most recent decision, independent of the sampled hierarchy.
 };
-static_assert(sizeof(Snapshot)==2684,"motion schedule x86 ABI");
+static_assert(sizeof(Snapshot)==2728,"motion schedule x86 ABI");
 }

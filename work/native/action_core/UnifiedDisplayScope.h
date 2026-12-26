@@ -8,6 +8,7 @@ static bool DisplayMatrixEqual(const u8* current,const PoseMatrix& raw){
  for(u32 i=0;i<sizeof(raw.a);++i)if(current[i]!=original[i])return false;
  return true;
 }
+#include "DisplayHistory.h"
 struct DisplayPoseScope {volatile long locked;u32 thread,depth,serial;void *skeleton,*sideLodActor;float sideLodPhase;bool sideLodReady,sideLodCommitted;};
 static DisplayPoseScope display_scope={0};
 static u32 DisplayPoseSerial(){return display_scope.serial;}
@@ -99,6 +100,7 @@ static void __cdecl DisplayPoseBegin(void* skeleton){
  u32 thread=DisplayPoseThread();
  if(_InterlockedCompareExchange(&display_scope.locked,1,0)){
   if(display_scope.thread!=thread)return;
+  DisplayHistory::interrupt();
   ++display_scope.depth;
   if(display_scope.sideLodCommitted&&display_scope.sideLodReady&&display_scope.sideLodActor)
    SideZoomLodPresent(display_scope.sideLodActor,1.0f,false);
@@ -106,13 +108,16 @@ static void __cdecl DisplayPoseBegin(void* skeleton){
   display_scope.sideLodCommitted=false;
   GestureRestoreVaultLayer(display_scope.skeleton);
   DisplayLowerRestore(display_scope.skeleton);DisplayMirrorRestore(display_scope.skeleton);RootLocalRestoreOwned(display_scope.skeleton);DisplaySideRestore(display_scope.skeleton);
- }else {++display_scope.serial;display_scope.thread=thread;display_scope.depth=1;display_scope.skeleton=skeleton;display_scope.sideLodActor=0;display_scope.sideLodCommitted=false;}
+ }else {DisplayHistory::begin();++display_scope.serial;display_scope.thread=thread;display_scope.depth=1;display_scope.skeleton=skeleton;display_scope.sideLodActor=0;display_scope.sideLodCommitted=false;}
 }
 static void __cdecl DisplayPoseEnd(void* skeleton){
  if(!display_scope.locked||display_scope.thread!=DisplayPoseThread())return;
  if(display_scope.depth>1){--display_scope.depth;return;}
+ const bool observed=DisplayHistory::pending.active&&!DisplayHistory::pending.interrupted&&
+                     skeleton==display_scope.skeleton&&DisplayHistory::matches(skeleton,DisplayHistory::pending.shownRoot);
  GestureRestoreVaultLayer(display_scope.skeleton);
  DisplayLowerRestore(display_scope.skeleton);DisplayMirrorRestore(display_scope.skeleton);RootLocalRestoreOwned(display_scope.skeleton);DisplaySideRestore(display_scope.skeleton);
+ DisplayHistory::finish(skeleton,observed);
  WeaponFirePose::Retire(display_scope.skeleton);
  display_scope.depth=0;display_scope.skeleton=0;_InterlockedExchange(&display_scope.locked,0);
 }

@@ -902,6 +902,7 @@ namespace BF2Patcher {
             { "1. 复制原镜片 DDS，保留内容和 Alpha 通道。", "1. Copy the original lens DDS, retaining its content and alpha channel." },
             { "2. 在副本名称中加入 BF2OELENS，例如 1p87_BF2OELENS.dds。名称大小写均可。", "2. Add BF2OELENS to the copy's name, for example 1p87_BF2OELENS.dds. Case does not matter." },
             { "MCX 或 SCAR-H 更换主瞄玻璃时，可用 _BF2OELENS_MAIN。MCX 合镜近眼玻璃可用 _BF2OELENS_NEAR。把后缀写在 .dds 前，仅用于对应玻璃的独立材质。", "For replacement MCX or SCAR-H main sight glass, use _BF2OELENS_MAIN; for MCX near-eye combined sight glass, use _BF2OELENS_NEAR. Place the suffix before .dds and use it only on the corresponding glass's separate material." },
+            { "武器自带的侧瞄如有独立镜片，可在 .dds 前加 _BF2OELENS_SIDE。未匹配侧瞄镜片时，准星按原样显示。", "For a weapon's built-in side sight with separate glass, add _BF2OELENS_SIDE before .dds. If no side lens matches, the reticle stays unclipped." },
             { "3. 把目标镜片材质的 Texture1 改为副本路径，保持 shader、Technique、Alpha Blend 及其它透明设置。", "3. Set the target lens material's Texture1 to the copy path; retain shader, Technique, Alpha Blend, and other transparency settings." },
             { "4. 把副本放进模型实际加载的资源目录或资源包，重启游戏验证。", "4. Place the copy in the resource directory or archive actually loaded by the model, then restart the game to verify." },
             { "查看标记图例", "View marking example" },

@@ -29,7 +29,8 @@ def run_fixture(transaction=False, stock_exe=None, audio=False):
         registry = json.loads((HOST / 'settings-registry.json').read_bytes())
         contracts = json.loads((HOST / 'feature-contracts.json').read_bytes())
         predicates = registry['featurePredicates']
-        if set(predicates) != set(contracts['FeatureIds']) | {'smoke', 'generic-holster'}:
+        settings_only = set(contracts.get('NativeSettingsOnlyFeatures', ()))
+        if set(predicates) != set(contracts['FeatureIds']) | settings_only | {'smoke', 'generic-holster'}:
             raise AssertionError('Review host predicates against native contract IDs')
         (work / 'cases').mkdir()
         (work / 'cases/rules.json').write_text(json.dumps(predicates), encoding='utf8')
@@ -74,7 +75,8 @@ def run_fixture(transaction=False, stock_exe=None, audio=False):
             $assembly=[Reflection.Assembly]::LoadFrom("$pwd/fixture.dll")
             try {{ {invocation} }}
             catch {{ [Console]::Error.WriteLine($_.Exception.ToString()); exit 1 }}
-        """], cwd=work, check=True, timeout=60)
+        """], cwd=work, env=dict(os.environ, BF2OE_LANGUAGE_PREFERENCE_FILE=str(work / 'language.txt')),
+                       check=True, timeout=60)
 
 
 if __name__ == '__main__':

@@ -126,6 +126,8 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
     const auto scene=wrapped->zoom.gpu.scene.p;
     const auto mask=wrapped->zoom.gpu.mask.p;
     VERIFY(shader&&seed&&scene&&mask&&!wrapped->modelPass.preparePending);
+    VERIFY(wrapped->zoom.gpu.spare.p&&wrapped->modelPass.eye.p);
+    const auto prewarmedEye=wrapped->modelPass.eye.p;
     VERIFY(wrapped->BeginScene()==S_OK);
     VERIFY(wrapped->Clear(0,nullptr,D3DCLEAR_ZBUFFER,0,1,0)==S_OK);
     D3DRECT rim[]={{65,85,70,155},{131,85,136,155},{70,85,131,90},{70,151,131,156}};
@@ -162,7 +164,7 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         1e6*(warmQpc.QuadPart-startQpc.QuadPart)/frequency.QuadPart,
         1e6*(endQpc.QuadPart-firstQpc.QuadPart)/frequency.QuadPart);
     VERIFY(shader==wrapped->modelPass.geometry.ps[1].p&&seed==wrapped->zoom.gpu.raw.seedPixel.p&&
-        scene==wrapped->zoom.gpu.scene.p&&mask==wrapped->zoom.gpu.mask.p);
+        scene==wrapped->zoom.gpu.scene.p&&mask==wrapped->zoom.gpu.mask.p&&prewarmedEye==wrapped->modelPass.eye.p);
     VERIFY(wrapped->frameComposited&&wrapped->currentLiveMask);
     auto& t=wrapped->performance.frame().sceneReceipt.modelTiming;
     VERIFY(t.weapon==sample.weapon&&t.level==sample.level&&t.lod==1&&t.submitQpc>=t.matchQpc&&t.matchQpc&&!t.conflict);
@@ -372,6 +374,60 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
     }
     VERIFY(readSurface.p->UnlockRect()==S_OK&&delta>0);
     fprintf(output,"surface delayed-rim changed=%d\n",delta);
+    // Exercise the release hotkeys-off path with a two-run row and an
+    // independently measured actual F7 consumer-mask snapshot.
+    configuredDebugHotkeys=false;
+    ++wrapped->frameSerial;wrapped->frameComposited=false;
+    VERIFY(wrapped->BeginScene()==S_OK&&wrapped->Clear(0,nullptr,D3DCLEAR_ZBUFFER,0,1,0)==S_OK);
+    VERIFY(d->Clear(4,border,D3DCLEAR_ZBUFFER,0,.3f,0)==S_OK);
+    D3DRECT island{168,108,176,114};
+    VERIFY(d->Clear(1,&island,D3DCLEAR_ZBUFFER,0,.1f,0)==S_OK);
+    scopes_.Begin(scope,GetCurrentThreadId(),42,tuple,material,uintptr_t(g),uintptr_t(record));
+    VERIFY(Current(token)&&Consume(token,tuple,DrawRole::Original,material));
+    VERIFY(wrapped->try_lens(draw,nullptr,material,&token,false)==S_OK);
+    scopes_.End(scope,false);
+    auto& graph=wrapped->modelPass.geometry;
+    bf2oe_manual_capture::SelectedMask chosenMask;size_t actualBytes=0;
+    chosenMask.capture(d,graph.checked.tex.p,graph.bounds.tex.p,true,320,240,80,9,actualBytes);
+    chosenMask.expand();
+    VERIFY(chosenMask.visible==61*61-8*6&&chosenMask.spans[2]==3.f);
+    VERIFY(chosenMask.image.argb[110*320+180]==0xffffffff&&chosenMask.image.argb[110*320+170]==0xff000000);
+    bf2oe_aperture::Trial diagnostic;
+    diagnostic.observe_clear(d,S_OK,true,true);
+    diagnostic.sample(d,sample,80,9,"fixture",bf2oe_model::observe,uintptr_t(wrapped),&graph);
+    VERIFY(diagnostic.read&&!strcmp(diagnostic.scanDirection,"connected"));
+    VERIFY(wrapped->EndScene()==S_OK);
+    fprintf(output,"surface graph actual=%llu direction=%s\n",chosenMask.visible,diagnostic.scanDirection);
+    configuredDebugHotkeys=true;
+    // A missing camera packet can retain the identity only once. The
+    // second frame has no depth wall and must not reuse the first mask.
+    VERIFY(lookup());
+    auto& identity=wrapped->modelPass.axisHistory;
+    const auto same=identity.domain;
+    VERIFY(identity.matches(proof,sample,sight,wrapped->frameSerial+1,same));
+    auto altered=proof;altered.revision++;
+    VERIFY(!identity.matches(altered,sample,sight,wrapped->frameSerial+1,same));
+    auto changedDomain=same;changedDomain.depth++;
+    VERIFY(!identity.matches(proof,sample,sight,wrapped->frameSerial+1,changedDomain));
+    VERIFY(!identity.matches(proof,sample,sight,wrapped->frameSerial+2,same));
+    put(instance,0x84+12*4,.021f);
+    for(unsigned gap=1;gap<=2;++gap){
+        ++wrapped->frameSerial;wrapped->frameComposited=false;
+        VERIFY(wrapped->BeginScene()==S_OK&&wrapped->Clear(0,nullptr,D3DCLEAR_ZBUFFER,0,1,0)==S_OK);
+        scopes_.Begin(scope,GetCurrentThreadId(),42,tuple,material,uintptr_t(g),uintptr_t(record));
+        VERIFY(Current(token)&&Consume(token,tuple,DrawRole::Original,material));
+        const auto result=wrapped->try_lens(draw,nullptr,material,&token,false);
+        VERIFY((result==S_OK)==(gap==1));
+        if(gap==1){
+            bf2oe_manual_capture::SelectedMask m;size_t bytes=0;
+            auto& gpu=wrapped->modelPass.geometry;
+            m.capture(d,gpu.checked.tex.p,gpu.bounds.tex.p,true,320,240,80,3,bytes);
+            VERIFY(!strcmp(m.status,"empty"));
+        }
+        scopes_.End(scope,false);VERIFY(wrapped->EndScene()==S_OK);
+    }
+    put(instance,0x84+12*4,0.f);
+    fprintf(output,"surface identity one-gap empty expired PASS\n");
     // Pure tube: only three walls at the opaque draw, fourth at HUD.
     ++wrapped->frameSerial;wrapped->frameComposited=false;
     reticleScopeInstalled=true;configuredEffects|=bf2oe_lens_effect::AdsReticleClip;
@@ -491,6 +547,8 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
     if(GetFileAttributesA("usrif_m4eotech.bin")!=INVALID_FILE_ATTRIBUTES)
         cases.insert(cases.end(),{"usrif_m4eotech.bin","insrg_sig552_okp.bin","insrg_nagantzf.bin"});
     cases.insert(cases.end(),{"mw_scare.bin","mw_scare.bin"});
+    if(GetFileAttributesA("aimpoint2.bin")!=INVALID_FILE_ATTRIBUTES)
+        cases.insert(cases.end(),{"aimpoint2.bin","uslmg_m249saw_elcan.bin","xm8c_eotech.bin","rurif_ak74u_pk-a.bin","compm2.bin"});
     bool secondAxis=false;
     for(auto name:cases){
         FILE* f=fopen(name,"rb");VERIFY(f);
@@ -508,7 +566,23 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
             b.vcount+=m[2];b.icount+=3*m[3];
         }
         fclose(f);b.vb=vtx.data();b.ib=idx.data();
-        auto chosen=bf2oe_model::tube::for_lod(b,level,false,true);
+        const bool hollow=!strcmp(name,"compm2.bin");
+        auto chosen=bf2oe_model::tube::for_lod(b,level,hollow,true);
+        if(hollow){
+            fprintf(output,"surface hollow role=%u eye=%u\n",U(chosen.anchor.role),chosen.eyeFaces);
+            VERIFY(!chosen.curved&&!chosen.flat&&chosen.anchor.role==Role::Tube&&chosen.eyeFaces==22);
+        }
+        const bool ap=hollow||!strcmp(name,"aimpoint2.bin")||!strcmp(name,"uslmg_m249saw_elcan.bin")||
+            !strcmp(name,"xm8c_eotech.bin")||!strcmp(name,"rurif_ak74u_pk-a.bin");
+        if(ap){
+            auto& pane=chosen.anchor;
+            fprintf(output,"surface %s role=%u filled=%d eye=%u\n",name,U(pane.role),pane.filled,chosen.eyeFaces);
+            VERIFY(chosen.eyeFaces||pane.filled);
+            if(!strcmp(name,"uslmg_m249saw_elcan.bin"))VERIFY(chosen.eyeFaces==22&&pane.slot==5);
+            memcpy(instance+0x84,projection,sizeof projection);
+            world[12]=-pane.x;world[13]=-pane.y;world[14]=.24f-pane.z;
+            material={MaterialClass::Eligible,MaterialReason::None,10,1};
+        }
         const bool shared=!strcmp(name,"mw_scare.bin");
         if(shared){
             VERIFY(chosen.sharedSegment&&chosen.otherFaces&&chosen.eyeFaces);
@@ -566,8 +640,24 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         draw={D3DPT_TRIANGLELIST,INT(base),0,nv,start,nf};
         coverage::Ref<IDirect3DSurface9> intermediate;
         if(shared)VERIFY(d->CreateRenderTarget(320,240,desc.Format,D3DMULTISAMPLE_NONE,0,FALSE,intermediate.out(),nullptr)==S_OK);
-        for(UINT scenario=0;scenario<(shared?5u:2u);++scenario){
+        const bool attached=hollow||!strcmp(name,"aimpoint2.bin");
+        BYTE child[0x160]{};
+        if(attached){
+            put(gun,0x38,sibling);put(child,0x38,instance);
+            put(instance,0x2ac,child);
+        }
+        std::vector<DWORD> centered;
+        int oldShift=0;
+        for(UINT scenario=0;scenario<(shared?5u:ap?6u:2u);++scenario){
             const UINT cap=scenario==1?10:80;
+            const int shift=!ap||scenario<2?0:scenario==2?-9:scenario==3?7:scenario==4?-5:0;
+            if(ap&&shift!=oldShift){
+                VERIFY(vb.p->Lock(0,0,(void**)&vs,0)==S_OK);
+                for(U j=0;j<nv;++j)vs[base+j].x+=float(shift-oldShift);
+                VERIFY(vb.p->Unlock()==S_OK);
+                world[12]=-lens.x+shift*.24f/120;
+                oldShift=shift;
+            }
             const bool post=shared&&scenario>=2&&scenario<=3;
             auto* outputTarget=post?intermediate.p:back.p;
             VERIFY(d->SetRenderTarget(0,outputTarget)==S_OK);
@@ -576,6 +666,11 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
             ++wrapped->frameSerial;wrapped->frameComposited=false;
             VERIFY(wrapped->BeginScene()==S_OK);
             VERIFY(d->Clear(0,nullptr,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,0xff181818,1,0)==S_OK);
+            if(ap){
+                D3DRECT post{151,113,169,160};
+                VERIFY(d->Clear(1,&post,D3DCLEAR_ZBUFFER,0,.05f,0)==S_OK);
+                wrapped->modelPass.boundary(d,S_OK,true);
+            }
             if(shared){
                 reticleScopeInstalled=true;
                 configuredEffects|=bf2oe_lens_effect::AdsReticleClip;
@@ -590,7 +685,47 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
             VERIFY(d->Clear(2,marks,D3DCLEAR_TARGET,0xffeeeeee,1,0)==S_OK);
             scopes_.Begin(scope,GetCurrentThreadId(),42,tuple,material,uintptr_t(g),uintptr_t(record));
             VERIFY(Current(token)&&Consume(token,tuple,DrawRole::Original,material));
-            VERIFY(wrapped->try_lens(draw,nullptr,material,&token,false)==S_OK);
+            if(hollow){
+                put(child,0x28,gun);put(g,0x160,0u);
+                auto solid=material;solid.alpha=0;solid.classification=MaterialClass::KnownReject;
+                solid.reason=MaterialReason::AlphaMismatch;
+                VERIFY(d->SetRenderState(D3DRS_ALPHABLENDENABLE,FALSE)==S_OK);
+                VERIFY(d->SetRenderState(D3DRS_ZWRITEENABLE,TRUE)==S_OK);
+                reticleScopeInstalled=true;
+                VERIFY(!wrapped->draw_model_optic(draw,token,solid,true));
+                if(!wrapped->modelPass.pending.cap.ready)fprintf(output,"cap failed at shift=%d scenario=%u\n",shift,scenario);
+                VERIFY(wrapped->modelPass.pending.cap.ready&&!wrapped->modelPass.attempted);
+                VERIFY(!wrapped->modelPass.pending.cap.cameraSurface);
+                pairedMode=true;
+                VERIFY(!wrapped->effectArmed);
+                VERIFY(wrapped->complete_aperture(sample,sight,true));
+                VERIFY(!wrapped->effectArmed);
+                pairedMode=false;
+                VERIFY(d->SetRenderState(D3DRS_ALPHABLENDENABLE,TRUE)==S_OK);
+                VERIFY(d->SetRenderState(D3DRS_ZWRITEENABLE,FALSE)==S_OK);
+                put(g,0x160,1u);
+            }else if(attached){
+                put(child,0x28,sibling);
+                VERIFY(wrapped->try_lens(draw,nullptr,material,&token,false)==S_FALSE);
+                put(child,0x28,gun);child[0x13d]=1;
+                VERIFY(wrapped->try_lens(draw,nullptr,material,&token,false)==S_FALSE);
+                child[0x13d]=0;
+            }
+            if(!hollow)VERIFY(wrapped->try_lens(draw,nullptr,material,&token,false)==S_OK);
+            if(ap){
+                bf2oe_manual_capture::SelectedMask actual;size_t bytes=0;
+                actual.capture(d,wrapped->liveCapture.texture.p,wrapped->liveBounds.levels.back()->texture.p,
+                    false,320,240,cap,42,bytes);
+                actual.expand();
+                if(cap==80){
+                    VERIFY(actual.visible>2000&&actual.image.argb[120*320+160]==0xffffffff);
+                    if(!scenario)centered.assign(actual.image.argb.begin(),actual.image.argb.end());
+                    for(int y=0;y<240;++y)for(int x=0;x<320;++x){
+                        int ref=x-shift;
+                        VERIFY(actual.image.argb[y*320+x]==(ref<0||ref>=320?0xff000000: centered[y*320+ref]));
+                    }
+                }else VERIFY(!strcmp(actual.status,"over_limit"));
+            }
             if(shared){
                 VERIFY(wrapped->performance.frame().sceneReceipt.composite.color==uintptr_t(outputTarget));
                 bf2oe_manual_capture::SelectedMask actual;size_t bytes=0;
@@ -602,7 +737,7 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
                     VERIFY(actual.image.argb[120*320+160]==0xffffffff&&actual.image.argb[120*320+245]==0xff000000);
                 }else VERIFY(!strcmp(actual.status,"empty"));
             }
-            VERIFY(!strcmp(wrapped->performance.frame().sceneReceipt.mask,shared?"model_shared_pane":chosen.eyeFaces?"model_eye_pane":"model_native_glass"));
+            VERIFY(!strcmp(wrapped->performance.frame().sceneReceipt.mask,hollow?"model_frame_cap":shared?"model_shared_pane":chosen.eyeFaces?"model_eye_pane":"model_native_glass"));
             coverage::Ref<IDirect3DIndexBuffer9> original;
             VERIFY(d->GetIndices(original.out())==S_OK&&original.p==ib.p);
             VERIFY(wrapped->zoom.gpu.scene.p==scene);
@@ -640,6 +775,8 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
             if(shared)fprintf(output,"surface shared-axis depth=%f post=%d changed=%d\n",lens.z,post,changes);
             VERIFY((cap==80)==(changes>0));
         }
+        if(ap)fprintf(output,"surface exact motion %s normal=5 cap=1\n",name);
+        if(attached){put(gun,0x38,instance);put(instance,0x2ac,gun);}
     }
     bf2oe_sight::RetireMesh(key);VERIFY(!lookup());
     // No mesh or alpha draw at all. HUD must belong to the active main sight.
@@ -687,7 +824,29 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
     VERIFY(ib.p->Lock(0,0,(void**)&is,0)==S_OK);
     const WORD tri[]={0,1,2,2,1,3};memcpy(is,tri,12);VERIFY(ib.p->Unlock()==S_OK);
     VERIFY(d->SetIndices(ib.p)==S_OK&&d->SetStreamSource(0,vb.p,0,sizeof(V))==S_OK);
-    for(int shift:{-39,39,-35,35}){
+    for(int shift:{-39,39,-35,35,-60,60,-52,52,55,58,61}){
+        const bool guided=abs(shift)>=52;
+        if(guided){
+            Selection flat{};flat.flat=1;
+            flat.anchor={Role::Flat,0,0,0,4,2,0,0,0,.03f,.03f,0,false};
+            if(shift==52){
+                // Two material slots with identical counts, opposite draw order.
+                flat.flat=flat.guideCount=2;flat.guides[1]=flat.anchor;
+                flat.guides[0]=flat.anchor;flat.guides[0].base=4;flat.guides[0].slot=1;
+                flat.anchor={};
+                auto duplicate=flat;duplicate.guides[0].base=0;
+                VERIFY(!duplicate.guide_for(0,4,2));
+                auto reverse=flat;std::swap(reverse.guides[0],reverse.guides[1]);
+                VERIFY(reverse.guide_for(0,4,2)&&reverse.anchor.slot==0);
+            }
+            if(shift<=52)VERIFY(catalog.put(key,bf2oe_sight::BeginMesh(key),0,flat));
+            put(view,0x424,0u);
+            put(instance,0x290,0u);put(instance,0x284,levels);put(instance,0x288,slots);
+            put(levels,0,1u);memcpy(slots,materials,16);put(list,0,g);
+            memcpy(instance+0x84,projection,sizeof projection);
+            if(shift==58)put(instance,0x84+12*4,.021f);
+            world[12]=float(shift)*.24f/120;world[13]=0;world[14]=.24f;
+        }
         const int cx=160+shift;
         ++wrapped->frameSerial;wrapped->frameComposited=false;
         VERIFY(wrapped->BeginScene()==S_OK&&wrapped->Clear(0,nullptr,D3DCLEAR_ZBUFFER,0,1,0)==S_OK);
@@ -704,7 +863,7 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         VERIFY(vb.p->Unlock()==S_OK);
         const coverage::DrawArgs overlay{D3DPT_TRIANGLELIST,0,0,4,0,2};
         auto& pass=wrapped->modelPass;
-        bool withHud=abs(shift)==39;
+        bool withHud=abs(shift)==39||abs(shift)==60;
         reticleScopeInstalled=withHud;
         if(withHud)configuredEffects|=bf2oe_lens_effect::AdsReticleClip;
         else configuredEffects&=~bf2oe_lens_effect::AdsReticleClip;
@@ -721,7 +880,12 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         scopes_.End(scope,false);
         VERIFY(pass.binding.sight==sight&&wrapped->frameComposited!=withHud);
         VERIFY(!pass.witness(d,overlay,sample,sight).submitted);
-        if(withHud){
+        if(guided){
+            VERIFY(pass.guides.count==1);
+            VERIFY((pass.guides.point[0][3]<0)==(shift==58));
+            VERIFY(std::fabs(pass.guides.point[0][0]-cx)<2);
+        }
+        if(withHud&&(!guided||shift==-60)){
             // A later draw supports the better-ranked central aperture, but
             // the full-resolution depth contains a one-pixel breach there.
             D3DRECT breach{173,127,177,128};
@@ -741,8 +905,17 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         VERIFY(wrapped->DrawPrimitive(D3DPT_TRIANGLELIST,0,1)==S_OK);
         VERIFY(d->SetRenderState(D3DRS_COLORWRITEENABLE,15)==S_OK);
         bf2oe_hud_reticle::insideReticleFlush=0;
-        VERIFY(wrapped->frameComposited&&!strcmp(wrapped->performance.frame().sceneReceipt.mask,withHud?"hud_supported_aperture":"alpha_supported_aperture"));
-        if(withHud){
+        VERIFY(wrapped->frameComposited&&!strcmp(wrapped->performance.frame().sceneReceipt.mask,guided?"projected_overlay_hint":withHud?"hud_supported_aperture":"alpha_supported_aperture"));
+        if(guided){
+            const auto& receipt=wrapped->performance.frame().sceneReceipt;
+            VERIFY(receipt.projectionGuides==1&&receipt.predictedGuides==unsigned(shift==58));
+            if(shift==-60)VERIFY(receipt.supportDraws==2);
+            bf2oe_manual_capture::SelectedMask evidence;size_t bytes=0;
+            evidence.capture(d,pass.geometry.checked.tex.p,pass.geometry.bounds.tex.p,true,320,240,80,1,bytes);
+            evidence.expand();
+            VERIFY(evidence.visible==625&&evidence.image.argb[120*320+cx]==0xffffffff&&
+                   evidence.image.argb[120*320+160]==0xff000000);
+        }else if(withHud){
             bf2oe_manual_capture::SelectedMask evidence;size_t bytes=0;
             evidence.capture(d,pass.geometry.checked.tex.p,pass.geometry.bounds.tex.p,true,320,240,80,11,bytes);
             evidence.expand();
@@ -767,6 +940,7 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         fprintf(output,"surface supported offset=%d changed=%d\n",shift,delta);
         VERIFY(delta>0);
     }
+    bf2oe_sight::RetireMesh(key);
     // A manually tagged, uncatalogued pane at sampler 3. No automatic model,
     // depth hole or prior Force result is available to authorize these draws.
     reticleScopeInstalled=true;
@@ -808,15 +982,25 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
     for(int j=0;j<4;++j)vs[j]={j&1?190.f:130.f,j&2?150.f:90.f,.2f,1,0};
     vs[4]={40,118,.1f,1,0xff00ff00};vs[5]={300,118,.1f,1,0xff00ff00};vs[6]={160,124,.1f,1,0xff00ff00};
     VERIFY(vb.p->Unlock()==S_OK&&d->SetStreamSource(0,vb.p,0,sizeof(V))==S_OK);
-    for(int k=0;k<8;++k){
-        pairedMode=k>=6;applied=k==7;
+    const char plain[]="Objects/Optic_bF2OeLeNs.dds";
+    const char sideOnly[]="Objects/Optic_BF2OELENS_sIdE.dds";
+    for(int k=0;k<17;++k){
+        // All scenarios deliberately use the same HUD index. Switching
+        // branches after publication must not transfer the old clip.
+        const bool sideTag=k==10||k==12||k==13;
+        const auto* tag=sideTag?sideOnly:k>=8&&k!=9?plain:label;
+        put(texture,0x5c,tag);put(texture,0x6c,unsigned(strlen(tag)));
+        sight=k<8||k==11||k==13?bf2oe_hud_gui::NativeAim:
+            k==14?bf2oe_hud_gui::GenericSide:k==15?bf2oe_hud_gui::mcx_sight(bf2oe_mcx_optic::Base,true):
+            bf2oe_hud_gui::AuthoredSide;
+        pairedMode=k==6||k==7;applied=k==7;
         wrapped->mode=k==4?LensMode::Force:LensMode::Normal;
         ++wrapped->frameSerial;wrapped->frameComposited=false;wrapped->selectedMarked=false;
         wrapped->worldHeat.begin_frame();wrapped->worldBoundarySeen=false;
         configuredEffects=bf2oe_lens_effect::AdsReticleClip;
-        if(k==1||k==4)configuredEffects|=bf2oe_lens_effect::Thermal;
+        if(k==1||k==4||k==9)configuredEffects|=bf2oe_lens_effect::Thermal;
         if(k==2)configuredEffects|=bf2oe_lens_effect::EnemyHighlight;
-        if(k==3||pairedMode)configuredEffects|=bf2oe_lens_effect::Magnification;
+        if(k==3||k==8||k==16||pairedMode)configuredEffects|=bf2oe_lens_effect::Magnification;
         VERIFY(wrapped->BeginScene()==S_OK);
         VERIFY(d->Clear(0,nullptr,D3DCLEAR_TARGET|D3DCLEAR_ZBUFFER,0xff204080,1,0)==S_OK);
         D3DRECT stripe{170,125,174,130};
@@ -835,11 +1019,28 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         scopes_.Begin(scope,GetCurrentThreadId(),42,tuple,material,uintptr_t(g),uintptr_t(record));
         VERIFY(wrapped->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,0,0,4,0,2)==S_OK);
         scopes_.End(scope,false);
+        if(k==16){
+            // Main glass has already authored the frame's color. A later
+            // independently marked side pane may supply only the HUD mask.
+            VERIFY(wrapped->modelPass.attempted&&wrapped->frameComposited&&
+                   !(wrapped->reticleClip.valid&&wrapped->reticleClip.frame==wrapped->frameSerial));
+            const auto submitted=wrapped->performance.frame().sceneReceipt.submitted;
+            put(texture,0x5c,sideOnly);put(texture,0x6c,unsigned(strlen(sideOnly)));
+            scopes_.Begin(scope,GetCurrentThreadId(),42,tuple,material,uintptr_t(g),uintptr_t(record));
+            VERIFY(wrapped->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,0,0,4,0,2)==S_OK);
+            scopes_.End(scope,false);
+            VERIFY(wrapped->reticleClip.alone&&wrapped->reticleClip.sight==bf2oe_hud_gui::AuthoredSide&&
+                   wrapped->clipModel.instance&&wrapped->performance.frame().sceneReceipt.submitted==submitted);
+        }
         fprintf(output,"surface shared k=%d marked=%d clip=%d drawn=%d reason=%s\n",k,wrapped->selectedMarked,
             wrapped->reticleClip.frame==wrapped->frameSerial,wrapped->frameComposited,wrapped->performance.frame().diagnostic.markerReason);
-        VERIFY(wrapped->selectedMarked==(k!=5));
-        VERIFY((wrapped->reticleClip.frame==wrapped->frameSerial)==(k!=5));
-        VERIFY(wrapped->frameComposited==((k>0&&k<5)||k==7));
+        VERIFY(wrapped->selectedMarked==(k!=5&&k!=13));
+        const bool published=(k<8&&k!=5)||k==10||k==11||k==12||k==16;
+        VERIFY((wrapped->reticleClip.frame==wrapped->frameSerial)==published);
+        if(k==10||k==12)VERIFY(wrapped->clipModel.instance);
+        VERIFY(wrapped->frameComposited==((k>0&&k<5)||k==7||k==8||k==9||k==16));
+        if(k==11)sight=bf2oe_hud_gui::AuthoredSide;
+        if(k==12)sight=bf2oe_hud_gui::NativeAim;
         VERIFY(d->SetPixelShader(nullptr)==S_OK&&d->SetTexture(3,nullptr)==S_OK);
         bf2oe_hud_reticle::insideReticleFlush=3620;
         VERIFY(wrapped->DrawPrimitive(D3DPT_TRIANGLELIST,4,1)==S_OK);
@@ -849,14 +1050,17 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         VERIFY(readSurface.p->LockRect(&data,nullptr,D3DLOCK_READONLY)==S_OK);
         auto pixel=[&](int x,int y){return ((DWORD*)((BYTE*)data.pBits+y*data.Pitch))[x]&0xffffff;};
         VERIFY(pixel(160,120)==0x00ff00);
-        VERIFY(pixel(100,119)==(k==5?0x00ff00:0x204080));
+        const bool cropped=published&&k!=11&&k!=12;
+        VERIFY(pixel(100,119)==(cropped?0x204080:0x00ff00));
         VERIFY(pixel(100,130)==0x204080);
         if(k==1||k==2||k==4)VERIFY(pixel(160,130)!=0x204080);
         if(k==0||k==5)VERIFY(pixel(160,130)==0x204080);
-        if(k==3||k==7)VERIFY(pixel(171,127)!=0xeeeeee);
+        if(k==3||k==7||k==8)VERIFY(pixel(171,127)!=0xeeeeee);
         if(k==6)VERIFY(pixel(171,127)==0xeeeeee);
         VERIFY(readSurface.p->UnlockRect()==S_OK);
     }
+    sight=bf2oe_hud_gui::NativeAim;
+    fprintf(output,"surface side HUD pixel routing PASS\n");
     // Glassless fallback: the first HUD primitive can identify the aperture
     // for either clipping or thermal separately.
     pairedMode=applied=false;
@@ -894,6 +1098,7 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
 extern "C" int model_binding(IDirect3D9* api,IDirect3DDevice9* d,const bf2oe_model::Anchor& glass,const bf2oe_model::Anchor& tube,const bf2oe_model::Anchor& ring,FILE* output){
     if(!bf2oe_sight::Start())return -1;
     api->AddRef();d->AddRef();
+    configuredDebugHotkeys=true; // This fixture also checks the timing receipt.
     auto factory=new Factory(api);auto wrapped=new Device(d,factory);factory->Release();
     const auto line=binding_test::check(wrapped,glass,tube,ring,output);
     effectControlCallback.store(nullptr);

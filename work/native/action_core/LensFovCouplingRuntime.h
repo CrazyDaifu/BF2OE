@@ -15,6 +15,7 @@ static u32 McxLensOpticSelection(u32 player,u32 actor,u32 weapon);
 static u32 ScarLensSight(u32 player,u32 actor,u32 weapon);
 static bool Mk47UsesDirectSideReticle(void* weapon,void* zoom);
 static u32 LensReticleSight(void* weapon,void* zoom);
+static u32 LensHudSight(void* weapon,void* zoom);
 static bool ProfileSideHudIndex(void* weapon,void* hud,u32& index);
 // Included after the ordinary native FOV reader. This changes only the outgoing
 // local camera input; native Player C0/C4 and their timing remain untouched.
@@ -354,7 +355,7 @@ extern "C" int __cdecl BF2OELensEffectControl(int request,u32 player,u32 actor,u
         const unsigned hip=field<u32>(tpl,0xd4);
         u32 active=field<u32>(tpl,0xd8);
         ProfileSideHudIndex(gun,hud,active);
-        if(sightRequest)return bf2oe_hud_gui::optical_alt(hip,active)?int(LensReticleSight(gun,zoom)):0;
+        if(sightRequest)return bf2oe_hud_gui::optical_alt(hip,active)?int(LensHudSight(gun,zoom)):0;
         auto* visible=bf2oe_hud_gui::current_slot(reinterpret_cast<u8*>(image_base()));
         const unsigned reference=visible?bf2oe_hud_gui::distinct_ads(*visible,hip,active):0;
         return reference&&!Mk47UsesDirectSideReticle(gun,zoom)?int(reference):0;

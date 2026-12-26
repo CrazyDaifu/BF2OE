@@ -198,7 +198,7 @@ def check_sources(root):
                  'initial_scale_display_shader.hlsl',
                  'initial_scale_summary_first_shader.hlsl',
                  'initial_scale_summary_merge_shader.hlsl',
-                 'aperture_components_shader.hlsl', 'aperture_origin_shader.hlsl', 'aperture_scan_shader.hlsl', 'aperture_validate_shader.hlsl', 'aperture_bounds_shader.hlsl',
+                 'aperture_runs_shader.hlsl', 'aperture_connected_shader.hlsl', 'aperture_components_shader.hlsl', 'aperture_origin_shader.hlsl', 'aperture_scan_shader.hlsl', 'aperture_validate_shader.hlsl', 'aperture_bounds_shader.hlsl',
                  'gpu_radial_transition.hlsli'):
         shader = read('lens-mvp/source/' + name)
         check('explicit_lod_' + name, not re.search(r'\btex2D\s*\(', shader) and (name.endswith('.hlsli') or bool(re.search(r'\btex2Dlod\s*\(', shader))),

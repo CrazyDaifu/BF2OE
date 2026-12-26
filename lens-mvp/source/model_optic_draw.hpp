@@ -19,6 +19,9 @@ struct Aperture {
     IDirect3DTexture9* pixels=nullptr;
     IDirect3DTexture9* bounds=nullptr;
     bool rows=false,competition=false;
+    // A reconstructed rim and a native sheet share the same texture format.
+    // Only a directly identified surface can request camera compensation.
+    bool cameraSurface=false;
 };
 struct Pass {
     bf2oe_aperture::Context geometry;
@@ -38,7 +41,14 @@ struct Pass {
         Displayed model{};
         UINT x=0,y=0;
         uint64_t ordinal=0;
-    } pending;
+    };
+    struct FrameCandidate:Pending { Aperture cap{}; } pending;
+    struct PlaneHint:Pending {
+        U slot=0;
+        float span=0;
+        bool predicted=false;
+    } flatHint;
+    bf2oe_aperture::Guides guides;
     coverage::DrawArgs hints[4]{};
     unsigned hintCount=0;
     bool hintTried=false;
@@ -54,7 +64,7 @@ struct Pass {
     IDirect3DTexture9* support(const bf2oe_fov_probe::Sample& p,unsigned branch)const{
         return ready()&&binding.matches(p,branch)?hint.texture.p:nullptr;
     }
-    void invalidate_hint(){binding={};displayed={};hintTried=false;hintCount=0;}
+    void invalidate_hint(){guides={};flatHint={};binding={};displayed={};hintTried=false;hintCount=0;}
     coverage::Ref<IDirect3DIndexBuffer9> eye;
     uint16_t indices[4*3*eyeLimit]{};
     live_mask_bounds::Context competing;
@@ -64,7 +74,79 @@ struct Pass {
         UINT revision=0,lod=0,slot=0;
         uint64_t frame=0;
     } history;
-    void forget(){history={};}
+    // Identity survives one missing projection, never an old pixel or
+    // camera authorization. Only a fresh projection renews this record.
+    struct AxisHistory {
+        Identity key{};
+        bf2oe_scene::Domain domain{};
+        UINT x=0,y=0;
+        bool matches(const Observation& p,const bf2oe_fov_probe::Sample& owner,
+                     unsigned sight,uint64_t frame,const bf2oe_scene::Domain& live)const{
+            return key.frame+1==frame&&key.owner.matches(owner,sight)&&key.instance==p.instance&&
+                key.mesh==p.mesh&&key.revision==p.revision&&key.lod==p.lod&&
+                key.slot==p.selection.anchor.slot&&domain.matches(live);
+        }
+    } axisHistory;
+    struct PlaneTrack:AxisHistory {float span=0,dx=0,dy=0;} planes[4];
+    const PlaneTrack* recent(const Observation& p,const bf2oe_fov_probe::Sample& owner,
+                              U sight,uint64_t frame)const{
+        if(std::strcmp(p.status,"queued_projection_mismatch")!=0)return nullptr;
+        for(const auto& h:planes)if(h.matches(p,owner,sight,frame,clear.bound))return &h;
+        return nullptr;
+    }
+    void offer_plane(const Observation& p,const bf2oe_fov_probe::Sample& owner,U branch,
+                     uint64_t ordinal,const PlaneTrack* previous){
+        flatHint={};
+        const auto& v=clear.bound.vp;
+        float x=previous?previous->x+previous->dx:p.pixel.x;
+        float y=previous?previous->y+previous->dy:p.pixel.y;
+        float span=previous?previous->span:(std::min)(p.pixel.right-p.pixel.left,p.pixel.bottom-p.pixel.top);
+        if(!(x>=1&&x<v.Width-1&&y>=1&&y<v.Height-1&&span>=4))return;
+        flatHint.owner={owner.player,owner.actor,owner.weapon,owner.zoom,owner.level,branch};
+        flatHint.model={p.instance,p.mesh,p.lod,p.revision};
+        flatHint.ordinal=ordinal;flatHint.slot=p.selection.anchor.slot;
+        flatHint.x=UINT(x);flatHint.y=UINT(y);flatHint.span=span;flatHint.predicted=previous!=nullptr;
+    }
+    // Only a successful current coverage draw may publish a guide or
+    // renew identity. Its channel number can change with draw order.
+    void publish_plane(const Displayed& live,const bf2oe_fov_probe::Sample& p,
+                       U branch,uint64_t ordinal,uint64_t frame){
+        const auto& g=flatHint;
+        if(!hintCount||guides.count>=4||!g.owner.matches(p,branch)||g.ordinal!=ordinal||
+           g.model.instance!=live.instance||g.model.mesh!=live.mesh||
+           g.model.lod!=live.lod||g.model.revision!=live.revision)return;
+        auto& pt=guides.point[guides.count++];
+        pt[0]=float(g.x);pt[1]=float(g.y);pt[2]=g.span;
+        pt[3]=g.predicted?-float(hintCount):float(hintCount);
+        if(g.predicted)return;
+        auto* dst=&planes[0];
+        for(auto& h:planes){
+            if(h.key.slot==g.slot&&h.key.mesh==live.mesh){dst=&h;break;}
+            if(h.key.frame<dst->key.frame)dst=&h;
+        }
+        float dx=0,dy=0;
+        if(dst->key.frame+1==frame&&dst->key.owner.matches(p,branch)&&dst->domain.matches(clear.bound)&&
+           dst->key.instance==live.instance&&dst->key.mesh==live.mesh&&dst->key.slot==g.slot&&
+           dst->key.revision==live.revision&&dst->key.lod==live.lod){
+            const float cap=g.span*.25f;
+            dx=(std::max)(-cap,(std::min)(cap,float(g.x)-dst->x));
+            dy=(std::max)(-cap,(std::min)(cap,float(g.y)-dst->y));
+        }
+        dst->key={g.owner,live.instance,live.mesh,live.revision,live.lod,g.slot,frame};
+        dst->domain=clear.bound;dst->x=g.x;dst->y=g.y;dst->span=g.span;dst->dx=dx;dst->dy=dy;
+    }
+    void remember_axis(const Observation& p,const bf2oe_fov_probe::Sample& owner,
+                       unsigned sight,uint64_t frame){
+        if(!p.seed()||!sight||!ready())return;
+        axisHistory={{{owner.player,owner.actor,owner.weapon,owner.zoom,owner.level,sight},
+            p.instance,p.mesh,p.revision,p.lod,p.selection.anchor.slot,frame},
+            clear.bound,UINT(p.pixel.x),UINT(p.pixel.y)};
+    }
+    void forget(){history={};axisHistory={};for(auto& h:planes)h={};}
+    HRESULT prepare_eye(IDirect3DDevice9* d){
+        return eye.p?S_OK:d->CreateIndexBuffer(sizeof indices,D3DUSAGE_WRITEONLY|D3DUSAGE_DYNAMIC,
+            D3DFMT_INDEX16,D3DPOOL_DEFAULT,eye.out(),nullptr);
+    }
     UINT faces=0;
     bf2oe_scene::Snapshot clear{};
     IDirect3DDevice9* device=nullptr;
@@ -106,8 +188,13 @@ struct Pass {
             rows.Width=1;rows.Height=desc.Height;rows.Format=D3DFMT_A32B32G32R32F;
             auto check=[&](HRESULT result,const char*){hr=result;return SUCCEEDED(hr);};
             if(!gpu.prepare_surfaces(d,desc,rows,1,check))return hr;
+            if(raster&&bounds){
+                auto glass=rows;glass.Width=desc.Width;glass.Format=D3DFMT_A8R8G8B8;
+                if(!gpu.prepare_surfaces(d,desc,glass,1,check))return hr;
+            }
         }
         if(raster&&bounds){
+            prepare_eye(d); // Optional, retry on the first indexed pane.
             hr=live_mask_capture::prepare(d,*raster,desc);
             if(FAILED(hr))return hr;
             if(!raster->pixel.p){
@@ -178,12 +265,15 @@ struct Pass {
                        const bf2oe_scene::Domain& domain,live_mask_capture::Context& raster,
                        live_mask_bounds::Context& reduction,UINT percent,bool opticalMaterial,const bf2oe_fov_probe::Sample& owner,
                        unsigned sight,uint64_t frame,bool marked=false){
-        if(!d||attempted||!domain.full()||(!marked&&!proof.glass(opticalMaterial))||!percent||percent>85)return {};
+        pending.cap={}; // Any new surface capture may overwrite the borrowed targets.
+        const bool lip=proof.selection.anchor.role==Role::Tube&&proof.selection.eyeFaces&&proof.seed();
+        if(!d||attempted||!domain.full()||(!marked&&!lip&&!proof.glass(opticalMaterial))||!percent||percent>85)return {};
         const auto& v=domain.vp;
         const auto& shape=proof.selection;
         auto args=draw;
         live_mask_capture::ModelDraw source{};
-        if(shape.anchor.role==Role::Dual){
+        source.isolatedSheet=shape.anchor.filled;
+        if(lip||shape.anchor.role==Role::Dual){
             source.lanes=shape.sharedSegment?shape.lanes:0;
             if(source.lanes>4||(shape.sharedSegment&&source.lanes<2))return {};
             const UINT count=source.lanes?source.lanes:1;
@@ -197,12 +287,11 @@ struct Pass {
             }
             const UINT bytes=6*total;
             if(!eye.p||faces!=total||changed){
-                eye.reset();faces=0;
-                HRESULT hr=d->CreateIndexBuffer(bytes,D3DUSAGE_WRITEONLY,D3DFMT_INDEX16,
-                    D3DPOOL_DEFAULT,eye.out(),nullptr);
+                faces=0;
+                HRESULT hr=prepare_eye(d);
                 if(FAILED(hr))return {false,true,hr};
                 void* data=nullptr;
-                hr=eye.p->Lock(0,bytes,&data,0);
+                hr=eye.p->Lock(0,bytes,&data,D3DLOCK_DISCARD);
                 if(FAILED(hr))return {false,true,hr};
                 UINT offset=0;
                 for(UINT i=0;i<count;++i){
@@ -211,15 +300,15 @@ struct Pass {
                 }
                 std::memcpy(data,indices,bytes);
                 hr=eye.p->Unlock();
-                if(FAILED(hr))return {false,true,hr};
+                if(FAILED(hr)){eye.reset();return {false,true,hr};}
                 faces=total;
             }
-            args.first=0;args.primitives=shape.eyeFaces;source.eye=eye.p;source.isolatedSheet=shape.sharedSegment;
+            args.first=0;args.primitives=shape.eyeFaces;source.eye=eye.p;source.isolatedSheet=true;
         }
         auto* color=reinterpret_cast<IDirect3DSurface9*>(domain.color);
         auto* depth=reinterpret_cast<IDirect3DSurface9*>(domain.depth);
         const auto captured=live_mask_capture::capture(d,raster,args,false,color,depth,1,
-            live_mask_capture::FailPoint::none,&source);
+            live_mask_capture::FailPoint::none,&source,source.lanes?nullptr:&reduction);
         if(!captured.captured||!captured.restored||FAILED(captured.hr))
             return {false,captured.restored,captured.hr};
         if(source.lanes){
@@ -241,10 +330,8 @@ struct Pass {
             attempted=true;
             return {true,true,S_OK,hint.texture.p,winner.texture,false,true};
         }
-        const auto box=live_mask_bounds::evaluate(d,reduction,raster.texture.p,raster.width,raster.height);
-        if(!box.eligible||!box.restored)return {false,box.restored,box.hr};
         attempted=true;
-        return {true,true,S_OK,raster.texture.p,box.texture,false};
+        return {true,true,S_OK,raster.texture.p,reduction.levels.back()->texture.p,false,false,!lip};
     }
     Aperture draw(IDirect3DDevice9* d,const Observation& proof,UINT percent){
         const auto& v=clear.bound.vp;
