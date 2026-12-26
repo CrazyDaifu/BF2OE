@@ -11,7 +11,7 @@ python -B tests/python/test_runner_native_contract.py --output /path/to/test-rep
 python -B tests/python/test_runner_loading_contract.py --output /path/to/test-reports
 ```
 
-- `--source <源码根>` 可指定另一个候选，默认为当前脚本所在测试目录的父目录。报告记录实际源码 SHA256。
+- `--source <源码根>` 可指定另一个候选，默认从脚本路径定位工程根目录。报告记录实际源码 SHA256。
 - `--output <报告目录>` 可放到源码树外；省略时为本目录的 `results/`。
 - native 脚本默认严格候选验收；`--strict` 是显式同义选项。仅重现旧基线时使用 `--baseline`，其 expectedFailure 不代表修复成功，不可用作新候选放行。
 - native 脚本需可用的 `g++` 和 Linux 兼容共享库/ctypes 环境。它在临时目录编译并执行自写测试夹具，退出后清理；不是产品构建，也不是生产 x86 ABI 测试。Windows 当前可先运行 loading 脚本，不能把未运行 native 计为通过。

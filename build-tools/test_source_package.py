@@ -44,6 +44,20 @@ class SourcePackage(unittest.TestCase):
             for target in ('docs/modding.md', 'docs/BUILD.md', 'START_HERE.md', 'releases/latest'):
                 self.assertIn(target, text, lang)
 
+    def test_migrated_suite_paths(self):
+        for path in ('tests/compatibility/VerifyStrongCompatibility.cs',
+                     'tests/bots/test_built_wrapper_abi.py',
+                     'tests/kits/traveler/native_boundary.hpp',
+                     'tests/kits/traveler/swap_cases.cpp.inc',
+                     'tests/holster/display_cases.cpp.inc',
+                     'tests/python/runner_native_contract_fixture.cpp.in'):
+            self.assertIn(path, self.paths)
+        suite = 'tests/kits/traveler-runtime-fix/'
+        for name in ('integration_native.hpp', 'integration_select.hpp', 'integration_equipment.hpp',
+                     'integration_traveler.hpp', 'integration_cases.cpp.inc', 'baseline/traveler.hpp',
+                     'baseline/EquipmentLifecycle.h'):
+            self.assertIn(suite + name, self.paths)
+
     def test_production_inputs(self):
         source_inputs.check(self.paths, package.read)
 
