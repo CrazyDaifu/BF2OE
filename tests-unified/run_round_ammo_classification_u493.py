@@ -8,7 +8,7 @@ import argparse, hashlib, json, re, shutil, struct, subprocess, tempfile
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_INTR
 from unicorn.x86_const import UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX, UC_X86_REG_EDX, UC_X86_REG_ESP
 ROOT=Path(__file__).resolve().parents[1]
-OUT=ROOT/'ammo-classification-validation'
+OUT=ROOT/'tests/ammo'
 
 def emulate(blob):
     assert blob[:5]==b'\x7fELF\x01', 'Only the self-built ELF32 is supported'

@@ -51,3 +51,7 @@
 > 阅读 `START_HERE.md`、`AGENTS.md` 和 `GITHUB.md`。原仓库是 https://github.com/CrazyDaifu/BF2OE。请完成【具体改动】，验证后推送到我的功能分支，向原仓库发起或更新 PR。返回提交号、PR 链接和检查状态，不合并。
 
 只想更新本地副本、仅上传分支、处理已有 PR 或实际合并时，按[GitHub 操作指南](GITHUB.md)选择对应步骤。ZIP 中已做过的修改也能接续，无需从头重做。
+
+## 找测试与交付步骤
+
+先读[按用途查测试](tests/README.md)和[定向检查](docs/github-development/inputs-and-outputs.md#定向检查)。有发布任务时，按[候选与交付](docs/github-development/package-checklist.md#试玩与正式交付)核对版本、附件和试用回执。

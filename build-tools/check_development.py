@@ -138,8 +138,8 @@ def plan(paths, since, original_zip=None):
     report = feature_relations.impact(manifest, paths)
     groups = ['source'] if paths else []
     for group, prefixes in (
-        ('ai', ('work/ai-service/', 'work/ai-parent-integration/', 'build-tools/prepare_ai_inputs.py')),
-        ('build', ('build-tools/', 'tests-495/test_build_', 'BUILD.cmd', 'VERIFY.cmd',
+        ('ai', ('tests/bots/', 'work/ai-service/', 'work/ai-parent-integration/', 'build-tools/prepare_ai_inputs.py')),
+        ('build', ('build-tools/', 'tests-495/test_build_', 'tests/compatibility/', 'BUILD.cmd', 'VERIFY.cmd',
                    'CHANGELOG.md', 'work/bf2-native/project.json')),
         ('inputs', ('work/bf2-native/', 'work/native/', 'work/resource-pack/', 'build-tools/feature')),
     ):

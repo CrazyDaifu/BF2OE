@@ -185,3 +185,7 @@ gh pr view $Pr --repo $Repo --json url,state,mergedAt,mergeCommit
 On Windows, run `VERIFY.cmd` first to use `.\temp\build-python\python.exe` instead of a system Python.
 
 For a ZIP download, keep the original, run `python -X utf8 -B build-tools/check_development.py plan --original-zip PATH` in the edited extraction and port only the intended changes to a fresh clone. Confirm the upstream repository, default branch, signed-in account and push destination. Use a personal fork if needed. Run the checks in section 4, push the topic branch and verify its remote SHA. Look for an existing PR from the same owner and branch before using `gh pr create`. Push follow-up commits to that branch. Opening a PR does not authorize merging it or publishing a release. Return the branch, commit, PR URL and check status.
+
+## 维护者回流
+
+收到用户检查指令时再审阅 Issue 和 PR。合并后记录公开提交，按上次同步点对照内部提交和工作区。只将无冲突文件回流，遇到双方改动先逐项合并。对照[发版流程](docs/github-development/package-checklist.md#试玩与正式交付)核对下一轮。内部历史不能直接推送到公开仓库。

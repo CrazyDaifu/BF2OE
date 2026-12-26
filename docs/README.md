@@ -19,7 +19,7 @@
 
 - `VERIFY.cmd` 做预检，`SETUP_AND_BUILD.cmd` 完成预检后构建，`BUILD.cmd` 是构建入口。`UPDATE.cmd` 供 Git 克隆预览上游变化。
 - `work/` 放宿主、原生运行时和配套组件。`lens-mvp/` 放镜片与渲染实现。`build-tools/` 放构建脚本、离线依赖和检查工具。
-- `ProfileTemplates/` 提供模组配置示例，`diagnostics/` 放诊断工具。`tests-*/` 和 `*-validation/` 按功能保存测试与验证资料。部分目录沿用历史版本名，当前版本以[开发基线](github-development/current-state.md)为准。
+- `ProfileTemplates/` 提供模组配置示例，`diagnostics/` 放诊断工具。[专项测试](../tests/README.md)及 `tests-*/` 按功能保存测试与验证资料。部分目录沿用历史版本名，当前版本以[开发基线](github-development/current-state.md)为准。
 
 ## 按用途找到测试
 
@@ -28,7 +28,7 @@
 | 关注点 | 位置 |
 | --- | --- |
 | 源码归档与发布附件 | [源码包测试](../build-tools/test_source_package.py) · [发布测试](../build-tools/test_release_gate.py) |
-| 界面语言、设置和安装 | [宿主测试](../tests-495/) · [兼容性](../tests-496/) · [本地化](github-development/localization.md) |
-| 渲染、移动与原生配置 | [联合测试](../tests-unified/) · [弹药分类](../ammo-classification-validation/) |
-| 兵种和装备 | [兵种验证](../customkit-validation/) · [装备切换](../holster-all-equipment-validation/) · [来源](../tests-kit-provenance495/) · [回合](../tests-kit-round495/) |
-| AI、脚本和诊断 | [Bot 记录](../tests-bot-history495/) · [Python 机制](../tests-py-mechanism/) · [诊断](../tests-extra-diagnostic495/) |
+| 界面语言、设置和安装 | [宿主测试](../tests-495/) · [兼容性](../tests/compatibility/) · [本地化](github-development/localization.md) |
+| 渲染、移动与原生配置 | [联合测试](../tests-unified/) · [弹药分类](../tests/ammo/) |
+| 兵种和装备 | [兵种验证](../tests/kits/) · [装备切换](../tests/holster/) · [来源](../tests/kit-provenance/) · [回合](../tests/rounds/) |
+| AI、脚本和诊断 | [Bot 记录](../tests/bots/) · [Python 机制](../tests/python/) · [诊断](../tests/diagnostics/) |

@@ -31,3 +31,7 @@
 ## 独立开发包
 
 发布开发包时遵循 [PUBLIC_BUILD.md](PUBLIC_BUILD.md)。下载者只需一个开发包和 Windows 编译工具链。新增依赖随包入库并更新输入清单，使用干净解压目录验证。
+
+## 候选与回流
+
+准备试玩前先冻结可追溯的候选提交。按[交付步骤](docs/github-development/package-checklist.md#试玩与正式交付)核对同一成品。公开贡献合并后按文件回流开发仓库，保留两边的历史。测试路径见[专项索引](tests/README.md)。

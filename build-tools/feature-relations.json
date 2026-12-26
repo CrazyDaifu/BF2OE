@@ -281,7 +281,7 @@
       ],
       "after": [],
       "tests": [
-        "tests-bot-history495/test_bot_history.py"
+        "tests/bots/test_bot_history.py"
       ]
     },
     {
@@ -311,9 +311,9 @@
       ],
       "after": [],
       "tests": [
-        "tests-bot-history495/test_wrapper_abi.py",
-        "tests-bot-history495/test_bot_history.py",
-        "tests-bot-history495/test_built_wrapper_abi.py"
+        "tests/bots/test_wrapper_abi.py",
+        "tests/bots/test_bot_history.py",
+        "tests/bots/test_built_wrapper_abi.py"
       ]
     },
     {
@@ -340,7 +340,7 @@
       ],
       "after": [],
       "tests": [
-        "tests-bot-history495/test_bot_history.py",
+        "tests/bots/test_bot_history.py",
         "build-tools/test_494.py"
       ]
     },
@@ -862,7 +862,7 @@
         "work/native/action_core/GenericHolsterPresentation.h",
         "work/native/action_core/EquipmentLifecycle.h",
         "work/native/action_core/SlideP1.h",
-        "holster-all-equipment-validation/display_cases.cpp.inc"
+        "tests/holster/display_cases.cpp.inc"
       ],
       "requires": [
         {
@@ -884,9 +884,9 @@
       ],
       "after": [],
       "tests": [
-        "holster-all-equipment-validation/run_display.py",
-        "holster-all-equipment-validation/run_switch.py",
-        "customkit-validation/traveler-runtime-fix/test_traveler_holster_integration.py"
+        "tests/holster/run_display.py",
+        "tests/holster/run_switch.py",
+        "tests/kits/traveler-runtime-fix/test_traveler_holster_integration.py"
       ],
       "coverageNote": "Known native handheld layouts and supported 1P skeletons only; unknown FireComp remains native without speculative field reads. Offline display and selection fixtures do not establish mod gameplay coverage."
     },
@@ -911,9 +911,9 @@
       ],
       "after": [],
       "tests": [
-        "tests-kit-round495/test_extra_lifetime.py",
+        "tests/rounds/test_extra_lifetime.py",
         "tests-unified/run_customkit_slot_native.py",
-        "customkit-validation/bot-receive/test_bot_receive.py"
+        "tests/kits/bot-receive/test_bot_receive.py"
       ],
       "coverageNote": "Retained proxy lifetime, bounded ledger and per-item retirement failure cases. No inferred round hook; no claim of the sole cause of the reported next-round failure."
     },
@@ -1040,7 +1040,7 @@
   "testRequirements": {
     "build-tools/test_495_sprint.py": "portable C++ production-header fixture; not gameplay",
     "build-tools/test_495_hook_abi.py": "requires rebuilt native artifacts; not run by source-only gate",
-    "tests-bot-history495/test_built_wrapper_abi.py": "requires rebuilt native artifacts; not run by source-only gate",
+    "tests/bots/test_built_wrapper_abi.py": "requires rebuilt native artifacts; not run by source-only gate",
     "tests-495/Verify495Layout.cs": "Windows WinForms weapon action dialog and recovered fixed-state behavior",
     "tests-unified/Verify494.cs": "Windows compiled host verification; includes current prerequisite projection",
     "tests-unified/VerifySettingsU16.cs": "Windows compiled settings/host verification",
@@ -1058,9 +1058,9 @@
     "tests-495/test_weapon_profile_text.py": "Temporary Linux ELF production Parser/Policy fixture with ASan/UBSan; no Windows/product EXE, runtime factory/audio backend/gameplay not tested.",
     "tests-495/test_reload_sound_references.py": "Portable Linux production-header fixture and passive baseline interface evidence; not Windows/game execution",
     "tests-495/test_ammo_profile.py": "Portable production parser/policy and x86 runtime fixtures; synthetic engine adapters, not game virtual filesystem or gameplay proof.",
-    "holster-all-equipment-validation/run_display.py": "Portable production presentation fixture; simulated engine access, no game validation.",
-    "holster-all-equipment-validation/run_switch.py": "Portable production switch/lifetime fixture; display boundary tested separately.",
-    "tests-kit-round495/test_extra_lifetime.py": "Production ledger and NativeIdentity functions with native call doubles; no real map rotation executed.",
+    "tests/holster/run_display.py": "Portable production presentation fixture; simulated engine access, no game validation.",
+    "tests/holster/run_switch.py": "Portable production switch/lifetime fixture; display boundary tested separately.",
+    "tests/rounds/test_extra_lifetime.py": "Production ledger and NativeIdentity functions with native call doubles; no real map rotation executed.",
     "tests-495/test_weapon_action_native.py": "Real patch builder on private canonical bytes; GNU-assembled source leaf via Unicorn; no MSVC or product PE execution.",
     "tests-495/test_weapon_native_settings.py": "Source and generator projection/ABI append checks; C# reads and UI still require Windows verification.",
     "tests-495/test_weapon_mainform_draft.py": "Source gate for aggregate capability/canonical rows/draft reconstruction before native build; does not replace Windows UI tests.",

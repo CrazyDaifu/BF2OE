@@ -1235,7 +1235,7 @@ def verify_strong_compatibility():
     checker=LOGDIR/'VerifyStrongCompatibility.exe'
     run([tool('csc'),'/nologo','/target:exe','/platform:x86','/codepage:65001',
          '/r:System.Core.dll','/r:System.Web.Extensions.dll','/r:System.IO.Compression.dll',
-         '/r:System.IO.Compression.FileSystem.dll','/out:'+str(checker),ROOT/'tests-496/VerifyStrongCompatibility.cs'])
+         '/r:System.IO.Compression.FileSystem.dll','/out:'+str(checker),ROOT/'tests/compatibility/VerifyStrongCompatibility.cs'])
     temporary=next((p for p in ROOT.parents if p.name.lower()=='temp'),ROOT/'temp')
     temporary.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='r8r1-',dir=str(temporary)) as directory:
@@ -1334,7 +1334,7 @@ def worker(full_validation=False):
     check('AI preparation failure cleanup',verify_ai_preparation_cleanup)
     check('AI consumer versus actual embedded bridge Control', verify_ai_product_seam)
     check('actual-hook-abi', lambda: run([sys.executable, '-B', ROOT/'build-tools/test_495_hook_abi.py']))
-    check('actual-bot-wrapper-abi', lambda: run([sys.executable, '-B', ROOT/'tests-bot-history495/test_built_wrapper_abi.py']))
+    check('actual-bot-wrapper-abi', lambda: run([sys.executable, '-B', ROOT/'tests/bots/test_built_wrapper_abi.py']))
     check('host-compile', build_host)
     check('HUD 0/2 component transaction',verify_hud_backend_apply)
     check('strong-compatibility-and-managed-upgrade',verify_strong_compatibility)

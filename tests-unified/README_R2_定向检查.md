@@ -4,13 +4,13 @@
 
 ## 旅行者
 
-在源码根目录执行统一入口 python -B customkit-validation/traveler-runtime-fix/run_targeted.py，也可逐项运行以下入口。C++ fixture 需要 Linux 主机上的 g++（支持 C++17）及 nm；Python 队列检查只需 Python。无需 BF2 安装目录，不执行游戏/修改器 EXE 或 DLL。
+在源码根目录执行统一入口 python -B tests/kits/traveler-runtime-fix/run_targeted.py，也可逐项运行以下入口。C++ fixture 需要 Linux 主机上的 g++（支持 C++17）及 nm；Python 队列检查只需 Python。无需 BF2 安装目录，不执行游戏/修改器 EXE 或 DLL。
 
 ```text
-python -B customkit-validation/traveler-runtime-fix/test_traveler_holster_integration.py
-python -B customkit-validation/traveler-runtime-fix/test_ammo_diagnostic.py
-python -B customkit-validation/traveler/test_traveler_preparation.py
-python -B customkit-validation/traveler/test_traveler_runner.py
+python -B tests/kits/traveler-runtime-fix/test_traveler_holster_integration.py
+python -B tests/kits/traveler-runtime-fix/test_ammo_diagnostic.py
+python -B tests/kits/traveler/test_traveler_preparation.py
+python -B tests/kits/traveler/test_traveler_runner.py
 ```
 
 - 联动检查抽取真实 Commit、换装、Select、Defer、Maintain 和身份保护控制流，对照旧行为与新行为；游戏原生接口、库存内存和外观边界由明确的替身模拟。准备及抽选不是该接缝的实机证据。
@@ -18,15 +18,15 @@ python -B customkit-validation/traveler/test_traveler_runner.py
 - diagnostic 检查现有日志格式、字段、转义及4096字节缓冲边界，文件系统 API 由替身模拟。
 - runner 检查实际 Python 队列与累计计数，包括普通出生、阈值、死亡、普通复活、下一累计阈值及陈旧票据取消。BF2/native 接口为替身。
 
-customkit-validation/traveler-runtime-fix/baseline 下的两个旧头是比较 fixture 的必要文本输入。脚本只抽取指定函数；不编译整个旧头，也不沿其未使用的历史 include 补齐旧项目。机器清单在 textExtractionOnlyInputs 中明确列出这两个例外，其他本地源码 include 仍逐条核验。
+tests/kits/traveler-runtime-fix/baseline 下的两个旧头是比较 fixture 的必要文本输入。脚本只抽取指定函数；不编译整个旧头，也不沿其未使用的历史 include 补齐旧项目。机器清单在 textExtractionOnlyInputs 中明确列出这两个例外，其他本地源码 include 仍逐条核验。
 
 这些检查不等同于 MSVC/x86 无 CRT 链接、Windows 完整构建或 BF2 实机验收。旧 reason40 的具体拒绝原因仍需新版实机日志，不能由联动 fixture 推断。
 
 ## BOT 与分槽进度
 
 ```text
-python -B customkit-validation/bot-receive/test_bot_receive.py
-python -B customkit-validation/bot-receive/test_bot_log.py
+python -B tests/kits/bot-receive/test_bot_receive.py
+python -B tests/kits/bot-receive/test_bot_log.py
 python -B tests-unified/run_customkit_slot_native.py
 ```
 

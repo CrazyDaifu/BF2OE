@@ -6,8 +6,8 @@
 
 Python3、g++ 与 Linux 兼容共享库/ctypes 环境。输出目录可放源码树外：
 
-    python -B tests-py-mechanism/test_runner_native_contract.py --output <结果目录>
-    python -B tests-py-mechanism/test_runner_loading_contract.py --output <结果目录>
+    python -B tests/python/test_runner_native_contract.py --output <结果目录>
+    python -B tests/python/test_runner_loading_contract.py --output <结果目录>
 
 native 默认严格候选模式。`.cpp.in` 是供脚本复制到临时目录的源模板，所需生产头来自同包，catalog 头由当前生产源码作声明的单点适配后临时生成。不是缺失生产文件，不需要从旧包找头。
 
@@ -41,7 +41,7 @@ Python3、支持 `-m32` freestanding 编译的g++、同一解释器内已安装�
 
 默认入口包含新增分类与4个已明确纳入的关联fixture；仅模拟刚编译的自写ELF32。`--focused-only` 仍需同包 round_ammo_runtime_u13.cpp 作为源码 include。旧源反例的可选 `--baseline-probe --baseline-root <旧R2根>` 仅用于历史比较，默认当前验收不依赖旧包。
 
-具体边界见 ammo-classification-validation/README.md。Unicorn若装在单独位置，应使用本机实际环境，不依赖任何开发机临时路径。
+具体边界见 tests/ammo/README.md。Unicorn若装在单独位置，应使用本机实际环境，不依赖任何开发机临时路径。
 
 ## 保留回归
 
