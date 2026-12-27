@@ -180,7 +180,27 @@ static ProgressionPyObject* LoadoutAccessPy(ProgressionPyObject*,ProgressionPyOb
  if(_InterlockedExchange(&LoadoutAccessState,state)!=state)NotifyProgressionUi();
  return ProgressionPython.boolean(1);
 }
-static ProgressionPyMethod ProgressionPythonMethods[14]={};
+static ProgressionPyObject* LoadoutGrantPy(ProgressionPyObject*,ProgressionPyObject* args){
+ int epoch,team,slots,classes;const char* names=0;
+ if(!ProgressionPython.parse(args,"iiiis",&epoch,&team,&slots,&classes,&names))return 0;
+ bool ok=PublishGrant(epoch,team,slots,classes,names);
+ if(ok)NotifyProgressionUi();
+ return ProgressionPython.boolean(ok);
+}
+static ProgressionPyObject* RuleFeedbackPy(ProgressionPyObject*,ProgressionPyObject* args){
+ int kind,line,elapsed,duration,kills,target,flags;
+ if(!ProgressionPython.parse(args,"iiiiiii",&kind,&line,&elapsed,&duration,&kills,&target,&flags))return 0;
+ if(kind<0||kind>2||line< -1||elapsed<0||duration<0||kills<0||target<0||flags<0||flags>7)
+  return ProgressionPyError("invalid rule feedback");
+ bool changed=_InterlockedExchange(&RuleLines[kind],line)!=line;
+ if(kind==0){
+  int counters[]={elapsed,duration,kills,target,flags};
+  for(U i=0;i<5;++i)if(_InterlockedExchange(&RuleProgress[i],counters[i])!=counters[i])changed=true;
+ }
+ if(changed){_InterlockedExchange(&RuleFeedbackDirty,1);NotifyProgressionUi();}
+ return ProgressionPython.boolean(1);
+}
+static ProgressionPyMethod ProgressionPythonMethods[16]={};
 extern "C" __declspec(dllexport) U __cdecl CustomKitP349InitPythonBridge(void* module,void* resolver){
  if(!module||!resolver)return 0;
  typedef void* (__stdcall* Resolve)(void*,const char*);
@@ -222,7 +242,9 @@ extern "C" __declspec(dllexport) U __cdecl CustomKitP349InitPythonBridge(void* m
  ProgressionPythonMethods[10]={"traveler_status",TravelerPyStatus,1,"Read Traveler counters and rejection reasons; no game pointers or mutation."};
  ProgressionPythonMethods[11]={"selection_history_reset",SelectionHistoryPyReset,1,"Clear successful draw histories on connection/round boundary."};
  ProgressionPythonMethods[12]={"loadout_access",LoadoutAccessPy,1,"Set the round loadout launcher state."};
- ProgressionPythonMethods[13]={0,0,0,0};
+ ProgressionPythonMethods[13]={"loadout_grant",LoadoutGrantPy,1,"Replace additive round grants."};
+ ProgressionPythonMethods[14]={"rule_feedback",RuleFeedbackPy,1,"Update launcher progress or a rule error line."};
+ ProgressionPythonMethods[15]={0,0,0,0};
  // This call-site marker lets targeted release checks distinguish a rebuilt
  // fork-capable bridge from an older 2.3-only template. Source checks alone
  // cannot establish which bridge is present in a deployed BF2.exe.

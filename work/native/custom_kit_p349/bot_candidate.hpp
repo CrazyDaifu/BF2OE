@@ -152,7 +152,7 @@ static void prepareBotReceive(U actor,U kit,U caller,U first){
   ActiveBotRandomPolicy=r.mode==2;ActiveUnlockPolicyTicket=r.mode==2?randomPolicyTicket:UnlockPolicyTicket();
   for(U slot=1;slot<=8;slot++){
    U target=0,link=0;if(r.mode==2){if(slot!=2&&slot!=3)continue;target=randomTargets[slot];link=randomLinks[slot];if(!target)continue;}
-   else{if(!plan[slot].name[0])continue;if(!resolveChoice(&plan[slot],r.team,r.position,&target,&link)){++CustomKitP349EditorTrace.rejected;continue;}}
+   else{if(!plan[slot].name[0])continue;if(!resolveSaved(&plan[slot],r.team,r.position,&target,&link)){++CustomKitP349EditorTrace.rejected;continue;}}
    U origin=defaultLink(root,slot);if(origin)link=origin;if(!ActiveUnlockPolicyTicketCurrent(ActiveUnlockPolicyTicket,kit)){++CustomKitP349EditorTrace.rejected;continue;}SelectedItems[slot]=makeExtra(kit,root,target,link,2);
    if(SelectedItems[slot]){if(r.mode==2){BotHistoryPending.targets[slot]=target;BotHistoryPending.items[slot]=SelectedItems[slot];BotHistoryPending.itemIds[slot]=field(SelectedItems[slot],0x10);BotHistoryPending.policy=randomPolicyTicket;}r.target=target;++r.result;}else ++CustomKitP349EditorTrace.originalFallback;
   }

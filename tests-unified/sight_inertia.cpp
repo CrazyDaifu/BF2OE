@@ -2,6 +2,7 @@
 #define NOMINMAX
 #include <windows.h>
 #include <cmath>
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 #include <initializer_list>
@@ -38,7 +39,28 @@ static bool DefaultSideBasis(){return true;}
 static bool DefaultSideCachedBone(u32 bone,PoseMatrix& out){
  out=PoseIdentity();if(bone==1)out.a[12]=targetX;return true;
 }
-static bool RootReadAssetFrame(void*,u32,u32,PoseMatrix* out){*out=PoseIdentity();return true;}
+static u8 adsIdle[96],adsEntry[96],member[96],zoomData[32];
+static bool readBolt,modelReady=true,enabled=true;
+static PoseMatrix shiftFrames[128][3],steadyIdle;
+static bool RootReadAssetFrame(void* clip,u32 bone,u32 frame,PoseMatrix* out){
+ *out=PoseIdentity();
+ if(readBolt){
+  if(clip==asset&&frame<128&&(bone==0||bone==1||bone==54))*out=shiftFrames[frame][bone==54?2:bone];
+  if((clip==adsIdle||clip==adsEntry)&&bone==54)*out=steadyIdle;
+ }
+ return true;
+}
+#include "ParkedAds.h"
+static bool AdsReloadEnabledFor(void*){return enabled;}
+static bool SideZoomLodHasDisplayedScopeModel(void*){return independent&&modelReady;}
+static bool SideZoomLodNativeMainPoseCompatible(void*){return modelReady;}
+static void* DefaultSideZoomComponent(void*){return zoomData;}
+static void* RootSingleAnimation(void* b){return b;}
+static void* RootMountedAdsIdle(void*){return adsIdle;}
+static void* NativeAimRoot(void* c){return c;}
+static void* DefaultSideRootTransition(void*){return adsEntry;}
+static void* NativeAimMountedBranch(void* c,bool){return c;}
+static bool BoltShiftBranch(void* c,void*& tr,void*& b){tr=c;b=asset;return true;}
 static u32 RootBytesHash(const u8* p,u32 count){u32 h=0;while(count--)h=h*33u+*p++;return h;}
 @@display@@
 struct ActionOwnerSession{u32 unused;};
@@ -93,6 +115,7 @@ namespace MotionDiagnostic {
 static bf2oe_motion_schedule::Snapshot schedule;
 static volatile long scheduleActive,scheduleDropped;
 static u32 scheduleStart;
+static void ResetMovement(){}
 static bool ScheduleEnter(){return true;}
 static void ScheduleLeave(){}
 }
@@ -220,7 +243,37 @@ static int run(unsigned& count){
  field<u8>(inst,0x34)=1;CHECK(!aim_mode_deferred_ready(packet,true));
  aim_mode_cancel_deferred();CHECK(!aim_mode_deferred_ready(packet,false));
  field<void*>(node,0)=nullptr;CHECK(!aim_mode_deferred_ready(packet,true)&&!aim_mode_deferred.pending);
+ Timing timing{};
+ CHECK(!MotionScheduleControl(ReadTiming,(u32)&timing,sizeof(timing)));
+ sample.update=sample.hierarchy;
+ sample.update.skeleton=(u32)skeleton;
+ field<void*>(soldier,0x288)=skeleton;
+ using MotionDiagnostic::Stage;
+ using MotionDiagnostic::MarkHierarchy;
+ MarkHierarchy(other,11,Stage::Enter);
+ MarkHierarchy(skeleton,12,Stage::Enter);
+ MarkHierarchy(skeleton,12,Stage::Local);
+ MarkHierarchy(skeleton,13,Stage::Busy);
+ MarkHierarchy(skeleton,14,Stage::ScopeMissing);
+ MarkHierarchy(skeleton,15,Stage::WrongDepth);
+ MarkHierarchy(skeleton,16,Stage::InvalidInput);
+ MarkHierarchy(skeleton,17,Stage::Returned);
+ field<u32>(soldier,0x254)=7;
+ CHECK(!MotionScheduleControl(ReadTiming,(u32)&timing,sizeof(timing)-4));
+ CHECK(MotionScheduleControl(ReadTiming,(u32)&timing,sizeof(timing))&&timing.gateAtPresent==1);
+ CHECK(timing.entered==1&&timing.local==1&&timing.returned==5);
+ CHECK(timing.lockMiss==1&&timing.scopeMiss==1&&timing.depthMiss==1&&timing.proofMiss==1);
+ CHECK(timing.entryUpdate==1&&timing.entryThread==12&&timing.returnThread==17&&timing.returnLow==12345);
+ field<u32>(soldier,0x254)=0;
+ CHECK(MotionScheduleControl(ReadTiming,(u32)&timing,sizeof(timing))&&timing.gateAtPresent==0);
+ field<void*>(soldier,0x288)=nullptr;
  Snapshot n={};
+ bf2oe_motion_palette::History copy{};
+ CHECK(!MotionScheduleControl(bf2oe_motion_palette::ReadHistory,(u32)&copy,sizeof(copy)-4));
+ CHECK(MotionScheduleControl(bf2oe_motion_palette::ReadHistory,(u32)&copy,sizeof(copy)));
+ CHECK(!copy.count);
+ n.movement.update=45678;
+ CHECK(MotionScheduleControl(Read,(u32)&n,2728)&&n.movement.update==45678);
  n.lastSwitch.serial=12345;
  CHECK(MotionScheduleControl(Read,(u32)&n,2684)&&n.lastSwitch.serial==12345);
  CHECK(!MotionScheduleControl(Read,(u32)&n,sizeof(n)-1));
@@ -295,6 +348,91 @@ static int verify(unsigned& count){
   BoltAimCommit(skeleton,serial);
   field<PoseMatrix>(locals,72)=PoseIdentity();
  };
+ {
+  const auto original=s;
+  const auto id=PoseIdentity();
+  for(int j=-1000;j<=1000;j++){
+   float v=j*.0001f,d=AdsActionDepth::soften(v);
+   CHECK(std::fabs(d)<=.005001f&&close(d,-AdsActionDepth::soften(-v)));
+   if(std::fabs(v)<=.003f)CHECK(d==v);
+   CHECK(AdsActionDepth::soften(v+.0001f)>=d);
+   CHECK(std::fabs(AdsActionDepth::withExtra(.25f,.25f+d,.25f+v)-.25f)<.00501f);
+  }
+  CHECK(close(AdsActionDepth::withExtra(.25f,.45f,.48f),.45f));
+  PoseMatrix aim=id,start=id,tail=id;aim.a[14]=.25f;start.a[14]=.303f;start.a[13]=.027f;
+  tail=start;tail.a[14]+=.03f;
+  CHECK(!s.steady.bind(aim,start,tail));
+  auto shifted=aim;shifted.a[14]+=.028f;
+  CHECK(s.steady.bind(aim,shifted,shifted)&&!s.steady.rebase);
+  auto centered=shifted;CHECK(s.steady.correct(shifted,1,centered)&&close(centered.a[14],aim.a[14]));
+  auto distant=aim;distant.a[14]=1.125f;
+  CHECK(s.steady.bind(distant,distant,distant)&&!s.steady.rebase);
+  auto farSample=distant;farSample.a[14]+=.045f;
+  CHECK(s.steady.correct(farSample,1,farSample)&&farSample.a[14]-distant.a[14]<.00501f);
+  CHECK(s.steady.bind(aim,aim,aim)&&!s.steady.rebase);
+  PoseMatrix raw=aim;raw.a[14]+=.002f;CHECK(!s.steady.correct(raw,1,raw));
+  CHECK(s.steady.bind(aim,start,start)&&s.steady.rebase);
+  raw=start;raw.a[12]+=.02f;
+  CHECK(s.steady.correct(start,1,raw)&&close(raw.a[12],.02f)&&close(raw.a[14],.25f));
+  CHECK(!s.steady.correct(start,0,raw));
+  // The camera is turned sideways. Depth correction must move the
+  // common root along camera Z and preserve both screen axes.
+  const PoseMatrix camera=PoseFromQuat(PoseUnit({0,.7071f,0,.7071f}));
+  PoseMatrix turned=PoseMul(start,camera);
+  AdsActionDepth::constrain(turned,id,camera,.25f,1);
+  auto relative=PoseMul(turned,PoseInv(camera));
+  CHECK(close(relative.a[12],start.a[12])&&close(relative.a[13],start.a[13]));
+  CHECK(close(relative.a[14],.25f+AdsActionDepth::soften(.053f)));
+  PoseMatrix unchanged=turned;AdsActionDepth::constrain(turned,id,camera,0,0);
+  CHECK(!memcmp(&unchanged,&turned,sizeof(turned)));
+  raw=start;raw.a[14]-=.004f;
+  CHECK(s.steady.correct(start,1,raw)&&close(raw.a[14],.246f)); // overlapping shot preserved
+  tail=aim;tail.a[13]=.95f;
+  CHECK(!s.steady.bind(aim,tail,tail));
+  CHECK(s.steady.bind(aim,start,start));
+  s.bundle=asset;s.instance=member;s.trigger=actor;independent=true;
+  field<u32>(actor,8)=4;field<u32>(zoomData,12)=1;
+  field<float>(member,32)=field<float>(member,36)=field<float>(member,40)=1;
+  modelReady=false;CHECK(!publish());modelReady=true;
+  enabled=false;CHECK(!publish());enabled=true;
+  field<u32>(zoomData,12)=0;CHECK(!publish());field<u32>(zoomData,12)=1;
+  field<u32>(actor,8)=20;CHECK(!publish());field<u32>(actor,8)=4;
+  FILE* f=nullptr;fopen_s(&f,"bolt.dat","rb");
+  if(f){
+   unsigned n,rows;float seconds;
+   CHECK(fread(&n,4,1,f)&&n>=2&&n<=128&&fread(&rows,4,1,f)&&rows&&fread(&seconds,4,1,f));
+   CHECK(fread(&steadyIdle,64,1,f)&&fread(shiftFrames,sizeof(shiftFrames[0]),n,f)==n);
+   field<unsigned short>(asset,0x3c)=(unsigned short)n;field<float>(asset,8)=seconds;
+   readBolt=true;s.seconds=seconds;s.sourceLayout=GripSpace::layout(asset);s.steady={};
+   PoseMatrix rest;CHECK(PoseBaseline::sample(asset,0,raw,rest));
+   BoltPrepareSteady(s,rest);CHECK(s.steady.active&&!s.steady.rebase);
+   field<unsigned short>(adsEntry,0x3c)=2;
+   BoltPrepareSteady(s,rest);CHECK(s.steady.active&&s.steady.rebase);
+   float before=0,after=0,peak=0;
+   for(unsigned i=0;i<rows;i++){
+    float data[4];CHECK(fread(data,sizeof(data),1,f));
+    s.elapsed=data[0];field<float>(member,40)=data[1];field<float>(member,32)=data[2];field<float>(member,36)=data[3];
+    for(u32 k:{0u,1u,54u})CHECK(fread(locals+72*k,64,1,f));
+    const auto cam=field<PoseMatrix>(locals,0),gun=field<PoseMatrix>(locals,54*72);
+    auto current=[&](){return PoseMul(PoseMul(gun,field<PoseMatrix>(locals,72)),PoseInv(cam));};
+    before=std::max(before,std::fabs(current().a[14]-steadyIdle.a[14]));
+    u8 saved[sizeof(locals)];memcpy(saved,locals,sizeof(saved));
+    CHECK(publish()&&!model&&side_temporary.boneCount==1);
+    CHECK(!memcmp(saved,locals,72)&&!memcmp(saved+136,locals+136,sizeof(locals)-136));
+    const auto shown=current();
+    after=std::max(after,std::fabs(shown.a[14]-steadyIdle.a[14]));
+    peak=std::max(peak,PoseSqrt(PoseBaseline::separation2(shown,steadyIdle)));
+    BoltAimRemember(skeleton,actor,display_scope.serial);DisplaySideRestore(skeleton);BoltAimCommit(skeleton,display_scope.serial);
+    CHECK(!memcmp(saved,locals,sizeof(locals))&&s.elapsed==data[0]&&s.known);
+   }
+   fclose(f);CHECK(before>.05f&&after<.006f&&peak<.015f);
+   FILE* result=nullptr;fopen_s(&result,"bolt.txt","w");CHECK(result);
+   fprintf(result,"%u frames depth %.3f -> %.3f mm displacement %.3f mm",rows,before*1000,after*1000,peak*1000);fclose(result);
+   field<unsigned short>(asset,0x3c)=2;field<float>(asset,8)=1;readBolt=false;
+   for(u32 k:{0u,1u,54u})field<PoseMatrix>(locals,k*72)=id;
+  }
+  field<u32>(actor,8)=0;independent=false;s=original;
+ }
  CHECK(!publish()&&!side_temporary.active);
  CHECK(DisplayLowerPublish(skeleton,locals,defs,PoseIdentity(),x(.05f)));
  finish();CHECK(s.known&&close(s.last.a[12],0));

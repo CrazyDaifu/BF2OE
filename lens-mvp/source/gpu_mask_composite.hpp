@@ -56,13 +56,14 @@ struct Domain {
 inline void transition_control(float* c6,unsigned percent,float scalePercent){
     const float width=percent*.01f;
     const float inset=(std::min)(.5f,(std::max)(0.f,-scalePercent*.01f));
-    const float reserve=(std::min)(.125f,width*.5f);
+    // Preserve the original default guard at every nonzero transition width.
+    const float reserve=percent?.125f:0.f;
     c6[0]=width;
     const float inv=inset>0.f?1.f/(1.f-inset):1.f;
     c6[1]=(std::max)(0.f,reserve-inset)*inv;
     // Large optics can project past both the glass bevel and the inner rim.
     // Deduct explicit inset from both endpoints before GPU interpolation.
-    c6[2]=(std::max)(0.f,(std::min)(.20f,width*.8f)-inset)*inv;
+    c6[2]=(std::max)(0.f,(percent?.20f:0.f)-inset)*inv;
     c6[3]=0.f;
 }
 struct Settings {

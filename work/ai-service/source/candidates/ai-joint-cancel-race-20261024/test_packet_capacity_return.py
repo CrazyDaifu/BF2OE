@@ -1,5 +1,7 @@
 """Measured packet limits and per-request RNT1 recovery over owned fixtures."""
 from copy import deepcopy
+import ctypes
+import struct
 import importlib.util
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,6 +14,26 @@ import test_flow_ledger as flow_tests
 CANDIDATES=Path(__file__).resolve().parent.parent
 spec=importlib.util.spec_from_file_location('_capacity_mailbox_fixture',CANDIDATES/'ai-owned-cost-host-20261024/mailbox.py')
 mailbox=importlib.util.module_from_spec(spec);spec.loader.exec_module(mailbox)
+
+class PacketFreezeTests(unittest.TestCase):
+    def test_descriptor_before_freeze_and_private_lifetime(self):
+        keys = ('polygons', 'vertices', 'vertex_indices', 'neighbors')
+        plan = dict(map_descriptor=dict(counts=dict(zip(keys, range(4))),
+                                        pointers=dict(zip(keys, range(4, 8)))))
+        buf = ctypes.create_string_buffer(b'x'*65536, 65536)
+        with patch.object(mailbox._backend, 'pack_buffer', return_value=buf):
+            result = mailbox.pack_plan(plan, {}, None, 0)
+        self.assertIs(type(result), bytes)
+        expected = bytearray(b'x'*65536)
+        struct.pack_into('<8I', expected, mailbox.SNAPSHOT_DESCRIPTOR, *range(8))
+        buf[0] = b'z'
+        self.assertEqual(result, expected)
+
+    def test_native_failure_precedes_bad_descriptor(self):
+        with patch.object(mailbox._backend, 'pack_buffer', side_effect=ValueError('invalid slot index')):
+            with self.assertRaisesRegex(ValueError, 'invalid slot index'):
+                mailbox.pack_plan({}, {}, None, 0)
+
 
 class PacketCapacityReturnTests(unittest.TestCase):
     def setUp(self):

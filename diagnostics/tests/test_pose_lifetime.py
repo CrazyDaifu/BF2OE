@@ -48,6 +48,17 @@ class Lifetime(unittest.TestCase):
         self.assertEqual(result['counts']['orderMismatch'], 1)
         self.assertEqual(result['counts']['missingTrack'], 1)
 
+    def test_snapshot_window(self):
+        capture = self.load.replace('load', 'snapshot')
+        out = self.parse(capture, self.load, 'release 2 ab', capture, self.release,
+                         capture, self.load.replace(' 10 ', ' 30 '), capture)
+        self.assertEqual(out['generations'][0]['snapshot'], 1)
+        self.assertIsNone(out['generations'][1]['snapshot'])
+        self.assertEqual(out['counts']['snapshotMismatch'], 1)
+        self.assertEqual(out['counts']['releaseBeforeLoad'], 1)
+        self.assertEqual(out['counts']['crossThreadRelease'], 1)
+        self.assertEqual(out['openSnapshots'], 1)
+
     def test_marker_errors(self):
         with self.assertRaises(ValueError):
             analyze(commands())

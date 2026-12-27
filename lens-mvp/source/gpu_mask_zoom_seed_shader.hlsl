@@ -41,8 +41,9 @@ float liveMaskAtPixel(float2 p,float4 liveBounds,float inverseScale) {
 #define ZOOM_INV Scale.z
 #endif
 #define maskAtPixel(p) liveMaskAtPixel(p,liveBounds,ZOOM_INV)
-#define RADIAL_CONTEXT_PARAMETER ,float4 liveBounds,float4 rayBounds
-#define RADIAL_BOUNDS_VALUE rayBounds
+#define RADIAL_CONTEXT_PARAMETER ,float4 liveBounds,float2 rayRadius
+#define RADIAL_BOUNDS_VALUE liveBounds
+#define RADIAL_REACH rayRadius
 #define RADIAL_PACKED_RUNS
 #include "gpu_radial_transition.hlsli"
 #include "lens_thermal_grade.hlsli"
@@ -100,12 +101,13 @@ float4 main(float2 uv:TEXCOORD0,float2 pos:VPOS):COLOR0 {
     // opacity from the post-only edge feather.
     if(Zoom.w>.5&&postCoverage<.5)weight=Feather.y;
 #endif
+    float shade=0;
     float2 source=zoomCoverage>.5?lensLinearSource(uv):uv;
     [branch] if(radial&&zoomCoverage>.5){
-        float2 center=(liveBounds.xy+liveBounds.zw)*.5;
         float2 radius=(liveBounds.zw-liveBounds.xy)*(.5/ZOOM_INV);
-        float4 rayBounds=float4(center-radius-4,center+radius+4);
-        source=radialSource(uv,p,Pixel.xy,Feather.y,liveBounds,rayBounds);
+        source=radialSource(uv,p,Pixel.xy,Feather.y,shade,liveBounds,radius+4);
     }
-    return lensCompositeColor(uv, source, Pixel.xy, weight, radial, postCoverage>.5);
+    float4 color=lensCompositeColor(uv, source, Pixel.xy, weight, radial, postCoverage>.5);
+    color.rgb*=1-shade;
+    return color;
 }

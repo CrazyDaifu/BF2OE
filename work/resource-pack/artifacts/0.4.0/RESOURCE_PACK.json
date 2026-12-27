@@ -1,7 +1,7 @@
 {
   "status": "SOURCE_RESOURCE_CLOSURE_BUILT_NOT_ENGINE_LOADED",
   "file": "BF2OE.resources.zip",
-  "sha256": "bd3f951e4e6f7d21b4eacae37a0dc5ea2b14574fbf09422a0293f71ede0a3045",
+  "sha256": "d9e1a807f1f5d6989c2e2ab7d3881d0cd0cce340a93d021245e5c9d9e04f74bd",
   "packVersion": "0.4.0",
   "packRevision": 24,
   "resourceApiVersion": 1,
@@ -14,11 +14,11 @@
   "nativeIdentityHex": "4246324e4d52503101000000010000001800000013000000b72e7b1d89802468e03d8c7b8525e0032db77fb96ff30452a537e0b578ac7baf",
   "containsScripts": true,
   "containsOnlyM4AndMetadata": false,
-  "gestureFiles": 22,
+  "gestureFiles": 23,
   "assetCount": 19,
   "AddedEquipmentLifecycleExample": false,
   "gestureSource": "work/resource-pack/r24-source/gesture",
-  "gestureReplacementCount": 22,
+  "gestureReplacementCount": 23,
   "McxAnimationFiles": 0,
   "McxHistoricalWholeFamilyIdentity": "NOT_PROVEN",
   "McxInstalledDependencies": [
@@ -30,5 +30,5 @@
     "standard70 skeleton",
     "Common specular LUT"
   ],
-  "defaultGestureRevision": "web-r08-baf-22-spotted-20261203"
+  "defaultGestureRevision": "m16a2-inertia-20261227"
 }

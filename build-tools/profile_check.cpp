@@ -5,7 +5,6 @@
 #include <sys/stat.h>
 #endif
 #include <cstdio>
-#include <cctype>
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
@@ -228,7 +227,33 @@ struct Inventory {
   words>>std::ws;out.clear();if(words.peek()!='"')return (bool)(words>>out);
   words.get();char c;while(words.get(c)){if(c=='"')return true;if(c=='\\'&&(words.peek()=='\\'||words.peek()=='"'))words.get(c);out.push_back(c);}return false;
  }
- void collect(const std::string& graph){std::istringstream lines(graph);std::string line;while(std::getline(lines,line)){std::istringstream words(line);std::string command,name;if(!word(words,command)||!word(words,name)||name.empty())continue;std::transform(command.begin(),command.end(),command.begin(),[](unsigned char c){return (char)tolower(c);});if(command=="animationsystem.createbundle")bundles.insert(name);else if(command=="animationsystem.createtrigger"){std::string triggerName;if(word(words,triggerName)&&!triggerName.empty())triggers.insert(triggerName);}else if(command.find("animationsystem.create")==0&&command.size()>=7&&command.substr(command.size()-7)=="trigger")triggers.insert(name);}}
+ void collect(const std::string& graph){
+  using namespace WeaponProfile::TweakSyntax;
+  std::istringstream lines(graph);
+  if(graph.compare(0,3,"\xef\xbb\xbf")==0)lines.ignore(3);
+  unsigned comments=0;
+  std::string line;
+  while(std::getline(lines,line)){
+   std::istringstream words(line);
+   std::string kind;
+   if(!word(words,kind))continue;
+   const Slice command{kind.data(),(unsigned)kind.size()};
+   if(Is(command,"beginRem")){++comments;continue;}
+   if(Is(command,"endRem")){if(comments)--comments;continue;}
+   if(comments)continue;
+   std::transform(kind.begin(),kind.end(),kind.begin(),WeaponProfile::Fold);
+   const bool bundle=kind=="animationsystem.createbundle";
+   const bool trigger=kind=="animationsystem.createtrigger";
+   const bool typedTrigger=kind.rfind("animationsystem.create",0)==0&&
+       kind.compare(kind.size()-7,7,"trigger")==0;
+   if(!bundle&&!trigger&&!typedTrigger)continue;
+
+   std::string name;
+   if(!word(words,name)||name.empty())continue;
+   if(trigger&&(!word(words,name)||name.empty()))continue;
+   (bundle?bundles:triggers).insert(name);
+  }
+ }
  bool operator()(bool trigger,const char* name){return (trigger?triggers:bundles).count(name)!=0;}
 };
 static std::string actionCommand(WeaponProfile::Word declaration){

@@ -1,3 +1,4 @@
+#define NOMINMAX
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -60,6 +61,12 @@ static void setCW(unsigned short control)
     __asm { fldcw control }
 }
 #include "sight_reuse.hpp"
+#ifdef BF2OE_PRELOAD_TRIAL
+#include "preload_study.hpp"
+#endif
+#ifdef BF2OE_JOB_TRIAL
+#include "parallel_study.hpp"
+#endif
 static void verify(ofstream &log)
 {
     unsigned char *image;
@@ -128,13 +135,22 @@ static void verify(ofstream &log)
     Sample sample = Sample(image + 0x3fcd10);
     unsigned short saved;
     __asm { fnstcw saved }
+#ifdef BF2OE_PRELOAD_TRIAL
+    ofstream tables("tables",ios::binary);
+#endif
     for (unsigned short cw : {0x007f, 0x027f, 0x037f})
     {
         setCW(cw);
         ifstream in("clips", ios::binary);
         unsigned head[3], clips = 0;
+#if defined(BF2OE_PRELOAD_TRIAL)
+        PreloadStudy preload;
+#elif defined(BF2OE_JOB_TRIAL)
+        ParallelStudy parallel;
+#else
         vector<Batch> jobs;
         ReuseStudy study;
+#endif
         while (in.read((char *)head, 12))
         {
             ++clips;
@@ -183,6 +199,11 @@ static void verify(ofstream &log)
                 for (int j = firstBone; j < (int)bones.size(); ++j)
                     sample(&ctx, j + 1, 0.f, out[j].q, out[j].p, 0);
             };
+#if defined(BF2OE_PRELOAD_TRIAL)
+            preload.test(log, tables, clips, clip, bones, rot, pos, direct, cw);
+#elif defined(BF2OE_JOB_TRIAL)
+            parallel.addClip(clip, store, bones, rot, pos, direct, cw);
+#else
             study.measure(clip, store, bones, rot, pos, direct, cw);
             for (int f = 0; f < clip.frames; f++)
                 for (float t : {0.f, .125f, .5f, .875f, 1.f})
@@ -205,7 +226,14 @@ static void verify(ofstream &log)
                     }
                     jobs.push_back(move(batch));
                 }
+#endif
         }
+#if defined(BF2OE_PRELOAD_TRIAL)
+        preload.finish(log, cw);
+        if(cw==0x27f)PreloadStudy::library(log,rot,pos);
+#elif defined(BF2OE_JOB_TRIAL)
+        parallel.runChecks(log,cw);
+#else
         study.report(log, cw);
         if (!clips || jobs.size() <= 32)
             throw runtime_error("no clips");
@@ -288,6 +316,7 @@ static void verify(ofstream &log)
             CloseHandle(done);
         }
         log << "CW " << hex << cw << dec << " poses " << n << " exact" << endl;
+#endif
     }
     setCW(saved);
     VirtualFree(image, 0, MEM_RELEASE);

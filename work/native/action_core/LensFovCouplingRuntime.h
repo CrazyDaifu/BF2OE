@@ -355,7 +355,7 @@ extern "C" int __cdecl BF2OELensEffectControl(int request,u32 player,u32 actor,u
         const unsigned hip=field<u32>(tpl,0xd4);
         u32 active=field<u32>(tpl,0xd8);
         ProfileSideHudIndex(gun,hud,active);
-        if(sightRequest)return bf2oe_hud_gui::optical_alt(hip,active)?int(LensHudSight(gun,zoom)):0;
+        if(sightRequest)return int(bf2oe_hud_gui::lens_branch(LensHudSight(gun,zoom),hip,active));
         auto* visible=bf2oe_hud_gui::current_slot(reinterpret_cast<u8*>(image_base()));
         const unsigned reference=visible?bf2oe_hud_gui::distinct_ads(*visible,hip,active):0;
         return reference&&!Mk47UsesDirectSideReticle(gun,zoom)?int(reference):0;

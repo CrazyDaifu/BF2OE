@@ -2,6 +2,16 @@
 
 本目录固化本轮已复现的真实缺陷和防回归场景，不是完整旧 stage 集合，也不替代 Windows BUILD 或 BF2 实机验收。测试仅运行仓库 Runner/loader、自写规则和自写 host fixture，不读取或运行用户保存脚本，不启动游戏 EXE/DLL。
 
+## 手动试跑自己编写的脚本
+
+在高级页导出 .py，仅对自己编写或已审阅的文件运行下列命令。脚本拥有当前 Python 进程的文件和系统权限。编辑器预检和自动测试不会执行用户脚本。
+
+```text
+python -B tests/python/simulate_rule.py --run-trusted my_rule.py --kind unlock --threshold 5 --kills 12 --death-at 8 --wait 35
+```
+
+可改用 access 或 traveler。每秒模拟一次击杀，默认 2 栏 pistol，等级 0、2、5。可用 --slot、--weapon、--levels、--minutes 调整。输出为本机 Python 3 上的运行器模拟，无法验证游戏解释器、真实装备池、计时精度或换装画面。
+
 ## 用法
 
 从源码根执行，Python 3.9+，不可使用 `-O` / `-OO`：
@@ -23,7 +33,7 @@ python -B tests/python/test_runner_loading_contract.py --output /path/to/test-re
 
 其中4项会让旧 Runner 在 native 已接受/已commit后因 status/log 异常把业务结果推翻；1项复现先执行的规则改变底层对象后，后规则读到了另一个时点的事实。新代码必须全部严格通过。另2项保证缺事件武器时，Traveler 的 Kit读取错误不清除 unlock 已挣等级。
 
-`test_runner_loading_contract.py`：29项。单独启用配装界面条件时检查暂停、击杀去重、提醒与回合重置。模拟原版 Python 2.3 缺少 tuple.index 的环境，检查自定义规则连续击杀时的等级映射与原生发布结果。覆盖 prepare 只验证/compile、不eval或改native；能力/API检查；逐类compile/eval失败隔离；语法行号；旧runner/票据清理；7项注册唯一性；缺来源/重入/ACK三态；loader源码一致性预检；Host模板、生成loader头、Markdown与内置帮助的精确一致性。
+`test_runner_loading_contract.py`：33项。覆盖整局计数、连杀重置、限时授权与故障隔离。单独启用配装界面条件时检查暂停、击杀去重、提醒与回合重置。模拟原版 Python 2.3 缺少 tuple.index 的环境，检查自定义规则连续击杀时的等级映射与原生发布结果。覆盖 prepare 只验证/compile、不eval或改native；能力/API检查；逐类compile/eval失败隔离；语法行号；旧runner/票据清理；7项注册唯一性；缺来源/重入/ACK三态；loader源码一致性预检；Host模板、生成loader头、Markdown与内置帮助的精确一致性。
 
 ## 证据边界
 

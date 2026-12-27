@@ -31,6 +31,7 @@ using u32 = unsigned int;
 template<class T> T field(void* p, u32 offset){ T out; std::memcpy(&out, static_cast<u8*>(p)+offset, sizeof(T)); return out; }
 #include "FirstPersonRig.h"
 #include "GripSpace.h"
+#include "AdsActionDepth.h"
 template<class T> T engine(u32 address){return reinterpret_cast<T>(address);}
 static u8 actorBytes[0x300], skeletonBytes[32], nativePose[70*72];
 static u8 definition[70*36];

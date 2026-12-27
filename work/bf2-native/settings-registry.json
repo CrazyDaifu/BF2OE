@@ -9901,8 +9901,8 @@
       "type": "int",
       "valueKind": "int",
       "unit": "percent",
-      "default": 22,
-      "sourceDefault": 22,
+      "default": 27,
+      "sourceDefault": 27,
       "minimum": 0,
       "maximum": 40,
       "step": 1,
@@ -9918,7 +9918,7 @@
         "bytes": 4,
         "member": "radialGestureExitPercent",
         "kind": "u32-le",
-        "sourceInitializer": 22,
+        "sourceInitializer": 27,
         "transform": "identity"
       },
       "legacyRead": {
@@ -9954,7 +9954,7 @@
         "currentLegacyClassification": "source-default",
         "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
         "equalSourceDefault": "preserve; equality does not prove user intent",
-        "missingDefault": 22
+        "missingDefault": 27
       },
       "sourceRefs": [
         {

@@ -557,6 +557,7 @@ def compile_lens_shaders(folder):
         ('initial_scale_display_shader.hlsl', 'initial_scale_display_shader.hpp', 'InitialScaleDisplayPS'),
         ('initial_scale_summary_first_shader.hlsl', 'initial_scale_summary_first_shader.hpp', 'InitialScaleSummaryFirstPS'),
         ('initial_scale_summary_merge_shader.hlsl', 'initial_scale_summary_merge_shader.hpp', 'InitialScaleSummaryMergePS'),
+        ('aperture_summary_shader.hlsl', 'aperture_summary_shader.hpp', 'AperturesummaryPS'),
         ('aperture_runs_shader.hlsl', 'aperture_runs_shader.hpp', 'AperturerunsPS'),
         ('aperture_connected_shader.hlsl', 'aperture_connected_shader.hpp', 'ApertureconnectedPS'),
         ('aperture_components_shader.hlsl', 'aperture_components_shader.hpp', 'AperturecomponentsPS'),
@@ -572,7 +573,7 @@ def compile_lens_shaders(folder):
                 for name,header,symbol in shaders if symbol in RAW_SHADERS]
     dependencies = []
     for name in ('gpu_radial_transition.hlsli', 'lens_thermal_grade.hlsli', 'seed_runs_return_to_aim.hlsli',
-                 'seed_recovery_domain.hlsli'):
+                 'seed_recovery_domain.hlsli', 'aperture_shape.hlsli'):
         include_body = (folder / name).read_bytes()
         if not include_body:
             raise RuntimeError('Empty lens shader include: ' + name)
@@ -591,7 +592,7 @@ def compile_lens_shaders(folder):
             if not body or not re.search(rb'\b' + symbol.encode('ascii') + rb'\s*\[\s*\]', body):
                 raise RuntimeError('FXC generated an empty/incorrect shader header: ' + header)
             slots = None
-            if source.startswith(('masked_zoom_', 'gpu_mask_zoom_', 'seed_recovery_')) or source in ('ads_reticle_clip.hlsl', 'underwater_shader.hlsl'):
+            if source.startswith(('masked_zoom_', 'gpu_mask_zoom_', 'seed_recovery_', 'aperture_')) or source in ('ads_reticle_clip.hlsl', 'underwater_shader.hlsl'):
                 slots = re.search(rb'\b(\d+) instruction slots used\b', body)
                 if not slots or int(slots.group(1)) > 512:
                     raise RuntimeError('Lens shader exceeds or cannot verify the ps_3_0 512-slot budget: ' + source)

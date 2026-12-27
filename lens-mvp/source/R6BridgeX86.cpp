@@ -1,4 +1,5 @@
 #include "R6BridgeX86.h"
+#include "model_optic_limits.hpp"
 #include "R6MaterialRead.h"
 #include "world_thermal_layout.hpp"
 #include "world_flame_layout.hpp"
@@ -93,10 +94,11 @@ bool InWorldDepthClear() { return worldClear_; }
 
 // One-time witness for an existing successful draw. Record the displayed
 // LOD, not the requested zoom level. Missing evidence leaves the old lock alone.
-bool DisplayedOpticLod(const Token& token,uintptr_t weapon,uintptr_t& instance,uintptr_t& meshTemplate,unsigned& lod,uintptr_t* child){
+bool DisplayedOpticLod(const Token& token,uintptr_t weapon,uintptr_t& instance,uintptr_t& meshTemplate,unsigned& lod,bf2oe_model::Attachment* attachment){
     ObserveLifecycle();
     instance=meshTemplate=lod=0;
-    if(child)*child=0;
+    if(attachment)*attachment={};
+    bf2oe_model::Attachment chain{};
     uintptr_t g=0,r=0;
     if(!weapon||!(identity_.boundExactR6||identity_.boundExactA8)||!identity_.rendererBase||
        !scopes_.MarkerAddresses(token,GetCurrentThreadId(),frame_,g,r))return false;
@@ -106,18 +108,16 @@ bool DisplayedOpticLod(const Token& token,uintptr_t weapon,uintptr_t& instance,u
         uintptr_t owner=weapon;
         if(!m||m>UINTPTR_MAX-0x2acu)return false;
         if(parameters!=m+0x34){
-            // Opt-in for direct attachment draws only. Require both object
+            // Opt-in for attached sights only. Require both object
             // links and the B420 parent, never just a shared material/slot.
-            if(!child||parameters<0x34||parameters-0x34>UINTPTR_MAX-0x2acu||
+            if(!attachment||parameters<0x34||parameters-0x34>UINTPTR_MAX-0x2acu||
                *reinterpret_cast<const uintptr_t*>(m)!=identity_.rendererBase+0x21b350||
                *reinterpret_cast<const uintptr_t*>(m+0x2ac)!=weapon)return false;
             m=parameters-0x34;
             if(!m||*reinterpret_cast<const uintptr_t*>(m)!=identity_.rendererBase+0x21b350)return false;
             owner=*reinterpret_cast<const uintptr_t*>(m+0x2ac);
-            if(!owner||owner==weapon||owner>UINTPTR_MAX-0x13du||
-               *reinterpret_cast<const uintptr_t*>(owner+0x28)!=weapon||
-               *reinterpret_cast<const uintptr_t*>(owner+0x38)!=m||
-               *reinterpret_cast<const BYTE*>(owner+0x13d))return false;
+            if(owner==weapon||!chain.read(owner,weapon)||
+               *reinterpret_cast<const uintptr_t*>(owner+0x38)!=m)return false;
         }
         if(*reinterpret_cast<const uintptr_t*>(m)!=identity_.rendererBase+0x21b350||
            *reinterpret_cast<const uintptr_t*>(m+0x2ac)!=owner||
@@ -139,7 +139,7 @@ bool DisplayedOpticLod(const Token& token,uintptr_t weapon,uintptr_t& instance,u
         if(!first||last<=first||last-first>128*4||(last-first)%4)return false;
         for(auto ptr=first;ptr<last;ptr+=4)if(*reinterpret_cast<const uintptr_t*>(ptr)==g){
             if(!scopes_.ConsumedCurrent(token,GetCurrentThreadId(),frame_))return false;
-            if(child&&owner!=weapon)*child=owner;
+            if(attachment)*attachment=chain;
             instance=m;meshTemplate=def;lod=index;return true;
         }
     } __except ((GetExceptionCode()==EXCEPTION_ACCESS_VIOLATION||GetExceptionCode()==EXCEPTION_IN_PAGE_ERROR)?
@@ -184,7 +184,7 @@ bool MatchesOpticSegment(const Token& token,uintptr_t instance,uintptr_t meshTem
             *reinterpret_cast<const unsigned*>(g+0x170)==vertices&&
             *reinterpret_cast<const unsigned*>(g+0x16c)==primitives&&
             first>=start&&offset==first-start&&primitives&&
-            (solid?(offset==0&&primitives<=100000):(primitives<=768&&offset%(3*primitives)==0))&&
+            (solid?(offset==0&&primitives<=100000):(vertices<=bf2oe_model::denseVertices&&primitives<=bf2oe_model::denseFaces&&offset%(3*primitives)==0))&&
             first<=UINT32_MAX-3*primitives&&
             first+3*primitives<=*reinterpret_cast<const unsigned*>(root+0xb8)&&
             scopes_.ConsumedCurrent(token,GetCurrentThreadId(),frame_);

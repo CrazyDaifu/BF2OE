@@ -77,7 +77,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('game', type=Path)
     parser.add_argument('--scratch', type=Path, required=True)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--preload', action='store_true', help='Test load-time background BAF decoding and retirement')
+    modes.add_argument('--parallel', action='store_true', help='Run the mixed native jobs fixture with PW Aoppo')
+    parser.add_argument('--library', action='store_true', help='With --preload, verify every bf2 3p BAF in groups')
+    parser.add_argument('--karkand', action='store_true', help='Use the BF2 Karkand house mesh for --parallel')
     args = parser.parse_args()
+    if args.karkand and not args.parallel:
+        parser.error('--karkand requires --parallel')
+    if args.library and not args.preload:
+        parser.error('--library requires --preload')
     repo = Path(__file__).resolve().parents[2]
     sys.path.insert(0, str(repo / 'tests-495'))
     from test_default_side_crosshair import vc_environment
@@ -89,6 +98,7 @@ def main():
         stage(args.game / 'msvcr71.dll', wd / 'msvcr71.dll',
               '8094af5ee310714caebccaeee7769ffb08048503ba478b879edfef5f1a24fefe')
         total = 0
+        raw_clips = []
         with zipfile.ZipFile(args.game / 'mods/bf2/Objects_client.zip') as z, (wd / 'clips').open('wb') as out:
             for key in ('runforward', 'reload', 'walkforward', 'prone'):
                 names = sorted(x for x in z.namelist() if '/3p/' in x.lower() and x.lower().endswith(key+'.baf'))
@@ -96,12 +106,36 @@ def main():
                 for name in names[:3]:
                     require(z.getinfo(name).file_size <= 4000000, 'Oversized clip')
                     print(name)
-                    packed = b''.join(clip_records(z.read(name)))
+                    raw = z.read(name)
+                    if args.preload:
+                        raw_clips.append(raw)
+                    packed = b''.join(clip_records(raw))
                     bones, frames = struct.unpack_from('<II', packed)
                     total += bones * frames * 5
                     require(total <= 500000, 'Fixture budget exceeded')
                     out.write(packed)
-        subprocess.run([compiler, '/nologo', '/LD', '/O2', '/MT', '/EHsc', '/fp:strict',
+        if args.parallel:
+            from replay_sight_bounds import replay
+            replay(args.game, wd, wd / "bounds", karkand=args.karkand)
+        flags = ['/DBF2OE_JOB_TRIAL'] if args.parallel else []
+        if args.preload:
+            flags.append('/DBF2OE_PRELOAD_TRIAL')
+            with (wd/'raw').open('wb') as stream:
+                for raw in raw_clips:
+                    stream.write(struct.pack('<I', len(raw)))
+                    stream.write(raw)
+        if args.library:
+            with zipfile.ZipFile(args.game / 'mods/bf2/Objects_client.zip') as z, (wd/'library').open('wb') as out:
+                files = sorted(n for n in z.namelist() if '/3p/' in n.lower() and n.lower().endswith('.baf'))
+                require(0 < len(files) <= 20000, 'Invalid library count')
+                out.write(struct.pack('<I', len(files)))
+                for name in files:
+                    require(z.getinfo(name).file_size <= 4000000, 'Oversized library input')
+                    raw = z.read(name)
+                    packed = b''.join(clip_records(raw))
+                    require(struct.unpack_from('<I', packed)[0] <= 255, 'Track count not representable')
+                    out.write(struct.pack('<I', len(raw)) + raw + packed)
+        subprocess.run([compiler, *flags, '/nologo', '/LD', '/O2', '/MT', '/EHsc', '/fp:strict',
                         '/std:c++17', str(Path(__file__).resolve().with_name('sight_shadow.cpp')),
                         '/Fe:shadow.dll', '/link', '/machine:x86', '/NOIMPLIB', '/EXPORT:Run=_Run@16'],
                        cwd=wd, env=env, check=True)
@@ -109,6 +143,33 @@ def main():
                        cwd=wd, timeout=75, check=True)
         result = (wd / 'result').read_text()
         print(result)
+        if args.preload:
+            import re
+            checks = re.findall(r'preload exact (\d+) root excluded=(\d+)', result)
+            require(len(checks) == 3 and all(int(n) > 0 and int(n)+int(m) == total for n,m in checks),
+                    'Missing animation comparisons')
+            require(result.endswith('PASS\n') and result.count('preload exact') == 3,
+                    'Incomplete load lifecycle test')
+            if args.library:
+                require(f'library clips={len(files)} ' in result, 'Missing library results')
+            import pefile
+            from replay_pose_lifetime import compare, check_loader
+            image = pefile.PE(data=(wd/'reference.bin').read_bytes(), fast_load=True).get_memory_mapped_image()
+            check_loader(image, raw_clips)
+            with (wd/'tables').open('rb') as stream:
+                for control in (0x7f, 0x27f, 0x37f):
+                    dense = [stream.read(8 * 2 * 28) for _ in range(3)]
+                    clips = [b''.join(clip_records(raw)) for raw in raw_clips[:3]]
+                    compare(image, clips, control, dense)
+                require(not stream.read(1), 'Trailing samples')
+            print('PASS: worker tables through B420 per-bone replay')
+            return
+        if args.parallel:
+            require(result.endswith('PASS\n') and result.count('parallel exact ' + str(total)) == 3
+                    and result.count('ordered 2048 rays') == 3 and 'lifecycle PASS' in result
+                    and result.count('policy=split') == 24,
+                    'Incomplete mixed-job replay')
+            return
         require(result.count('fullSWDifferences=0,0,0') == 12 and
                 result.count('first pass ready=') == 3, 'Incomplete pose reuse study')
         require(result.endswith('PASS\n') and result.count(f'poses {total} exact') == 3,

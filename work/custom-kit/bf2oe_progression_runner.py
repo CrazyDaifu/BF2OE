@@ -282,6 +282,16 @@ def _capture_kill(victim, attacker, weapon, want_unlock, want_traveler):
             'source_skip': source_skip}
 
 
+def _feedback(bridge, mode, line, elapsed=0, duration=0, kills=0, target=0, flags=0):
+    # Reporting is optional and cannot reverse a successful publication.
+    try:
+        send = getattr(bridge, 'rule_feedback', None)
+        if send is not None:
+            send({'access': 0, 'unlock': 1, 'traveler': 2}[mode], line, elapsed, duration, kills, target, flags)
+    except Exception:
+        pass
+
+
 class Runner:
     def __init__(self, host_api, bf2_api, bridge, enabled=False,
                  kills_per_level=5, script=None, rule_mode='unlock', prepared=None):
@@ -290,6 +300,8 @@ class Runner:
         self.bridge = bridge
         self.enabled = enabled is True
         self.kills_per_level = kills_per_level
+        self.bonus_timer, self.bonus_serial, self.death_reset = None, 0, False
+        self.round_scope = False
         self.rule_mode = rule_mode
         self.playing = False
         self.paused = False
@@ -330,6 +342,8 @@ class Runner:
                 code, error = prepared
                 if error is not None:
                     raise error
+            marker = '# bf2oe:scope=round'
+            self.round_scope = rule_mode == 'unlock' and script.lstrip().splitlines()[:1] in ([marker], [marker.encode('ascii')])
             self.accept, self.level = _callbacks(script, rule_mode, code)
             self.failed = False
             self._diagnostic('installed threshold=%d epoch=%d' %
@@ -387,6 +401,8 @@ class Runner:
                             line = max(1, tb.tb_lineno - 1)
                         tb = tb.tb_next
             # compile() prepends one UTF-8 coding line; report editor source lines.
+            if self.failed:
+                _feedback(self.bridge, self.rule_mode, line)
             where = ''
             if line:
                 where = ' source_line=%d column=%d' % (line, column)
@@ -395,6 +411,56 @@ class Runner:
         except Exception:
             self._diagnostic_failure('error_detail')
             self._write_diagnostic('BF2OE rule error; diagnostic detail unavailable')
+
+    def _clear_bonus(self):
+        timer = self.bonus_timer
+        self.bonus_timer = None
+        self.bonus_serial += 1
+        self.death_reset = False
+        if timer is not None:
+            timer.destroy()
+
+    def _expire_bonus(self, serial):
+        if self.bonus_serial != serial or not self.enabled:
+            return
+        try:
+            self._replace_bonus({}, None)
+        except Exception:
+            self._error('expire_grant')
+
+    def _replace_bonus(self, result, cls):
+        for key in result:
+            if key not in ('all', 'slots', 'equipment', 'class_all', 'seconds', 'reset_on_death'):
+                raise ValueError('unknown grant option')
+        for key in ('all', 'class_all', 'reset_on_death'):
+            if type(result.get(key, False)) is not bool:
+                raise ValueError('grant flag must be bool')
+        seconds = result.get('seconds', 0)
+        if not _integer(seconds, 0, 86400):
+            raise ValueError('grant duration must be 0..86400')
+        slots, names = result.get('slots', ()), result.get('equipment', ())
+        if type(slots) not in (tuple, list) or type(names) not in (tuple, list) or len(names) > 32:
+            raise ValueError('invalid grant lists')
+        mask, classes = 0, 0
+        for slot in slots:
+            if not _integer(slot, 1, 8):
+                raise ValueError('invalid grant slot')
+            mask |= 1 << (slot-1)
+        for name in names:
+            if not _safe_name(name):
+                raise ValueError('invalid grant equipment')
+        if result.get('all'):
+            mask = 255
+        if result.get('class_all'):
+            if cls is None:
+                raise ValueError('class_all requires a matched kit')
+            classes = 1 << cls
+        self._clear_bonus()
+        if not self.bridge.loadout_grant(self.epoch, self.unlock_team, mask, classes, ','.join(names)):
+            raise ValueError('native grant rejected')
+        self.death_reset = result.get('reset_on_death', False)
+        if seconds:
+            self.bonus_timer = self.bf2.Timer(self._expire_bonus, seconds, False, self.bonus_serial)
 
     def _error(self, code):
         self.failed = True
@@ -414,6 +480,8 @@ class Runner:
     def _reset(self, reason):
         self.serial += 1
         self._cancel_traveler_timers()
+        self.total_kills, self.team_kills, self.streak = 0, {}, 0
+        self.by_weapon, self.by_class = {}, {}
         self.seq = 0
         self.source_skips = {}
         self.failed = not (self.accept is not None and self.level is not None)
@@ -422,6 +490,8 @@ class Runner:
         self.victims = {}
         self.progress = {}
         self.traveler_kills = 0
+        if not self.failed:
+            _feedback(self.bridge, self.rule_mode, -1)
         serial = self.serial
         snapshot = self.bridge.reset(reason)
         if serial != self.serial:
@@ -443,6 +513,7 @@ class Runner:
             self._error('timer_cleanup')
 
     def _cancel_traveler_timers(self):
+        self._clear_bonus()
         timers = self.traveler_timers
         self.traveler_timers = {}
         error = None
@@ -559,6 +630,8 @@ class Runner:
         self.bridge.match(self.epoch, team, '', '')
         if self.unlock_team is not None:
             self.serial += 1
+            self._clear_bonus()
+            self.streak = 0
             self.progress = {}
             self.seq = 0
             self.victims = {}
@@ -584,6 +657,10 @@ class Runner:
     def _killed_life(self, victim):
         if self.enabled:
             try:
+                if self.rule_mode == 'unlock' and self.owner and victim is not None and victim.index == self.owner[0]:
+                    self.streak = 0
+                    if self.death_reset:
+                        self._replace_bonus({}, None)
                 self._cancel_traveler_life(victim)
             except Exception:
                 self._error('traveler_life')
@@ -634,20 +711,21 @@ class Runner:
         try:
             attacker_index, victim_index = context['attacker_index'], context['victim_index']
             team, victim_team = context['team'], context['victim_team']
-            if not context['weapon_present']:
-                self._source_skip('missing_event_weapon')
-                return
-            if context['kit_error'] is not None:
-                raise context['kit_error']
-            if not context['kit_present']:
-                return
-            if context['source_skip']:
-                self._source_skip(context['source_skip'])
-                return
             kit_name, weapon_name = context['kit'], context['weapon']
-            if not _safe_name(kit_name) or not _safe_name(weapon_name):
-                self._source_skip('invalid_source_name')
-                return
+            if not self.round_scope:
+                if not context['weapon_present']:
+                    self._source_skip('missing_event_weapon')
+                    return
+                if context['kit_error'] is not None:
+                    raise context['kit_error']
+                if not context['kit_present']:
+                    return
+                if context['source_skip']:
+                    self._source_skip(context['source_skip'])
+                    return
+                if not _safe_name(kit_name) or not _safe_name(weapon_name):
+                    self._source_skip('invalid_source_name')
+                    return
             snapshot = self.bridge.snapshot()
             if serial != self.serial or epoch != self.epoch:
                 return
@@ -667,7 +745,10 @@ class Runner:
             serial = self.serial
             if self.victims.get(victim_index, False):
                 return
-            metadata = self.bridge.match(epoch, team, kit_name, weapon_name)
+            if self.round_scope:
+                metadata = dict(epoch=epoch, class_index=None, slot=0, levels=[0], is_primary=False)
+            else:
+                metadata = self.bridge.match(epoch, team, kit_name, weapon_name)
             if serial != self.serial or epoch != self.epoch:
                 return
             if metadata is None:
@@ -676,7 +757,7 @@ class Runner:
             if type(metadata) is not dict or metadata.get('epoch') != epoch:
                 raise ValueError('stale or invalid native match')
             class_index, levels = metadata.get('class_index'), metadata.get('levels')
-            if not _integer(class_index, 0, 6) or type(levels) not in (list, tuple) or not 1 <= len(levels) <= 65:
+            if (not self.round_scope and not _integer(class_index, 0, 6)) or type(levels) not in (list, tuple) or not 1 <= len(levels) <= 65:
                 raise ValueError('invalid native class or levels')
             levels = tuple(levels)
             last = -1
@@ -687,7 +768,7 @@ class Runner:
             if levels[0] != 0:
                 raise ValueError('native levels must begin at zero')
             slot = metadata.get('slot')
-            if not _integer(slot, 1, 8) or metadata.get('is_primary') is not (slot == 3):
+            if (not self.round_scope and not _integer(slot, 1, 8)) or metadata.get('is_primary') is not (slot == 3):
                 raise ValueError('invalid native source slot')
             self.owner = owner
             self.victims[victim_index] = True
@@ -711,8 +792,29 @@ class Runner:
             progress = {'kills': kills, 'kills_per_level': self.kills_per_level,
                         'team': team, 'class_index': class_index, 'slot': slot, 'levels': levels,
                         'current_level': old[1], 'round_epoch': epoch}
+            weapon = ''
+            if _safe_name(weapon_name):
+                weapon = weapon_name.lower()
+            self.total_kills += 1
+            self.streak += 1
+            self.team_kills[team] = self.team_kills.get(team, 0) + 1
+            if class_index is not None:
+                self.by_class[(team, class_index)] = self.by_class.get((team, class_index), 0) + 1
+            if weapon:
+                self.by_weapon[weapon] = self.by_weapon.get(weapon, 0) + 1
+            progress.update({'total_kills': self.total_kills, 'team_kills': self.team_kills[team],
+                             'streak': self.streak, 'weapon': weapon_name, 'weapon_kills': self.by_weapon.get(weapon, 0),
+                             'class_kills': self.by_class.get((team, class_index), 0)})
             level = self.level(progress)
             if serial != self.serial or epoch != self.epoch:
+                return
+            if type(level) is dict:
+                self._replace_bonus(level, class_index)
+                level = old[1]
+            if self.round_scope:
+                if not _integer(level, 0, 0):
+                    raise ValueError('round rules must return a grant or zero')
+                self.progress[key] = (kills, 0)
                 return
             if not _integer(level, 0, 64) or level not in levels or level < old[1]:
                 raise ValueError('unlock_level must return an existing nondecreasing native level')
@@ -902,11 +1004,15 @@ class LoadoutAccess(Runner):
 
     def __init__(self, host, bf2, bridge, config):
         self.host, self.bf2, self.bridge = host, bf2, bridge
+        self.display = config.get('access_display', 0)
+        self.duration = config.get('access_duration_ms', 4000) / 1000.0
         self.minutes, self.target = config['access_minutes'], config['access_kills']
         self.timer, self.serial = None, 0
         self.diagnostic_failures = 0
         self.reset()
         namespace = {}
+        marker = '# bf2oe:notice=off'
+        self.silent = config['script'].splitlines()[:1] in ([marker], [marker.encode('ascii')])
         eval(_compile_source(config['script'], 'access'), namespace, namespace)
         self.allow = namespace['allow_loadout']
 
@@ -920,6 +1026,7 @@ class LoadoutAccess(Runner):
         self.stop()
         self.elapsed, self.started, self.opened = 0.0, None, None
         self.kills, self.victims, self.failed = 0, {}, False
+        _feedback(self.bridge, 'access', -1, 0, self.minutes * 60, 0, self.target, self.display)
         self.bridge.loadout_access(0)
 
     def seconds(self):
@@ -931,7 +1038,7 @@ class LoadoutAccess(Runner):
         try:
             seconds = self.seconds()
             if self.opened is not None:
-                if seconds - self.opened >= 4:
+                if seconds - self.opened >= self.duration:
                     self.bridge.loadout_access(1)
                     self.stop()
                 return
@@ -941,9 +1048,15 @@ class LoadoutAccess(Runner):
                 return
             if type(allowed) is not bool:
                 raise ValueError('allow_loadout must return bool')
+            if not allowed and self.display:
+                _feedback(self.bridge, 'access', -1, int(seconds), self.minutes * 60, self.kills, self.target, self.display)
             if allowed:
                 self.opened = seconds
-                self.bridge.loadout_access(2)
+                if self.silent:
+                    self.bridge.loadout_access(1)
+                    self.stop()
+                else:
+                    self.bridge.loadout_access(2)
         except Exception:
             self.failed = True
             self.stop()
@@ -955,7 +1068,7 @@ class LoadoutAccess(Runner):
         if method == 'onGameStatusChanged':
             status, states = args[0], self.bf2.GameStatus
             if status == states.Playing:
-                if self.started is None and not self.failed and (self.opened is None or self.elapsed - self.opened < 4):
+                if self.started is None and not self.failed and (self.opened is None or self.elapsed - self.opened < self.duration):
                     self.started = self.host.timer_getWallTime()
                     self.timer = self.bf2.Timer(self.update, 1.0, False, self.serial)
                     self.timer.setRecurring(1.0)
@@ -1005,6 +1118,8 @@ class Manager:
                 self.access = LoadoutAccess(host_api, bf2_api, bridge, config)
             except Exception:
                 import sys
+                error = sys.exc_info()[1]
+                _feedback(bridge, 'access', max(0, (getattr(error, 'lineno', 1) or 1) - 1))
                 try:
                     host_api.log('BF2OE loadout access error: ' + repr(sys.exc_info()[1]))
                 except Exception:
@@ -1210,6 +1325,8 @@ def install(config, bridge, host_api=None, bf2_api=None, prepared=None):
         prepared = prepare(config, bridge)
     if _runner is not None:
         _runner.deactivate()
+    for mode in ('unlock', 'traveler', 'access'):
+        _feedback(bridge, mode, -1)
     if prepared['manager']:
         _runner = Manager(host_api, bf2_api, bridge, config, prepared)
     elif prepared['enabled']:

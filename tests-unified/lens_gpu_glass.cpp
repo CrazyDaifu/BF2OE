@@ -79,12 +79,42 @@ static int check_raw_edge(IDirect3DDevice9* d){
     gpu_seed_runs::Context liveRuns;
     gpu_seed_runs::Result aperture;
     float control[4]{};
+    for(unsigned pct:{1u,10u,25u,50u,100u}){
+        bf2oe_gpu_zoom::transition_control(control,pct,0);
+        CHECK(control[1]==.125f&&control[2]==.20f);
+    }
     bf2oe_gpu_zoom::transition_control(control,25,-5);
     CHECK(std::abs(control[1]*.95f+.05f-.125f)<.00001f);
     bf2oe_gpu_zoom::transition_control(control,25,-20);
     CHECK(control[1]==0);
     bf2oe_gpu_zoom::transition_control(control,0,0);
     CHECK(control[0]==0&&control[1]==0);
+    // Uniform gray isolates vignetting. Check center, guard and gain.
+    int lastStart=288;
+    for(float ratio:{1.f,1.1f,1.5f,2.f,4.f}){
+        CHECK(d->Clear(0,nullptr,D3DCLEAR_TARGET,0xffc8c8c8,1,0)==S_OK);
+        masked_zoom::Settings cfg{};
+        cfg.centerX=cx;cfg.centerY=cy;cfg.ratio=ratio;cfg.spatialPercent=25;
+        cfg.liveBounds=bounds.p;
+        CHECK(d->BeginScene()==S_OK);
+        auto result=masked_zoom::render_gpu_data(d,compositor,mask.p,w,h,
+            {cx-287,cy-287,cx+288,cy+288},{target.p,nullptr,viewport,true},cfg,0,masked_zoom::FailPoint::none,nullptr);
+        CHECK(result.drawn&&result.restored&&d->EndScene()==S_OK);
+        CHECK(d->GetRenderTargetData(target.p,read.p)==S_OK&&read.p->LockRect(&data,nullptr,D3DLOCK_READONLY)==S_OK);
+        auto* line=(DWORD*)((BYTE*)data.pBits+cy*data.Pitch);
+        int start=288,lowest=200;
+        for(int x=0;x<=287;++x){
+            int value=line[cx+x]&255;
+            if(value<200)start=(std::min)(x,start);
+            lowest=(std::min)(lowest,value);
+            CHECK(value<=200);
+            if(ratio==1||x<=140||x>=230)CHECK(value==200);
+        }
+        CHECK(read.p->UnlockRect()==S_OK);
+        CHECK(std::abs(lowest-(200-24*(1-1/ratio)))<=1);
+        if(ratio>1)CHECK(start<lastStart);
+        lastStart=start;
+    }
     std::vector<uint8_t> binary(w*h);
     for(int y=-287;y<=287;++y)for(int x=-287;x<=287;++x)
         binary[(cy+y)*w+cx+x]=x*x+y*y<=287*287;
@@ -150,9 +180,52 @@ static int check_raw_edge(IDirect3DDevice9* d){
         if(guard)CHECK(leaks==0);
         else if(kind!=2||scale==0)CHECK(leaks>0);
     }
+    // Screenshot-sized aperture. Encode scene position in G, brightness
+    // in B, so shading and UV displacement can be checked independently.
+    CHECK(d->SetRenderTarget(0,surface.p)==S_OK);
+    CHECK(d->Clear(0,nullptr,D3DCLEAR_TARGET,0,1,0)==S_OK&&disc(175,0xff010000)==S_OK);
+    CHECK(d->SetRenderTarget(0,target.p)==S_OK);
+    CHECK(bounds.p->LockRect(0,&data,nullptr,0)==S_OK);
+    const float testBounds[]={cx-175,cy-175,cx+176,cy+176};
+    std::memcpy(data.pBits,testBounds,sizeof testBounds);
+    CHECK(bounds.p->UnlockRect(0)==S_OK);
+    CHECK(d->Clear(0,nullptr,D3DCLEAR_TARGET,0xff0000c8,1,0)==S_OK);
+    for(int x=0;x<=180;++x){
+        D3DRECT stripe{cx+x,cy-2,cx+x+1,cy+3};
+        CHECK(d->Clear(1,&stripe,D3DCLEAR_TARGET,0xff0000c8u|(unsigned(x)<<8),1,0)==S_OK);
+    }
+    masked_zoom::Settings cfg{};
+    cfg.centerX=cx;cfg.centerY=cy;cfg.ratio=1.5f;cfg.spatialPercent=25;
+    cfg.liveBounds=bounds.p;
+    CHECK(d->BeginScene()==S_OK);
+    auto sampled=masked_zoom::render_gpu_data(d,compositor,mask.p,w,h,
+        {cx-175,cy-175,cx+176,cy+176},{target.p,nullptr,viewport,true},cfg,0,masked_zoom::FailPoint::none,nullptr);
+    CHECK(sampled.drawn&&sampled.restored&&d->EndScene()==S_OK);
+    CHECK(d->GetRenderTargetData(target.p,read.p)==S_OK&&read.p->LockRect(&data,nullptr,D3DLOCK_READONLY)==S_OK);
+    auto* row=(DWORD*)((BYTE*)data.pBits+cy*data.Pitch)+cx;
+    float coordinate[181]{},peak=0;
+    for(int x=0;x<=180;++x){
+        const auto blue=row[x]&255,green=(row[x]>>8)&255;
+        CHECK(blue>=191&&blue<=200);
+        coordinate[x]=green*200.f/blue;
+        if(x<=100)CHECK(blue==200&&std::fabs(coordinate[x]-x/1.5f)<1.f);
+        if(x>=150)CHECK(blue==200&&green==unsigned(x));
+        if(x>=8)peak=(std::max)(peak,(coordinate[x]-coordinate[x-8])/8);
+    }
+    CHECK(read.p->UnlockRect()==S_OK&&peak>2.f&&peak<2.75f);
     CHECK(SUCCEEDED(d->SetRenderTarget(0,original.p))&&SUCCEEDED(d->SetViewport(&saved)));
     return 0;
 }
+#ifdef BF2OE_EDGE_SUITE
+extern "C" int test_optical_edge(IDirect3D9* api,HWND window){
+    D3DPRESENT_PARAMETERS p{};
+    p.Windowed=TRUE;p.SwapEffect=D3DSWAPEFFECT_DISCARD;p.hDeviceWindow=window;
+    p.BackBufferWidth=320;p.BackBufferHeight=180;p.BackBufferFormat=D3DFMT_X8R8G8B8;
+    Ref<IDirect3DDevice9> dev;
+    CHECK(api->CreateDevice(0,D3DDEVTYPE_HAL,window,D3DCREATE_HARDWARE_VERTEXPROCESSING,&p,dev.out())==S_OK);
+    return check_raw_edge(dev.p);
+}
+#else
 int main(){
     {
         using bf2oe_capture_projection::first_person_rows;
@@ -451,3 +524,4 @@ int main(){
     CHECK(!panes.restore_sort(oldKey,13));
     return 0;
 }
+#endif

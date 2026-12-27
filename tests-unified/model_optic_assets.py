@@ -193,3 +193,26 @@ def prepare_panes(archive,dest):
                 for slot,alpha,_,v,i in parts:
                     test.write(struct.pack('<4I',slot,alpha,len(v)//48,len(i)//6))
                     test.write(v+i)
+
+
+def prepare_windows(folder,dest):
+    # F7 PID 7828: use source LOD data plus the observed range of each
+    # selected draw. Names and numbers are test inputs only.
+    windows=[
+        ('US','usrif_sig_spear',1,11,155170,396345),
+        ('US','m6ic_dm',0,18,121083,175686),
+        ('US','yun_cod16m4a1',1,7,115484,348426),
+        ('US','apc9r2_mwmv',0,8,78907,193929),
+        ('RU','rurif_aks47a6',0,26,108740,266076),
+        ('CN','ch_qbz191sq',1,6,85010,393276),
+        ('CN','ch_qjs201qmk',1,7,95040,237171)]
+    with (dest/'windows.bin').open('wb') as out:
+        for nation,name,level,slot,base,start in windows:
+            with zipfile.ZipFile(folder/(nation+'_Weapons.zip')) as z:
+                path=next(n for n in z.namelist() if n.lower().endswith('/'+name+'.bundledmesh'))
+                _,count,parts=next(q for q in layers(z.read(path),True) if q[0]==level)
+                assert count==len(parts)
+                out.write(struct.pack('<5I',level,count,slot,base,start))
+                for _,alpha,_,v,i in parts:
+                    out.write(struct.pack('<3I',alpha,len(v)//48,len(i)//6))
+                    out.write(v+i)

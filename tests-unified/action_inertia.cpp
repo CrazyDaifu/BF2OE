@@ -12,7 +12,7 @@ template<class T>static T& field(void* p,u32 offset){return *(T*)((u8*)p+offset)
 template<class T>static T engine(u32){static auto f=&GetCurrentThreadId;return (T)&f;}
 static u32 RootBytesHash(const u8*,u32){return 1;}
 static void SideZoomLodPresent(void*,float,bool){}
-static void GestureRestoreVaultLayer(void*){}
+static void GestureRestore(void*){}
 static u8 skeleton[64],defs[70*36],pose[70*72];
 static bool restore=true;
 static void RootLocalRestoreOwned(void*){

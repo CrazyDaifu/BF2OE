@@ -21,13 +21,13 @@ namespace BF2Patcher {
 
 高级编辑：新建（从详细示例开始）或复制一条规则→填写名称与简介→“接口说明”查看当前模式的数据→修改脚本→“基础检查”→“保存到规则列表”→勾选启用→“保存并返回”→主界面“应用”。复制默认关闭，原规则不改。取消只放弃当前窗口草稿；脚本保存到列表后，仍需保存列表才能返回主界面，最终应用才写入游戏文件。
 
-基础检查只查字节限制与常规 def 回调声明，不执行脚本，不承诺通过Python语法或游戏效果。可以用其它callable写法，但须自行验证。实际解释器是BF2 Python2.3：不要用f-string、with、集合推导式、类型注解或三元表达式；Tab按键插入四空格。保留回调单参数，必须返回准确类型。编辑器显示行号/UTF-8字节数，可按运行日志的source_line“转到行”。8192是UTF-8字节数，不是汉字个数。
+脚本预检可发现常见缩进、括号、回调和版本兼容问题。应用前还会提示同类规则覆盖。静态检查不会执行脚本，仍需在目标解释器验证。可以用其它callable写法，但须自行验证。为兼容原版 Python 2.3 和可选 2.7，应按 2.3 语法编写：不要用f-string、with、集合推导式、类型注解或三元表达式；Tab按键插入四空格。保留回调单参数，必须返回准确类型。编辑器显示行号/UTF-8字节数，可按运行日志的source_line“转到行”。8192是UTF-8字节数，不是汉字个数。
 
 示例见后续各页。新建和最小示例都不自动启用。应用最小示例将替换当前脚本、恢复示例阈值并关闭该条；自定义内容替换前会明确询问，取消保留原内容。
 
 ## 配装界面启用条件
 
-第一条预设 access 默认关闭。启用后，出生界面的 LOADOUT [X] 暂不可用。对局进行满 3 分钟或本地玩家累计击杀 50 名敌人即解锁，HUD 提醒约 4 秒。只控制界面入口，不改变武器等级、装备条件、Bot 或旅行者。
+第一条预设 access 默认关闭。启用后，出生界面显示 [X] 和当前进度。默认满 3 分钟或本地累计 50 敌杀即可打开，可单选一项或要求两项同时达标。可关闭达标提醒。提示沿用解锁通知的颜色、位置和时长，按秒检查。只控制界面入口，不改变武器等级、装备条件、Bot 或旅行者。
 
 编辑器可设置 1–1440 分钟和 1–1000 击杀。暂停不计时，击杀不要求武器来源，死亡、换兵种和换阵营均保留本局进度。新局重置。每秒及有效击杀时检查，首次返回 True 后本局保持开放。自定义脚本必须返回 bool，错误时入口保持锁定。
 
@@ -36,6 +36,25 @@ def allow_loadout(progress):
             progress['kills'] >= progress['kills_per_level'])
 
 seconds 和 kills 表示已过的对局秒数和本局累计击杀。minutes 和 kills_per_level 是编辑器设置的目标。只保留一项比较可单独按时间或击杀开放，改用 and 可要求两项同时达标。
+
+## 扩展解锁与计数
+
+预设菜单增加全局击杀、单命连杀、限时主副武器和武器熟练度。它们同属 unlock，只有排序最前的启用项生效。按普通等级推进的旧脚本可继续使用。按钮上的 Access、Unlock 和 Traveler 对应三类规则，ERR 表示异常，L 后是行号。详情查看游戏 Python 日志。
+
+unlock_level 可读取 total_kills（本局）、team_kills（本阵营）、class_kills（本阵营本兵种）、weapon_kills（本武器）、weapon（调用代码）、streak（死亡或换队清零）。仅统计通过 accept_kill 的击杀。普通模式要求击杀来源能匹配到合法栏位。
+
+需要不区分来源时，脚本第一行写 # bf2oe:scope=round。此时也统计无来源武器的有效敌杀，slot 为 0，class_index 为 None，levels 为 (0,)，返回授权字典或 0。示例：
+
+# bf2oe:scope=round
+def accept_kill(event):
+    return event['is_enemy']
+
+def unlock_level(progress):
+    if progress['streak'] >= progress['kills_per_level']:
+        return {'slots': [2, 3], 'reset_on_death': True}
+    return 0
+
+字典替换上次额外授权。all=True 全开，class_all=True 开放匹配的当前兵种（仅普通模式），slots 指定 1–8 栏位，equipment 是最多 32 个调用代码的列表。seconds 为 1–86400 秒，省略或 0 不限时。reset_on_death=True 在死亡时撤销。返回 {} 撤销额外授权，整数保留额外授权。换队或新局清除授权。不会移除已装入的物品，也不能绕过模组装备池和装备条件。
 
 ## 最小逐级示例
 
@@ -71,7 +90,7 @@ True表示提出换装请求，不保证当前环境有合法候选或换装已�
 
 ## 使用与参数
 
-支持配装界面启用条件（access）、逐级解锁（unlock）和旅行者（traveler），可分别添加自定义脚本、启停和排序；不提供任意游戏事件或新效果类型。管理器按列表优先级从高到低选择规则：同一类型只运行最高的启用项，较低的同类项被覆盖；三类规则可以同时运行，各自计数和启停。开启、关闭或重排旅行者不会启用逐级解锁，也不会赋予装备解锁权限；换装仍检查装备池、静态准入与当前解锁等级。排序不会让一份同类脚本叠加执行。已有规则的类型固定，编辑逐级解锁不会把它改成旅行者。管理器提供三类示例入口：缺少该类时添加独立关闭项；已有同类时只定位，保持脚本和开关。新建规则选择类型时，内置脚本自动切到对应模板并恢复相应默认阈值、保持关闭；自定义代码切换类型前须确认替换，拒绝则保留原类型、脚本和参数。“应用所选示例”也会替换脚本、恢复阈值并关闭该规则。旧 schema2/3 单规则保留原开关、类型、参数并补充关闭的示例；schema4 旧列表首次打开时在原有条目之前补充关闭的 access 预设，schema5 保留顺序与删除状态。仅逐字等于旧内置模板（允许换行形式差异）的脚本更新为当前模板；逐级模板升级为同阵营跨兵种共享、主副逐级/其它首解全开规则，旅行者模板更新延迟、不换兵种及主副仅留一把说明。任何自定义改动均保留。旧自定义脚本若自行检查 is_primary，仍只接收它允许的主武器击杀，可主动改用 slot 条件。
+支持配装界面启用条件（access）、逐级解锁（unlock）和旅行者（traveler），可分别添加自定义脚本、启停和排序；不提供任意游戏事件或新效果类型。管理器按列表优先级从高到低选择规则：同一类型只运行最高的启用项，较低的同类项被覆盖；三类规则可以同时运行，各自计数和启停。开启、关闭或重排旅行者不会启用逐级解锁，也不会赋予装备解锁权限；换装仍检查装备池、静态准入与当前解锁等级。排序不会让一份同类脚本叠加执行。已有规则的类型固定，编辑逐级解锁不会把它改成旅行者。管理器提供预设菜单：缺少该类时添加独立关闭项；已有同类时只定位，保持脚本和开关。新建规则选择类型时，内置脚本自动切到对应模板并恢复相应默认阈值、保持关闭；自定义代码切换类型前须确认替换，拒绝则保留原类型、脚本和参数。“应用所选示例”也会替换脚本、恢复阈值并关闭该规则。旧 schema2/3 单规则保留原开关、类型、参数并补充关闭的示例；schema4 旧列表首次打开时在原有条目之前补充关闭的 access 预设，schema5 保留顺序与删除状态。仅逐字等于旧内置模板（允许换行形式差异）的脚本更新为当前模板；逐级模板升级为同阵营跨兵种共享、主副逐级/其它首解全开规则，旅行者模板更新延迟、不换兵种及主副仅留一把说明。任何自定义改动均保留。旧自定义脚本若自行检查 is_primary，仍只接收它允许的主武器击杀，可主动改用 slot 条件。
 
 | 参数 | 类型 / 范围 | 默认 | 说明 |
 | --- | --- | --- | --- |
@@ -89,7 +108,7 @@ True表示提出换装请求，不保证当前环境有合法候选或换装已�
 | 签名 | 使用模式 / 时机 | 返回值 | 错误处理 |
 | --- | --- | --- | --- |
 | accept_kill(event) | 解锁和旅行者；通过本地玩家、敌我、有效身份与去重检查后 | 严格 bool；True 计数，False 忽略 | 1、None、字符串均不是合格返回值；异常或类型错误停用本类本轮处理并写日志。 |
-| unlock_level(progress) | unlock；accept_kill=True 后，每次有效、来源栏位明确的武器击杀一次 | int，必须在 progress['levels'] 中，不能是 bool | 不存在的等级、数组下标或异常导致本类错误；更高等级锁住。 |
+| unlock_level(progress) | unlock；accept_kill=True 后，每次已接受击杀一次 | 有效等级整数或扩展授权字典，不能是 bool | 不存在的等级、数组下标或异常导致本类错误；更高等级锁住。 |
 | traveler_trigger(progress) | traveler；accept_kill=True 后，每次有效敌方击杀一次 | 严格 bool；True 请求换装，False 仅累计 | 异常或类型错误只停止旅行者；正常无合法候选、已死亡或票据过期不算脚本错误。 |
 
 ## event 字段
@@ -204,7 +223,11 @@ snapshot、reset、match、publish、traveler_context、traveler_event、travele
    int first=section.IndexOf('\n'); string title=section.Substring(0,first); string body=section.Substring(first+1).Trim();
    if(UiLanguage.IsEnglish&&title=="配装界面启用条件"){
     title="Loadout access";
-    body="The first preset is off by default. When enabled, LOADOUT [X] stays locked until 3 minutes of play or 50 local enemy kills. A four-second HUD message confirms access for the rest of the round. This does not change weapon unlocks, Bot loadouts or Traveler.\r\n\r\nSet 1–1440 minutes and 1–1000 kills. Paused time is excluded. Death and kit or team changes keep progress. A new round resets it.\r\n\r\n"+CustomKitProgression.AccessScript.Replace("\n","\r\n")+"\r\nseconds and kills are current totals. minutes and kills_per_level are your targets. Keep one comparison to use a single target, or replace or with and to require both. Return a bool. The rule runs each second and on enemy kills until it returns True. Errors keep the launcher locked.";
+    body="The first preset is off by default. When enabled, LOADOUT [X] stays locked until 3 minutes of play or 50 local enemy kills. Choose either target, both or a single target. The optional HUD alert follows the unlock notification style and duration. This does not change weapon unlocks, Bot loadouts or Traveler.\r\n\r\nSet 1–1440 minutes and 1–1000 kills. Paused time is excluded. Death and kit or team changes keep progress. A new round resets it.\r\n\r\n"+CustomKitProgression.AccessScript.Replace("\n","\r\n")+"\r\nseconds and kills are current totals. minutes and kills_per_level are your targets. Keep one comparison to use a single target, or replace or with and to require both. Return a bool. The rule runs each second and on enemy kills until it returns True. Errors keep the launcher locked.";
+   }
+   if(UiLanguage.IsEnglish&&title=="扩展解锁与计数"){
+    title="Grants and counts";
+    body="Round unlock, kill streak, timed weapons and weapon mastery all use unlock. Only the first enabled rule of this type runs. ERR shows a rule failure, L is the source line. See the game Python log for details.\n\nAccepted kills provide total_kills, team_kills, class_kills (team and kit), weapon_kills, weapon and streak. Death or a team change resets the streak. Normal rules require a matched source. Put # bf2oe:scope=round first to include unclassified kills. Round scope supplies slot 0, class_index None and levels (0,). Return a grant or 0.\n\n"+CustomKitRulePresets.Streak+"\nA dictionary replaces the extra grant. Use all for all equipment, class_all for the matched kit, slots for slots 1–8, equipment for up to 32 codes, seconds for duration (1–86400, 0 unlimited) and reset_on_death to revoke on death. Return {} to revoke or an integer to keep the grant. Changes of team or round revoke it. The mod pool and equipment conditions still apply.";
    }
    var tab=new TabPage(title){Padding=new Padding(10)};tabs.TabPages.Add(tab);
    int tableAt=body.IndexOf("| ",StringComparison.Ordinal);

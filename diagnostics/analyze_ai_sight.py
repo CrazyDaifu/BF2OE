@@ -86,7 +86,7 @@ def classify(stack, base):
         return site, 'line.' + phase, detail, i
 
 
-def analyze(lines, pid):
+def read_stacks(lines, pid):
     tag = ('BF2.exe (%d)' % pid).encode()
     images = defaultdict(set)
     samples = Counter()
@@ -100,7 +100,7 @@ def analyze(lines, pid):
             continue
         if r[0] == b'ImageId' and len(r) >= 7 and r[2].strip() == tag:
             name = r[6].strip(b' "').lower()
-            if name in (b'bf2.exe', b'aidll.dll'):
+            if name in (b'bf2.exe', b'aidll.dll', b'renddx9.dll'):
                 images[name].add(tuple(int(x, 16) for x in r[3:6]))
         elif r[0] == b'SampledProfile' and r[2].strip() == tag:
             tid = int(r[3])
@@ -124,10 +124,28 @@ def analyze(lines, pid):
     exe, = images[b'bf2.exe']
     dll, = images[b'aidll.dll']
     base, size, stamp = dll
+    # Additional B420 pair checked against 38 EXE and 3 AIDLL call windows.
+    known_pair = (exe[1], size) == (0x1322000, 0x405000)
     if (exe[0] != 0x400000 or exe[2] != 0x4A8D6629 or stamp != 0x4A1BF599
-            or size not in (0x18C000, 0x1A8000) or not exe[0]+exe[1] <= base <= 2**32-size):
+            or (not known_pair and size not in (0x18C000, 0x1A8000))
+            or not exe[0]+exe[1] <= base <= 2**32-size):
         raise ValueError('Unsupported BF2/AIDLL image layout')
     tid, count = samples.most_common(1)[0]
+    return exe, dll, tid, count, stacks, images
+
+
+def analyze(lines, pid):
+    exe, dll, tid, count, stacks, images = read_stacks(lines, pid)
+    base, size, _ = dll
+    render = images[b'renddx9.dll']
+    renderer = range(0)
+    if len(render) == 1:
+        start, length, _ = next(iter(render))
+        if (0 < start < start + length <= 2**32 and
+                (start >= exe[0]+exe[1] or start+length <= exe[0]) and
+                (start >= base+size or start+length <= base)):
+            renderer = range(start, start+length)
+    callers = defaultdict(Counter)
     sampling = Counter()
     skeleton = Counter()
     valid = 0
@@ -136,6 +154,20 @@ def analyze(lines, pid):
         if not stack:
             continue
         valid += 1
+        # Independently count the innermost recognized line phase. Only the
+        # immediate caller identifies the module. This overlaps the sight breakdown.
+        for i in range(1, len(stack)):
+            if stack[i] not in LINE:
+                continue
+            caller = stack[i+1] if i+1 < len(stack) else None
+            group = 'other'
+            if caller is not None and caller in renderer:
+                group = 'renddx9'
+            elif (caller == 0x818B1F and i+3 < len(stack) and stack[i+2] == 0x818893
+                  and stack[i+3]-base in SITES):
+                group = 'botSight'
+            callers[group][LINE[stack[i]]] += 1
+            break
         hit = classify(stack, base)
         if hit:
             site, phase, detail, site_index = hit
@@ -152,6 +184,7 @@ def analyze(lines, pid):
         bf2=list(map(hex, exe)), aidll=list(map(hex, dll))), sites=sites,
         phases=phases, objectTestBreakdown=objects,
         skeletonBreakdown=skeleton, sampleBreakdown=sampling,
+        linePhasesByCaller=dict(callers),
         lineSamples=sum(v for k, v in phases.items() if k.startswith('line.')))
 
 

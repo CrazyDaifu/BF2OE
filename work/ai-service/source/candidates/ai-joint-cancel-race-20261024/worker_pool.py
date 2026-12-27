@@ -5,6 +5,7 @@ Endpoints own no process or IO thread. All STOP/QUIT work belongs to the pool.
 """
 import importlib.util
 from pathlib import Path
+import math
 import queue
 import struct
 import threading
@@ -154,8 +155,8 @@ class Endpoint:
             return LOCAL.legacy.decode_result(raw, pending, 1, 1, self.graph_generation)
         return CLUSTER.decode_result(raw, pending, 1, self.graph_generation, self.cluster_count)
 
-    def submit(self, batch, jobs):
-        return self.pool.submit(self, batch, jobs)
+    def submit(self, batch, jobs, *, allow_split=False):
+        return self.pool.submit(self, batch, jobs, allow_split=allow_split)
 
     def drain(self):
         self.pool.route()
@@ -182,6 +183,30 @@ class Endpoint:
             actual_threads=0)
 
 
+def local_split(jobs):
+    """A scheduling hint only. Never change solver inputs or their order."""
+    if not 2 <= len(jobs) <= 32:
+        return 0
+    weights = []
+    for job in jobs:
+        x, _, z, u, _, w = struct.unpack('<6f', struct.pack('<6I', *job['xyz_bits']))
+        distance2 = (u-x)**2 + (w-z)**2
+        if not math.isfinite(distance2):
+            return 0
+        weights.append(1 + min(int(distance2 / 1024), 64))
+    # Only amortize the extra frame for two or more long XZ displacements.
+    if sum(weight >= 5 for weight in weights) < 2:
+        return 0
+    total = sum(weights)
+    best, prefix, cut = total, 0, 0
+    for index, weight in enumerate(weights[:-1], 1):
+        prefix += weight
+        delta = abs(total - 2*prefix)
+        if delta < best:
+            best, cut = delta, index
+    return cut
+
+
 class SharedPool:
     def __init__(self, lane, exe, maps, clock, folder, before_worker=lambda: None,
                  *, owned_workers=None, compact=False):
@@ -193,6 +218,7 @@ class SharedPool:
         self.lane, self.workers, self.contexts = lane, ([] if owned_workers is None else owned_workers), {}
         self.closed = self.finishing = False
         self.inflight = {}
+        self.split = {}
         self._dispatch_cursor = 0
         self._lock = threading.RLock()
         self.endpoints = {}
@@ -218,15 +244,41 @@ class SharedPool:
                     worker.finish()
             raise
 
-    def submit(self, context, batch, jobs):
+    def submit(self, context, batch, jobs, *, allow_split=False):
         if self.closed or self.finishing:
             raise RuntimeError('shared pool no longer accepts requests')
         start = time.perf_counter_ns()
-        copies, payload = context.encode(batch, jobs)
-        encoding_ns = time.perf_counter_ns() - start
         with self._lock:
             if batch in self.inflight:
                 raise ValueError('duplicate in-flight lane batch')
+            # Only this owner submits. An empty inflight table means both
+            # queues are empty, including replies not yet drained by route().
+            cut = local_split(jobs) if allow_split and self.lane == 'local' and not self.inflight else 0
+            if cut:
+                parts = []
+                for group in (jobs[:cut], jobs[cut:]):
+                    copies, payload = context.encode(batch, group)
+                    end = time.perf_counter_ns()
+                    parts.append((copies, payload, end-start))
+                    start = end
+                # Preserve the original single JOB3 frame limit (24 byte header).
+                if sum(len(payload)-4 for _, payload, _ in parts)-24 > LOCAL.legacy.MAX_FRAME:
+                    raise ValueError('request frame too large')
+                try:
+                    for worker, (copies, payload, elapsed) in zip(self.workers, parts):
+                        if not worker.submit_frame(batch, context.graph_generation, copies, payload):
+                            raise RuntimeError('idle local worker refused split batch')
+                        worker.encode_ns += elapsed
+                except Exception:
+                    # A partially sent batch must never be retried or published.
+                    self.finishing = True
+                    raise
+                self.split[batch] = {}
+                self.inflight[batch] = context.graph_generation
+                context.sent += 1
+                return True
+            copies, payload = context.encode(batch, jobs)
+            encoding_ns = time.perf_counter_ns() - start
             candidates = sorted(enumerate(self.workers),
                 key=lambda item: (item[1].load(), (item[0]-self._dispatch_cursor) % len(self.workers)))
             for index, worker in candidates:
@@ -241,12 +293,28 @@ class SharedPool:
 
     def route(self):
         with self._lock:
-            for worker in self.workers:
+            for index, worker in enumerate(self.workers):
                 for envelope in worker.drain():
                     result = envelope['result']
                     batch, generation = result['batch_id'], result['graph_generation']
-                    if self.inflight.pop(batch, None) != generation:
+                    if self.inflight.get(batch) != generation:
                         raise ValueError('shared pool reply graph/batch routing')
+                    if batch in self.split:
+                        # Each worker validated its own graph, count and ordered
+                        # request identities. Deliver only the complete logical batch.
+                        parts = self.split[batch]
+                        if index in parts:
+                            raise ValueError('duplicate local batch part')
+                        parts[index] = envelope
+                        if len(parts) != 2:
+                            continue
+                        del self.split[batch]
+                        envelope = max(parts.values(), key=lambda e: e['received']['host_ns'])
+                        first, second = parts[0]['result'], parts[1]['result']
+                        merged = dict(envelope['result'], results=first['results'] + second['results'],
+                                      host_wall_ms=max(first['host_wall_ms'], second['host_wall_ms']))
+                        envelope = dict(envelope, result=merged)
+                    del self.inflight[batch]
                     endpoint = self.contexts[generation]
                     endpoint.completed += 1
                     endpoint.outputs.put(envelope)

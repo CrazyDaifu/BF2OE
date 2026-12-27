@@ -15,6 +15,23 @@ struct View {
 static SRWLOCK lock=SRWLOCK_INIT;
 static View view{};
 static unsigned sequence=0;
+// A ticket can outlive a reload, but lens suppression requires a fresh
+// first-person draw in this scene. No second worker request or wait.
+static thread_local uintptr_t sceneDevice=0;
+static thread_local unsigned drawnView=0;
+static void begin_scene(uintptr_t device){sceneDevice=device;drawnView=0;}
+struct OverlayView {unsigned instance=0,mesh=0,lod=0,revision=0;};
+static OverlayView fullscreen(uintptr_t device,unsigned actor,unsigned weapon,unsigned zoom,unsigned level){
+    OverlayView result{};
+    if(!drawnView||sceneDevice!=device||!TryAcquireSRWLockShared(&lock))return result;
+    const auto& o=view.owner;
+    if(view.ownerId==drawnView&&view.proof&&view.thread==GetCurrentThreadId()&&
+       o.actor==actor&&o.weapon==weapon&&o.zoom==zoom&&o.level==level&&!o.branch&&
+       view.generation==bf2oe_sight::Generation()&&view.revision==bf2oe_sight::Revision(o.meshTemplate))
+        result={o.renderer,o.meshTemplate,o.lod,view.revision};
+    ReleaseSRWLockShared(&lock);
+    return result;
+}
 static HMODULE retainedRenderer;
 static bool installed;
 
@@ -40,6 +57,7 @@ static bf2oe_sight::Sight sightKey() {
 
 static void __cdecl capture(const Owner& owner,const Projection& projection,
                              const bf2oe_sight_pose::Matrix (&matrices)[16],unsigned partCount,bool checkOnly) {
+    drawnView=0;
     if(!TryAcquireSRWLockExclusive(&lock))return;
     const unsigned generation=bf2oe_sight::Generation(),revision=bf2oe_sight::Revision(owner.meshTemplate);
     const unsigned thread=GetCurrentThreadId();
@@ -63,6 +81,7 @@ static void __cdecl capture(const Owner& owner,const Projection& projection,
     }
     if(view.ownerId){
         view.at=GetTickCount();
+        if(view.proof)drawnView=view.ownerId;
         if(!view.proof&&!view.ordinary){
             int result=bf2oe_sight::Unknown;
             if(owner.idleBundle && owner.lod && partCount==1){
@@ -81,7 +100,7 @@ static void __cdecl capture(const Owner& owner,const Projection& projection,
                 // A settled idle submission can finish during a dynamic draw.
                 result=bf2oe_sight::Collect(sightKey(),partCount);
             }
-            if(result==bf2oe_sight::Overlay)view.proof=next();
+            if(result==bf2oe_sight::Overlay){view.proof=next();drawnView=view.ownerId;}
             if(result==bf2oe_sight::Normal)view.ordinary=true;
         }
     }

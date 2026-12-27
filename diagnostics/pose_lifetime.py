@@ -7,6 +7,7 @@ from pathlib import Path
 # Addresses at the *next* instruction after a call are return addresses.
 # Site 7FCE3C has passed the upper-bound and FFFF checks in 7FCD10.
 PROBES = {
+    0x7FD50A: ('snapshot', '@ebx', 'poi(@ebx+30)', 'poi(@ebx+40)', 'poi(@ebx+3c)'),
     0x7FD553: ('load', '@ebx', 'poi(@ebx+30)', 'poi(@ebx+40)', 'poi(@ebx+3c)'),
     0x7FCC70: ('release', '@ecx'),
     0x721F2C: ('collision', '@esi'),
@@ -33,6 +34,7 @@ def commands():
 def analyze(lines):
     active, retired, refresh, mixers = {}, set(), {}, {}
     counts = Counter()
+    snapshots = {}
     collision = {}
     generations = []
     last = {}
@@ -48,21 +50,35 @@ def analyze(lines):
         tid, *args = (int(v, 16) for v in values)
         sequence += 1
         counts[name] += 1
-        if name == 'load':
+        if name == 'snapshot':
+            resource, *identity = args
+            if resource in snapshots:
+                counts['replacedSnapshot'] += 1
+            snapshots[resource] = (tid, identity, sequence)
+        elif name == 'load':
             resource, *identity = args
             if resource in active:
                 counts['reloadWithoutRelease'] += 1
             if resource in retired:
                 counts['addressReused'] += 1
                 retired.remove(resource)
-            generation = dict(address=hex(resource), load=sequence, first=None, last=None, release=None, tracks=0)
+            candidate = snapshots.pop(resource, None)
+            valid = candidate and candidate[:2] == (tid, identity)
+            if candidate and not valid:
+                counts['snapshotMismatch'] += 1
+            generation = dict(address=hex(resource), load=sequence, owner=tid, snapshot=candidate[2] if valid else None,
+                              first=None, last=None, release=None, tracks=0)
             generations.append(generation)
             active[resource] = (identity, generation)
         elif name == 'release':
             resource, = args
+            if snapshots.pop(resource, None):
+                counts['releaseBeforeLoad'] += 1
             record = active.pop(resource, None)
             if record:
                 record[1]['release'] = sequence
+                if tid != record[1]['owner']:
+                    counts['crossThreadRelease'] += 1
             else:
                 counts['unpairedRelease'] += 1
             retired.add(resource)
@@ -135,6 +151,8 @@ def analyze(lines):
                 elif paired:
                     counts['pairedTrack'] += 1
                     gen = active[resource][1]
+                    if tid != gen['owner']:
+                        counts['crossThreadTrack'] += 1
                     gen['first'] = gen['first'] or sequence
                     gen['last'] = sequence
                     gen['tracks'] += 1
@@ -147,7 +165,7 @@ def analyze(lines):
                     last[slot] = key
     if not sequence:
         raise ValueError('No pose events found')
-    return dict(events=sequence, counts=dict(counts), openResources=len(active),
+    return dict(events=sequence, counts=dict(counts), openResources=len(active), openSnapshots=len(snapshots),
                 openMixers=len(mixers), openRefresh=len(refresh), openCollision=len(collision),
                 generations=generations, sites=dict(sites))
 

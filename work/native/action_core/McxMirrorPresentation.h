@@ -11,8 +11,8 @@ static bool McxMirrorAssetPair(void* bundle,float t,PoseMatrix& gun,PoseMatrix& 
  if(frame+1<count){PoseMatrix nextGun,nextMirror;if(!RootReadAssetFrame(animation,54,frame+1,&nextGun)||!RootReadAssetFrame(animation,57,frame+1,&nextMirror))return false;gun=RootArmInterpolate(gun,nextGun,sample-frame);mirror=RootArmInterpolate(mirror,nextMirror,sample-frame);}return true;
 }
 static void McxMirrorApply(void* skeleton,void* actor,u32 caller){
- // Radial gestures borrow bones 2–27. DisplayPoseEnd restores bone 57 before
- // GestureEnd checks the untouched bones, so both layers can render together.
+ // The left-arm gesture returns first and checks bone 57 while the same
+ // hierarchy still owns the attachment borrow.
  if(!FirstPersonDisplayMode||!display_scope.locked||display_scope.thread!=DisplayPoseThread()||display_scope.depth!=1||display_scope.skeleton!=skeleton||mirror_temporary.active||caller!=(u32)RootHierarchyReturnAddress||!actor||actor!=local_actor()||field<u32>(actor,0x2b8)||field<void*>(actor,0x288)!=skeleton||!RootSkeletonProfile(skeleton))return;
  void* w=inspect_weapon(actor);void* ac=w?field<void*>(w,0x1a4):0;void* ctx=ac?field<void*>(ac,4):0;if(!ActionOwnerLive(aim_switch_owner,actor,w)||!mcx_live(ctx)||field<void*>(ac,0)!=engine<void*>(0x8f6ca0))return;
  void* head=field<void*>(ctx,0x60);u32 count=field<u32>(ctx,0x64);if(!head||count>256){++McxMirrorDebug.missing;return;}

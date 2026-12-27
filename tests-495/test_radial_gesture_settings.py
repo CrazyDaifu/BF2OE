@@ -18,6 +18,28 @@ class GestureSettings(unittest.TestCase):
   self.assertEqual(slot,344)
   self.assertEqual(native['Offsets'][field['currentProperty']],slot)
   self.assertEqual(native['Defaults'][slot//4],1)
+ def test_gesture_timing_defaults(self):
+  native=json.loads((H/'native-config-generated.json').read_text())
+  def ms(field):
+   return 10*native['Defaults'][native['Offsets']['RadialGesture'+field+'Percent']//4]
+  enter,exit_ms=ms('Enter'),ms('Exit')
+  self.assertEqual((enter,1000-enter-exit_ms,exit_ms),(180,550,270))
+  self.assertIn('enter.Value=18;duration.Value=27;', (H/'GestureParameterDialog.cs').read_text())
+ def test_per_command_layout_and_language(self):
+  import re
+  dialog=(H/'GestureCommandDialog.cs').read_text(encoding='utf-8-sig')
+  english=(H/'Host/Localization/EnglishText.cs').read_text(encoding='utf-8-sig')
+  native=(R/'work/native/action_core/GestureResourceBindings.h').read_text()
+  names=re.findall(r'"([^"]+)"',dialog.split('string[] Names=',1)[1].split(';',1)[0])
+  slots=re.findall(r'"([^"]+)"',native.split('GestureCommandNames[11]=',1)[1].split(';',1)[0])
+  expected=['PLAYER_TACTICS_followme','roger_that','PLAYER_CONFIRM_thankyou','spotted','PLAYER_TACTICS_gogogo',
+            'negative','backup','req_pickup','medic','PLAYER_CONFIRM_sorry','need_ammo']
+  self.assertEqual(slots,expected)
+  self.assertEqual(names,['跟着我','收到','感谢','发现敌人','前进','否定','请求支援','请求搭载','医疗兵','抱歉','请求弹药'])
+  for label in names+['保存独立设置','行走随动强度（%）','根据当前持枪位置向左避让','指令与武器设置…','添加武器']:
+   self.assertIn('{ "'+label+'", "',english)
+  self.assertIn('SizeBytes=136',dialog)
+  self.assertIn('0x31505347',dialog)
  def test_real_generator_preserves_explicit_off(self):
   with tempfile.TemporaryDirectory(prefix='radial-settings-',dir=R/'temp') as tmp:
    source=Path(tmp)
@@ -41,7 +63,8 @@ class GestureSettings(unittest.TestCase):
   self.assertIn('"radial-gestures","命令轮盘手势",new string[]{"关闭","开启"}',rows)
   self.assertIn('if(SettingsRegistry.IsFixedFeature(uiRows[index].Key))return new DataGridViewTextBoxCell();',workspace)
   self.assertIn('draft.ReadOnly=fixedChoice||!Ready||lensUnavailable;',workspace)
-  self.assertIn('gestureParameters.Enabled=Ready&&Row==31',main)
+  self.assertIn('bool gesture=rowKey=="radial-gestures";',main)
+  self.assertIn('gestureParameters.Enabled=Ready&&gesture;',main)
   self.assertIn('SettingsRegistry.IsFixedFeature(uiRows[row].Key))return;',main)
   button=main.split('gestureParameters.Click+=',1)[1].splitlines()[0]
   opens,accepts=button.split('if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK)',1)

@@ -1,57 +1,231 @@
-using System;using System.IO;using System.Text;using System.Drawing;using System.Windows.Forms;using System.Text.RegularExpressions;
+using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Drawing;
+using System.Windows.Forms;
+
 namespace BF2Patcher {
- internal sealed class CustomKitProgressionDialog:Form {
-  readonly TextBox ruleName=new TextBox{Width=620,MaxLength=48};
-  readonly TextBox ruleDescription=new TextBox{Width=820,Height=52,Multiline=true,MaxLength=512,ScrollBars=ScrollBars.Vertical};
-  internal string RuleName{get{return ruleName.Text;}}
-  internal string RuleDescription{get{return ruleDescription.Text.Replace("\r\n","\n");}}
-  internal void SetMetadata(string name,string description){ruleName.Text=name;ruleDescription.Text=Lines(description);}
-  readonly CheckBox enabled=new CheckBox{Text="启用当前 Python 规则",AutoSize=true};
-  readonly ComboBox mode=new ClickToEditComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=260};
-  readonly Label modeLabel=new Label{Text="规则类型 / 示例",AutoSize=true,Margin=new Padding(0,7,8,0)};
-  readonly Button applyExample=new Button{Text="应用所选示例",AutoSize=true};
-  readonly Label thresholdHint=new Label{AutoSize=true,Margin=new Padding(6,7,0,0)};
-  readonly Label description=new Label{Dock=DockStyle.Fill};
-  readonly NumericUpDown minutes=new ClickToEditNumericUpDown{Minimum=1,Maximum=1440,Value=3,Width=72};
-  readonly Label minutesLabel=new Label{AutoSize=true,Margin=new Padding(6,7,0,0)};
-  readonly NumericUpDown kills=new ClickToEditNumericUpDown{Minimum=1,Maximum=1000,Value=5,Width=80};
-  readonly TextBox source=new TextBox{Multiline=true,AcceptsTab=true,AcceptsReturn=true,ScrollBars=ScrollBars.Both,WordWrap=false,Dock=DockStyle.Fill,Font=new Font("Consolas",10),MaxLength=8192};
-  readonly Label sourceStatus=new Label{Name="pythonSourceStatus",Dock=DockStyle.Bottom,Height=64,AutoEllipsis=true};
-  readonly NumericUpDown sourceLine=new ClickToEditNumericUpDown{Minimum=1,Maximum=10000,Width=62};
-  internal CustomKitProgression Result;
-  string basicResult="";int acceptedMode;bool changingMode,modeLocked;
-  internal void LockRuleType(){modeLocked=true;mode.Enabled=false;modeLabel.Text="规则类型（固定）";UpdateMode();}
-  string SelectedMode{get{return mode.SelectedIndex==2?"access":mode.SelectedIndex==1?"traveler":"unlock";}}
-  static string Lines(string text){return text.Replace("\r\n","\n").Replace("\n",Environment.NewLine);}
-  internal CustomKitProgressionDialog(CustomKitProgression value,Action<CustomKitProgression> validator=null){
-   Text="自定义配装 · Python 游戏规则";Font=new Font("Microsoft YaHei UI",9);ClientSize=new Size(1040,840);MinimumSize=new Size(900,720);StartPosition=FormStartPosition.CenterParent;AutoScaleMode=AutoScaleMode.Dpi;
-   var shell=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=8,Padding=new Padding(14)};shell.RowStyles.Add(new RowStyle(SizeType.Absolute,36));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,66));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,38));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,34));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,38));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,140));shell.RowStyles.Add(new RowStyle(SizeType.Percent,100));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,96));Controls.Add(shell);var identity=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false};identity.Controls.Add(new Label{Text="规则名称",AutoSize=true,Margin=new Padding(0,6,10,0)});identity.Controls.Add(ruleName);shell.Controls.Add(identity,0,0);var intro=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false};intro.Controls.Add(new Label{Text="规则简介",AutoSize=true,Margin=new Padding(0,6,10,0)});intro.Controls.Add(ruleDescription);shell.Controls.Add(intro,0,1);
-   var examples=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false};examples.Controls.Add(modeLabel);mode.Items.AddRange(UiLanguage.IsEnglish?new object[]{"Weapon progression (default 5 per slot)","Traveler (default every 2 kills)"}:new object[]{"武器逐级解锁（每栏默认 5 人）","旅行者（默认每 2 人）"});mode.Items.Add(UiLanguage.IsEnglish?"Loadout access":"配装界面启用条件");examples.Controls.AddRange(new Control[]{mode,applyExample});shell.Controls.Add(examples,0,2);shell.Controls.Add(enabled,0,3);
-   var threshold=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false};threshold.Controls.Add(new Label{Text="每累计杀敌",AutoSize=true,Margin=new Padding(0,7,6,0)});threshold.Controls.Add(kills);threshold.Controls.Add(thresholdHint);threshold.Controls.Add(minutes);threshold.Controls.Add(minutesLabel);shell.Controls.Add(threshold,0,4);shell.Controls.Add(description,0,5);var sourcePanel=new Panel{Dock=DockStyle.Fill};sourcePanel.Controls.Add(source);sourcePanel.Controls.Add(sourceStatus);shell.Controls.Add(sourcePanel,0,6);source.BringToFront();
-   var footer=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=true,Padding=new Padding(0,8,0,0)};shell.Controls.Add(footer,0,7);var load=new Button{Text="导入 .py…",AutoSize=true};var export=new Button{Text="导出 .py…",AutoSize=true};var ok=new Button{Name="savePythonRule",Text="保存到规则列表",AutoSize=true,MinimumSize=new Size(90,32)};var cancel=new Button{Text="取消",DialogResult=DialogResult.Cancel,AutoSize=true,MinimumSize=new Size(90,32)};var help=new Button{Text="接口说明",AutoSize=true};help.Click+=(s,e)=>{using(var dialog=new CustomKitPythonApiDialog())UiLanguage.ShowDialog(dialog,this);};var minimal=new Button{Name="minimalPythonExample",Text="最小示例",AutoSize=true};minimal.Click+=(s,e)=>ApplyMinimal();var check=new Button{Name="checkPythonBasics",Text="基础检查",AutoSize=true};check.Click+=(s,e)=>CheckBasics();var go=new Button{Text="转到行",AutoSize=true};go.Click+=(s,e)=>{int line=Math.Min((int)sourceLine.Value,source.Lines.Length)-1;source.SelectionStart=source.GetFirstCharIndexFromLine(Math.Max(0,line));source.SelectionLength=0;source.ScrollToCaret();source.Focus();UpdateSourceStatus();};footer.Controls.AddRange(new Control[]{load,export,help,minimal,check,sourceLine,go,ok,cancel});source.TextChanged+=(s,e)=>{basicResult="";UpdateSourceStatus();};source.KeyUp+=(s,e)=>UpdateSourceStatus();source.MouseUp+=(s,e)=>UpdateSourceStatus();source.KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Tab&&!e.Control&&!e.Alt&&!e.Shift){source.SelectedText="    ";e.SuppressKeyPress=true;}};CancelButton=cancel;
-   enabled.Checked=value.Enabled;minutes.Value=value.Minutes;acceptedMode=value.Mode=="access"?2:value.Mode=="traveler"?1:0;mode.SelectedIndex=acceptedMode;kills.Value=value.KillsPerLevel;source.Text=Lines(value.Script);UpdateMode();UpdateSourceStatus();mode.SelectedIndexChanged+=(s,e)=>ChangeMode();applyExample.Click+=(s,e)=>ApplyExample();load.Click+=(s,e)=>Import();export.Click+=(s,e)=>Export();ok.Click+=(s,e)=>{try{var candidate=Read();if(validator!=null)validator(candidate);Result=candidate;DialogResult=DialogResult.OK;Close();}catch(InvalidDataException ex){UiLanguage.MessageBox(this,ex.Message,"规则未保存",MessageBoxButtons.OK,MessageBoxIcon.Information);}};
-  }
-  void UpdateSourceStatus(){int bytes=Encoding.UTF8.GetByteCount(source.Text.Replace("\r\n","\n"));int line=source.GetLineFromCharIndex(source.SelectionStart)+1;sourceStatus.Text=UiLanguage.IsEnglish?"Line "+line+" · UTF-8 "+bytes+" / 8192 bytes. Tab inserts four spaces.\nBasic checks do not parse Python syntax; source_line in runtime errors refers to these lines.":"第 "+line+" 行 · UTF-8 "+bytes+" / 8192 字节。Tab 插入四个空格。\n基础检查不解析 Python 语法；运行错误日志的 source_line 对应这里的行号。";if(basicResult.Length>0){string shown=basicResult;if(UiLanguage.IsEnglish&&basicResult.StartsWith("未找到 accept_kill",StringComparison.Ordinal))shown="A single-argument def for accept_kill and/or "+(SelectedMode=="traveler"?"traveler_trigger":"unlock_level")+" was not found. Start with the minimal example; other callable forms need testing in the game interpreter.";else shown=UiLanguage.Translate(basicResult);sourceStatus.Text+="\n"+shown;}}
-  internal string CheckBasics(){try{Read();}catch(InvalidDataException ex){basicResult=ex.Message;UpdateSourceStatus();return basicResult;}if(SelectedMode=="access"){
-    bool found=Regex.IsMatch(source.Text,@"(?m)^def\s+allow_loadout\s*\(\s*[A-Za-z_]\w*\s*\)\s*:");
-    basicResult=UiLanguage.IsEnglish?(found?"Found allow_loadout. Syntax and return value are unchecked.":"Missing def allow_loadout(progress)."):(found?"已找到 allow_loadout 声明，未检查语法和返回值。":"未找到 def allow_loadout(progress) 声明。");
-    UpdateSourceStatus();return basicResult;
-   }string callback=SelectedMode=="traveler"?"traveler_trigger":"unlock_level";bool accept=Regex.IsMatch(source.Text,@"(?m)^def\s+accept_kill\s*\(\s*[A-Za-z_]\w*\s*\)\s*:");bool effect=Regex.IsMatch(source.Text,@"(?m)^def\s+"+callback+@"\s*\(\s*[A-Za-z_]\w*\s*\)\s*:");basicResult=accept&&effect?"基础项通过：长度/编码与两个回调声明已检查。尚未验证 Python 2.3 语法、返回值或游戏效果。":"未找到 accept_kill 和 / 或 "+callback+" 的单参数 def 声明。可从最小示例开始；其它 callable 写法需在游戏解释器验证。";UpdateSourceStatus();return basicResult;}
-  void ApplyMinimal(){string current=source.Text.Replace("\r\n","\n");if(current!=CustomKitProgression.AccessScript&&current!=CustomKitProgression.DefaultScript&&current!=CustomKitProgression.TravelerScript&&current!=CustomKitProgression.MinimalUnlockScript&&current!=CustomKitProgression.MinimalTravelerScript&&UiLanguage.MessageBox(this,"用最小示例替换当前脚本、恢复示例阈值并关闭此规则？取消会保留现有内容。","最小示例",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;if(SelectedMode=="access"){SetExample();return;}source.Text=Lines(SelectedMode=="traveler"?CustomKitProgression.MinimalTravelerScript:CustomKitProgression.MinimalUnlockScript);kills.Value=SelectedMode=="traveler"?2:5;enabled.Checked=false;UpdateSourceStatus();}
-  void ChangeMode(){if(changingMode||mode.SelectedIndex==acceptedMode)return;string current=source.Text.Replace("\r\n","\n");bool builtin=current==CustomKitProgression.AccessScript||current==CustomKitProgression.DefaultScript||current==CustomKitProgression.TravelerScript||current==CustomKitProgression.MinimalUnlockScript||current==CustomKitProgression.MinimalTravelerScript;if(modeLocked||!builtin&&UiLanguage.MessageBox(this,"切换新规则类型须替换当前自定义脚本，恢复对应示例阈值并关闭规则。继续？选择“否”会保留原类型、脚本和参数。","切换规则类型",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes){changingMode=true;mode.SelectedIndex=acceptedMode;changingMode=false;return;}acceptedMode=mode.SelectedIndex;SetExample();UpdateMode();}
-  void SetExample(){if(SelectedMode=="access"){source.Text=Lines(CustomKitProgression.AccessScript);kills.Value=50;minutes.Value=3;enabled.Checked=false;return;}bool traveler=SelectedMode=="traveler";source.Text=Lines(traveler?CustomKitProgression.TravelerScript:CustomKitProgression.DefaultScript);kills.Value=traveler?2:5;enabled.Checked=false;}
-  void UpdateMode(){
-   minutes.Visible=minutesLabel.Visible=SelectedMode=="access";
-   if(SelectedMode=="access"){
-    thresholdHint.Text=UiLanguage.IsEnglish?"enemy kills or":"人，或对局进行";
-    minutesLabel.Text=UiLanguage.IsEnglish?"minutes":"分钟";
-    description.Text=UiLanguage.IsEnglish?"Unlock LOADOUT when either target is met. Time pauses with the game. Enemy kills count across kits and lives. A new round resets both.\nallow_loadout(progress) must return bool. The example uses seconds and kills for current progress, minutes and kills_per_level for targets. Use and to require both.":"任一条件达标后，配装按钮解锁并显示 HUD 提醒。暂停不计时，换兵种、死亡保留本局累计击杀，新局重置。\nallow_loadout(progress) 须返回 bool。seconds 和 kills 是本局进行秒数与击杀数，minutes 和 kills_per_level 是设定的分钟与击杀目标。\n默认满足其一即可。将脚本中的 or 改为 and 可要求同时达标。";
-    return;
-   }
-   bool traveler=SelectedMode=="traveler";thresholdHint.Text=UiLanguage.IsEnglish?(traveler?"kills trigger equipment change in the example":"kills advance the level in the example"):(traveler?"人，示例以此判断换装":"人，示例以此推进等级");description.Text=UiLanguage.IsEnglish?(traveler?"Traveler example: after every N enemy kills, the current player requests a new loadout after 0.51 seconds.\nThe player starts with a normal loadout; at the threshold one weapon is selected from the combined primary and secondary pool, and the other slot is empty.\nThe current kit and slots 4–8 are retained, without death or respawn. The round count persists across kits. No unlock levels are granted.\nCallbacks accept_kill(event) and traveler_trigger(progress) must return bool.":"Weapon progression example: progress is shared across kits on the same team. Each primary or secondary slot advances after N valid kills.\nAfter the first unlock the other slots are opened. Death or changing kits on the same team retains progress; changing teams or starting a new round resets it. Missing or ambiguous sources do not count.\naccept_kill(event) returns bool; unlock_level(progress) returns an integer level. Configure unlock notices in the layout editor. Use BF2 Python 2.3 syntax.")+"\nThe kills_per_level parameter is passed to scripts. The three rule types are independent; an existing rule's type is fixed. Changing type for a new rule replaces its template. Applying an example resets the script and threshold and disables the rule.":(traveler?"旅行者示例：当前玩家每累计 N 次敌方击杀，延迟 0.51 秒后请求换装。\n出生或启用仍为普通配装；达标后随机 1 栏，主/副合池只抽一把并切到对应栏，另一栏为空。\n保留当前兵种和 4..8 栏；不用死亡或重生。\n跨兵种共用本回合计数，换职业不清零；仅换装，不提高解锁等级。\n回调：accept_kill(event) 与 traveler_trigger(progress)，均须返回 bool。":"逐级解锁示例：同一玩家同阵营跨兵种共享进度，主/副武器各栏累计 N 次有效击杀前进一级。\n首次实际解锁后其它栏统一全开；死亡/同队换兵种保留，换阵营（含切回）或新局清零；来源缺失或歧义不计。\n回调：accept_kill(event) 返回 bool，unlock_level(progress) 返回实际等级整数。\n解锁提示可在界面编辑器中调整；脚本须使用 BF2 Python 2.3 语法。")+"\n参数以 kills_per_level 提供给脚本，自定义脚本可自行决定如何使用。三类规则独立启停，已有规则类型固定。\n新建时切类型会换对应模板；自定义代码先确认。应用示例重置脚本、阈值并关闭规则。";}
-  void ApplyExample(){string current=source.Text.Replace("\r\n","\n");if(current!=CustomKitProgression.AccessScript&&current!=CustomKitProgression.DefaultScript&&current!=CustomKitProgression.TravelerScript&&UiLanguage.MessageBox(this,"应用所选示例会替换当前 Python 脚本、恢复默认击杀阈值并关闭规则。继续？","应用示例",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;SetExample();}
-  CustomKitProgression Read(){var value=new CustomKitProgression{Enabled=enabled.Checked,Mode=SelectedMode,Minutes=(int)minutes.Value,KillsPerLevel=(int)kills.Value,Script=source.Text.Replace("\r\n","\n")};value.Validate();return value;}
+    internal sealed class CustomKitProgressionDialog : Form {
+        readonly TextBox ruleName=new TextBox { Dock=DockStyle.Fill, MaxLength=48 };
+        readonly TextBox ruleDescription=new TextBox { Dock=DockStyle.Fill, Multiline=true, MaxLength=512, ScrollBars=ScrollBars.Vertical };
+        readonly CheckBox enabled=new CheckBox { Text="启用当前 Python 规则", AutoSize=true };
+        readonly ComboBox mode=new ClickToEditComboBox { DropDownStyle=ComboBoxStyle.DropDownList, Width=230 };
+        readonly Label modeLabel=Caption("规则类型 / 示例");
+        readonly Label description=new Label { Dock=DockStyle.Fill, Padding=new Padding(4,12,4,0) };
+        readonly NumericUpDown minutes=new ClickToEditNumericUpDown { Name="accessMinutes", Minimum=1, Maximum=1440, Value=3, Width=78 };
+        readonly NumericUpDown kills=new ClickToEditNumericUpDown { Minimum=1, Maximum=1000, Value=5, Width=78 };
+        readonly CheckBox timeTarget=new CheckBox { Name="accessTime", AutoSize=true };
+        readonly CheckBox killTarget=new CheckBox { Name="accessKills", AutoSize=true };
+        readonly CheckBox notice=new CheckBox { Name="accessNotice", AutoSize=true };
+        readonly ComboBox match=new ClickToEditComboBox { Name="accessMatch", DropDownStyle=ComboBoxStyle.DropDownList, Width=185 };
+        readonly Label minutesLabel=Caption(T("分钟","min"));
+        readonly Label killsLabel=Caption(T("击杀参数 N","Kill parameter N"));
+        readonly Label summary=new Label { AutoSize=true, ForeColor=Color.DarkSlateGray, Margin=new Padding(8,6,0,0) };
+        readonly TabControl pages=new TabControl { Dock=DockStyle.Fill };
+        readonly TextBox source=new TextBox { Multiline=true, AcceptsTab=true, AcceptsReturn=true, ScrollBars=ScrollBars.Both, WordWrap=false, Dock=DockStyle.Fill, Font=new Font("Consolas",10), MaxLength=8192 };
+        readonly Label sourceStatus=new Label { Name="pythonSourceStatus", Dock=DockStyle.Fill, Padding=new Padding(4,4,0,0) };
+        readonly NumericUpDown sourceLine=new ClickToEditNumericUpDown { Minimum=1, Maximum=10000, Width=62 };
+        internal CustomKitProgression Result;
+        int acceptedMode;
+        bool changingMode,modeLocked,updating;
+        string basicResult="";
+        string SelectedMode { get { return mode.SelectedIndex==2?"access":mode.SelectedIndex==1?"traveler":"unlock"; } }
+        string Script { get { return source.Text.Replace("\r\n","\n"); } }
+        internal string RuleName { get { return ruleName.Text; } }
+        internal string RuleDescription { get { return ruleDescription.Text.Replace("\r\n","\n"); } }
+        internal void SetMetadata(string name,string description) { ruleName.Text=name;ruleDescription.Text=Lines(description); }
+        internal void LockRuleType() { modeLocked=true;mode.Enabled=false;modeLabel.Text="规则类型（固定）"; }
+        static string T(string zh,string en) { return UiLanguage.IsEnglish?en:zh; }
+        static string Lines(string text) { return text.Replace("\r\n","\n").Replace("\n",Environment.NewLine); }
+        static Label Caption(string text) { return new Label{Text=text,AutoSize=true,Margin=new Padding(4,7,6,0)}; }
+        static FlowLayoutPanel Row(params Control[] children) {
+            var row=new FlowLayoutPanel { Dock=DockStyle.Fill,WrapContents=false,AutoScroll=true };
+            row.Controls.AddRange(children);
+            return row;
+        }
+        static Button Command(string text,Action click,string name="") {
+            var button=new Button { Name=name,Text=text,AutoSize=true,MinimumSize=new Size(80,30) };
+            button.Click+=(s,e)=>click();
+            return button;
+        }
+        static TableLayoutPanel Stack(params int[] sizes) {
+            var root=new TableLayoutPanel { Dock=DockStyle.Fill,ColumnCount=1,RowCount=sizes.Length };
+            foreach(int n in sizes)root.RowStyles.Add(n==0?new RowStyle(SizeType.Percent,100):new RowStyle(SizeType.Absolute,n));
+            return root;
+        }
+
+        internal CustomKitProgressionDialog(CustomKitProgression value,Action<CustomKitProgression> validator=null) {
+            Text="自定义配装 · Python 游戏规则";
+            Font=new Font("Microsoft YaHei UI",9);
+            ClientSize=new Size(940,660);
+            MinimumSize=new Size(840,580);
+            StartPosition=FormStartPosition.CenterParent;
+            AutoScaleMode=AutoScaleMode.Dpi;
+            var shell=Stack(108,46,0,48);
+            shell.Padding=new Padding(14);
+            Controls.Add(shell);
+            var meta=new TableLayoutPanel { Dock=DockStyle.Fill,ColumnCount=2,RowCount=2 };
+            meta.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            meta.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+            meta.RowStyles.Add(new RowStyle(SizeType.Absolute,36));
+            meta.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            meta.Controls.Add(Caption("规则名称"),0,0);
+            meta.Controls.Add(ruleName,1,0);
+            meta.Controls.Add(Caption("规则简介"),0,1);
+            meta.Controls.Add(ruleDescription,1,1);
+            shell.Controls.Add(meta,0,0);
+            mode.Items.AddRange(new object[]{T("武器逐级解锁","Weapon progression"),T("旅行者","Traveler"),T("配装界面启用条件","Loadout access")});
+            shell.Controls.Add(Row(modeLabel,mode,enabled,summary),0,1);
+            shell.Controls.Add(pages,0,2);
+
+            var parameters=new TabPage(T("参数","Parameters")) { Padding=new Padding(10),UseVisualStyleBackColor=true };
+            pages.TabPages.Add(parameters);
+            var settings=Stack(44,44,0,44);
+            parameters.Controls.Add(settings);
+            killTarget.Text=T("击杀敌人数","Enemy kills");
+            timeTarget.Text=T("对局时间","Playing time");
+            notice.Text=T("达标时显示 HUD 提醒","Show a HUD notice on unlock");
+            match.Items.AddRange(new object[]{T("满足任意条件","Either target"),T("满足全部条件","Both targets")});
+            settings.Controls.Add(Row(killTarget,killsLabel,kills,timeTarget,minutes,minutesLabel),0,0);
+            settings.Controls.Add(Row(match,notice),0,1);
+            settings.Controls.Add(description,0,2);
+            settings.Controls.Add(Row(Command(T("恢复该类型默认示例","Restore default example"),()=>SetExample(false,true))),0,3);
+
+            var advanced=new TabPage(T("高级 · Python 脚本","Advanced · Python")) { Padding=new Padding(6),UseVisualStyleBackColor=true };
+            pages.TabPages.Add(advanced);
+            var editor=Stack(44,0,66);
+            advanced.Controls.Add(editor);
+            editor.Controls.Add(Row(Command("导入 .py…",Import),Command("导出 .py…",Export),
+                Command("最小示例",()=>SetExample(true,true),"minimalPythonExample"),
+                Command(T("脚本预检","Preflight"),()=>CheckBasics(),"checkPythonBasics"),sourceLine,
+                Command("转到行",GoToLine)),0,0);
+            editor.Controls.Add(source,0,1);
+            editor.Controls.Add(sourceStatus,0,2);
+            var ok=Command("保存到规则列表",()=>{
+                try {
+                    var candidate=Read();
+                    if(validator!=null)validator(candidate);
+                    Result=candidate;DialogResult=DialogResult.OK;Close();
+                } catch(InvalidDataException ex) { UiLanguage.MessageBox(this,ex.Message,"规则未保存",MessageBoxButtons.OK,MessageBoxIcon.Information); }
+            },"savePythonRule");
+            var cancel=new Button { Text="取消",AutoSize=true,MinimumSize=new Size(80,30),DialogResult=DialogResult.Cancel };
+            var footer=Row(cancel,ok,Command("接口说明",()=>{using(var dialog=new CustomKitPythonApiDialog())UiLanguage.ShowDialog(dialog,this);}));
+            footer.FlowDirection=FlowDirection.RightToLeft;
+            shell.Controls.Add(footer,0,3);
+            CancelButton=cancel;
+
+            enabled.Checked=value.Enabled;
+            minutes.Value=value.Minutes;
+            kills.Value=value.KillsPerLevel;
+            acceptedMode=value.Mode=="access"?2:value.Mode=="traveler"?1:0;
+            mode.SelectedIndex=acceptedMode;
+            source.Text=Lines(value.Script);
+            UpdateMode();UpdateSourceStatus();
+            mode.SelectedIndexChanged+=(s,e)=>ChangeMode();
+            timeTarget.CheckedChanged+=ConditionsChanged;
+            killTarget.CheckedChanged+=ConditionsChanged;
+            match.SelectedIndexChanged+=ConditionsChanged;
+            notice.CheckedChanged+=ConditionsChanged;
+            kills.ValueChanged+=(s,e)=>UpdateSummary();
+            minutes.ValueChanged+=(s,e)=>UpdateSummary();
+            source.TextChanged+=(s,e)=>{basicResult="";UpdateSourceStatus();if(!updating)UpdateMode();};
+            source.KeyUp+=(s,e)=>UpdateSourceStatus();
+            source.MouseUp+=(s,e)=>UpdateSourceStatus();
+            source.KeyDown+=(s,e)=>{if(e.KeyCode==Keys.Tab&&!e.Control&&!e.Alt&&!e.Shift){source.SelectedText="    ";e.SuppressKeyPress=true;}};
+        }
+
+        void GoToLine(){
+            int line=Math.Min((int)sourceLine.Value,source.Lines.Length)-1;
+            source.SelectionStart=Math.Max(0,source.GetFirstCharIndexFromLine(Math.Max(0,line)));
+            source.SelectionLength=0;
+            source.ScrollToCaret();source.Focus();UpdateSourceStatus();
+        }
+        void UpdateSourceStatus(){
+            int line=source.GetLineFromCharIndex(source.SelectionStart)+1;
+            sourceStatus.Text=T("第 "+line+" 行","Line "+line)+" · UTF-8 "+Encoding.UTF8.GetByteCount(Script)+" / 8192 bytes\n"+
+                (basicResult==""?T("预检只读取脚本，不运行代码。Tab 插入四个空格。","Preflight only reads the script. Tab inserts four spaces."):basicResult);
+        }
+        internal string CheckBasics(){
+            try{basicResult=CustomKitRuleChecks.Check(Read(),UiLanguage.IsEnglish);}
+            catch(InvalidDataException ex){basicResult=ex.Message;}
+            if(basicResult=="")basicResult=T("静态检查未发现问题。完整语法和执行结果由游戏解释器确认。","No static issues found. Full syntax and results still depend on the game interpreter.");
+            UpdateSourceStatus();return basicResult;
+        }
+        void ChangeMode(){
+            if(changingMode||mode.SelectedIndex==acceptedMode)return;
+            if(modeLocked||(!CustomKitRulePresets.IsTemplate(Script)&&
+                UiLanguage.MessageBox(this,"切换新规则类型须替换当前自定义脚本，恢复对应示例阈值并关闭规则。继续？选择“否”会保留原类型、脚本和参数。","切换规则类型",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)){
+                changingMode=true;mode.SelectedIndex=acceptedMode;changingMode=false;return;
+            }
+            acceptedMode=mode.SelectedIndex;
+            SetExample(false,false);
+        }
+        void SetExample(bool minimal,bool confirm){
+            if(confirm&&UiLanguage.MessageBox(this,T("替换当前脚本、恢复默认参数并关闭规则？","Replace the script, restore default parameters and disable this rule?"),
+                "应用示例",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+            bool access=SelectedMode=="access",traveler=SelectedMode=="traveler";
+            var rule=access?CustomKitPythonRule.AccessPreset():CustomKitPythonRule.Builtin(traveler);
+            source.Text=Lines(minimal&&!access?(traveler?CustomKitProgression.MinimalTravelerScript:CustomKitProgression.MinimalUnlockScript):rule.Script);
+            minutes.Value=rule.Minutes;kills.Value=rule.KillsPerLevel;enabled.Checked=false;
+            UpdateMode();UpdateSourceStatus();
+        }
+        void ConditionsChanged(object sender,EventArgs args){
+            if(updating||SelectedMode!="access")return;
+            updating=true;
+            try{
+                bool t,k,b,n;
+                string current=Script;
+                if(CustomKitRulePresets.ReadAccess(current,out t,out k,out b,out n)){
+                    if(!timeTarget.Checked&&!killTarget.Checked){
+                        if(sender==timeTarget)killTarget.Checked=true;else timeTarget.Checked=true;
+                    }
+                    source.Text=Lines(CustomKitRulePresets.Access(timeTarget.Checked,killTarget.Checked,match.SelectedIndex==1,notice.Checked));
+                } else if(sender==notice){
+                    string body=current.StartsWith(CustomKitRulePresets.Silent,StringComparison.Ordinal)?current.Substring(CustomKitRulePresets.Silent.Length):current;
+                    source.Text=Lines((notice.Checked?"":CustomKitRulePresets.Silent)+body);
+                }
+            } finally { updating=false; }
+            UpdateMode();
+        }
+        void UpdateSummary(){
+            summary.Text=CustomKitRulePresets.Summary(new CustomKitPythonRule {Kind=SelectedMode,Script=Script,Minutes=(int)minutes.Value,KillsPerLevel=(int)kills.Value},UiLanguage.IsEnglish);
+        }
+        void UpdateMode(){
+            updating=true;
+            bool t,k,b,n;
+            bool access=SelectedMode=="access";
+            bool visual=CustomKitRulePresets.ReadAccess(Script,out t,out k,out b,out n);
+            minutes.Visible=minutesLabel.Visible=notice.Visible=access;
+            killTarget.Visible=timeTarget.Visible=match.Visible=access&&visual;
+            killsLabel.Visible=!access||!visual;
+            killTarget.Checked=k;timeTarget.Checked=t;match.SelectedIndex=b?1:0;notice.Checked=n;
+            kills.Enabled=!access||!visual||k;
+            minutes.Enabled=!visual||t;
+            match.Enabled=k&&t;
+            updating=false;
+            UpdateSummary();
+            if(access){
+                timeTarget.Text=visual?T("对局时间","Playing time"):"";
+                description.Text=visual?
+                    T("选中一项或两项作为启用条件。暂停不计时，死亡和换兵种保留进度，新局重置。\n达标后可以打开配装界面，不会直接解锁武器。","Choose one or both targets. Pauses do not count. Progress survives death and kit changes and resets next round.\nMeeting the target opens LOADOUT without unlocking weapons."):
+                    T("自定义脚本控制开放条件。分钟和击杀参数传给 allow_loadout(progress)，请在高级页调整脚本。","The custom script controls access. Minutes and kills are passed to allow_loadout(progress). Use Advanced to edit the script.");
+                return;
+            }
+            if(!CustomKitRulePresets.IsTemplate(Script)){
+                description.Text=T("此脚本自行决定如何使用击杀参数 N。请在高级页查看脚本与预检结果。","The script determines how it uses N. See Advanced for the source and preflight checks.");
+            }else if(SelectedMode=="traveler"){
+                description.Text=T("每累计 N 次敌方击杀，延迟 0.51 秒请求换装。保留兵种与第 4–8 栏。","Every N enemy kills request a loadout change after 0.51 seconds. The kit and slots 4–8 are retained.");
+            }else{
+                var preset=CustomKitRulePresets.All(UiLanguage.IsEnglish).FirstOrDefault(r=>r.Script==Script&&r.Kind=="unlock"&&r.Id!="builtin_unlock");
+                description.Text=preset!=null?preset.Description:T("同队跨兵种共享进度，主、副武器各累计 N 次有效击杀升一级。死亡保留，换队或新局清零。","Primary and secondary weapons advance separately every N eligible kills. Kits on the same team share progress. Death preserves it. A team change or a new round resets it.");
+            }
+        }
+        CustomKitProgression Read(){
+            var value=new CustomKitProgression{Enabled=enabled.Checked,Mode=SelectedMode,Minutes=(int)minutes.Value,KillsPerLevel=(int)kills.Value,Script=Script};
+            value.Validate();return value;
+        }
   void Import(){using(var dialog=new OpenFileDialog{Title=UiLanguage.IsEnglish?"Import custom Python rule":"导入 Python 自定义规则",Filter=UiLanguage.IsEnglish?"Python script (*.py)|*.py":"Python 脚本 (*.py)|*.py",CheckFileExists=true}){if(UiLanguage.ShowDialog(dialog,this)!=DialogResult.OK)return;try{if(new FileInfo(dialog.FileName).Length>8192)throw new InvalidDataException("Python 规则最多 8192 字节。");string text=File.ReadAllText(dialog.FileName,new UTF8Encoding(false,true));var candidate=new CustomKitProgression{Mode=SelectedMode,Script=text};candidate.Validate();source.Text=Lines(text);}catch(Exception ex){if(!(ex is IOException||ex is UnauthorizedAccessException||ex is DecoderFallbackException||ex is InvalidDataException))throw;UiLanguage.MessageBox(this,ex.Message,"无法导入规则",MessageBoxButtons.OK,MessageBoxIcon.Information);}}}
-  void Export(){try{var value=Read();using(var dialog=new SaveFileDialog{Title=UiLanguage.IsEnglish?"Export custom Python rule":"导出 Python 自定义规则",Filter=UiLanguage.IsEnglish?"Python script (*.py)|*.py":"Python 脚本 (*.py)|*.py",FileName=value.Mode=="traveler"?"bf2oe-traveler.py":"bf2oe-weapon-slot-unlocks.py"}){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK)File.WriteAllText(dialog.FileName,value.Script,new UTF8Encoding(false));}}catch(Exception ex){if(!(ex is IOException||ex is UnauthorizedAccessException||ex is InvalidDataException))throw;UiLanguage.MessageBox(this,ex.Message,"无法导出规则",MessageBoxButtons.OK,MessageBoxIcon.Information);}}
+  void Export(){try{var value=Read();using(var dialog=new SaveFileDialog{Title=UiLanguage.IsEnglish?"Export custom Python rule":"导出 Python 自定义规则",Filter=UiLanguage.IsEnglish?"Python script (*.py)|*.py":"Python 脚本 (*.py)|*.py",FileName=value.Mode=="access"?"bf2oe-loadout-access.py":value.Mode=="traveler"?"bf2oe-traveler.py":"bf2oe-weapon-slot-unlocks.py"}){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK)File.WriteAllText(dialog.FileName,value.Script,new UTF8Encoding(false));}}catch(Exception ex){if(!(ex is IOException||ex is UnauthorizedAccessException||ex is InvalidDataException))throw;UiLanguage.MessageBox(this,ex.Message,"无法导出规则",MessageBoxButtons.OK,MessageBoxIcon.Information);}}
  }
 }

@@ -2,6 +2,7 @@
 #include "OwnedMotionBridge.h"
 #include "InvocationCompletion.h"
 #include "../../../lens-mvp/source/motion_schedule_protocol.hpp"
+#include "../../../lens-mvp/source/motion_palette_history.hpp"
 extern "C" long __cdecl _InterlockedDecrement(long volatile*);
 #pragma intrinsic(_InterlockedDecrement)
 // C3 observes existing writers. It never enables the residual kernel or
@@ -84,15 +85,46 @@ static OwnedMotion::Input Input(u32 tid,void* expectedContext=0,void* expectedSk
 }
 // This lock only guards the optional report. Reader contention must never
 // count as a MotionTrace loss or invalidate the animation bridge.
-static volatile long scheduleActive=0,scheduleLock=0,scheduleDropped=0;
+static volatile long scheduleLock=0,scheduleDropped=0;
 static u32 scheduleStart=0;
 static bf2oe_motion_schedule::Snapshot schedule={};
+static bf2oe_motion_palette::History paletteHistory={};
 static PoseMatrix Read(void* pose,u32 slot);
 #include "MotionScheduleActions.h"
 static bool ScheduleEnter(){
  return _InterlockedCompareExchange(&scheduleLock,1,0)==0;
 }
 static void ScheduleLeave(){_InterlockedExchange(&scheduleLock,0);}
+// Match the last validated update's skeleton without dereferencing it.
+// The hook still executes normally when this optional observation is busy.
+static bf2oe_motion_schedule::Timing timing={};
+static volatile long markLoss=0;
+enum class Stage { Enter, Local, Returned, Busy, ScopeMissing, WrongDepth, InvalidInput };
+static void MarkHierarchy(void* skeleton,u32 tid,Stage stage){
+ if(!scheduleActive)return;
+ if(!ScheduleEnter()){_InterlockedIncrement(&markLoss);return;}
+ const auto& u=schedule.update;
+ if(scheduleActive&&u.serial&&skeleton&&(u32)skeleton==u.skeleton){
+  if(stage==Stage::Local)++timing.local;
+  else {
+   typedef int (__stdcall* Query)(long long*);
+   long long q=0;(*engine<Query*>(0x87f124))(&q);
+   if(stage==Stage::Enter){
+    ++timing.entered;timing.entryUpdate=u.serial;timing.entryThread=tid;
+    timing.entryLow=(u32)q;timing.entryHigh=(u32)((unsigned long long)q>>32);
+   }else{
+    ++timing.returned;timing.returnUpdate=u.serial;timing.returnThread=tid;
+    timing.returnLow=(u32)q;timing.returnHigh=(u32)((unsigned long long)q>>32);
+    if(stage==Stage::Busy)++timing.lockMiss;
+    if(stage==Stage::ScopeMissing)++timing.scopeMiss;
+    if(stage==Stage::WrongDepth)++timing.depthMiss;
+    if(stage==Stage::InvalidInput)++timing.proofMiss;
+   }
+  }
+ }
+ ScheduleLeave();
+}
+#include "MotionSprint.h"
 static bool ScheduleMatches(const Scope& s,const OwnedMotion::Input& in){
  return s.actions.pass&&s.actions.pass==s.pass&&s.pose==in.pose&&s.definition==in.definition&&
         s.actionActor==(u32)in.actor&&s.actionWeapon==(u32)in.weapon&&
@@ -113,14 +145,33 @@ static void ScheduleObserve(const Scope& s,const OwnedMotion::Input& in,bool hie
    typedef int (__stdcall* Query)(long long*);
    long long q=0;(*engine<Query*>(0x87f124))(&q);
    pose.qpcLow=(u32)q;pose.qpcHigh=(u32)((unsigned long long)q>>32);
+   if(!hierarchy){
+    timing.gateAtUpdate=field<u32>(in.actor,0x254)?1u:0u;
+    timing.comparedHierarchy=timing.paletteDifferent=0;
+    const auto& h=schedule.hierarchy;
+    // Read the current validated skeleton only. Never follow a previous pointer.
+    if(h.serial&&h.epoch==pose.epoch&&h.actor==pose.actor&&h.weapon==pose.weapon&&
+       h.context==pose.context&&h.skeleton==pose.skeleton&&h.thread==pose.thread&&
+       schedule.mesh==(u32)field<void*>(in.actor,0x38)&&field<u32>(in.skeleton,0x14)==70){
+     const u32* live=field<const u32*>(in.skeleton,0x10);
+     if(live&&(u32)live==h.palette&&paletteHistory.newest==h.serial){
+      const auto& e=paletteHistory.entries[(h.serial-1)%bf2oe_motion_palette::Capacity];
+      timing.comparedHierarchy=h.serial;
+      timing.paletteDifferent=e.differs(live);
+     }
+    }
+   }
+   if(!hierarchy)CompleteMovement(in,s.bridge.epoch,pose.serial);
    if(hierarchy){
     schedule.action.pass=0;
     if(ScheduleMatches(s,in))
         schedule.action=s.actions;
+    PublishMovement(in,s.bridge.epoch,schedule.action.pass);
     schedule.mesh=(u32)field<void*>(in.actor,0x38);
     u32 hash=2166136261u;
     for(u32 i=0;i<70u*16u;++i)hash=(hash^palette[i])*16777619u;
     schedule.paletteHash=hash;
+    paletteHistory.append(schedule,palette,(u32)scheduleDropped);
     const u32 bones[]={7,33,54};
     for(u32 k=0;k<3;++k)for(u32 i=0;i<16;++i)schedule.matrices[k][i]=palette[bones[k]*16+i];
    }
@@ -196,13 +247,40 @@ static int MotionScheduleControl(u32 command,u32 address,u32 bytes){
  if(!BF2OEDebugHotkeysEnabled())return 0;
  // A previous writer can still read the unchanged prefix.
  if(command==bf2oe_motion_schedule::Read&&(!address||(bytes!=sizeof(Snapshot)&&
-    bytes!=sizeof(Snapshot)-sizeof(schedule.lastSwitch))))return 0;
+    bytes!=2728u&&bytes!=2684u)))return 0;
  if(!ScheduleEnter())return 0;
  if(command==bf2oe_motion_schedule::Begin){
   volatile u32* words=(volatile u32*)&schedule;
   for(u32 i=0;i<sizeof(schedule)/4;++i)words[i]=0;
+  _InterlockedExchange(&markLoss,0);
+  volatile u32* stageWords=(volatile u32*)&timing;
+  for(u32 i=0;i<sizeof(timing)/4;++i)stageWords[i]=0;
+  paletteHistory.count=paletteHistory.newest=0;
+  ResetMovement();
   _InterlockedExchange(&scheduleDropped,0);scheduleStart=clock_ms();
   _InterlockedExchange(&scheduleActive,1);ScheduleLeave();return 1;
+ }
+ if(command==bf2oe_motion_schedule::ReadTiming&&scheduleActive&&address&&bytes==sizeof(timing)){
+  const auto& u=schedule.update;
+  void* actor=local_actor();
+  if(!actor||!u.serial||(u32)actor!=u.actor||(u32)inspect_weapon(actor)!=u.weapon||
+     (u32)field<void*>(actor,0x288)!=u.skeleton||field<u32>(actor,0x2b8)!=0){
+   ScheduleLeave();return 0;
+  }
+  timing.markLoss=(u32)markLoss;
+  timing.gateAtPresent=field<u32>(actor,0x254)?1u:0u;
+  timing.update=u.serial;timing.hierarchy=schedule.hierarchy.serial;timing.dropped=(u32)scheduleDropped;
+  const u32* words=(const u32*)&timing;
+  volatile u32* out=(volatile u32*)address;
+  for(u32 i=0;i<sizeof(timing)/4;++i)out[i]=words[i];
+  ScheduleLeave();return 1;
+ }
+ if(command==bf2oe_motion_palette::ReadHistory&&scheduleActive&&address&&bytes==sizeof(paletteHistory)){
+  // Same lock as the hierarchy producer. Reject a racing newer hierarchy on the reader side.
+  const volatile u32* words=(const volatile u32*)&paletteHistory;
+  volatile u32* out=(volatile u32*)address;
+  for(u32 i=0;i<sizeof(paletteHistory)/4;++i)out[i]=words[i];
+  ScheduleLeave();return 1;
  }
  if(command==bf2oe_motion_schedule::Read&&scheduleActive){
   void* actor=local_actor();
@@ -226,7 +304,13 @@ extern "C" u32 __cdecl MotionContextBefore(void* context,float delta){
  if(!Lock())return 0;u32 tid=Thread(),id=0;OwnedMotion::Input in=Input(tid,context);
  if((in.proof&OwnedMotion::Required)!=OwnedMotion::Required||in.context!=context){RejectTarget(Get(tid),context);Unlock();return 0;}
  Scope* s=Get(tid,0,true);
- if(s&&s->contextCalls.depth<Depth){u32 index=s->contextCalls.depth;id=InvocationCompletion::Enter(s->contextCalls);s->contexts[index]=OwnedMotion::BeforeContext(s->bridge,in,context,delta);Emit(s,1,in,0,delta);}
+ if(s&&s->contextCalls.depth<Depth){
+  u32 index=s->contextCalls.depth;
+  id=InvocationCompletion::Enter(s->contextCalls);
+  s->contexts[index]=OwnedMotion::BeforeContext(s->bridge,in,context,delta);
+  if(scheduleActive)BeginMovement(in,s->bridge.epoch,s->contexts[index].entered&&index==0,delta);
+  Emit(s,1,in,0,delta);
+ }
  else if(s){OwnedMotion::Cancel(s->bridge,PostBlendMotion::Reentrant);++MotionTrace.invalid;}
  Unlock();return id;
 }
@@ -255,6 +339,7 @@ extern "C" void __cdecl MotionPlayAfter(void* context,void* result,u32 id){
 }
 extern "C" void __cdecl MotionObserveEnter(void* skeleton,u32 caller,u32,u32){
  using namespace MotionDiagnostic;u32 tid=Thread();Scope* pending=Find(tid);bool entered=pending&&pending->skeleton==skeleton;
+ if(scheduleActive)MarkHierarchy(skeleton,tid,Stage::Enter);
  bool priorReturned=entered&&!pending->hierarchyDepth;
  if(entered)_InterlockedIncrement((volatile long*)&pending->hierarchyDepth);
  if(!Lock())return;Scope* s=Get(tid);if(s&&priorReturned)CloseInvalidFrame(*s);OwnedMotion::Input in=Input(tid,0,skeleton);
@@ -267,7 +352,17 @@ extern "C" void __cdecl MotionObserveEnter(void* skeleton,u32 caller,u32,u32){
 extern "C" void __cdecl MotionObserveBoundary(u32 event,void* skeleton,void* actor,void*,u32 borrowed){
  using namespace MotionDiagnostic;
  if(event==4){Scope* trace=Find(Thread());RootPoseBoundarySnapshot(skeleton,RootPoseBeforeRestore,trace?trace->pass:0,trace?trace->hierarchyDepth:0);}
- if(!Lock())return;u32 tid=Thread();Scope* s=Get(tid);OwnedMotion::Input in=Input(tid,0,skeleton);
+ if(!Lock()){
+  if(scheduleActive&&event==4)MarkHierarchy(skeleton,Thread(),Stage::Busy);
+  return;
+ }
+ u32 tid=Thread();Scope* s=Get(tid);OwnedMotion::Input in=Input(tid,0,skeleton);
+ if(scheduleActive){
+  if(event==2)MarkHierarchy(skeleton,tid,Stage::Local);
+  if(event==4)MarkHierarchy(skeleton,tid,
+    !s||s->skeleton!=skeleton?Stage::ScopeMissing:s->hierarchyDepth!=1?Stage::WrongDepth:
+    (in.proof&OwnedMotion::Required)!=OwnedMotion::Required?Stage::InvalidInput:Stage::Returned);
+ }
  if(s&&s->hierarchyDepth==1&&s->skeleton==skeleton&&in.actor==actor){
   if(event==2){s->p1ActualActor=(u32)actor;s->valid=Relative(in,s->camera,s->root,s->mesh,s->relative)&&OwnedMotion::PostBlend(s->bridge,in,s->relative,s->pass);
    if(!s->valid){OwnedMotion::Cancel(s->bridge,PostBlendMotion::OwnerInvalid);s->p1Decision=11;Emit(s,10,in);}Emit(s,5,in);}

@@ -256,7 +256,7 @@
 | `quick-melee.enabled` | `QuickMelee` | `false` | `quickMelee` @ 68 | quick-melee |
 | `radial-gestures.enabled` | `RadialGesturesEnabled` | `true` | `radialGestureEnabled` @ 344 | radial-gestures |
 | `radial-gestures.enter-percent` | `RadialGestureEnterPercent` | `18` | `radialGestureEnterPercent` @ 364 | radial-gestures |
-| `radial-gestures.exit-percent` | `RadialGestureExitPercent` | `22` | `radialGestureExitPercent` @ 348 | radial-gestures |
+| `radial-gestures.exit-percent` | `RadialGestureExitPercent` | `27` | `radialGestureExitPercent` @ 348 | radial-gestures |
 | `radial-gestures.offset-x-mm` | `RadialGestureOffsetXMm` | `0` | `radialGestureOffsetXMm` @ 352 | radial-gestures |
 | `radial-gestures.offset-y-mm` | `RadialGestureOffsetYMm` | `0` | `radialGestureOffsetYMm` @ 356 | radial-gestures |
 | `radial-gestures.offset-z-mm` | `RadialGestureOffsetZMm` | `0` | `radialGestureOffsetZMm` @ 360 | radial-gestures |

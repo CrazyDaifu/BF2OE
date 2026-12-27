@@ -8,6 +8,8 @@ CND 和原版的第一人称骨架都使用 70 槽，左右腕仍在 7、33。�
 
 短腕转换将局部腕骨展开到完整链求解，再按当帧被跳过的辅助骨折回原生父骨。辅助骨继续参与袖管蒙皮，零混合权重沿用原姿态。[身份缓存](../../work/native/action_core/FirstPersonRigResolver.h) · [短腕转换](../../work/native/action_core/ArmRetarget.h) · [翻越](../../work/native/action_core/VaultPresentation.h)
 
+R180 后，语义骨位可接受额外的命名变体。防穿模距离计算按验证过的父链读取每侧最多 8 节，单侧局部矩阵异常时舍弃该侧结果，另一侧仍可提供距离依据。固定槽写入继续要求规范名称、槽位与父链。枪身校正以当帧原生姿态为基准。侧瞄或拉栓候选出现异常局部变形、整套姿态被拉向隐藏枪身时，优先还原受影响的局部修正。开镜换弹的隐藏枪身表现仍须验证有效待机参考与当前动作事务。 [姿态保护](../../work/native/action_core/PoseSafety.h) · [握姿保护](../../work/native/action_core/GripSpace.h)
+
 ## 轮盘手势的左手占用
 
 `defibrillator` 和 `explosives_c4` 是已验证的快速跳过项，对应双手分持的起搏器和左手持 C4。其他装备在手势首个稳定帧可据原生部署动画和当前部件关系确认左手独持或双手分持。判断要求有持续随动及另一只手离开的证据。仅凭站立时的相对距离无法确认。右手独持和证据不足时继续使用原轮盘条件。取消视觉手势时原生指令与语音照常。[轮盘入口](../../work/native/action_core/RadialGestureP1.h) · [部件归属检查](../../work/native/action_core/HeldPartPolicy.h)

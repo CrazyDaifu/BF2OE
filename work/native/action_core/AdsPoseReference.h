@@ -1,4 +1,5 @@
 #pragma once
+#include "AdsPoseBasis.h"
 // Mounted and detached idle clips share the same read-only sampling contract.
 // Only generic reload may use a confirmed transition endpoint as a root basis.
 namespace AdsPoseReference {
@@ -39,12 +40,7 @@ static void* pending=nullptr;
 static void* lastProbeContext=nullptr;
 static u32 lastProbeTime,lastProbeEpoch;
 static bool nearPose(const PoseMatrix& a,const PoseMatrix& b){
- float delta=0,rotation=0;
- for(u32 i=0;i<3;i++){
-  float x=a.a[12+i]-b.a[12+i];delta+=x*x;
-  for(u32 j=0;j<3;j++){float y=a.a[4*i+j]-b.a[4*i+j];rotation+=y*y;}
- }
- return delta<=.000025f&&rotation<=.00060922f; // 5 mm, 1 degree
+ return PoseBaseline::agrees(a,b); // 5 mm, 1 degree
 }
 static bool same(void* actor,void* weapon,void* c,void* sk,void* z){
  auto& s=stable;

@@ -61,17 +61,39 @@ static void showUi(const char* name,bool visible){if(activeUi(name))uiLine(visib
 static void uiText(const char* name,const char* value){if(!activeUi(name))return;TextBuffer line;line.add("hudBuilder.setTextNodeString \"");line.add(value[0]?value:"-");line.add("\"");if(line.ok)uiLine(line.b);}
 #include "ui_rules_render.hpp"
 static void RenderUiRules(bool valid){UiRuleView view={valid,CustomKitP349EditorTrace.view,CustomKitP349EditorTrace.filtered,CustomKitP349InteractionTrace.visibleStart,CustomKitP349InteractionTrace.visibleEnd,CustomKitP349EditorTrace.team,CustomKitP349EditorTrace.position};RenderUiRulesForView(view);}
+static bool ruleIssue(TextBuffer& text){
+ for(U i=0;i<3;++i){
+  long line=RuleLines[i];if(line<0)continue;
+  text.add(i==0?"Access":(i==1?"Unlock":"Traveler"));text.add(" ERR");
+  if(line){text.add(" L");text.number((U)line);}
+  return true;
+ }
+ return false;
+}
 static void updateToggle(){
  if(!CustomKitP349ExternalTrace.ready||!uiLine("hudBuilder.setActiveObject TopLayerHud CKXPLabelTextNode"))return;
- if(accessLocked())uiLine("hudBuilder.setTextNodeString \"LOADOUT [X]\"");
+ TextBuffer label;label.add("hudBuilder.setTextNodeString \"");
+ bool error=ruleIssue(label);
+ if(error||accessLocked()){
+  if(!error){
+   U flags=RuleProgress[4];
+   label.add(flags?"[X] ":"LOADOUT [X]");
+   if(flags&1){label.number(RuleProgress[0]);label.add("/");label.number(RuleProgress[1]);label.add("s");}
+   if((flags&3)==3)label.add((flags&4)?" + ":" / ");
+   if(flags&2){label.number(RuleProgress[2]);label.add("/");label.number(RuleProgress[3]);label.add("K");}
+  }
+  label.add("\"");uiLine(label.b);
+ }
  else if(EditorOpen)uiLine("hudBuilder.setTextNodeString \"Done\"");
  else if(AccessRequired&&LoadoutAccessState==2)uiLine("hudBuilder.setTextNodeString \"LOADOUT [OK]\"");
  else uiLine("hudBuilder.setTextNodeString \"LOADOUT\"");
 }
 static void renderAccess(){
- if(!AccessRequired||UnlockPolicyBuilding||!CustomKitP349ExternalTrace.ready||!CustomKitP349Enabled||InteractionBusy)return;
+ if(UnlockPolicyBuilding||!CustomKitP349ExternalTrace.ready||!CustomKitP349Enabled||InteractionBusy)return;
  long state=LoadoutAccessState;
- if(state==AccessDrawn)return;
+ bool dirty=_InterlockedExchange(&RuleFeedbackDirty,0)!=0;
+ if(!AccessRequired){if(dirty)updateToggle();return;}
+ if(state==AccessDrawn){if(dirty)updateToggle();return;}
  AccessDrawn=state;
  if(!state&&EditorOpen)uiLine("run /Menu/BF2OECKXP/ui/actions/close.con");
  updateToggle();
@@ -100,8 +122,15 @@ static void renderInteraction(bool updateSidebar){
   }else if(chosen)equipmentDisplayName(&value,chosen,24);else value.add("No item");
   uiText(node.b,value.b);
  }
- TextBuffer status;status.number(CustomKitP349InteractionTrace.visibleStart);status.add("-");status.number(CustomKitP349InteractionTrace.visibleEnd);status.add(" / ");status.number(CustomKitP349EditorTrace.filtered);status.add(RuntimeConfig.customKitIncludeEnemyEquipment?" choices | both teams":" choices | own team");if(RuntimeConfig.customKitRestrictClass)status.add(" | current class");uiText("CKXPStatusTextNode",status.b);
- TextBuffer title;title.add(slotCaption(CustomKitP349EditorTrace.view));uiText("CKXPMessageTextNode",title.b);
+ TextBuffer status;status.number(CustomKitP349InteractionTrace.visibleStart);status.add("-");status.number(CustomKitP349InteractionTrace.visibleEnd);status.add(" / ");status.number(CustomKitP349EditorTrace.filtered);if(CustomKitP349EditorTrace.view){
+  SlotBrowse& b=browsing();status.add(" | ");status.add(categoryLabel(b.category));
+  if(b.available)status.add(" | Ready");if(b.favorites)status.add(" | Stars");
+  if(SearchEditing||b.query[0]){status.add(" | Find: ");status.add(b.query);if(SearchEditing)status.add("_");}
+  else if(!b.available&&!b.favorites)status.add(" | Ctrl+F Find / A Ready / D Star / L Clear");
+ }
+ uiText("CKXPStatusTextNode",status.b);
+ TextBuffer title;title.add(slotCaption(CustomKitP349EditorTrace.view));
+ title.add(" - ");title.add(slotState(CustomKitP349EditorTrace.view));uiText("CKXPMessageTextNode",title.b);
  U max=CustomKitP349EditorTrace.filtered>8?CustomKitP349EditorTrace.filtered-8:0;showUi("CKXPThumb",max!=0);showUi("CKXPTrack",max!=0);
  if(max&&activeUi("CKXPThumb")){TextBuffer pos;pos.add("hudBuilder.setNodePos ");pos.number(panelX(687));pos.add(" ");pos.number(panelY(174+(288-thumbHeight())*EditorOffset/max));uiLine(pos.b);}
  showUi("CKXPPrev",EditorOffset>0);showUi("CKXPNext",EditorOffset<max);
@@ -121,7 +150,11 @@ static bool renderRowInteraction(U i,DirectoryRow* row,bool selectable){
  TextBuffer button;button.add("CKXPPick");button.number(i);bool ready=activeUi(button.b)&&uiLine(row&&selectable?"hudBuilder.setNodeShowVariable SpawnShow":"hudBuilder.setNodeShowVariable DemoRecInterfaceShow");
  TextBuffer label;label.add("CKXPRow");label.number(i);showUi(label.b,row!=0);label=TextBuffer();label.add("CKXPMeta");label.number(i);showUi(label.b,row!=0);
  TextBuffer node;node.add("CKXPMeta");node.number(i);node.add("TextNode");TextBuffer meta;
- if(row){if(locked)meta.add("[LOCKED] ");const char* source=(const char*)CustomKitP349ExternalTrace.kits[(row->team-1)*7+row->kit];for(U n=0;n<18&&source[n];n++){char one[2]={source[n]=='_'?' ':source[n],0};meta.add(one);}if(row->level){meta.add(" | Unlock ");meta.number(row->level);}if(chosen)meta.add(" | SELECTED");if(row->status==2||!row->icon[0])meta.add(" | no icon");}
+ if(row){
+  if(favoriteIndex(row->name)<FavoriteCount)meta.add("* ");
+  if(locked)meta.add(!UnlockPolicyAllows(row->name,CustomKitP349EditorTrace.team,CustomKitP349EditorTrace.position)?"[RULE] ":
+      (!ProgressionAllows(CustomKitP349EditorTrace.team,CustomKitP349EditorTrace.position,row->slot,row->level,row->name)?"[LEVEL] ":"[MISSING] "));
+  const char* source=(const char*)CustomKitP349ExternalTrace.kits[(row->team-1)*7+row->kit];for(U n=0;n<18&&source[n];n++){char one[2]={source[n]=='_'?' ':source[n],0};meta.add(one);}if(row->level){meta.add(" | Unlock ");meta.number(row->level);}if(chosen)meta.add(" | SELECTED");if(row->status==2||!row->icon[0])meta.add(" | no icon");}
  uiText(node.b,meta.b);return ready;
 }
 struct ScreenPoint {int x,y;};struct ClientRect {int left,top,right,bottom;};
@@ -208,9 +241,58 @@ static void RefreshEditorUnlockRows(U msg,U epoch,U generation){
  if(msg!=UnlockNoticeMessage||epoch!=Progression.epoch||generation!=CustomKitP349ExternalTrace.generation||!CustomKitP349Enabled||!EditorOpen||InteractionBusy||DirectoryBusy||DirectoryBorrowDepth||DirectoryResetPending)return;
  FilterKey.ticket=0;bool priorWheel=WheelRendering;InteractionBusy=true;WheelRendering=true;showEditor(0);WheelRendering=priorWheel;InteractionBusy=false;
 }
+// Keyboard commands apply only while our foreground spawn panel owns input.
+static bool browserKey(U key,U flags){
+ if(!EditorOpen||InteractionBusy||DirectoryBusy||DirectoryBorrowDepth||DirectoryResetPending||
+    accessLocked()||!CustomKitP349EditorTrace.view||editorContext()>=14||!editorForegroundOwner())return false;
+ resolveExtraApis();
+ bool ctrl=ReadKey&&(ReadKey(17)&0x8000);
+ if(!SearchEditing&&!ctrl)return false;
+ if(VisibleGen!=CustomKitP349ExternalTrace.generation||!syncEditor()||!EditorOpen||
+    !CustomKitP349EditorTrace.view)return false;
+ U slot=CustomKitP349EditorTrace.view;SlotBrowse& b=browsing();
+ if(SearchEditing){
+  U length=0;while(b.query[length])++length;
+  if(key==27){b.query[0]=0;SearchEditing=false;}
+  else if(key==13)SearchEditing=false;
+  else if(key==8){if(length)b.query[length-1]=0;}
+  else{
+   if(key>=96&&key<=105)key-=48;
+   if(key==189||key==109)key=(ReadKey&&(ReadKey(16)&0x8000))?'_':'-';
+   if((key>='A'&&key<='Z')||(key>='0'&&key<='9')||key=='_'||key=='-'||key==' '){
+    if(length+1<sizeof(b.query)){b.query[length]=(char)key;b.query[length+1]=0;}
+   }else return false;
+  }
+ }else{
+  if(key!='F'&&key!='A'&&key!='D'&&key!='G'&&key!='T'&&key!='P'&&key!='R'&&key!='L')return false;
+  if(flags&0x40000000)return true;
+  if(key=='F')SearchEditing=true;
+  if(key=='A')b.available=!b.available;
+  if(key=='G')b.favorites=!b.favorites;
+  if(key=='P')b.unpinned=!b.unpinned;
+  if(key=='T')b.category=(b.category+1)%9;
+  if(key=='L')b=SlotBrowse();
+  if(key=='D'){
+   const char* code=Saved[slot].name;
+   if(!*code){uiText("CKXPStatusTextNode","Select an item first");return true;}
+   U i=favoriteIndex(code);
+   if(i<FavoriteCount){--FavoriteCount;if(i!=FavoriteCount)nameCopy(FavoriteCodes[i],FavoriteCodes[FavoriteCount]);}
+   else if(FavoriteCount<128)nameCopy(FavoriteCodes[FavoriteCount++],code);
+   else{uiText("CKXPStatusTextNode","Favorites full (128)");return true;}
+  }
+  if(key=='R'){
+   Saved[slot]=Choice();StoreChoices(slot);
+   CustomKitP349EditorTrace.savedCount=choiceCount(Saved);
+   CustomKitP349EditorTrace.savedNames[slot][0]=0;refreshStockIcons();
+  }
+ }
+ FilterKey.ticket=0;EditorOffset=0;b.visited=false;
+ InteractionBusy=true;WheelRendering=true;showEditor(0);WheelRendering=false;InteractionBusy=false;
+ return true;
+}
 static U WindowInteraction(U hwnd,U msg,U wp,U lp){
  ++CustomKitP349InteractionTrace.calls;CustomKitP349InteractionTrace.lastMessage=msg;GameWindow=hwnd;
- if(AccessRequired&&AccessDrawn!=LoadoutAccessState&&msg!=0x82&&!UnlockNoticeBusy)renderAccess();
+ if((RuleFeedbackDirty||(AccessRequired&&AccessDrawn!=LoadoutAccessState))&&msg!=0x82&&!UnlockNoticeBusy)renderAccess();
  if(DispatchUnlockNoticeWindow(hwnd,msg,wp,lp)){
   // Repaint the visible pool on the same UI-thread wake that presents an
   // unlock notice. Existing directory membership is safe to reuse; each row
@@ -222,12 +304,13 @@ static U WindowInteraction(U hwnd,U msg,U wp,U lp){
  if((msg==0x1c&&!wp)||msg==0x82)ReleaseEditorClip(true);
  if(msg==0x83a0){++MouseInputProbeTrace.windowMessages;MouseProbeWrite(ProbeWindowMessage,CustomKitP349Enabled?ProbeAccepted:ProbeDisabled,0,0,0,0,0,msg,wp,lp);}
  else if(msg==0x20a||msg==0x1c||msg==0x82||(msg==0x201&&EditorOpen)||(msg==0x100&&EditorOpen&&(wp==27||wp==13)))MouseProbeWrite(ProbeWindowMessage,msg==0x20a?ProbeWindowWheel:ProbeAccepted,0,0,0,0,msg==0x20a?(short)(wp>>16):0,msg,wp,lp);
- if(!CustomKitP349Enabled||!CustomKitP349Enabled||!CustomKitP349Enabled){ReleaseEditorClip(false);return 0;}
+ if(!CustomKitP349Enabled){ReleaseEditorClip(false);return 0;}
  if((msg==0x1c&&wp)||msg==0x3||msg==0x5||msg==0x47||msg==0x7)RefreshEditorClip(true);
  if(msg==0x83a0){if(CustomKitP349Enabled)dispatchWheel(wp);return 1;}
- if(msg==0x1c&&!wp){WheelRemainder=0;PendingPosted=false;PendingDelta=0;EndDrag();++CustomKitP349InteractionTrace.focusLoss;MouseProbeWrite(ProbeState,ProbeFocusLoss,0,0,0,0,0);return 0;}
+ if(msg==0x1c&&!wp){SearchEditing=false;WheelRemainder=0;PendingPosted=false;PendingDelta=0;EndDrag();++CustomKitP349InteractionTrace.focusLoss;MouseProbeWrite(ProbeState,ProbeFocusLoss,0,0,0,0,0);return 0;}
  if(msg==0x215){EndDrag();return 0;}
  if(msg==0x82){ResetInteraction(ProbeDestroyWindow);return 0;}
+ if(msg==0x100&&browserKey(wp,lp))return 1;
  if(msg==0x100&&wp==27&&EditorOpen){ResetInteraction(ProbeEscape);++CustomKitP349InteractionTrace.escapes;uiLine("run /Menu/BF2OECKXP/ui/actions/close.con");return 1;}
  if(msg==0x100&&wp==13&&EditorOpen){ResetInteraction(ProbeEnter);uiLine("run /Menu/BF2OECKXP/ui/actions/close.con");return 0;}
  if(msg==0x201&&EditorOpen){ScreenPoint point={(short)lp,(short)(lp>>16)};if(logicalPoint(hwnd,&point,false)){

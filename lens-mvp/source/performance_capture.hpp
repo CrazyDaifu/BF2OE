@@ -257,15 +257,47 @@ struct Job {
     bool thermalGap=false;
     std::string completion="window_complete";
     std::vector<Frame> frames;
+    bf2oe_scene::LensEvidence* pending_sample(uint64_t id){
+        if(thermalGap||!id||frames.empty()||id>frames.back().serial)return nullptr;
+        const auto offset=frames.back().serial-id;
+        if(offset>=after||offset>=frames.size())return nullptr;
+        auto& row=frames[frames.size()-1-offset];
+        return row.serial==id?&row.sceneReceipt.lens:nullptr;
+    }
 };
 inline std::string json(const Job& j){
     std::ostringstream s;s<<"{\"stage\":\"N28_D63_F6_marker_recovery_diagnostics\",\"markKind\":\"performance\",\"hotkey\":"
      <<(j.thermalGap?"null":"\"F6\"")<<",\"trigger\":"<<(j.thermalGap?"\"thermal_gap\"":"\"manual\"")
      <<",\"pid\":"<<j.pid<<",\"session\":"<<j.number<<",\"requestTick\":"<<j.requested<<",\"requestQPC\":"<<j.qpc<<",\"qpcFrequency\":"<<j.frequency<<",\"beforeFrames\":"<<j.before<<",\"afterFrames\":"<<j.after<<",\"completion\":";
-    bf2oe_manual_capture::quoted(s,j.completion);s<<",\"timingMeaning\":\"CPU elapsed ticks including API waits; not GPU execution time; Present intervals are not proven world-frame identities\",\"imageReadbacksByF6\":0,\"imagesRequested\":false,\"evidenceSemantics\":{\"version\":1,\"submittedLensRatio\":\"CPU_compositor_attempt_input_not_draw_success\",\"actualCamera\":\"last_verified_CPU_camera_at_finish_frame_not_selected_draw\",\"candidateProbeWords\":\"Sample116_owner_read_before_region_work_independent_camera_and_receiver_traces\",\"receiverIdentity\":\"borrowed_address_tuple_not_dereferenced_or_content_hashed\",\"firstLatchSeed\":\"not_instrumented\",\"finalVisiblePixels\":\"not_read_back\",\"commonRenderFrameKnown\":false,\"angleUnitKnown\":false,\"projectionAxisKnown\":false},\"stageNames\":[";
+    bf2oe_manual_capture::quoted(s,j.completion);s<<",\"timingMeaning\":\"CPU elapsed ticks including API waits; not GPU execution time; Present intervals are not proven world-frame identities\",\"imageReadbacksByF6\":0,\"maskSummary\":\"manual_after_key_nonblocking_2x1\",\"imagesRequested\":false,\"evidenceSemantics\":{\"version\":1,\"submittedLensRatio\":\"CPU_compositor_attempt_input_not_draw_success\",\"actualCamera\":\"last_verified_CPU_camera_at_finish_frame_not_selected_draw\",\"candidateProbeWords\":\"Sample116_owner_read_before_region_work_independent_camera_and_receiver_traces\",\"receiverIdentity\":\"borrowed_address_tuple_not_dereferenced_or_content_hashed\",\"firstLatchSeed\":\"not_instrumented\",\"finalVisiblePixels\":\"not_read_back\",\"commonRenderFrameKnown\":false,\"angleUnitKnown\":false,\"projectionAxisKnown\":false},\"stageNames\":[";
     for(unsigned i=0;i<StageCount;++i){if(i)s<<',';bf2oe_manual_capture::quoted(s,stage_name(i));}s<<"],\"counterNames\":[";
     for(unsigned i=0;i<CounterCount;++i){if(i)s<<',';bf2oe_manual_capture::quoted(s,counter_name(i));}s<<"],\"frames\":[";
-    for(size_t i=0;i<j.frames.size();++i){if(i)s<<',';const auto& f=j.frames[i];s<<"{\"serial\":"<<f.serial<<",\"sceneReceipt\":";f.sceneReceipt.json(s);s<<",\"intervalTicks\":"<<f.intervalTicks<<",\"previousPresentTicks\":"<<f.previousPresentTicks<<",\"mode\":"<<f.mode<<",\"f7Active\":"<<(f.f7Active?"true":"false")<<",\"cost\":[";
+    uint64_t elapsed=0;bool observedEntry=false,seenValid=false;
+    unsigned weapon=0,zoom=0,sight=0;
+    for(size_t i=0;i<j.frames.size();++i){if(i)s<<',';const auto& f=j.frames[i];
+        if(!f.diagnostic.hadAds){elapsed=0;observedEntry=seenValid=false;weapon=zoom=sight=0;}
+        else if(i&&!j.frames[i-1].diagnostic.hadAds){observedEntry=true;elapsed=0;}
+        else if(observedEntry)elapsed+=f.intervalTicks;
+        const auto& lens=f.sceneReceipt.lens;
+        const auto& pose=f.sceneReceipt.modelTiming;
+        const unsigned gun=f.selectedKey[2]?f.selectedKey[2]:pose.weapon;
+        const unsigned scope=f.selectedKey[3]?f.selectedKey[3]:pose.zoom;
+        if(pose.conflict||(gun&&weapon&&gun!=weapon)||(scope&&zoom&&scope!=zoom)||
+           (sight&&lens.sight&&sight!=lens.sight)){
+            observedEntry=false;seenValid=false;
+        }
+        if(f.diagnostic.hadAds){
+            if(gun)weapon=gun;
+            if(scope)zoom=scope;
+            if(lens.sight)sight=lens.sight;
+        }
+        const bool first=!seenValid&&lens.valid&&lens.pixels&&f.diagnostic.hadAds;
+        seenValid|=first;
+        s<<"{\"firstObservedValid\":"<<(first?"true":"false")<<",\"firstObservedValidMs\":";
+        if(first&&observedEntry&&j.frequency)s<<1000.*double(elapsed)/double(j.frequency);else s<<"null";
+        s<<",\"adsElapsedTicks\":";
+        if(observedEntry)s<<elapsed;else s<<"null";
+        s<<",\"serial\":"<<f.serial<<",\"sceneReceipt\":";f.sceneReceipt.json(s);s<<",\"intervalTicks\":"<<f.intervalTicks<<",\"previousPresentTicks\":"<<f.previousPresentTicks<<",\"mode\":"<<f.mode<<",\"f7Active\":"<<(f.f7Active?"true":"false")<<",\"cost\":[";
         for(unsigned n=0;n<StageCount;++n){if(n)s<<',';s<<'['<<f.cost[n].calls<<','<<f.cost[n].ticks<<']';}s<<"],\"counts\":[";
         for(unsigned n=0;n<CounterCount;++n){if(n)s<<',';s<<f.count[n];}s<<"],\"selectedMaskKey\":[";
         for(size_t n=0;n<f.selectedKey.size();++n){if(n)s<<',';s<<f.selectedKey[n];}
@@ -492,6 +524,11 @@ public:
     Frame& frame(){return frame_;}
     bool enabled()const{return bool(ring_);}
     bool recording()const{return bool(job_);}
+    bool manual_window()const{return job_&&!job_->thermalGap;}
+    uint64_t sample_serial()const{return sequence_+1;}
+    bf2oe_scene::LensEvidence* pending_sample(uint64_t serial){
+        return job_?job_->pending_sample(serial):nullptr;
+    }
     void present_return(std::uint64_t ticks){present_=ticks;}
     bool check_thermal_gap() const {
         return enabled()&&thermalStable_>=ThermalStableFrames&&thermalGaps_<ThermalGapLimit&&

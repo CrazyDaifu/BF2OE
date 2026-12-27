@@ -13,7 +13,7 @@ struct DisplayPoseScope {volatile long locked;u32 thread,depth,serial;void *skel
 static DisplayPoseScope display_scope={0};
 static u32 DisplayPoseSerial(){return display_scope.serial;}
 static u32 DisplayPoseThread(){typedef u32 (__stdcall* F)();return (*engine<F*>(0x87f104))();}
-struct MirrorTemporaryPose {volatile long active;u32 thread,bone;bool mcx;void *skeleton,*pose,*definition;float original[16];};
+struct MirrorTemporaryPose {volatile long active;u32 thread,serial,bone;bool mcx;void *skeleton,*pose,*definition;float original[16];};
 static MirrorTemporaryPose mirror_temporary={0};
 // Last layer in the same hierarchy borrow: display-space lowering of Root1.
 // Its snapshot is the current Root owner's output and is returned first.
@@ -24,7 +24,7 @@ static SideTemporaryPose side_temporary={0};
 struct MirrorDisplayDebugData {volatile u32 published,restored,rejected,flipFrames,canonicalFrames,missing,lastInstance,lastFrame;};
 extern "C" MirrorDisplayDebugData McxMirrorDebug={0};
 static void RootLocalRestoreOwned(void*);
-static void GestureRestoreVaultLayer(void*);
+static void GestureRestore(void*);
 static void DisplayMirrorRestore(void* skeleton){
  if(!mirror_temporary.active||mirror_temporary.thread!=DisplayPoseThread()||skeleton!=mirror_temporary.skeleton)return;
  if(field<void*>(skeleton,4)==mirror_temporary.pose&&field<void*>(skeleton,8)==mirror_temporary.definition&&field<u32>(skeleton,0x14)==70){
@@ -87,7 +87,7 @@ static bool DisplayOpticPublish(void* skeleton,u8* pose,void* definition,u32 bon
     field<void*>(skeleton,4)!=pose||field<void*>(skeleton,8)!=definition||field<u32>(skeleton,0x14)!=70||
     (mcx&&!PoseRigid(raw))||!PoseRigid(output)||!DisplayMatrixEqual(pose+bone*72,raw)||
     _InterlockedCompareExchange(&mirror_temporary.active,1,0))return false;
- mirror_temporary.thread=DisplayPoseThread();mirror_temporary.skeleton=skeleton;mirror_temporary.pose=pose;mirror_temporary.definition=definition;
+ mirror_temporary.thread=DisplayPoseThread();mirror_temporary.serial=display_scope.serial;mirror_temporary.skeleton=skeleton;mirror_temporary.pose=pose;mirror_temporary.definition=definition;
  mirror_temporary.bone=bone;mirror_temporary.mcx=mcx;
  for(u32 j=0;j<16;j++){mirror_temporary.original[j]=raw.a[j];*(float*)(pose+bone*72+j*4)=output.a[j];}
  if(mcx)++McxMirrorDebug.published;
@@ -106,7 +106,7 @@ static void __cdecl DisplayPoseBegin(void* skeleton){
    SideZoomLodPresent(display_scope.sideLodActor,1.0f,false);
   display_scope.sideLodActor=0;
   display_scope.sideLodCommitted=false;
-  GestureRestoreVaultLayer(display_scope.skeleton);
+  GestureRestore(display_scope.skeleton);
   DisplayLowerRestore(display_scope.skeleton);DisplayMirrorRestore(display_scope.skeleton);RootLocalRestoreOwned(display_scope.skeleton);DisplaySideRestore(display_scope.skeleton);
  }else {DisplayHistory::begin();++display_scope.serial;display_scope.thread=thread;display_scope.depth=1;display_scope.skeleton=skeleton;display_scope.sideLodActor=0;display_scope.sideLodCommitted=false;}
 }
@@ -115,7 +115,7 @@ static void __cdecl DisplayPoseEnd(void* skeleton){
  if(display_scope.depth>1){--display_scope.depth;return;}
  const bool observed=DisplayHistory::pending.active&&!DisplayHistory::pending.interrupted&&
                      skeleton==display_scope.skeleton&&DisplayHistory::matches(skeleton,DisplayHistory::pending.shownRoot);
- GestureRestoreVaultLayer(display_scope.skeleton);
+ GestureRestore(display_scope.skeleton);
  DisplayLowerRestore(display_scope.skeleton);DisplayMirrorRestore(display_scope.skeleton);RootLocalRestoreOwned(display_scope.skeleton);DisplaySideRestore(display_scope.skeleton);
  DisplayHistory::finish(skeleton,observed);
  WeaponFirePose::Retire(display_scope.skeleton);

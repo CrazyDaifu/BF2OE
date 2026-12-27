@@ -19,6 +19,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('game', type=Path)
     parser.add_argument('--scratch', type=Path, required=True)
+    trace = parser.add_mutually_exclusive_group()
+    trace.add_argument('--lead-trace', type=Path, help='Karkand preparation and collision replay')
+    trace.add_argument('--review-trace', type=Path, help='Pinned Karkand target review and prediction records')
     args = parser.parse_args()
     env, compiler = vc_environment()
     with tempfile.TemporaryDirectory(dir=args.scratch.resolve()) as tmp:
@@ -30,7 +33,16 @@ def main():
         stage(baseline, wd / 'aim.dll', BRIDGE)
         stage(baseline, wd / 'trial.dll', BRIDGE)
         stage(args.game / 'msvcr71.dll', wd / 'msvcr71.dll', CRT)
-        subprocess.run([compiler, '/nologo', '/LD', '/O2', '/MT', '/EHsc', '/fp:strict',
+        flags = []
+        if args.review_trace:
+            stage(args.review_trace, wd / 'inputs.bin',
+                  'fdb77e9349ba374e0d9590ec84acf7dbe9d7bf90c09cf3880f515936639e2060')
+            flags.append('/DBF2OE_REVIEW_TRACE')
+        if args.lead_trace:
+            stage(args.lead_trace, wd / 'lead.bin',
+                  'dca8998db489e842474ffe3c2691776920a158bf65953b69bcf7f454fea82859')
+            flags.append('/DBF2OE_LEAD_TRACE')
+        subprocess.run([compiler, *flags, '/nologo', '/LD', '/O2', '/MT', '/EHsc', '/fp:strict',
                         '/std:c++20', str(Path(__file__).resolve().with_name('trajectory_shadow.cpp')),
                         '/Fe:shadow.dll', '/link', '/machine:x86', '/NOIMPLIB', '/EXPORT:Run=_Run@16'],
                        cwd=wd, env=env, check=True)

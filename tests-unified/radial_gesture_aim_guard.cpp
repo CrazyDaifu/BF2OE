@@ -50,7 +50,7 @@ struct Key {
         return object<other.object||(object==other.object&&offset<other.offset);
     }
 };
-static std::map<Key,std::array<uint64_t,2>> memory;
+static std::map<Key,std::array<uint64_t,8>> memory;
 template<class T> T& field(void* p,int offset){
     return *reinterpret_cast<T*>(memory[{reinterpret_cast<uintptr_t>(p),offset}].data());
 }
@@ -101,7 +101,8 @@ static void poseTemplate(const char* name){
     field<u32>(heldName,0x18)=31;
 }
 static u32 clock_ms(){return now;}
-static u32 GestureThread(){return 7;}
+static u32 physicalThread=7;
+static u32 GestureThread(){return physicalThread;}
 
 #ifdef _MSC_VER
 static void __fastcall nativeMovement(void* ctx,void*,float dt,void* direction,float speed,void* angular){
@@ -214,16 +215,23 @@ struct DefaultSidePassState {
     float phase,lowering,offset;
 };
 static DefaultSidePassState default_side_pass={};
-static struct {void* skeleton;u32 serial;} display_scope;
+@@DISPLAY_TYPES@@
+static DisplayPoseScope display_scope;
+static MirrorTemporaryPose mirror_temporary;
+static MirrorDisplayDebugData McxMirrorDebug;
 static bool displayActive=true,slideOwns=false,sideLive=false;
 static int sideChecks=0;
 static bool DisplayPoseCanEvaluate(){return displayActive;}
 static bool SlideSideDefaultOwns(){return slideOwns;}
 static bool DefaultSideLive(){++sideChecks;return sideLive;}
-static struct {bool active;} root_temporary,side_temporary,lower_temporary,mirror_temporary;
+static struct {bool active;} root_temporary,side_temporary,lower_temporary;
 
 @@STATS@@
 static GestureStats RadialGestureDebug={};
+struct GestureClip {u32 id;};
+struct GestureParameters {u32 enter,exit;};
+static struct {bool ready;} gesture_motion;
+static GestureParameters GestureReadParameters(u32,void*){return {18,27};}
 @@SESSION@@
 static GestureSession gesture_session={};
 struct PoseMatrix {float a[16];};
@@ -235,12 +243,19 @@ static void* gesture_scope_skeleton=skeleton;
 static void* RootHierarchyReturnAddress=reinterpret_cast<void*>(uintptr_t(77));
 static PoseMatrix leftOutput[26];
 struct RadialFollowRow {u32 player;};
-static u32 GestureMessageAsset(const RadialFollowRow*){return 1;}
+static u32 testCommand=1;
+static u32 GestureMessageAsset(const RadialFollowRow*){return testCommand;}
 static int refreshes=0,loads=0;
-static bool GestureRefresh(u32){++refreshes;return true;}
-static bool GestureLoad(u32){++loads;return true;}
 static u32 gesture_random=0;
-static u32 GestureSelectAsset(u32){return 1;}
+static GestureClip clips[11];
+static GestureClip* GestureAcquire(u32 cmd,GestureClip*,GestureClip*,bool){
+ ++refreshes;++loads;
+ if(cmd==11)return nullptr;
+ clips[cmd-1].id=(cmd-1)*9+1;
+ return clips+cmd-1;
+}
+static void GestureRemember(u32,u32){}
+@@ADVANCE@@
 
 @@CANCEL@@
 @@STARTED@@
@@ -288,6 +303,7 @@ static bool RootReadAssetFrame(void*,u32 b,u32 f,PoseMatrix* out){
 @@VISUAL@@
 @@DISPATCH@@
 @@RESTORE@@
+@@BEGIN@@
 @@END@@
 @@PREPARE@@
 @@WRITE_BORROW@@
@@ -338,13 +354,13 @@ static void reset(){
     controlled=alive=profileOkay=displayActive=true;
     airborne=swimming=selectionBusy=fireBusy=holster=inspectQueued=inspectStill=false;
     throwEquipment=vaulting=slideOwns=sideLive=false;throwIdle=true;
-    root_temporary=side_temporary=lower_temporary=mirror_temporary={};
+    root_temporary=side_temporary=lower_temporary={};mirror_temporary={};McxMirrorDebug={};physicalThread=7;
     inspect_ticket={actor,weapon,context};
     default_side={};slide_side={};default_side_pass={};
-    display_scope={skeleton,1};sideChecks=0;
+    display_scope={1,7,1,1,skeleton};sideChecks=0;
     DiveP0::state={};SlideP1::state={};
     refreshes=loads=0;animationMovementCalls=0;seenAngular=nullptr;seenSpeed=seenDt=0;
-    gesture_session={};gesture_borrow={};RadialGestureDebug={};
+    testCommand=1;gesture_session={};gesture_borrow={};RadialGestureDebug={};
     gesture_scope_lock=1;gesture_scope_depth=1;gesture_scope_thread=7;
     gesture_scope_serial=1;gesture_scope_skeleton=skeleton;
     field<void*>(weapon,0x1a4)=animation;
@@ -740,7 +756,163 @@ static void testBorrowRestore(){
     check(RadialGestureDebug.restored==1&&!RadialGestureDebug.restoreFailed,"restore counters report success");
 }
 
+// Keep the hierarchy boundaries real while isolating unrelated pose writers.
+static u32 DisplayPoseThread(){return GestureThread();}
+namespace DisplayHistory {
+static struct {bool active,interrupted;PoseMatrix shownRoot;} pending;
+static bool matches(void*,const PoseMatrix&){return false;}
+static void interrupt(){pending.interrupted=true;}
+static void begin(){pending={};}
+static void finish(void*,bool){}
+}
+namespace WeaponFirePose {static void Retire(void*){}}
+static void SideZoomLodPresent(void*,float,bool){}
+static void DisplayLowerRestore(void*){}
+static void DisplaySideRestore(void*){}
+static void RootLocalRestoreOwned(void*){}
+@@DISPLAY_BORROW@@
+
+static void beginPose(void* owner){
+    DisplayPoseBegin(owner);
+    GestureBegin(owner);
+}
+static void endPose(void* owner){
+    DisplayPoseEnd(owner);
+    GestureEnd(owner);
+}
+static void resetOpticCase(){
+    reset();
+    display_scope={};
+    gesture_scope_lock=0;
+    for(u32 bone=0;bone<70;++bone){
+        const auto local=PoseIdentity();
+        std::memcpy(pose+bone*72,local.a,sizeof(local.a));
+        field<PoseMatrix>(pose,bone*72)=local;
+        if(bone>=2&&bone<28){leftOutput[bone-2]=local;leftOutput[bone-2].a[12]=.01f;}
+    }
+}
+static void publishOptic(){
+    auto raw=PoseIdentity(),shown=raw;
+    shown.a[12]=.075f;
+    check(DisplayMirrorPublish(skeleton,pose,definition,raw,shown),"production attachment borrow on bone 57");
+}
+static void testOpticBorrowHandoff(){
+    for(bool nested:{false,true}){
+        resetOpticCase();
+        std::array<u8,70*72> native{};
+        std::memcpy(native.data(),pose,native.size());
+        dispatch();
+        beginPose(skeleton);
+        publishOptic();
+        check(!GesturePrepareFrame(skeleton,actor,77,now+=16)&&GestureHasStarted(),"attachment allows a pending gesture to start");
+        endPose(skeleton);
+        beginPose(skeleton);
+        publishOptic();
+        check(GesturePrepareFrame(skeleton,actor,77,now+=16),"attachment allows a playing gesture to continue");
+        check(GestureWriteBorrow(skeleton,pose,leftOutput,nullptr,26),"separate left-arm borrow");
+        physicalThread=9;
+        beginPose(other);
+        endPose(other);
+        check(gesture_borrow.active&&mirror_temporary.active,"foreign thread cannot restore either borrow");
+        physicalThread=7;
+        if(nested){
+            beginPose(other);
+            check(!gesture_borrow.active&&!mirror_temporary.active&&!std::memcmp(pose,native.data(),native.size()),
+                  "both outer borrows restored before nested hierarchy");
+            endPose(other);
+        }
+        endPose(skeleton);
+        check(!gesture_borrow.active&&!mirror_temporary.active&&!std::memcmp(pose,native.data(),native.size()),
+              "attachment and hand return every byte");
+        check(!RadialGestureDebug.restoreFailed&&GestureHasStarted(),"return order preserves the active gesture");
+    }
+    for(int mismatch=0;mismatch<9;++mismatch){
+        resetOpticCase();
+        dispatch();
+        beginPose(skeleton);
+        publishOptic();
+        const auto saved=mirror_temporary;
+        switch(mismatch){
+            case 0:mirror_temporary.thread=9;break;
+            case 1:mirror_temporary.serial+=1;break;
+            case 2:mirror_temporary.skeleton=other;break;
+            case 3:mirror_temporary.pose=other;break;
+            case 4:mirror_temporary.definition=other;break;
+            case 5:mirror_temporary.bone=7;break;
+            case 6:root_temporary.active=true;break;
+            case 7:side_temporary.active=true;break;
+            case 8:lower_temporary.active=true;break;
+        }
+        check(!GesturePrepareFrame(skeleton,actor,77,now+=16)&&!GestureHasStarted()&&RadialGestureDebug.reason==15,
+              "foreign or overlapping borrow still excludes the gesture");
+        mirror_temporary=saved;
+        endPose(skeleton);
+    }
+    for(bool nested:{false,true}){
+        resetOpticCase();
+        std::array<u8,70*72> native{};
+        std::memcpy(native.data(),pose,native.size());
+        beginPose(skeleton);
+        publishOptic();
+        auto root=PoseIdentity();
+        root.a[13]=.02f;
+        vaulting=true;
+        check(GestureWriteBorrow(skeleton,pose,leftOutput,&root,26),"vault owns root and left arm over an optic");
+        if(nested){beginPose(other);endPose(other);}
+        endPose(skeleton);
+        check(vaulting&&!gesture_borrow.active&&!mirror_temporary.active&&
+              !std::memcmp(pose,native.data(),native.size()),"vault restores its root before returning the attachment");
+    }
+    resetOpticCase();
+    dispatch();
+    beginPose(skeleton);
+    publishOptic();
+    check(GestureWriteBorrow(skeleton,pose,leftOutput,nullptr,26),"attachment shares with separately guarded left arm");
+    pose[33*72]^=1;
+    endPose(skeleton);
+    check(!gesture_borrow.active&&!mirror_temporary.active&&RadialGestureDebug.restoreFailed==1&&
+          !gesture_session.active,"a real protected-limb change still cancels the gesture");
+}
+
+static void testChaining(){
+ reset();dispatch();ready("first gesture");
+ auto& s=gesture_session;s.hasOutput=true;
+ testCommand=2;dispatch();dispatch();
+ check(s.queuedCommand==2&&loads==2&&s.command==1,"coalesce repeats without replacing the playing clip");
+ testCommand=3;dispatch();testCommand=11;dispatch();
+ check(s.queuedCommand==3&&s.clip==clips,"newest valid command wins; bad file keeps both clips");
+ check(!GestureAdvance(s.started+729),"finish the body");
+ now=s.started+730;s.lastOutputAt=now-16;
+ check(GestureAdvance(now)&&s.command==3&&s.bridging&&!s.queued&&s.started==now,"bridge at exit");
+ testCommand=4;dispatch();fireBusy=true;
+ check(!frame()&&!s.active&&!s.queued,"fire clears both clips");
+ reset();dispatch();testCommand=2;dispatch();
+ check(!s.playing&&s.command==2&&!s.queued,"latest request during pending");
+ ready("pending replacement starts");
+ testCommand=1;dispatch();field<u32>(zoom,0xc)=1;
+ check(!frame()&&!s.active&&!s.queued,"aim clears pending bridge");
+ reset();dispatch();ready("dispatch conflict");testCommand=2;dispatch();
+ fireBusy=true;testCommand=3;dispatch();
+ check(!s.active&&!s.queued,"a conflict observed between displays discards the queue immediately");
+ reset();dispatch();ready("A");testCommand=2;dispatch();testCommand=1;dispatch();
+ check(!s.queued&&s.command==1&&loads==2&&!GestureAdvance(s.started+730),"A B A keeps the last intent");
+ field<u32>(zoom,0xc)=1;frame();field<u32>(zoom,0xc)=0;dispatch();
+ check(s.active&&!s.playing&&loads==3,"fresh command after interruption");
+ reset();dispatch();ready("natural completion");
+ now=s.started+1000;dispatch();check(!s.active&&loads==1,"natural tail still deduplicates");
+ now+=100;dispatch();check(s.active&&loads==2,"natural tail expires");
+ reset();dispatch();ready("zero exit");s.params.exit=0;testCommand=2;dispatch();
+ s.hasOutput=true;s.lastOutputAt=s.started+990;now=s.started+1000;
+ check(GestureExpired(now)&&!GestureHasStarted()&&!GestureAdvance(now),"one deadline, no expired bridge");
+ check(!frame(0)&&s.command==2&&s.playing&&!s.bridging&&!s.hasOutput,"cut starts a fresh clip");
+ reset();dispatch();ready("stall");testCommand=2;dispatch();s.hasOutput=true;
+ s.lastOutputAt=s.started+650;now=s.started+1020;
+ check(!frame(0)&&!s.active&&!s.queued,"drop stale exit after a stall");
+ reset();dispatch();ready("ordinary start");testCommand=2;dispatch();
+ check(!frame(1200)&&!s.active&&!s.queued,"stale queued gesture cannot resume");
+}
 static void run(std::ostream& output){
+    testChaining();
     testPendingActions();
         testLeftHandOccupancy();
     testProneAndPoseTrigger();
@@ -749,6 +921,7 @@ static void run(std::ostream& output){
     testPlayingGaitProtection();
     testSkeletonProfile();
     testBorrowRestore();
+    testOpticBorrowHandoff();
     output<<"RADIAL_GESTURE_AIM_GUARD_PASS checks="<<checks<<"\n";
 }
 #ifdef _MSC_VER

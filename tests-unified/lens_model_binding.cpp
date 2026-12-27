@@ -641,7 +641,7 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         coverage::Ref<IDirect3DSurface9> intermediate;
         if(shared)VERIFY(d->CreateRenderTarget(320,240,desc.Format,D3DMULTISAMPLE_NONE,0,FALSE,intermediate.out(),nullptr)==S_OK);
         const bool attached=hollow||!strcmp(name,"aimpoint2.bin");
-        BYTE child[0x160]{};
+        BYTE child[0x160]{},rail[0x160]{},rail2[0x160]{};
         if(attached){
             put(gun,0x38,sibling);put(child,0x38,instance);
             put(instance,0x2ac,child);
@@ -710,6 +710,17 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
                 put(child,0x28,gun);child[0x13d]=1;
                 VERIFY(wrapped->try_lens(draw,nullptr,material,&token,false)==S_FALSE);
                 child[0x13d]=0;
+                put(child,0x28,rail);put(rail,0x28,child);
+                VERIFY(wrapped->try_lens(draw,nullptr,material,&token,false)==S_FALSE);
+                put(rail,0x28,gun);rail[0x13d]=1;
+                VERIFY(wrapped->try_lens(draw,nullptr,material,&token,false)==S_FALSE);
+                rail[0x13d]=0;
+                Displayed linked{};
+                VERIFY(DisplayedOpticLod(token,sample.weapon,linked.instance,linked.mesh,linked.lod,&linked.link));
+                linked.revision=bf2oe_sight::Revision(linked.mesh);
+                VERIFY(linked.link.depth==2&&still_displayed(linked,sample));
+                put(rail2,0x28,gun);put(rail,0x28,rail2);
+                VERIFY(!still_displayed(linked,sample));
             }
             if(!hollow)VERIFY(wrapped->try_lens(draw,nullptr,material,&token,false)==S_OK);
             if(ap){
@@ -779,14 +790,169 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         if(attached){put(gun,0x38,instance);put(instance,0x2ac,gun);}
     }
     bf2oe_sight::RetireMesh(key);VERIFY(!lookup());
+    if(FILE* windows=fopen("windows.bin","rb")){
+        // Simulate a configured optical index with no HUD callback at all.
+        // The opaque frame and an optional late color overlay use distinct
+        // material records; test the mask before EndScene or any HUD draw.
+        put(view,0x424,0u);memcpy(instance+0x84,projection,sizeof projection);
+        reticleScopeInstalled=true;sight=bf2oe_hud_gui::NativeAim;
+        configuredEffects|=bf2oe_lens_effect::AdsReticleClip|bf2oe_lens_effect::Magnification;
+        for(unsigned item=1;item<=7;++item){
+            U h[5];VERIFY(fread(h,sizeof h,1,windows)==1&&h[0]<2&&h[1]<=MaxSegments);
+            U level=h[0],slot=h[2];
+            Borrowed src{};src.stride=48;src.count=level+1;
+            auto& l=src.lod[level];l.n=h[1];
+            std::vector<Byte> points,elements;
+            for(U j=0;j<l.n;++j){
+                U seg[3];VERIFY(fread(seg,sizeof seg,1,windows)==1&&seg[1]<=100000&&seg[2]<=100000);
+                l.segments[j]={src.vcount,src.icount,seg[1],seg[2],seg[0]};
+                points.resize(48*(src.vcount+seg[1]));elements.resize(2*(src.icount+3*seg[2]));
+                VERIFY(fread(points.data()+48*src.vcount,48,seg[1],windows)==seg[1]);
+                VERIFY(fread(elements.data()+2*src.icount,6,seg[2],windows)==seg[2]);
+                src.vcount+=seg[1];src.icount+=3*seg[2];
+            }
+            src.vb=points.data();src.ib=elements.data();
+            auto shape=tube::for_lod(src,level,false,true);
+            auto& anchor=shape.anchor;
+            fprintf(output,"surface window %u role=%u slot=%u pane=%d rectangle=%d cap=%u\n",
+                item,U(anchor.role),anchor.slot,anchor.filled,anchor.rectangular,shape.eyeFaces);
+            VERIFY(shape.unique()&&anchor.slot==slot);
+            if(item==1||item==4)VERIFY(anchor.filled);
+            if(item==4){
+                // Same footprint with reversed winding and separate vertex
+                // allocations. A damaged unmatched face cannot count twice.
+                const auto& s=l.segments[slot];
+                std::vector<Byte> split;
+                std::vector<WORD> ids;
+                for(U face=0;face<s.faces;++face)for(U i=0;i<3;++i){
+                    WORD id;memcpy(&id,src.ib+2*(s.index+3*face+(face%2?2-i:i)),2);
+                    const Byte* p=src.vb+48*(s.first+id);
+                    split.insert(split.end(),p,p+48);ids.push_back(WORD(ids.size()));
+                }
+                auto scratch=std::make_unique<Borrowed>();auto& q=*scratch;
+                q.stride=48;q.vcount=q.icount=U(ids.size());q.vb=split.data();q.ib=(Byte*)ids.data();
+                Segment splitSeg{0,0,q.vcount,s.faces,1};
+                VERIFY(classify(q,splitSeg,slot).filled);
+                ids[0]=ids[1];
+                VERIFY(!classify(q,splitSeg,slot).filled);
+            }
+            if(item==2||item==5)VERIFY(anchor.rectangular&&!anchor.filled);
+            if(item==3){
+                VERIFY(anchor.role==Role::Curved&&anchor.vertices>vertexLimit&&anchor.faces>faceLimit);
+                auto over=l.segments[slot];over.faces=denseFaces+1;
+                VERIFY((classify<denseVertices,denseFaces>(src,over,slot).role==Role::None));
+                const U index=2*l.segments[slot].index;
+                auto low=elements[index],high=elements[index+1];
+                elements[index]=elements[index+1]=255;
+                VERIFY((classify<denseVertices,denseFaces>(src,l.segments[slot],slot).role==Role::None));
+                elements[index]=low;elements[index+1]=high;
+            }
+            if(item==2||item==5){
+                auto flat=points;
+                auto& s=l.segments[slot];
+                for(U n=1;n<s.n;++n)memcpy(&flat[48*(s.first+n)+8],&flat[48*s.first+8],4);
+                src.vb=flat.data();
+                auto decal=classify(src,s,slot);
+                VERIFY(!decal.rectangular&&!decal.filled);
+                src.vb=points.data();
+            }
+            if(item==6)VERIFY(!anchor.filled&&!anchor.rectangular);
+            if(item==7)VERIFY(anchor.role==Role::Tube&&shape.eyeFaces&&shape.overlay.role==Role::Flat);
+            anchor.base=h[3];
+            if(item==7)shape.overlay.base=107631;
+            VERIFY(catalog.put(key,bf2oe_sight::BeginMesh(key),level,shape));
+            put(levels+level*72,0,1u);put(instance,0x290,level);put(instance,0x284,levels+level*72);
+            put(instance,0x288,slots+level*16);memcpy(slots+level*16,materials,16);
+            world[12]=-anchor.x;world[13]=-anchor.y;world[14]=.16f-anchor.z;
+            for(unsigned trial=0;trial<4;++trial){
+                sight=bf2oe_hud_gui::lens_branch(bf2oe_hud_gui::NativeAim,0,trial==3?0:53);
+                const UINT cap=trial==2?10:80;
+                wrapped->mode=trial==1?LensMode::Force:LensMode::Normal;
+                wrapped->maximumExtentPercent=cap;++wrapped->frameSerial;wrapped->frameComposited=false;
+                VERIFY(wrapped->BeginScene()==S_OK&&wrapped->Clear(0,nullptr,D3DCLEAR_ZBUFFER,0,1,0)==S_OK);
+                D3DRECT frame[]={{135,95,139,145},{181,95,185,145},{139,95,181,99},{139,141,181,145}};
+                if(trial==0||item==6)VERIFY(d->Clear(4,frame,D3DCLEAR_ZBUFFER,0,.25f,0)==S_OK);
+                VERIFY(d->Clear(0,nullptr,D3DCLEAR_TARGET,0xff181818,1,0)==S_OK);
+                VERIFY(d->Clear(1,&dot,D3DCLEAR_TARGET,0xffeeeeee,1,0)==S_OK);
+                for(unsigned stage=0;stage<(item==7?2u:1u);++stage){
+                    auto& q=stage?shape.overlay:anchor;
+                    const auto& seg=l.segments[q.slot];
+                    U base=q.base,start=stage?257469u:h[4];
+                    const bool solid=!seg.alpha;
+                    put(list,4*q.slot,g);put(g,0x160,seg.alpha);put(g,0x164,base);put(g,0x168,start);
+                    put(g,0x170,seg.n);put(g,0x16c,seg.faces);put(definition,0xb8,start+3*seg.faces);
+                    VERIFY(d->CreateVertexBuffer((base+seg.n)*sizeof(V),D3DUSAGE_WRITEONLY,fvf,D3DPOOL_DEFAULT,vb.out(),nullptr)==S_OK);
+                    VERIFY(d->CreateIndexBuffer(2*(start+3*seg.faces),D3DUSAGE_WRITEONLY,D3DFMT_INDEX16,D3DPOOL_DEFAULT,ib.out(),nullptr)==S_OK);
+                    VERIFY(vb.p->Lock(0,0,(void**)&vs,0)==S_OK&&ib.p->Lock(0,0,(void**)&is,0)==S_OK);
+                    for(U n=0;n<seg.n;++n){
+                        Point p;memcpy(&p,src.vb+48*(seg.first+n),sizeof p);
+                        vs[base+n]={160+30*(p.x-anchor.x)/anchor.rx,120-30*(p.y-anchor.y)/anchor.ry,.2f,1,0};
+                    }
+                    memcpy(is+start,src.ib+2*seg.index,6*seg.faces);
+                    VERIFY(vb.p->Unlock()==S_OK&&ib.p->Unlock()==S_OK);
+                    VERIFY(d->SetStreamSource(0,vb.p,0,sizeof(V))==S_OK&&d->SetIndices(ib.p)==S_OK);
+                    VERIFY(d->SetRenderState(D3DRS_ZWRITEENABLE,solid)==S_OK);
+                    VERIFY(d->SetRenderState(D3DRS_ALPHABLENDENABLE,!solid)==S_OK);
+                    VERIFY(d->SetRenderState(D3DRS_SRCBLEND,D3DBLEND_SRCALPHA)==S_OK);
+                    VERIFY(d->SetRenderState(D3DRS_DESTBLEND,D3DBLEND_INVSRCALPHA)==S_OK);
+                    material={MaterialClass::Eligible,MaterialReason::None,10,seg.alpha};
+                    if(solid){material.classification=MaterialClass::KnownReject;material.reason=MaterialReason::AlphaMismatch;}
+                    else if(item==3||item==5){
+                        material.classification=MaterialClass::KnownReject;material.reason=MaterialReason::TechniqueMismatch;
+                        material.techniqueLength=11;memcpy(material.technique,"AlphaEnvMap",11);
+                    }
+                    tuple={uintptr_t(wrapped),D3DPT_TRIANGLELIST,INT(base),0,seg.n,start,seg.faces};
+                    scopes_.Begin(scope,GetCurrentThreadId(),42,tuple,material,uintptr_t(g),uintptr_t(record));
+                    VERIFY(wrapped->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,base,0,seg.n,start,seg.faces)==S_OK);
+                    scopes_.End(scope,false);
+                    if(solid)VERIFY(wrapped->modelPass.pending.cap.ready&&!wrapped->frameComposited);
+                }
+                auto& pass=wrapped->modelPass;
+                auto path=wrapped->performance.frame().sceneReceipt.mask;
+                fprintf(output,"surface window %u trial=%u path=%s\n",item,trial,path);
+                VERIFY(wrapped->frameComposited);
+                if(trial==3)VERIFY(!(wrapped->reticleClip.valid&&wrapped->reticleClip.frame==wrapped->frameSerial));
+                bool resolved=!strcmp(path,"window_depth_resolve"),runs=!strcmp(path,"projected_overlay_hint");
+                VERIFY(resolved==(item==2||item==5)&&runs==(item==6));
+                if(item==7)VERIFY(!strcmp(path,"model_frame_cap"));
+                bf2oe_manual_capture::SelectedMask actual;size_t bytes=0;
+                actual.capture(d,runs?pass.geometry.checked.tex.p:wrapped->liveCapture.texture.p,
+                    runs?pass.geometry.bounds.tex.p:resolved?pass.competing.selected.texture.p:wrapped->liveBounds.levels.back()->texture.p,
+                    runs,320,240,cap,1,bytes,resolved?pass.competing.winners[pass.competing.previous].texture.p:nullptr);
+                actual.expand();
+                fprintf(output,"surface window %u count=%llu channel=%u\n",item,actual.visible,actual.channel);
+                if(cap==10)VERIFY(!actual.visible);
+                else{
+                    VERIFY(actual.visible>1000&&actual.image.argb[120*320+160]==0xffffffff);
+                    if(resolved)VERIFY(actual.channel==(trial?1:5));
+                    if(runs||actual.channel==5)VERIFY(actual.visible==42*42);
+                }
+                VERIFY(wrapped->EndScene()==S_OK);
+            }
+        }
+        fclose(windows);bf2oe_sight::RetireMesh(key);sight=bf2oe_hud_gui::NativeAim;
+    }
     // No mesh or alpha draw at all. HUD must belong to the active main sight.
     configuredEffects|=bf2oe_lens_effect::AdsReticleClip;
     reticleScopeInstalled=true;
     wrapped->maximumExtentPercent=80;
     wrapped->mode=LensMode::Normal;
-    for(int scenario=0;scenario<4;++scenario){
+    for(int scenario=0;scenario<7;++scenario){
         ++wrapped->frameSerial;wrapped->frameComposited=false;
+        wrapped->mode=scenario==5?LensMode::Force:LensMode::Normal;
         VERIFY(wrapped->BeginScene()==S_OK);
+        if(scenario==4||scenario==5){
+            // Synthetic already-confirmed worker result, scoped to this draw.
+            auto& overlay=bf2oe_sight_render::view;
+            overlay={};overlay.thread=GetCurrentThreadId();
+            overlay.owner.actor=sample.actor;overlay.owner.weapon=sample.weapon;
+            overlay.owner.zoom=sample.zoom;overlay.owner.level=sample.level;
+            overlay.owner.renderer=uintptr_t(instance);overlay.owner.meshTemplate=key;
+            overlay.owner.lod=pose::field<U>(instance,0x290);
+            overlay.revision=bf2oe_sight::BeginMesh(key);overlay.generation=bf2oe_sight::Generation();
+            overlay.ownerId=bf2oe_sight_render::drawnView=77;overlay.proof=88;
+            VERIFY(overlay.revision&&overlay.generation);
+        }
         VERIFY(wrapped->Clear(0,nullptr,D3DCLEAR_ZBUFFER,0,1,0)==S_OK);
         VERIFY(d->Clear(0,nullptr,D3DCLEAR_TARGET,0xff181818,1,0)==S_OK);
         VERIFY(d->Clear(1,&dot,D3DCLEAR_TARGET,0xffeeeeee,1,0)==S_OK);
@@ -797,7 +963,10 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         VERIFY(wrapped->DrawPrimitive(D3DPT_TRIANGLELIST,0,1)==S_OK);
         VERIFY(d->SetRenderState(D3DRS_COLORWRITEENABLE,15)==S_OK);
         bf2oe_hud_reticle::insideReticleFlush=0;
-        VERIFY(wrapped->frameComposited==(scenario>=2));
+        bool fullscreen=scenario==4||scenario==5;
+        VERIFY(wrapped->frameComposited==(scenario>=2&&!fullscreen));
+        if(fullscreen)VERIFY(wrapped->performance.frame().sceneReceipt.lens.fullscreen&&
+            !(wrapped->reticleClip.valid&&wrapped->reticleClip.frame==wrapped->frameSerial));
         VERIFY(wrapped->EndScene()==S_OK);
         VERIFY(d->GetRenderTargetData(back.p,readSurface.p)==S_OK);
         VERIFY(readSurface.p->LockRect(&data,nullptr,D3DLOCK_READONLY)==S_OK);
@@ -810,13 +979,16 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         }
         VERIFY(readSurface.p->UnlockRect()==S_OK);
         fprintf(output,"surface HUD case=%d changed=%d\n",scenario,delta);
-        VERIFY((delta>0)==(scenario==3));
+        VERIFY((delta>0)==(scenario==3||scenario==6));
     }
     VERIFY(bf2oe_hud_gui::primary_optic(4,bf2oe_mcx_optic::Base));
     VERIFY(bf2oe_hud_gui::primary_optic(6,bf2oe_mcx_optic::Combined));
     VERIFY(!bf2oe_hud_gui::primary_optic(4,bf2oe_mcx_optic::Combined));
     VERIFY(!bf2oe_hud_gui::primary_optic(7,bf2oe_mcx_optic::Combined));
     VERIFY(!bf2oe_hud_gui::primary_optic(4,bf2oe_mcx_optic::Transition));
+    VERIFY(!bf2oe_hud_gui::lens_branch(bf2oe_hud_gui::AuthoredSide,0,0));
+    VERIFY(!bf2oe_hud_gui::lens_branch(bf2oe_hud_gui::GenericSide,0,0));
+    VERIFY(!bf2oe_hud_gui::clip_matches(bf2oe_hud_gui::GeometryOnly,false));
     // Two disconnected apertures: a central decoy and a moving sight with a
     // larger rectangular transparent overlay. Its outline must never leak.
     VERIFY(d->CreateVertexBuffer(8*sizeof(V),D3DUSAGE_WRITEONLY,fvf,D3DPOOL_DEFAULT,vb.out(),nullptr)==S_OK);
@@ -824,6 +996,63 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
     VERIFY(ib.p->Lock(0,0,(void**)&is,0)==S_OK);
     const WORD tri[]={0,1,2,2,1,3};memcpy(is,tri,12);VERIFY(ib.p->Unlock()==S_OK);
     VERIFY(d->SetIndices(ib.p)==S_OK&&d->SetStreamSource(0,vb.p,0,sizeof(V))==S_OK);
+    // Two certified slots, same owner, equal draw dimensions. A later
+    // off-axis overlay, an empty replay or a reversed queue must not win.
+    for(int order=0;order<4;++order){
+        Selection panes{};panes.flat=panes.guideCount=2;
+        for(unsigned lane=0;lane<2;++lane){
+            auto& panel=panes.guides[lane];
+            panel={Role::Flat,0,lane,4*lane,4,2,lane?.048f:0.f,0,0,.03f,.03f,0,false};
+            panel.filled=true;
+        }
+        VERIFY(catalog.put(key,bf2oe_sight::BeginMesh(key),0,panes));
+        put(view,0x424,0u);put(instance,0x290,0u);put(instance,0x284,levels);put(instance,0x288,slots);
+        put(levels,0,1u);memcpy(slots,materials,16);
+        put(list,0,g);put(list,4,g);put(g,0x168,0u);put(g,0x16c,2u);put(g,0x170,4u);put(definition,0xb8,6u);
+        memcpy(instance+0x84,projection,sizeof projection);
+        world[12]=world[13]=0;world[14]=.24f;
+        VERIFY(vb.p->Lock(0,0,(void**)&vs,0)==S_OK);
+        for(int j=0;j<8;++j){
+            float x=j<4?160.f:184.f;
+            if(order==2||(order==3&&j<4))x=-90;
+            vs[j]={x+(j&1?10.f:-10.f),j&2?130.f:110.f,.2f,1,0};
+        }
+        VERIFY(vb.p->Unlock()==S_OK);
+        ++wrapped->frameSerial;wrapped->frameComposited=false;
+        VERIFY(wrapped->BeginScene()==S_OK&&wrapped->Clear(0,nullptr,D3DCLEAR_ZBUFFER,0,1,0)==S_OK);
+        VERIFY(d->Clear(4,border,D3DCLEAR_ZBUFFER,0,.3f,0)==S_OK);
+        reticleScopeInstalled=true;configuredEffects|=bf2oe_lens_effect::AdsReticleClip;
+        VERIFY(d->SetRenderState(D3DRS_ZWRITEENABLE,FALSE)==S_OK);
+        VERIFY(d->SetRenderState(D3DRS_ALPHABLENDENABLE,TRUE)==S_OK);
+        VERIFY(d->SetRenderState(D3DRS_DESTBLEND,D3DBLEND_INVSRCALPHA)==S_OK);
+        material={MaterialClass::Eligible,MaterialReason::None,10,1};
+        for(int n=0;n<2;++n){
+            int base=4*(n^(order&1));put(g,0x164,base);
+            tuple={uintptr_t(wrapped),D3DPT_TRIANGLELIST,base,0,4,0,2};
+            scopes_.Begin(scope,GetCurrentThreadId(),42,tuple,material,uintptr_t(g),uintptr_t(record));
+            VERIFY(wrapped->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,base,0,4,0,2)==S_OK);
+            scopes_.End(scope,false);
+        }
+        auto& pass=wrapped->modelPass;
+        fprintf(output,"surface slots=%u flags=%u\n",pass.hintCount,pass.panes.eligible);
+        VERIFY(pass.hintCount==2&&pass.panes.eligible==3&&pass.attempted&&wrapped->frameComposited);
+        bf2oe_hud_reticle::insideReticleFlush=3620;
+        VERIFY(d->SetRenderState(D3DRS_COLORWRITEENABLE,0)==S_OK);
+        VERIFY(wrapped->DrawPrimitive(D3DPT_TRIANGLELIST,0,1)==S_OK);
+        VERIFY(d->SetRenderState(D3DRS_COLORWRITEENABLE,15)==S_OK);
+        bf2oe_hud_reticle::insideReticleFlush=0;
+        VERIFY(!strcmp(wrapped->performance.frame().sceneReceipt.mask,"pane_depth_resolve"));
+        bf2oe_manual_capture::SelectedMask actual;size_t bytes=0;
+        actual.capture(d,wrapped->liveCapture.texture.p,pass.competing.selected.texture.p,false,320,240,80,1,bytes,
+                       pass.competing.winners[pass.competing.previous].texture.p);
+        actual.expand();
+        VERIFY(actual.channel==(order==2?5u:order==1?2u:1u));
+        fprintf(output,"surface slots order=%d pixels=%llu\n",order,actual.visible);
+        VERIFY(actual.visible==(order==2?3721u:400u));
+        VERIFY(actual.image.argb[120*320+(order==3?184:160)]==0xffffffff);
+        VERIFY(wrapped->EndScene()==S_OK);
+    }
+    bf2oe_sight::RetireMesh(key);
     for(int shift:{-39,39,-35,35,-60,60,-52,52,55,58,61}){
         const bool guided=abs(shift)>=52;
         if(guided){

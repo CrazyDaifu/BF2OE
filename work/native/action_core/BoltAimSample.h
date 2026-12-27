@@ -1,5 +1,7 @@
 #pragma once
 #include "SightInertia.h"
+#include "AdsActionDepth.h"
+#include "AdsPoseBasis.h"
 
 static bool BoltAimSampleBone(void* asset,u32 bone,float seconds,PoseMatrix& value){
  if(!asset||!field<u8>(asset,0))return false;
@@ -44,3 +46,46 @@ static bool BoltAimTransferBone(u32 bone,const PoseMatrix& source,const PoseMatr
  value=result;
  return true;
 }
+
+// The ongoing shot and sway are already mixed into the live pose. Subtract
+// only the measured shift layer, scaled by its actual native contribution.
+struct BoltAdsReference {
+ PoseMatrix idle,rest;
+ bool active,rebase;
+ bool bind(const PoseMatrix& aim,const PoseMatrix& start,const PoseMatrix& end){
+  active=rebase=false;
+  if(!PoseRigid(aim)||!PoseRigid(start)||!PoseRigid(end)||
+     !(aim.a[14]>.05f&&aim.a[12]*aim.a[12]+aim.a[13]*aim.a[13]<.09f))return false;
+  const float gap=PoseBaseline::separation2(start,aim);
+  const float drift=PoseBaseline::separation2(start,end);
+  const float angle=PoseBaseline::turn2(start,aim),turn=PoseBaseline::turn2(start,end);
+  // A persistent offset between matching endpoints, not a deliberate
+  // turn, hidden mesh or a one-way action that changes the grip.
+  if(gap>.15f*.15f||drift>.005f*.005f||angle>.0025f||turn>.0025f)return false;
+  // A remote scope pivot can still supply a reliable stroke about its own
+  // rest. Only nearby sight geometry gets a lateral/rotational rebase.
+  idle=aim;rest=start;active=true;rebase=aim.a[14]<.8f&&gap>.04f*.04f;
+  return true;
+ }
+ bool correct(const PoseMatrix& sample,float weight,PoseMatrix& live)const{
+  if(!active||!(weight>0&&weight<=1.01f)||!PoseRigid(sample)||!PoseRigid(live))return false;
+  if(weight>1)weight=1;
+  const float bias=rest.a[14]-idle.a[14];
+  const float origin=(rebase||bias>.005f||bias<-.005f)?rest.a[14]:idle.a[14];
+  const float dz=sample.a[14]-idle.a[14];
+  const float goal=AdsActionDepth::mechanical(sample.a[14],origin,rebase?.5f:1.f);
+  if(!rebase&&goal==dz)return false;
+  PoseMatrix result=live;
+  if(rebase){
+   // Half the authored swing about the visible rest orientation. Do not
+   // scale the live transform, which also contains recoil and movement.
+   const PoseMatrix inverse=PoseMul(PoseInv(sample),rest);
+   result=PoseMul(live,RootArmInterpolate(PoseIdentity(),inverse,weight*.5f));
+   for(u32 j=12;j<14;j++)
+    result.a[j]=live.a[j]-weight*((rest.a[j]-idle.a[j])+.5f*(sample.a[j]-rest.a[j]));
+  }
+  result.a[14]=live.a[14]+weight*(goal-dz);
+  if(!PoseRigid(result))return false;
+  live=result;return true;
+ }
+};

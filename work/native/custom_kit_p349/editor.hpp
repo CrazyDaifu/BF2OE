@@ -12,7 +12,7 @@ extern "C" {
 static_assert(sizeof(EditorStats)==816,"P3 capture ABI");
 static Choice Saved[9]={},VisibleChoices[8]={},SavedContexts[14][9]={};
 static U SavedContextGeneration=0;
-struct DeploymentStatus {U revision,failed;};
+struct DeploymentStatus {U revision,failed,pending,unavailable,creation;};
 static DeploymentStatus Deployments[14]={};
 static U editorContext(){return (CustomKitP349EditorTrace.team-1)*7+CustomKitP349EditorTrace.position;}
 static bool failedSlot(U slot){U context=editorContext();return context<14&&slot<=8&&(Deployments[context].failed&(1u<<slot))!=0;}
@@ -114,6 +114,7 @@ static void StoreChoices(U slot){
  if(CustomKitP349EditorTrace.generation&&CustomKitP349EditorTrace.generation==SavedContextGeneration&&CustomKitP349EditorTrace.team>=1&&CustomKitP349EditorTrace.team<=2&&CustomKitP349EditorTrace.position<7)
  {
   U context=editorContext();DeploymentStatus& state=Deployments[context];
+  state.pending=slot?state.pending|(1u<<slot):0;
   ++state.revision;state.failed=slot?state.failed&~(1u<<slot):0;
   copyBytes(SavedContexts[context],Saved,sizeof(Saved));
  }
@@ -129,7 +130,7 @@ static bool localContext(U* team,U* position,U* actor){
  return *team>=1&&*team<=2&&*position<7;
 }
 static bool syncEditor(){
- U team=0,pos=0;if(!CustomKitP349Enabled||!CustomKitP349Enabled||!CustomKitP349ExternalTrace.ready||!CustomKitP349ExternalTrace.generation||!localContext(&team,&pos,0))return false;
+ U team=0,pos=0;if(!CustomKitP349Enabled||!CustomKitP349ExternalTrace.ready||!CustomKitP349ExternalTrace.generation||!localContext(&team,&pos,0))return false;
  if(SavedContextGeneration!=CustomKitP349ExternalTrace.generation){fillBytes(Deployments,0,sizeof(Deployments));fillBytes(SavedContexts,0,sizeof(SavedContexts));SavedContextGeneration=CustomKitP349ExternalTrace.generation;}
  bool changed=CustomKitP349EditorTrace.generation!=CustomKitP349ExternalTrace.generation||CustomKitP349EditorTrace.team!=team||CustomKitP349EditorTrace.position!=pos;
  if(changed){ClearWorkingChoices();ResetInteraction(ProbeResetContext);CustomKitP349EditorTrace.view=0;CustomKitP349EditorTrace.page=0;++CustomKitP349EditorTrace.resets;}
@@ -149,7 +150,7 @@ static bool poolAllows(U sourceTeam,U sourcePosition,U destinationTeam,U destina
 static bool resolveChoice(Choice* choice,U destinationTeam,U destinationPosition,U* target,U* link){
  if(!choice->name[0]||!safeName(choice->name)||!choice->slot||choice->slot>8||choice->position>6||choice->team<1||choice->team>2||choice->level>64)return false;
  if(!poolAllows(choice->team,choice->position,destinationTeam,destinationPosition))return false;
- U policyTicket=UnlockPolicyTicket();if(!policyTicket||!UnlockPolicyAllows(choice->name,destinationTeam,destinationPosition)||!ProgressionAllows(destinationTeam,destinationPosition,choice->slot,choice->level))return false;
+ U policyTicket=UnlockPolicyTicket();if(!policyTicket||!UnlockPolicyAllows(choice->name,destinationTeam,destinationPosition)||!ProgressionAllows(destinationTeam,destinationPosition,choice->slot,choice->level,choice->name))return false;
  U root=checkedKit(choice->team,choice->position);if(!root)return false;
  U found=lookupTemplate(choice->name);typedef U (__thiscall* Type)(U);
  if(!found||!templateName(found,choice->name)||((Type)field(field(found,0),0x10))(found)!=*(U*)0x91c250||field(found,0x270)!=choice->slot)return false;
@@ -157,12 +158,27 @@ static bool resolveChoice(Choice* choice,U destinationTeam,U destinationPosition
  U begin,end;if(!vectorBounds(root,&begin,&end))return false;
  for(U at=begin;at<end;at+=4){U outer=field(at,0);char name[64];if(!outer||!copyString((Str*)(outer+4),name,64)||!safeName(name))continue;U container=lookupTemplate(name);
   if(!container||!templateName(container,name)||((Type)field(field(container,0),0x10))(container)!=*(U*)0x91c300||field(container,0x240)!=choice->level)continue;
-  if(!(CustomKitOwnsUnlocks()&&ProgressionAllows(destinationTeam,destinationPosition,choice->slot,choice->level))&&containerEligibility(root,choice->team,choice->position,choice->level)!=4)continue;
+  if(!(CustomKitOwnsUnlocks()&&ProgressionAllows(destinationTeam,destinationPosition,choice->slot,choice->level,choice->name))&&containerEligibility(root,choice->team,choice->position,choice->level)!=4)continue;
   *link=findLink(container,choice->name);if(*link){*target=found;return UnlockPolicyTicketCurrent(policyTicket);}
  }return false;
 }
 static bool visibleRow(DirectoryRow* row,U slot){return row&&poolAllows(row->team,row->kit,CustomKitP349EditorTrace.team,CustomKitP349EditorTrace.position)&&row->slot==slot&&row->type==*(U*)0x91c250&&(row->status==0||row->status==2)&&row->level<=64&&safeName(row->name);}
 static void rowChoice(DirectoryRow* row,Choice* choice){choice->team=row->team;choice->position=row->kit;choice->slot=row->slot;choice->level=row->level;nameCopy(choice->name,row->name);}
+// A saved name can come from multiple kits. Retry only that exact slot/name,
+ // validating the alternate source under the same static and progression rules.
+static bool resolveSaved(Choice* saved,U team,U position,U* target,U* link){
+ if(resolveChoice(saved,team,position,target,link))return true;
+ if(!saved->name[0]||!UnlockPolicyAllows(saved->name,team,position))return false;
+ DirectoryReadBorrow borrow;if(!borrow.live())return false;
+ for(U i=0;i<CustomKitP349DirectoryTrace.count;++i){
+  DirectoryRow* row=&CustomKitP349DirectoryTrace.rows[i];
+  if(row->slot!=saved->slot||!equals(row->name,saved->name)||row->type!=*(U*)0x91c250||
+     (row->status!=0&&row->status!=2))continue;
+  Choice alt={};rowChoice(row,&alt);
+  if(resolveChoice(&alt,team,position,target,link))return borrow.live();
+ }
+ return false;
+}
 static bool allowedRow(DirectoryRow* row,U slot){
  if(!visibleRow(row,slot))return false;Choice choice={};rowChoice(row,&choice);U target=0,link=0;
  return resolveChoice(&choice,CustomKitP349EditorTrace.team,CustomKitP349EditorTrace.position,&target,&link);
@@ -209,13 +225,14 @@ static void filterEditorRows(U slot){
 }
 static bool HasSavedPrimary(U team){if(team<1||team>2)return false;for(U pos=0;pos<7;pos++)if(SavedContexts[(team-1)*7+pos][3].name[0])return true;return false;}
 static void refreshStockIcons(){U registry=*(U*)0x98734c;if(!registry)return;typedef void (__thiscall* Refresh)(U,U);((Refresh)field(field(registry,0),0x88))(registry,CustomKitP349EditorTrace.team);}
+#include "loadout_browser.hpp"
 static void indexSidebar(){
  fillBytes(SidebarRows,0,sizeof(SidebarRows));
  for(U i=0;i<CustomKitP349DirectoryTrace.count;++i){
   DirectoryRow& row=CustomKitP349DirectoryTrace.rows[i];U slot=row.slot;
   if(!slot||slot>8||SidebarRows[slot]||row.type!=*(U*)0x91c250)continue;
   const Choice& c=Saved[slot];
-  bool match=c.name[0]?(row.team==c.team&&row.kit==c.position&&row.level==c.level&&equals(row.name,c.name)):
+  bool match=c.name[0]?(equals(row.name,c.name)&&allowedRow(&row,slot)):
    (row.team==CustomKitP349EditorTrace.team&&row.kit==CustomKitP349EditorTrace.position&&!row.level);
   if(match)SidebarRows[slot]=i+1;
  }
@@ -232,11 +249,12 @@ static void showEditorBody(U direction){
  if(!CustomKitP349EditorTrace.view){CustomKitP349EditorTrace.page=0;fillBytes(VisibleChoices,0,sizeof(VisibleChoices));}
  else{
   if(reuse)CustomKitP349EditorTrace.filtered=CachedCount;
-  else filterEditorRows(CustomKitP349EditorTrace.view);
+  else{filterEditorRows(key.slot);refineList(key.slot);}
   U pages=(CustomKitP349EditorTrace.filtered+7)/8;if(!pages)pages=1;
   if(CustomKitP349Enabled){U max=CustomKitP349EditorTrace.filtered>8?CustomKitP349EditorTrace.filtered-8:0;if(direction==1)EditorOffset=EditorOffset+8<max?EditorOffset+8:max;if(direction==2)EditorOffset=EditorOffset>8?EditorOffset-8:0;if(EditorOffset>max)EditorOffset=max;CustomKitP349EditorTrace.page=EditorOffset/8;}
   else if(direction==1&&CustomKitP349EditorTrace.page+1<pages)++CustomKitP349EditorTrace.page;if(!CustomKitP349Enabled&&direction==2&&CustomKitP349EditorTrace.page)--CustomKitP349EditorTrace.page;if(CustomKitP349EditorTrace.page>=pages)CustomKitP349EditorTrace.page=pages-1;
  }
+ if(key.slot){browsing().offset=EditorOffset;browsing().visited=true;}
  U renderErrors=CustomKitP349UiLineTrace.errors;VisibleGen=0;VisibleTeam=CustomKitP349EditorTrace.team;VisiblePosition=CustomKitP349EditorTrace.position;CustomKitP349ClickTrace.renderReady=0;
  for(U i=0;i<8;i++){
   DirectoryRow* row=0;TextBuffer caption;bool selectable=false;
@@ -262,6 +280,22 @@ static void showEditorBody(U direction){
  }
  VisibleGen=CustomKitP349EditorTrace.generation;CustomKitP349ClickTrace.renderReady=1;
 }
+static const char* slotState(U slot){
+ if(!slot||slot>8||editorContext()>=14)return "";
+ DeploymentStatus& d=Deployments[editorContext()];U bit=1u<<slot;
+ if(!Saved[slot].name[0])return (d.pending&bit)?"Default next":"Default";
+ if(!SidebarRows[slot]){
+  if(!UnlockPolicyAllows(Saved[slot].name,CustomKitP349EditorTrace.team,CustomKitP349EditorTrace.position))return "Condition";
+  for(U i=0;i<CustomKitP349DirectoryTrace.count;++i){
+   DirectoryRow& row=CustomKitP349DirectoryTrace.rows[i];
+   if(visibleRow(&row,slot)&&equals(row.name,Saved[slot].name)&&row.level)return "Locked";
+  }
+  return "Missing";
+ }
+ if(d.pending&bit)return "Next spawn";
+ if(d.failed&bit)return (d.creation&bit)?"Create failed":((d.unavailable&bit)?"Rejected":"Unconfirmed");
+ return "Equipped";
+}
 static void showEditor(U direction){showEditorBody(direction);RefreshEditorClip();MouseProbeWrite(ProbeState,ProbeAccepted,0,0,0,0,0,0,0,0,false);}
 static bool HandleEditorCommand(const char* text){
  if(!CustomKitP349Enabled)return false;
@@ -273,11 +307,11 @@ static bool HandleEditorCommand(const char* text){
  }
  if(DirectoryBusy||DirectoryBorrowDepth||DirectoryResetPending)return false;
  if(equals(text,"__ckxp_toggle")){uiLine(EditorOpen?"run /Menu/BF2OECKXP/ui/actions/close.con":"run /Menu/BF2OECKXP/ui/actions/open.con");return true;}
- if(equals(text,"__ckxp_open")){ResetInteraction(ProbeOpenCommand);++CustomKitP349ExternalTrace.opens;if(!syncEditor()){showEditor(0);return true;}if(HasSavedPrimary(CustomKitP349EditorTrace.team))refreshStockIcons();CustomKitP349EditorTrace.view=CustomKitP349Enabled?3:0;CustomKitP349EditorTrace.page=0;EditorOffset=0;showEditor(0);EditorOpen=true;CustomKitP349InteractionTrace.opened=1;updateToggle();RefreshEditorClip();MouseProbeWrite(ProbeState,ProbeOpenCommand,0,0,0,0,0);return true;}
+ if(equals(text,"__ckxp_open")){ResetInteraction(ProbeOpenCommand);++CustomKitP349ExternalTrace.opens;if(!syncEditor()){showEditor(0);return true;}if(HasSavedPrimary(CustomKitP349EditorTrace.team))refreshStockIcons();openSlot(3);showEditor(0);EditorOpen=true;CustomKitP349InteractionTrace.opened=1;updateToggle();RefreshEditorClip();MouseProbeWrite(ProbeState,ProbeOpenCommand,0,0,0,0,0);return true;}
  if(equals(text,"__ckxp_close")){ResetInteraction(ProbeCloseCommand);updateToggle();return false;}
  if(equals(text,"__ckxp_reset")){if(syncEditor()){ClearChoices();refreshStockIcons();showEditor(0);}return true;}
  if(equals(text,"__ckxp_first")||equals(text,"__ckxp_last")){if(syncEditor()){EditorOffset=equals(text,"__ckxp_first")?0:(CustomKitP349EditorTrace.filtered>8?CustomKitP349EditorTrace.filtered-8:0);WheelRemainder=0;showEditor(0);}return true;}
- for(U slot=1;slot<=8;slot++){char command[]="__ckxp_slot1";command[11]=(char)('0'+slot);if(equals(text,command)){if(syncEditor()){CustomKitP349EditorTrace.view=slot;CustomKitP349EditorTrace.page=0;EditorOffset=0;WheelRemainder=0;EditorOpen=true;showEditor(0);}return true;}}
+ for(U slot=1;slot<=8;slot++){char command[]="__ckxp_slot1";command[11]=(char)('0'+slot);if(equals(text,command)){if(syncEditor()){openSlot(slot);EditorOpen=true;showEditor(0);}return true;}}
  if(equals(text,"__ckxp_next")){showEditor(1);return true;}if(equals(text,"__ckxp_prev")){showEditor(2);return true;}
  if(equals(text,"__ckxp_back")){CustomKitP349EditorTrace.view=0;CustomKitP349EditorTrace.page=0;showEditor(0);return true;}
  // Old private command remains an inert acknowledgement; no save transaction.
@@ -286,8 +320,8 @@ static bool HandleEditorCommand(const char* text){
   U oldGen=VisibleGen,oldTeam=VisibleTeam,oldPos=VisiblePosition;Choice choice=VisibleChoices[index];U view=CustomKitP349EditorTrace.view;
   ++CustomKitP349ClickTrace.attempts;CustomKitP349ClickTrace.lastIndex=index;CustomKitP349ClickTrace.lastView=view;CustomKitP349ClickTrace.visibleGeneration=oldGen;CustomKitP349ClickTrace.currentGeneration=CustomKitP349ExternalTrace.generation;CustomKitP349ClickTrace.lastReason=0;
   if(!syncEditor()||oldGen!=CustomKitP349EditorTrace.generation||oldTeam!=CustomKitP349EditorTrace.team||oldPos!=CustomKitP349EditorTrace.position){++CustomKitP349EditorTrace.rejected;++CustomKitP349ClickTrace.rejected;CustomKitP349ClickTrace.lastReason=1;showEditor(0);return true;}
-  if(!view){if(index==7){ClearChoices();refreshStockIcons();}else {CustomKitP349EditorTrace.view=index+1;CustomKitP349EditorTrace.page=0;}}
-  else {U target,link;if(choice.slot==view&&resolveChoice(&choice,CustomKitP349EditorTrace.team,CustomKitP349EditorTrace.position,&target,&link)){Saved[view]=choice;StoreChoices(view);CustomKitP349EditorTrace.savedCount=choiceCount(Saved);++CustomKitP349EditorTrace.saves;nameCopy(CustomKitP349EditorTrace.savedNames[view],choice.name);refreshStockIcons();++CustomKitP349EditorTrace.picks;++CustomKitP349ClickTrace.accepted;if(!CustomKitP349Enabled){CustomKitP349EditorTrace.view=0;CustomKitP349EditorTrace.page=0;}}else {++CustomKitP349EditorTrace.rejected;++CustomKitP349ClickTrace.rejected;CustomKitP349ClickTrace.lastReason=choice.slot!=view?2:3;}}
+  if(!view){if(index==7){ClearChoices();refreshStockIcons();}else {openSlot(index+1);}}
+  else {U target,link;if(choice.slot==view&&resolveChoice(&choice,CustomKitP349EditorTrace.team,CustomKitP349EditorTrace.position,&target,&link)){Saved[view]=choice;StoreChoices(view);if(!browsing().unpinned)EditorOffset=0;CustomKitP349EditorTrace.savedCount=choiceCount(Saved);++CustomKitP349EditorTrace.saves;nameCopy(CustomKitP349EditorTrace.savedNames[view],choice.name);refreshStockIcons();++CustomKitP349EditorTrace.picks;++CustomKitP349ClickTrace.accepted;}else {++CustomKitP349EditorTrace.rejected;++CustomKitP349ClickTrace.rejected;CustomKitP349ClickTrace.lastReason=choice.slot!=view?2:3;}}
   showEditor(0);return true;
  }return false;
 }
@@ -423,7 +457,7 @@ static U retireRecordedExtras(U kit,U id,U temp,U protectedKit){
  }return ExtraRetireOkay;
 }
 extern "C" __declspec(dllexport) U __cdecl CustomKitP349ChooseEditorEligibility(U kit,U item,U iface,U original){
- if(!CustomKitP349Enabled||!CustomKitP349Enabled||!kit||field(kit,0)!=0x8e5fb0||!item)return original;
+ if(!CustomKitP349Enabled||!kit||field(kit,0)!=0x8e5fb0||!item)return original;
  bool extra=knownExtra(kit,item);
  if(kit!=ActiveKit||field(kit,0x10)!=ActiveId||field(kit,0x170)!=ActiveHead||field(kit,0x14)!=ActiveTemp||ActiveGeneration!=CustomKitP349ExternalTrace.generation||!iface)return extra?0:original;
  if(!ActiveUnlockPolicyTicketCurrent(ActiveUnlockPolicyTicket,kit))return extra?0:original;
@@ -437,7 +471,7 @@ static void prepareBotReceive(U,U,U,U);
 // Only ordinary local deployments populate this receipt. Never retain engine
 // pointers beyond the synchronous receive or overwrite the saved selection.
 struct LocalDeployment {
- U generation,context,revision,actorId,kitId,requested,itemIds[9];
+ U generation,context,revision,actorId,kitId,requested,itemIds[9],unavailable,creation;
 };
 static void finishLocalDeployment(const LocalDeployment& d,U actor,U kit,U result){
  if(!d.requested||d.generation!=SavedContextGeneration||d.generation!=CustomKitP349ExternalTrace.generation||
@@ -452,7 +486,9 @@ static void finishLocalDeployment(const LocalDeployment& d,U actor,U kit,U resul
    }
   }
  }
- Deployments[d.context].failed=failed;FilterKey.ticket=0;
+ DeploymentStatus& status=Deployments[d.context];
+ status.pending=0;status.failed=failed;status.unavailable=d.unavailable;status.creation=d.creation;
+ FilterKey.ticket=0;
 }
 static void prepareReceive(U actor,U kit,U caller,U first,LocalDeployment& d){
  CustomKitP349EditorTrace.lastActor=actor;CustomKitP349EditorTrace.lastKit=kit;CustomKitP349EditorTrace.lastReason=1;
@@ -475,10 +511,10 @@ static void prepareReceive(U actor,U kit,U caller,U first,LocalDeployment& d){
  ActiveBotRandomPolicy=false;ActiveUnlockPolicyTicket=UnlockPolicyTicket();
  for(U slot=1;slot<=8;slot++)if(Saved[slot].name[0]){
   d.requested|=1u<<slot;
-  U target,link;if(!resolveChoice(&Saved[slot],team,pos,&target,&link)){++CustomKitP349EditorTrace.rejected;continue;}
+  U target,link;if(!resolveSaved(&Saved[slot],team,pos,&target,&link)){d.unavailable|=1u<<slot;++CustomKitP349EditorTrace.rejected;continue;}
   U origin=defaultLink(root,slot);if(origin)link=origin;
   if(!UnlockPolicyTicketCurrent(ActiveUnlockPolicyTicket)){++CustomKitP349EditorTrace.rejected;continue;}
-  SelectedItems[slot]=makeExtra(kit,root,target,link,1);if(!SelectedItems[slot])++CustomKitP349EditorTrace.originalFallback;else {d.itemIds[slot]=field(SelectedItems[slot],0x10);nameCopy(CustomKitP349EditorTrace.lastTarget,Saved[slot].name);}
+  SelectedItems[slot]=makeExtra(kit,root,target,link,1);if(!SelectedItems[slot]){d.creation|=1u<<slot;++CustomKitP349EditorTrace.originalFallback;}else {d.itemIds[slot]=field(SelectedItems[slot],0x10);nameCopy(CustomKitP349EditorTrace.lastTarget,Saved[slot].name);}
  }
  // Same native inventory rebuild used before carry; selected policy remains
  // scoped to this incoming Kit until the entire original receive returns.
@@ -546,7 +582,7 @@ static U SavedIconHud(U original,U kitTemp){
   for(U position=0;position<7;position++){
    U root=checkedKit(rowTeam,position);if(!root||root!=kitTemp)continue;
    Choice* choice=&SavedContexts[(rowTeam-1)*7+position][3];if(!choice->name[0]||(Deployments[(rowTeam-1)*7+position].failed&(1u<<3)))return original;
-   U target,link;if(!resolveChoice(choice,rowTeam,position,&target,&link))return original;
+   U target,link;if(!resolveSaved(choice,rowTeam,position,&target,&link))return original;
    typedef U (__thiscall* Query)(U,U);U hud=((Query)field(field(target,0),0x58))(target,*(U*)0x892edc);return hud?hud:original;
   }
  }return original;

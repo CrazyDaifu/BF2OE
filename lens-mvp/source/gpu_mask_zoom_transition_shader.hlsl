@@ -36,10 +36,13 @@ float4 main(float2 uv : TEXCOORD0, float2 pos : VPOS) : COLOR0 {
     [branch] if(Zoom.w>.5)postCoverage=maskSample(p,1.0);
 #endif
     clip(max(zoomCoverage,postCoverage)-.5);
+    float shade=0;
     float2 source=uv;
-    [branch] if(zoomCoverage>.5)source=radialSource(uv,p,Pixel.xy,Feather.y);
+    [branch] if(zoomCoverage>.5)source=radialSource(uv,p,Pixel.xy,Feather.y,shade);
     float weight = 0;
     [branch] if (Zoom.w > .5)
         weight = Feather.y * inwardWeight(p, Feather.y > 0 ? Feather.x : 0);
-    return lensCompositeColor(uv, source, Pixel.xy, weight, true, postCoverage>.5);
+    float4 color=lensCompositeColor(uv, source, Pixel.xy, weight, true, postCoverage>.5);
+    color.rgb*=1-shade;
+    return color;
 }

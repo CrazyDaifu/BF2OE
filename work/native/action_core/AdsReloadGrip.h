@@ -342,6 +342,11 @@ static bool apply(Entry* e,void* actor,void* weapon,void* ctx,u8* pose,float gai
   session.stopped=true;return false;
  }
  smoothReversal(out,raw,PoseMul(root,PoseInv(camera)),gain,lockWeight*confidence,now);
+ // The reversal filter adjusts only the collar and wrist after solve().
+ // A rejected optional grip must leave the original arm and ammo clock alone.
+ if(!PoseRigid(out[0])||!PoseRigid(out[Count-1])||distance2(out[0],raw.arm[0])>.36f){
+  session.stopped=true;return false;
+ }
  return true;
 }
 }

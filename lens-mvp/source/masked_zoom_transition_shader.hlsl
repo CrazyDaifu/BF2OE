@@ -14,9 +14,12 @@ float maskAtPixel(float2 p) {
 float4 main(float2 uv : TEXCOORD0, float2 pos : VPOS) : COLOR0 {
     float2 p=floor(pos);
     clip(maskAtPixel(p)-.5);
-    float2 source=radialSource(uv,p,Feather.xy,Feather.w);
+    float shade=0;
+    float2 source=radialSource(uv,p,Feather.xy,Feather.w,shade);
     float weight = 0;
     [branch] if (Zoom.w > .5)
         weight = Feather.w * inwardWeight(p, Feather.w > 0 ? Feather.z : 0);
-    return lensCompositeColor(uv, source, Feather.xy, weight, true);
+    float4 color=lensCompositeColor(uv, source, Feather.xy, weight, true);
+    color.rgb*=1-shade;
+    return color;
 }

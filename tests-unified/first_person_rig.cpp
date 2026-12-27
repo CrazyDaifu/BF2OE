@@ -253,6 +253,34 @@ static int verify(){
  ids[0]=55;mutate=true;
  CHECK(!SnapshotCheck::read(c,snap)&&snap.reason==SnapshotCheck::ChangedDuringRead);mutate=false;
  init(bf2_31);entry(86,"L_wrist");CHECK(cold()&&!l.arms[0].count&&l.arms[1].count==6);
+ // Relaxed labels identify read-only paths, never a fixed-slot writer.
+ init(bf2_31);entry(31,"Camera_Bone");entry(85,"Mesh-1");
+ entry(33,"Left.Collar");entry(34,"LeftArm");entry(38,"Left Wrist");
+ entry(59,"R-Collar");entry(60,"RArm");entry(64,"Right_Wrist");
+ CHECK(cold()&&l.revision&&l.arms[0].count==6&&l.arms[1].count==6&&!RootSkeletonProfile(sk));
+ int aliasReads=lookups;CHECK(hot()&&lookups==aliasReads);
+ init(bf2_31);entry(85,"Mesh_10");CHECK(!cold());
+ init(bf2_31);entry(85,"Me_sh1");CHECK(!cold());
+ init(bf2_31);entry(86,"Mesh-1");CHECK(!cold());
+ init(bf2_31);entry(86,"LeftWrist");CHECK(cold()&&!l.arms[0].count&&l.arms[1].count==6);
+ // Two additional helpers in the wrist path. Never collapse or write them.
+ init(bf2_31,72);entry(38,"twist");entry(221,"LeftWrist");
+ field<unsigned short>(defs,70*36+6)=7;field<unsigned short>(defs,71*36+6)=70;
+ CHECK(cold()&&l.revision&&l.arms[0].count==8&&l.arms[0].slot[7]==71);
+ root_cache.rig=l;root_cache.definition=defs;
+ for(int i=0;i<72;i++)field<PoseMatrix>(pose,72*i)=PoseIdentity();
+ field<PoseMatrix>(pose,2*72).a[12]=.5f;field<PoseMatrix>(pose,28*72).a[12]=.6f;
+ field<PoseMatrix>(pose,71*72).a[12]=-.25f;
+ float armDistance=0;
+ auto measure=[&](){return RootArmDistance(pose,PoseIdentity(),PoseIdentity(),armDistance,defs);};
+ CHECK(measure()&&armDistance==.25f);
+ CHECK(!RootArmDistance(pose,PoseIdentity(),PoseIdentity(),armDistance,nullptr));
+ field<PoseMatrix>(pose,71*72)={};CHECK(measure()&&armDistance==.6f);
+ field<PoseMatrix>(pose,33*72)={};CHECK(!measure());
+ field<unsigned short>(defs,71*36+6)=1;CHECK(!hot()&&!measure());
+ init(bf2_31,73);entry(38,"twist");entry(222,"LeftWrist");
+ for(int j=70;j<=72;j++)field<unsigned short>(defs,j*36+6)=j==70?7:j-1;
+ CHECK(cold()&&!l.arms[0].count&&l.arms[1].count==6);
  // The input budget also works when no lens feature is running.
  init(bf2_31,71);clear();RootRigInput(actor,100);CHECK(hot());rev=l.revision;
  init(cnd_31,71);RootRigInput(actor,101);CHECK(hot()&&l.revision!=rev);
@@ -284,6 +312,14 @@ static int verify(){
  init(cnd_31);
  CHECK(cold()&&!l.revision&&RootSkeletonProfile(sk)&&!RootSkeletonProfile(sk,false));
  CHECK(BF2OECrawlRigShape(actor,sk)==2);
+ // CND bypasses forearm helpers. Corrupt unused helpers must not disable
+ // an otherwise valid native wrist path.
+ root_cache.rig=l;root_cache.definition=defs;
+ for(int j=0;j<70;j++)field<PoseMatrix>(pose,72*j)=PoseIdentity();
+ field<PoseMatrix>(pose,72*2).a[12]=.5f;field<PoseMatrix>(pose,72*28).a[12]=.6f;
+ field<PoseMatrix>(pose,72*5)={};field<PoseMatrix>(pose,72*31)={};
+ CHECK(measure()&&armDistance==.5f);
+ field<PoseMatrix>(pose,72*7)={};CHECK(measure()&&armDistance==.6f);
  CHECK(!BF2OECrawlRigShape(nullptr,sk)&&!BF2OECrawlRigShape(actor,nullptr));
  init(bf2_31);CHECK(fixedNative(sk,false)&&!RootSkeletonProfile(sk,false));
  CHECK(!BF2OECrawlRigShape(actor,sk));

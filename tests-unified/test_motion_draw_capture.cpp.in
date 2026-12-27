@@ -1,0 +1,175 @@
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include "texture_marker_priority.hpp"
+#include <windows.h>
+#include "lens_mvp.hpp"
+#include "masked_zoom.hpp"
+#include <d3d9.h>
+#include <fstream>
+#include <thread>
+#include <stdexcept>
+#include "capture.hpp"
+#include "shader.h"
+#include "shaderredux_world_clear.hpp"
+#include "world_thermal_layout.hpp"
+#define CHECK(x) do {if(!(x))throw std::runtime_error(#x);}while(false)
+namespace r6bridge {
+static Identity identity_{0x10000000,true,false};
+static ThreadScopes scopes_;
+static uint64_t frame_;
+@HAND@
+}
+using namespace bf2oe_motion_schedule;
+static Snapshot current;
+static bf2oe_motion_palette::History history;
+static float bones[70][16];
+static unsigned effect_scalar(int,unsigned cmd,unsigned dest,unsigned size){
+    if(cmd==bf2oe_motion_palette::ReadHistory){
+        if(size!=sizeof(history))return 0;
+        *reinterpret_cast<bf2oe_motion_palette::History*>(dest)=history;
+    }
+    if(cmd==ReadTiming){
+        if(size!=sizeof(Timing))return 0;
+        auto& t=*reinterpret_cast<Timing*>(dest);
+        t.update=current.update.serial;t.hierarchy=current.hierarchy.serial;
+        t.gateAtUpdate=1;t.gateAtPresent=0;t.entered=3;t.returned=2;
+        t.entryHigh=1;t.entryLow=2;
+        if(current.movement.pass==21)++t.hierarchy;
+        return 1;
+    }
+    if(cmd==Read){
+        if(size!=sizeof(current))return 0;
+        *reinterpret_cast<Snapshot*>(dest)=current;
+    }
+    return 1;
+}
+static void sample(unsigned serial){
+    current.hierarchy.serial=serial;
+    auto q=bf2oe_motion_schedule::clock();
+    current.hierarchy.qpcLow=unsigned(q);
+    current.hierarchy.qpcHigh=unsigned(q>>32);
+}
+static void run(std::ostream& out){
+    HWND win=CreateWindowW(L"STATIC",L"",WS_OVERLAPPEDWINDOW,0,0,320,240,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
+    CHECK(win);
+    coverage::Ref<IDirect3D9> api;api.p=Direct3DCreate9(D3D_SDK_VERSION);CHECK(api.p);
+    D3DPRESENT_PARAMETERS pp{};pp.Windowed=TRUE;pp.hDeviceWindow=win;pp.SwapEffect=D3DSWAPEFFECT_DISCARD;
+    pp.BackBufferWidth=320;pp.BackBufferHeight=240;pp.EnableAutoDepthStencil=TRUE;pp.AutoDepthStencilFormat=D3DFMT_D16;
+    coverage::Ref<IDirect3DDevice9> device;
+    CHECK(api.p->CreateDevice(0,D3DDEVTYPE_HAL,win,D3DCREATE_SOFTWARE_VERTEXPROCESSING,&pp,device.out())==S_OK);
+    auto* real=device.p;auto* auxiliary=real;
+    coverage::Ref<IDirect3DSurface9> rt,ds;
+    CHECK(real->GetRenderTarget(0,rt.out())==S_OK&&real->GetDepthStencilSurface(ds.out())==S_OK);
+    D3DVIEWPORT9 vp{};CHECK(real->GetViewport(&vp)==S_OK);
+    const DWORD tid=GetCurrentThreadId();
+    bf2oe_v1_clear::Domain domain{uintptr_t(real),uintptr_t(rt.p),uintptr_t(ds.p),vp,tid};
+    bf2oe_v1_clear::State provider;
+    uint32_t actor[32]{},mesh[256]{},record[96]{};
+    actor[0x38/4]=uintptr_t(mesh);mesh[0x330/4]=uintptr_t(actor);
+    mesh[0]=r6bridge::identity_.rendererBase+bf2oe_world_thermal_layout::SkinnedVtable;
+    mesh[0x174/4]=123;mesh[0x178/4]=70;mesh[0x340/4]=0x3f800000;
+    mesh[0x320/4]=18;record[0]=456;record[0x118/4]=uintptr_t(mesh)+0x360;
+    record[0x4c/4]=uintptr_t(mesh)+0x180;
+    current.mesh=uintptr_t(mesh);auto& h=current.hierarchy;
+    h.actor=uintptr_t(actor);h.weapon=10;h.context=20;h.skeleton=30;h.palette=123;h.epoch=4;h.thread=tid;
+    using namespace bf2oe_motion_palette;
+    Ref<IDirect3DVertexShader9> shader;
+    CHECK(real->CreateVertexShader(reinterpret_cast<const DWORD*>(shaderCode),shader.out())==S_OK);
+    CHECK(shaderLayout(shader.p));
+    CHECK(real->SetVertexShader(shader.p)==S_OK);
+    Part parts[18]{};uint32_t lod[32]{};
+    mesh[0x34/4]=uintptr_t(lod);
+    lod[0x44/4]=uintptr_t(parts);lod[0x48/4]=uintptr_t(parts+18);
+    float table[18][16]{},constants[18][12]{};
+    for(unsigned k=0;k<18;++k){
+        parts[k].id=k+1;mesh[0x180/4+k]=uintptr_t(table[k]);
+        for(unsigned a=0;a<16;a+=5)parts[k].bind[a]=bones[k+1][a]=table[k][a]=1;
+        parts[k].bind[12]=2;constants[k][0]=constants[k][5]=constants[k][10]=1;
+    }
+    Capture motionSchedule;
+    CHECK(!motionSchedule.drawCandidate(true));
+    motionSchedule.key(true,effect_scalar);CHECK(motionSchedule.active());
+    for(unsigned i=0;i<13;++i){
+        auto& m=current.movement;
+        current.action.pass=20;
+        m.pass=i==2?21:20;m.update=8;m.worldTick=70;m.mode=1;
+        m.step.serial=i==1?0:5;m.step.worldTick=70;m.step.requested=~0u;
+        m.step.activeBefore=1;m.step.result=43;
+        m.playCount=i==1?MaxPlays+1:1;
+        m.plays[0]={3,40,41,16,42,-1.f,.95f};
+        m.weightCount=i==1?MaxWeights+1:2;
+        m.weights[0]={7,1,42,42,41,1,0x3e800000,0x3f000000,0x3f800000,0x3f800000,0x3e000000,.5f};
+        m.weights[1]={7,0,43,42,41,1,0x3e800000,0x3f000000,0x3f800000,0x3f800000,0,.5f};
+        sample(10);r6bridge::frame_=i+1;
+        const bool auxiliaryNative=i==2,resetPending=i==11,replacing=false,gameSceneBegun=true;
+        CHECK(real->BeginScene()==S_OK);
+        motionSchedule.fullDepthCandidate();
+        CHECK(provider.begin(i+1,domain));
+        provider.before(i+1,S_OK,domain);
+        HRESULT native=real->Clear(0,nullptr,D3DCLEAR_ZBUFFER,0,1.f,0),hr=native;CHECK(hr==S_OK);
+        provider.after(i+1,i==3?E_FAIL:S_OK,domain);
+        bool verifiedWorld=provider.finish(native,domain)!=bf2oe_v1_clear::Finish::Rejected;
+        const bool motionBoundary=motionSchedule.active();
+        if(i==0||i==3){
+            @V1@
+        }else for(int c=0;c<(i==4?2:1);++c){
+            @RENDERER@
+        }
+        record[0x50/4]=i==8?27:18;
+        if(i==5){auto v=vp;v.Width--;CHECK(real->SetViewport(&v)==S_OK);}
+        if(i==6)++h.epoch;
+        for(unsigned j=0;j<(i==0?2u:i==10?10u:1u);++j){
+            if(!j)history.count=0;
+            sample(10+j);
+            current.update=h;current.update.serial=100+j;
+            for(unsigned k=0;k<18;++k){
+                bones[k+1][12]=float(10+j);
+                table[k][12]=float(12+j);
+                constants[k][3]=float(12+j);
+                if(i==0||i==10){
+                    if(j==1||j==2)constants[k][3]=12;
+                    if(j==2)table[k][12]=12;
+                    if(j==3){bones[k+1][12]=12;constants[k][3]=table[k][12]=14;}
+                    if(j==4&&k==17)constants[k][3]=14;
+                    if(j==5)constants[k][3]=12;
+                    if(j==6)constants[k][3]=17;
+                }
+            }
+            history.append(current,reinterpret_cast<const uint32_t*>(bones),current.dropped);
+            const auto& saved=history.entries[(h.serial-1)%Capacity];
+            CHECK(!saved.differs(reinterpret_cast<const uint32_t*>(bones)));
+            bones[69][15]=1;CHECK(saved.differs(reinterpret_cast<const uint32_t*>(bones)));bones[69][15]=0;
+            if(i==10&&j==6)history.entries[(h.serial-2)%Capacity].drops++;
+            if(i==10&&j==7)++history.newest;
+            if(i==1)CHECK(real->SetVertexShader(nullptr)==S_OK);
+            if(i==2)CHECK(real->SetVertexShader(shader.p)==S_OK);
+            CHECK(real->SetVertexShaderConstantF(0,constants[0],54)==S_OK);
+            using namespace r6bridge;
+            Scope scope{};Token token{};DipTuple tuple{uintptr_t(real),4,0,0,3,0,1};
+            scopes_.Begin(scope,tid,frame_,tuple,{},record[0],uintptr_t(record));
+            CHECK(scopes_.Current(tid,frame_,token));MaterialSnapshot material{};
+            const bool materialMatched=scopes_.Consume(token,tid,frame_,tuple,i==9?DrawRole::Auxiliary:DrawRole::Original,material);
+            if(i==12){
+                bool accepted=true;
+                std::thread other([&](){DrawSample x;accepted=motionSchedule.beforeDraw(real,effect_scalar,0,18,{},x);});
+                other.join();CHECK(!accepted);
+            }else{
+                const auto type=D3DPT_TRIANGLELIST;
+                const int base=0;const unsigned minimum=0,vertices=3,first=0,primitives=1;
+                @DRAW@
+                if(motionDraw)motionSchedule.nativeDraw(motionSample,i==7?E_FAIL:S_OK);
+            }
+            scopes_.End(scope,false);
+        }
+        if(i==5)CHECK(real->SetViewport(&vp)==S_OK);
+        if(i==6)--h.epoch;
+        sample(12);CHECK(real->EndScene()==S_OK);CHECK(motionSchedule.before(effect_scalar));
+        motionSchedule.after(S_OK,effect_scalar);
+    }
+    motionSchedule.job_->reason="test";out<<json_lines(*motionSchedule.job_);
+    rt.reset();ds.reset();device.reset();api.reset();DestroyWindow(win);
+}
+extern "C" void __stdcall Run(void*,void*,char*,int){
+    std::ofstream output("out");
+    try{run(output);}catch(const std::exception& e){output<<"FAIL "<<e.what();}
+}

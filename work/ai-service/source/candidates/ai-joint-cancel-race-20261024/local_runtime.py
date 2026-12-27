@@ -15,7 +15,7 @@ import os
 import traceback
 import bridge_support
 import runtime_components
-from worker_pool import physical_services, drain_services
+from worker_pool import Endpoint, physical_services, drain_services
 from controller_timing import ControllerTiming
 from idle_poll import IdlePoll, has_work
 from runtime_telemetry import (TimingSamples, local_sample, initialize_advance_timing,
@@ -436,7 +436,13 @@ def live_phase(pid,seconds,out,maps,services,clock,reader,command=None,mode='off
         save(out/'LIVE_READY.json',dict(capture=str(folder),allocation=allocation,mode='BOUNDED_201_NODE_PATH_POOL'))
         geometries={key:plan_module.load_geometry(out/'before',index) for index,key in enumerate(maps)}
         publisher.geometries=geometries
-        def submit(key,batch,jobs):return services[key].submit(batch,jobs)
+        def submit(key,batch,jobs):
+            service=services[key]
+            if isinstance(service,Endpoint) and len(jobs)>1:
+                # Never take both workers when another ready group may need one.
+                alone=sum(e['kind']==2 for e in events)==len(jobs)
+                return service.submit(batch,jobs,allow_split=alone)
+            return service.submit(batch,jobs)
         closed=False;last_update=time.perf_counter();begin=time.perf_counter_ns();poll_ns=0;poll_count=0
         entered_live_loop=True
         idle_poll=IdlePoll()

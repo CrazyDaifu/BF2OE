@@ -1,5 +1,6 @@
 #pragma once
 #include "R6DrawScope.h"
+#include "optic_attachment.hpp"
 #include "texture_lens_marker.hpp"
 #include "xm4_sort_history.hpp"
 #include <windows.h>
@@ -46,7 +47,7 @@ void InvalidateAll();
 bool Current(Token& out);
 bool Consume(const Token&, const DipTuple&, DrawRole, MaterialSnapshot&);
 bool ConsumedCurrent(const Token&);
-bool DisplayedOpticLod(const Token&,uintptr_t weapon,uintptr_t& instance,uintptr_t& meshTemplate,unsigned& lod,uintptr_t* child=nullptr);
+bool DisplayedOpticLod(const Token&,uintptr_t weapon,uintptr_t& instance,uintptr_t& meshTemplate,unsigned& lod,bf2oe_model::Attachment* attachment=nullptr);
 bool MatchesOpticSegment(const Token& token,uintptr_t instance,uintptr_t meshTemplate,unsigned lod,unsigned slot,
                          unsigned base,unsigned vertices,unsigned primitives,unsigned first,bool solid=false);
 bool ScheduleHandDraw(const Token&,uintptr_t actor,uintptr_t mesh,uintptr_t palette,

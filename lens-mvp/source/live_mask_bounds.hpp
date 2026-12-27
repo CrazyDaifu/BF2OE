@@ -103,8 +103,16 @@ inline Result prepare(IDirect3DDevice9* d,Context& ctx,UINT fullWidth,UINT fullH
     out.hr=S_OK;
     return out;
 }
+struct PaneSet {
+    UINT eligible=0;
+    float ranks[4]{};
+    IDirect3DTexture9* rows=nullptr;
+    IDirect3DTexture9* box=nullptr;
+    bool preferOpening=false;
+    float confidence[4]{};
+};
 inline Result evaluate(IDirect3DDevice9* d,Context& ctx,IDirect3DTexture9* source,UINT fullWidth,UINT fullHeight,
-                       UINT lanes=0,UINT percent=0,bool continuity=false,IDirect3DSurface9* resolved=nullptr,bool insideCapture=false){
+                       UINT lanes=0,UINT percent=0,bool continuity=false,IDirect3DSurface9* resolved=nullptr,bool insideCapture=false,const PaneSet* panes=nullptr){
     Result out;
     auto check=[&](HRESULT hr,const char* stage){if(FAILED(hr)){out.hr=hr;out.stage=stage;return false;}return true;};
     auto reject=[&](const char* stage){out.hr=D3DERR_NOTAVAILABLE;out.stage=stage;};
@@ -154,6 +162,7 @@ inline Result evaluate(IDirect3DDevice9* d,Context& ctx,IDirect3DTexture9* sourc
     ctx.matchedDepth=depthFormat;ctx.formatChecked=true;
     // A single native sheet can reduce before its capture restores the
     // device. Standalone and competing reductions own their own state.
+    if(panes&&(!lanes||!panes->eligible||!panes->rows||!panes->box)){reject("invalid_pane_inputs");return out;}
     if(insideCapture&&lanes){reject("invalid_nested_components");return out;}
     if(!insideCapture){
         if(!ctx.state.p&&!check(d->CreateStateBlock(D3DSBT_ALL,ctx.state.out()),"live_bounds_create_state"))return out;
@@ -181,13 +190,25 @@ inline Result evaluate(IDirect3DDevice9* d,Context& ctx,IDirect3DTexture9* sourc
     UINT width=fullWidth,height=fullHeight;bool first=true;
     struct Quad{float x,y,z,w,u,v;};
     if(lanes){
-        for(UINT slot=1;slot<=2&&ready;++slot){
+        for(UINT slot=1;slot<=4&&ready;++slot){
             for(auto s:{D3DSAMP_MINFILTER,D3DSAMP_MAGFILTER})
                 ready=ready&&check(d->SetSamplerState(slot,s,D3DTEXF_POINT),"component_filter");
             ready=ready&&check(d->SetSamplerState(slot,D3DSAMP_MIPFILTER,D3DTEXF_NONE),"component_mip")&&
                 check(d->SetSamplerState(slot,D3DSAMP_SRGBTEXTURE,FALSE),"component_linear");
         }
-        ready=ready&&check(d->SetPixelShader(ctx.components.p),"components_shader");
+        float roles[]={1,1,1,1,0,0,0,0,0,1,2,3};
+        if(panes){
+            for(UINT k=0;k<4;++k){
+                // Pack the ranking bonus into a positive eligibility value.
+                roles[k]=(panes->eligible&(1u<<k))?1.f+.10f*panes->confidence[k]:0.f;
+                roles[8+k]=panes->ranks[k];
+            }
+            roles[4]=panes->preferOpening?2.f:1.f;
+        }
+        ready=ready&&check(d->SetPixelShader(ctx.components.p),"components_shader")&&
+            check(d->SetPixelShaderConstantF(2,roles,3),"pane_roles")&&
+            check(d->SetTexture(3,panes?panes->rows:source),"pane_runs")&&
+            check(d->SetTexture(4,panes?panes->box:source),"pane_box");
         auto pass=[&](UINT stage,IDirect3DSurface9* target,UINT w,UINT h,IDirect3DTexture9* input){
             if(!ready)return;
             const float c[]={float(stage<2?width:fullWidth),float(stage<2?height:fullHeight),w*.5f,h*.5f,

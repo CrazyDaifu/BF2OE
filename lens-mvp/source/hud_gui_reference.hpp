@@ -5,7 +5,7 @@
 // that object's +A0 address as the integer named "GuiIndex". Read it afresh;
 // zoom transitions, SIDE overrides and later native updates all write here.
 namespace bf2oe_hud_gui {
-enum Sight : unsigned { NativeAim=1, GenericSide, DedicatedMain, McxBaseMain, AuthoredSide=8 };
+enum Sight : unsigned { NativeAim=1, GenericSide, DedicatedMain, McxBaseMain, AuthoredSide=8, GeometryOnly=9 };
 inline unsigned mcx_sight(unsigned optic,bool side){
     if(optic!=bf2oe_mcx_optic::Base&&optic!=bf2oe_mcx_optic::Combined)return 0;
     return McxBaseMain+2u*(optic-bf2oe_mcx_optic::Base)+unsigned(side);
@@ -13,7 +13,7 @@ inline unsigned mcx_sight(unsigned optic,bool side){
 // The authored switch can keep the main model and all of its effects
 // while selecting an independent screen reticle. Never alias the HUD key.
 inline unsigned geometry_sight(unsigned sight){
-    return sight==AuthoredSide?NativeAim:sight;
+    return sight==AuthoredSide||sight==GeometryOnly?NativeAim:sight;
 }
 inline bool side_sight(unsigned sight){
     return sight==GenericSide||sight==AuthoredSide||
@@ -48,6 +48,12 @@ inline unsigned optical_alt(unsigned hip,unsigned alt){
     if(!alt||alt>0x7fffffffu||alt==hip)return 0;
     // The native four-tick presentation is not an optical ADS reticle.
     return alt==4||alt==5||alt==9?0:alt;
+}
+// A validated primary weapon can have no distinct optical GUI. It may
+// still supply an actual mesh. Never authorize HUD clipping from this value.
+inline unsigned lens_branch(unsigned sight,unsigned hip,unsigned active){
+    if(optical_alt(hip,active))return sight;
+    return sight==NativeAim||sight==DedicatedMain?GeometryOnly:0u;
 }
 inline unsigned distinct_ads(unsigned visible,unsigned hip,unsigned alt){
     return visible==alt?optical_alt(hip,alt):0;

@@ -1,61 +1,124 @@
 #pragma once
-// Some ADS assets park the main weapon above the camera while leaving
-// the sight parts together on axis. Mesh1 is then not a grip anchor.
-namespace PoseBaseline {
-// All comparisons use row-vector equipment transforms in camera space.
-static bool sample(void* clip,u32 frame,PoseMatrix& camera,PoseMatrix& gun){
- PoseMatrix root,mesh;
- if(!RootReadAssetFrame(clip,0,frame,&camera)||!RootReadAssetFrame(clip,1,frame,&root)||
-    !RootReadAssetFrame(clip,54,frame,&mesh))return false;
- gun=PoseMul(PoseMul(mesh,root),PoseInv(camera));
- return PoseRigid(gun);
-}
-static float separation2(const PoseMatrix& a,const PoseMatrix& b){
- float d=0;for(u32 i=12;i<15;i++){const float v=a.a[i]-b.a[i];d+=v*v;}return d;
-}
-}
+#include "PoseSafety.h"
+// A hidden mesh can move in any direction independently of the sight.
+#include "AdsPoseBasis.h"
 namespace ParkedAds {
 constexpr u32 Last=58;
 static bool aligned(const PoseMatrix& a,const PoseMatrix& b){
- float d=0;
- for(u32 i=0;i<3;i++)for(u32 j=0;j<3;j++){
-  const float v=a.a[4*i+j]-b.a[4*i+j];d+=v*v;
- }
- return d<.0025f;
+ return PoseBaseline::turn2(a,b)<.0025f;
 }
-// Return only the proven contiguous equipment range. Four aligned sight
-// parts suffice on legacy assets. Shorter clusters need a matching visible
-// endpoint. A second pattern parks the whole grip below the camera.
-static u32 extent(void* clip,const PoseMatrix& relative,const PoseMatrix& rootInCamera,
-                  void* transition,bool* matched=nullptr){
- if(matched)*matched=false;
- if(!(relative.a[13]>.65f)||!clip||!PoseRigid(relative)||!PoseRigid(rootInCamera))return 0;
- PoseMatrix first={};
- u32 last=54;
- for(u32 i=55;i<=Last;i++){
-  PoseMatrix local;
-  if(!RootReadAssetFrame(clip,i,0,&local))continue;
-  if(i!=last+1)return 0;
-  const PoseMatrix part=PoseMul(local,rootInCamera);
-  if(!PoseRigid(part)||!aligned(relative,part))return 0;
-  if(i==55)first=part;
-  else if(PoseBaseline::separation2(part,first)>.0001f)return 0;
-  last=i;
+// This decision lives in the existing weapon/pose caches. The vote mask
+// identifies only the equipment locals allowed to join a matching idle.
+struct Decision {u32 last,mask;bool matched,rejectLift;};
+static u32 votes(u32 v){
+ v=(v&5u)+((v>>1)&5u);return (v&3u)+(v>>2);
+}
+using PoseBaseline::visible;
+// Four or fewer tracks allow at most one dissenter. Reject ties instead
+// of trusting whichever attachment happens to occupy the first slot.
+static bool coherent(const PoseMatrix* part,u32 set){
+ for(u32 i=1;i<4;i++)if(set&(1u<<i))
+  for(u32 j=0;j<i;j++)if((set&(1u<<j))&&PoseBaseline::separation2(part[i],part[j])>.0001f)return false;
+ return true;
+}
+static u32 consensus(const PoseMatrix* part,u32 set,u32 required){
+ const u32 n=votes(set);
+ if(n<required)return 0;
+ if(coherent(part,set))return set;
+ if(n==required)return 0;
+ u32 found=0;
+ for(u32 bit=1;bit<=8;bit<<=1)if((set&bit)&&coherent(part,set^bit)){
+  if(found)return 0;
+  found=set^bit;
  }
- if(last<56)return 0;
- const float dx=first.a[12]-relative.a[12],dz=first.a[14]-relative.a[14];
- const bool onAxis=relative.a[13]-first.a[13]>.7f&&dx*dx+dz*dz<.01f&&
-    first.a[12]*first.a[12]+first.a[13]*first.a[13]<.09f&&first.a[14]>-.1f&&first.a[14]<.6f;
- if(onAxis&&last==Last&&!matched)return last;
+ return found;
+}
+// A scope glass can be rotated independently of its carrier. It does not
+// vote for the cluster. Keep its own idle angle only when it is co-located
+// with every voter and its local remains stable at the middle and end.
+static u32 idleMask(void* idle,const PoseMatrix& base,const PoseMatrix* part,u32 mask,u32 count){
+ const u32 all=(1u<<count)-1;
+ if(mask==all||!coherent(part,all))return mask;
+ const u32 n=field<unsigned short>(idle,0x3c);
+ if(!n||n>10000)return mask;
+ u32 i=0;while(i<count&&(mask&(1u<<i)))++i;
+ if(i==count)return mask;
+ const u32 frames[]={n/2,n-1};
+ for(u32 frame:frames){
+  if(!frame)break;
+  PoseMatrix local;
+  if(!RootReadAssetFrame(idle,55+i,frame,&local))return mask;
+  const PoseMatrix check=PoseMul(local,base);
+  if(!PoseRigid(check)||!aligned(part[i],check)||PoseBaseline::separation2(part[i],check)>.0001f)return mask;
+  if(frame==n-1)break;
+ }
+ return all;
+}
+template<class Resolve>
+static Decision decide(void* idle,const PoseMatrix& gun,const PoseMatrix& base,
+                       bool fixed,u32 slot,Resolve resolve){
+ Decision result={};
+ if(!idle||!PoseRigid(gun)||!PoseRigid(base))return result;
+ constexpr float gapMin=.30f;
+ constexpr float closePart=gapMin*(2.f/3.f);
+ const bool high=gun.a[13]>.65f;
+ const bool eligible=fixed&&slot==54;
+ if(!eligible&&!high)return result;
+ PoseMatrix part[4];
+ u32 count=0;
+ if(eligible){
+  for(u32 i=0;i<4;i++){
+   PoseMatrix local;
+   if(!RootReadAssetFrame(idle,55+i,0,&local)){
+    if(!high&&i<2)return result;
+    continue;
+   }
+   if(count!=i){count=0;break;} // a hole never expands a contiguous borrow
+   part[i]=PoseMul(local,base);
+   if(!PoseRigid(part[i])){count=0;break;}
+   ++count;
+   // Triangle inequality: a supporter within gap/4 of the endpoint
+   // must be at least .75*gap from the gun. Two nearer parts already
+   // preclude a majority. Leave margin for pose quantization.
+   if(!high&&i==1&&PoseBaseline::separation2(gun,part[0])<closePart*closePart&&
+      PoseBaseline::separation2(gun,part[1])<closePart*closePart)return result;
+  }
+ }
+ if(!high&&count<2)return result;
+ void* transition=resolve();
  const u32 n=transition?field<unsigned short>(transition,0x3c):0;
  PoseMatrix camera,end;
- const bool ready=n>=2&&n<=10000&&PoseBaseline::sample(transition,n-1,camera,end)&&aligned(relative,end);
- const bool endpoint=ready&&onAxis&&PoseBaseline::separation2(first,end)<=.0001f;
- const bool split=ready&&!onAxis&&last>=57&&first.a[13]<-.7f&&
-    relative.a[13]-end.a[13]>.7f&&end.a[13]-first.a[13]>.7f&&
-    dx*dx+dz*dz<.09f&&first.a[14]>-.1f&&first.a[14]<.6f&&
-    end.a[12]*end.a[12]+end.a[13]*end.a[13]<.09f&&end.a[14]>0&&end.a[14]<.6f;
- if(matched)*matched=endpoint||split;
- return ((onAxis&&last==Last)||endpoint||split)?last:0;
+ const bool sampled=n>=2&&n<=10000&&PoseBaseline::sample(transition,n-1,camera,end,slot);
+ const float gap=sampled?PoseBaseline::separation2(gun,end):0;
+ const bool ready=sampled&&gap>=gapMin*gapMin&&aligned(gun,end)&&visible(end);
+ result.rejectLift=ready&&PoseSafety::lifted(gun.a[13],end.a[13]);
+ if(count<2||(!ready&&!high))return result;
+ u32 nearMask=0,opposite=0,alignedMask=0;
+ for(u32 i=0;i<count;i++){
+  if(!aligned(gun,part[i]))continue;
+  alignedMask|=1u<<i;
+  if(!ready)continue;
+  const float d=PoseBaseline::separation2(part[i],end);
+  // Sparse groups still need exact endpoint corroboration.
+  if(d<=(count==4?gap*.0625f:.0001f))nearMask|=1u<<i;
+  if(d>.49f&&gap>.49f&&end.a[14]>0){
+   float dot=0;
+   for(u32 j=12;j<15;j++)dot+=(gun.a[j]-end.a[j])*(part[i].a[j]-end.a[j]);
+   if(dot<0&&dot*dot>.81f*gap*d)opposite|=1u<<i;
+  }
+ }
+ u32 mask=consensus(part,nearMask,count/2+1);
+ if(!mask)mask=consensus(part,opposite,3);
+ if(mask)return {54+count,idleMask(idle,base,part,mask,count),true,false};
+ // Preserve the original four-part proof even without a usable transition.
+ if(!sampled&&high&&alignedMask==15&&visible(part[0])&&PoseSafety::lifted(gun.a[13],part[0].a[13])){
+  const float dx=part[0].a[12]-gun.a[12],dz=part[0].a[14]-gun.a[14];
+  if(dx*dx+dz*dz<.01f&&consensus(part,15,4))return {Last,15,false,false};
+ }
+ return result;
+}
+static Decision assess(void* idle,const PoseMatrix& gun,const PoseMatrix& base,void* transition,
+                       bool fixed,u32 slot){
+ return decide(idle,gun,base,fixed,slot,[transition](){return transition;});
 }
 }

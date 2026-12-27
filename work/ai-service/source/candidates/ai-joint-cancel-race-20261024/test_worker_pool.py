@@ -79,6 +79,7 @@ def drain_fixture(generations):
     pool._lock=threading.RLock()
     pool.workers=[DrainWorker(),DrainWorker()]
     pool.inflight={}
+    pool.split={}
     pool.contexts={}
     pool.endpoints={}
     for generation in generations:
@@ -118,6 +119,83 @@ class ClusterEncodingTests(unittest.TestCase):
                 bad=job('cluster',2)
                 bad[key]=value
                 pool_module.CLUSTER.encode_batch(9,4,[job('cluster',1),bad],3)
+
+
+def distant(index):
+    row = job('local', index)
+    row['xyz_bits'][3] = struct.unpack('<I', struct.pack('<f', 128.0))[0]
+    return row
+
+
+class SplitTests(unittest.TestCase):
+    def test_split_requires_only_ready_group(self):
+        source = ast.parse((HERE/'local_runtime.py').read_text(encoding='utf8'))
+        submit = next(f for f in ast.walk(source) if isinstance(f, ast.FunctionDef) and f.name == 'submit')
+        endpoint = pool_module.Endpoint.__new__(pool_module.Endpoint)
+        endpoint.pool = mock.Mock()
+        events = [{'kind': 1}, {'kind': 2}, {'kind': 2}]
+        env = dict(services={1: endpoint}, Endpoint=pool_module.Endpoint, events=events)
+        exec(compile(ast.Module(body=[submit], type_ignores=[]), 'local_runtime', 'exec'), env)
+        rows = [distant(1), distant(2)]
+        for flag in (True, False):
+            env['submit'](1, 7, rows)
+            endpoint.pool.submit.assert_called_with(endpoint, 7, rows, allow_split=flag)
+            events.append({'kind': 2})
+
+    def test_partial_refusal_stops_admission(self):
+        pool = drain_fixture([1])
+        pool.lane = 'local'
+        pool.closed = pool.finishing = False
+        pool.workers = [mock.Mock(encode_ns=0), mock.Mock(encode_ns=0)]
+        pool.workers[1].submit_frame.return_value = False
+        endpoint = pool.contexts[1]
+        endpoint.graph_generation = 1
+        endpoint.encode = lambda batch, jobs: (jobs, bytes(100))
+        with self.assertRaisesRegex(RuntimeError, 'refused split'):
+            endpoint.submit(7, [distant(1), distant(2)], allow_split=True)
+        self.assertTrue(pool.finishing)
+        self.assertFalse(pool.inflight or pool.split or endpoint.sent)
+        with self.assertRaisesRegex(RuntimeError, 'no longer accepts'):
+            endpoint.submit(7, [distant(1)])
+        self.assertTrue(endpoint.outputs.empty())
+
+    def test_hint_bounds(self):
+        cut = pool_module.local_split
+        self.assertEqual(cut([distant(1), job('local', 2)]), 0)
+        self.assertEqual(cut([distant(1), distant(2)]), 1)
+        self.assertEqual(cut([distant(1)] * 33), 0)
+        bad = distant(3)
+        bad['xyz_bits'][0] = 0x7fc00000
+        self.assertEqual(cut([distant(1), bad, distant(2)]), 0)
+
+    def test_reverse_order_no_partial_delivery(self):
+        pool = drain_fixture([1])
+        pool.inflight[8] = 1
+        pool.split[8] = {}
+        def part(worker, stamp):
+            row = queue_reply(pool, worker, 8, 1)
+            row['received']['host_ns'] = stamp
+            row['result'].update(results=[worker], host_wall_ms=worker+1)
+        part(1, 30)
+        pool.route()
+        self.assertTrue(pool.contexts[1].outputs.empty())
+        self.assertIn(8, pool.inflight)
+        part(0, 20)
+        pool.route()
+        reply, = pool.contexts[1].drain_ready()
+        self.assertEqual(reply['received']['host_ns'], 30)
+        self.assertEqual(reply['result']['results'], [0, 1])
+        self.assertEqual(reply['result']['host_wall_ms'], 2)
+        self.assertFalse(pool.inflight or pool.split)
+
+    def test_duplicate_fragment_rejected(self):
+        pool = drain_fixture([1])
+        pool.split[8] = {}
+        for _ in range(2):
+            queue_reply(pool, 1, 8, 1)
+        with self.assertRaisesRegex(ValueError, 'duplicate local batch part'):
+            pool.route()
+        self.assertTrue(pool.contexts[1].outputs.empty())
 
 
 class DrainServicesTests(unittest.TestCase):
@@ -342,6 +420,30 @@ class SharedWorkerTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'duplicate in-flight lane batch'):
                 endpoints[1].submit(1,[job('local',2)])
         finally:pool.finish()
+
+    def test_split_finish_restores_original_order_and_generation(self):
+        pool = pool_module.SharedPool('local', LOCAL_EXE, self.maps('local', 2), self.clock, self.folder)
+        a, b = pool.endpoints.values()
+        try:
+            jobs = [distant(1), job('local', 2), distant(3)]
+            self.assertTrue(a.submit(7, jobs, allow_split=True))
+            self.assertIn(7, pool.split)
+            with self.assertRaisesRegex(ValueError, 'duplicate in-flight'):
+                b.submit(7, jobs)
+            self.assertTrue(b.submit(8, jobs, allow_split=True))
+            self.assertNotIn(8, pool.split)
+            pool.finish()
+            for endpoint in (a, b):
+                reply, = endpoint.drain_ready()
+                result = reply['result']
+                self.assertEqual(result['graph_generation'], endpoint.graph_generation)
+                self.assertEqual([row['request_id'] for row in result['results']], [1, 2, 3])
+                self.assertEqual((endpoint.sent, endpoint.completed), (1, 1))
+            self.assertFalse(pool.split or pool.inflight)
+            self.assertTrue(all(w.acknowledged and w.sent == w.completed for w in pool.workers))
+        finally:
+            if not pool.closed:
+                pool.finish()
 
     def test_failed_worker_finishes_remaining_worker(self):
         pool=pool_module.SharedPool('local',LOCAL_EXE,self.maps('local',2),self.clock,self.folder)

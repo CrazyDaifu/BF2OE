@@ -151,6 +151,14 @@ static void copyBytes(void* d,const void* s,U n){std::memcpy(d,s,n);}
 for source,n in [(atlas,'atlasFold'),(atlas,'atlasHash'),((K/'RuntimeBody.hpp').read_text(),'equals'),(ui,'displayNameStart'),(ui,'nameSortChar'),(ui,'compareEquipmentNames'),(S,'reserveFiltered'),(S,'filterEditorRows')]:
  code+=fn(source,n)+'\n'
 code+=r'''
+static U EditorOffset=0,WheelRemainder=0,ctx=0;
+static U editorContext(){return ctx;}
+static struct {U customKitNameMode;} RuntimeConfig={};
+static struct {U ticket;} ListTicket={};
+static struct {char name[64];} Saved[9]={};
+struct TextBuffer {char b[64];};
+static void equipmentDisplayName(TextBuffer* out,DirectoryRow*,U){strcpy(out->b,"DISPLAY");}
+''' + fn((K/'unlock_policy.hpp').read_text(),'unlockPolicyLower')+'\n'+(K/'loadout_browser.hpp').read_text().replace('FilterKey.ticket','ListTicket.ticket')+r'''
 static void checkList(){
  static DirectoryRow rows[2049]={};
  CustomKitP349DirectoryTrace.rows=rows;CustomKitP349DirectoryTrace.count=2049;
@@ -166,6 +174,19 @@ static void checkList(){
  for(U i=0;i<5;++i){strcpy(rows[i].name,names[i]);rows[i].level=i==1||i==0;}
  filterEditorRows(3);
  ck(CustomKitP349EditorTrace.filtered==4&&Filtered[0]==2&&Filtered[1]==3&&Filtered[2]==4&&Filtered[3]==1,"stable ties and locked last");
+ SavedContextGeneration=1;openSlot(3);
+ strcpy(Saved[3].name,"GUN9");strcpy(FavoriteCodes[FavoriteCount++],"gun2");refineList(3);
+ ck(Filtered[0]==4&&Filtered[1]==3,"selected before favorites");
+ browsing().favorites=true;filterEditorRows(3);refineList(3);
+ ck(CustomKitP349EditorTrace.filtered==1&&Filtered[0]==3,"favorites only");
+ browsing().favorites=false;browsing().available=true;strcpy(browsing().query,"uN");
+ filterEditorRows(3);refineList(3);ck(CustomKitP349EditorTrace.filtered==3,"case-insensitive filter skips locked");
+ strcpy(browsing().query,"display");RuntimeConfig.customKitNameMode=1;
+ filterEditorRows(3);refineList(3);ck(CustomKitP349EditorTrace.filtered==3,"HUD key search");
+ browsing().offset=42;openSlot(2);ck(!EditorOffset,"new slot starts fresh");openSlot(3);
+ ck(EditorOffset==42,"restore scroll");ctx=1;openSlot(3);ck(!EditorOffset,"separate class scroll");
+ ctx=0;++SavedContextGeneration;openSlot(3);ck(!FavoriteCount&&!EditorOffset&&!browsing().query[0],"no cross-map state");
+ ck(category("usrif_m16a2")==1&&category("RUSNI_svd")==3&&category("custom")==8,"code categories");
  kitFree(Filtered);Filtered=nullptr;FilteredCapacity=0;
 }
 }

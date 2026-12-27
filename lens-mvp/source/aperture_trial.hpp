@@ -113,12 +113,11 @@ struct Trial {
         const auto* decisions=static_cast<const float*>(data.pBits);
         const bool horizontal=decisions[2]>decisions[0];
         const bool vertical=decisions[6]>decisions[4];
-        std::memcpy(box,decisions+(horizontal?0:4),sizeof(box));
         hr=system.p->UnlockRect();
         if(FAILED(hr))return;
-        // Only F7 can read a decision. The graph output shares the final
-        // bounds with the consumers, not the two earlier directional votes.
-        if(!horizontal&&!vertical){
+        // F7 only: even a successful axis vote may have been rejected as
+        // a divided screen reticle by the final 1x1 decision.
+        {
             Ref<IDirect3DSurface9> finalBox;
             hr=d->CreateOffscreenPlainSurface(1,1,D3DFMT_A32B32G32R32F,D3DPOOL_SYSTEMMEM,finalBox.out(),nullptr);
             if(FAILED(hr))return;
@@ -131,14 +130,14 @@ struct Trial {
             if(FAILED(hr))return;
         }
         read=true;
-        scanDirection=horizontal?"horizontal":vertical?"vertical_recovery":box[2]>box[0]?"connected":"rejected";
         const bool closed=box[2]>box[0]&&box[3]>box[1];
+        scanDirection=!closed?"rejected":horizontal?"horizontal":vertical?"vertical_recovery":"connected";
         const auto& projected=model.pixel;
         // Diagnostic only: did the chosen opening contain the optional seed?
         agrees=closed&&modelSeed&&projected.x>=box[0]&&projected.x<box[2]&&
             projected.y>=box[1]&&projected.y<box[3];
         withinExtent=closed&&(std::max)(box[2]-box[0],box[3]-box[1])*100<=(std::min)(v.Width,v.Height)*maximum;
-        status=!closed?"no_certified_hole":withinExtent?"closed_candidate":"closed_over_limit";
+        status=!closed?((horizontal||vertical)?"screen_divider":"no_certified_hole"):withinExtent?"closed_candidate":"closed_over_limit";
     }
     void json(std::ostream& s)const{
         s<<"{\"hudIndex\":"<<hudIndex<<",\"hudSight\":"<<hudSight<<",\"hudMismatch\":"<<hudMismatch

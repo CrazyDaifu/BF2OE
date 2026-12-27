@@ -1,6 +1,23 @@
 U10 read-only collector: Collect-U10Actions.ps1 accepts an already running user-started game PID. Exact candidate/config identity required; no process start/stop or memory writes. Crosshair reason=0 is the only valid applied sample; rejected records may retain old diagnostic payload. Summary groups coherent advancing calls and records last valid projected spread. Original native deviation unit is percentage velocity slope, not angle or an all-projectile envelope. Movement/holster/LOD blocks remain available. Actual in-game behavior is not validated by synthetic summaries.
 
+## AI 寻路改动与研发诊断
+
+### 局部寻路运行路径
+
+`c45e174` 只冻结一次局部报文，省去空回收和空预留。`971ad80` 只在两个工作进程空闲、本轮就绪任务只来自同一重批次时分摊，按原顺序整批交付。
+
+离线 64 KiB 报文复制中位耗时从 4.96 降至 2.88 微秒。419 个选定重批次共 3012 项任务，提交到收齐的中位耗时从 1.512 降至 1.031 毫秒，P95 从 17.722 降至 11.601 毫秒。同一求解器的新旧调度结果一致。对照历史留档时，5 项扩展数不同，含 3 项路径不同，原因待查。109 项定向检查通过，旧 `local_pending` 整链路夹具在基线和新版均报 `native bridge control identity mismatch`。实机仍需验证异步开启后的断开、切图、突发多批、退出和取消。 [局部寻路实现与离线回执](../work/ai-service/local-batch-study.md)
+
+### 研发诊断与离线回放
+
+- `986f296` 评估共享目标的反向跳数场，建表成本较高，保留为离线评估。 [评估与复跑入口](../work/ai-service/local-batch-study.md)
+- `659ba73` 拆分 AI 阶段计时并试验听觉筛选并行。63 个 Bot 的卡坎德样本中，AIDLL 总更新约占主线程周期的 3.43%。该数字按本轮观测边界统计。 [阶段计时与听觉回放](../work/parallel-jobs/ai-stages.md)
+- `8536691` 用已采集的目标复查和弹道输入回放分批、迟到与失败写回。 [复查及预测回放](../work/parallel-jobs/review-plan.md)
+- `048ebc7` 改用实测弹道输入提前量并回放重复碰撞查询。提前量中位数 0.1 微秒。四项严格键缓存匹配 9455/18754 次，动态副作用等价性待证，运行时沿用原算。 [提前量和查询回执](../work/parallel-jobs/lead-rays.md)
+
 ## AI 视线诊断与离线旁路
+
+[进程内任务调度器试验](../work/parallel-jobs/README.md) 共用下方动画回放入口，增加 --parallel 可同时验证静态空间查询、取消和退图。
 
 仅用于开发。使用已有 AI 性能采样的 WPR 调用栈记录。游戏运行时没有新钩子、等待、进程或结果回写。以下从仓库根执行，先把 $scratch 指向项目根 temp 下已存在的独立空目录，$game 指向本机 BF2 目录，$etl 和 $pidOfGame 取同一份采样的 ETL 路径和 capture.json 中的 pid。
 
@@ -66,6 +83,8 @@ AIDLL 用 RVA。V021 R2 6E1F81E26688F83E561E399E3CF796839C06B4E451D4BE935D6D22A2
 
 ### 资源退役和逐骨骼顺序
 
+[加载阶段后台预解码](../work/parallel-jobs/pose-preload.md) 增加 snapshot 标记，记录原始缓冲区释放前的资源身份。旧日志缺少此标记时无法证明提前量。复查 snapshotMismatch、releaseBeforeLoad、openSnapshots、crossThreadTrack 和 crossThreadRelease。
+
 [生命周期回放](tests/replay_pose_lifetime.py) 复用上面的 B420 SHA 和 BAF 解析器。需 pefile、Unicorn 2.1.4、原版 Objects_client.zip。下例中的 $scratch 指向项目根 temp 的独立目录，模拟日志使用新文件名。
 
 ```powershell
@@ -80,7 +99,7 @@ py -B diagnostics/pose_lifetime.py --log "$scratch/synthetic.log"
 
 #### 后续实机采样入口
 
-[pose_lifetime.py](pose_lifetime.py) 只生成调试命令和分析日志，不附加游戏。用于已录好的个人单人 AI 对局 WinDbg TTD 回放。WPR ETL 不含逐调用参数，不能转换。建议录制进图、步兵交火、死亡重生、上下车、断开和重进，按独立录制文件分开统计。需要 B420 x86、基址 00400000 并核对 12 处标记地址未被改写，其他版本不套用。回放前先确认 AIDLL 身份和 AI 对局区间。
+[pose_lifetime.py](pose_lifetime.py) 只生成调试命令和分析日志，不附加游戏。用于已录好的个人单人 AI 对局 WinDbg TTD 回放。WPR ETL 不含逐调用参数，不能转换。建议录制进图、步兵交火、死亡重生、上下车、断开和重进，按独立录制文件分开统计。需要 B420 x86、基址 00400000 并核对 13 处标记地址未被改写，其他版本不套用。回放前先确认 AIDLL 身份和 AI 对局区间。
 
 ```powershell
 py -B diagnostics/pose_lifetime.py --commands | Set-Content -Encoding ascii "$scratch/pose.cmds"

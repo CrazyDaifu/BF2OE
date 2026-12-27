@@ -13,9 +13,10 @@ static bool still_displayed(const Displayed& saved,const bf2oe_fov_probe::Sample
        bf2oe_sight::Revision(saved.mesh)!=saved.revision)return false;
     __try {
         const auto* mesh=reinterpret_cast<const BYTE*>(saved.instance);
-        const auto owner=saved.child?saved.child:p.weapon;
+        const auto owner=saved.link.depth?saved.link.path[0]:p.weapon;
+        Attachment chain{};
+        if(!chain.read(owner,p.weapon)||!saved.link.same(chain))return false;
         const auto* object=reinterpret_cast<const BYTE*>(owner);
-        if(saved.child&&(pose::field<uintptr_t>(object,0x28)!=p.weapon||pose::field<BYTE>(object,0x13d)))return false;
         return pose::field<uintptr_t>(object,0x38)==saved.instance&&
                pose::field<uintptr_t>(mesh,0x2ac)==owner&&!pose::field<U>(mesh,0x28c)&&
                pose::field<U>(mesh,0x258)==saved.mesh&&pose::field<U>(mesh,0x290)==saved.lod&&

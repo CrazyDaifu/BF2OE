@@ -71,7 +71,7 @@ static u32 build(u8* pose,void* definition,const PoseMatrix& camera,const PoseMa
  const PoseMatrix mesh=nativeGrip?field<PoseMatrix>(pose,MeshRoot*72):locals[MeshRoot];
  if(!PoseRigid(mesh))return 0;
  output[0]=PoseMul(PoseInv(mesh),PoseMul(shown,camera));
- if(!PoseRigid(output[0]))return 0;
+ if(!PoseRigid(output[0])||(nativeGrip&&PoseSafety::unsafe(camera,field<PoseMatrix>(pose,72),output[0],mesh)))return 0;
  const u32 count=nativeGrip?1:last;
  for(u32 bone=2;bone<=count;++bone){
   if(present[bone])output[bone-1]=locals[bone];
@@ -195,8 +195,18 @@ static bool publish(void* skeleton,void* actor,bool parked){
         elapsed<=w.end?.5f:.5f+.5f*MovementMath::clamp01((elapsed-w.end)/(seconds-w.end));
  }
  const u32 last=parked?root_cache.parkedLast:MeshRoot+parts-1;
- if(parked&&(last<56||last>ParkedAds::Last||reference.contiguous<=last))return false;
+ u32 nativeParts=0;
+ if(parked){
+  if(!(root_cache.parkedStorage==reference.storage)){root_cache.valid=0;return false;}
+  if(last<56||last>ParkedAds::Last||reference.contiguous<=last)return false;
+  const u32 slots=last-MeshRoot,all=(1u<<slots)-1;
+  nativeParts=all^root_cache.parkedMask;
+  if(nativeParts&&((nativeParts&~all)||ParkedAds::votes(root_cache.parkedMask)<=slots/2))return false;
+ }
  const u32 count=build(pose,definition,camera,reference.locals,reference.present,last,phase,weight,reference.holdGrip,parked);
+ // A dissenting movable attachment keeps the current native local.
+ if(nativeParts&&count)for(u32 i=55;i<=last;i++)if(nativeParts&(1u<<(i-55)))
+  output[i-1]=field<PoseMatrix>(pose,i*72);
  void* zoom=parked?field<void*>(weapon,0x18c):nullptr;
  if(!count||
     !RootMechanicalOwnerReady(actor,weapon,context)||

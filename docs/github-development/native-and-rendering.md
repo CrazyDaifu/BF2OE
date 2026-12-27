@@ -42,6 +42,10 @@ BF2OE 从 `GetModuleFileNameW` 取得游戏安装目录。直接读盘和日志�
 
 单片段逐发换弹再进入准备状态时，[保镜判定](../../work/native/action_core/NativeRootReloadPolicy.h) 仍要求已有保镜意图、同一有效实例及足够的机械动画权重。实机可先检查 bf2 AKS-74U 和 PW M2 的回握，再用 SCAR-H 复测换弹中保镜。PW 喷火器的低帧率跑动样本仍需观察肘袖。
 
+[隐藏枪身判定](../../work/native/action_core/ParkedAds.h)在建立姿态缓存时比较开镜终点、主瞄待机枪身和连续装备轨道。先检查两个部件，若两者均贴近枪身且没有旧版高位隐藏特征，则跳过终点采样。其余情况用三维距离作初筛，至少需要 2/2、2/3 或 3/4 个部件相互吻合。反向分离的部件至少需要三个。等票、轨道中断和整组同步移动都不会授予新的写入权限。缺少可用终点时仅保留原有的四部件高位隐藏判定。
+
+独立倾斜的玻璃或刻线不参与方向投票。它的位置与所有支持部件相符，且自身局部姿态在待机首、中、末帧一致时，显示层才沿用其原生待机角度。其它未通过的部件保留当前原生局部矩阵。验证时可对照 M2CG、MAS49 Sniper 的镜片，以及普通武器在换弹、退镜和重新开镜时的部件运动。
+
 ADS 换弹的简化显示由 [ScopedReloadPresentation.h](../../work/native/action_core/ScopedReloadPresentation.h) 处理。隐藏主枪身的武器需要独立的待机姿态证据，并在发布时复核相同待机资源、当前换弹实例和连续轨道。类 2D 瞄具使用当前瞄具的识别结果。通过布局检查的渲染器在顶点上传前复制有限的 CPU 几何，在稳定的第一人称瞄准绘制中取得近景投影和部件矩阵。后台分别验证四角遮罩的中央开窗和独立透明层。模型、瞄准分支、档位或投影失配时走正常 ADS 换弹。简化分支保留有效瞄准待机轨道，包含独立准星槽，仅加入微幅晃动。识别与镜内放大有各自的启用条件。[渲染绑定](../../lens-mvp/source/sight_render_binding.hpp)
 
 RendDX9 兼容性按功能核对已加载模块。全屏镜检查网格加载、销毁、上传和近景投影的指令与虚表，允许文件大小、校验和及附加节变化。材质绘制入口分别识别原生间接调用、既有 R6 和 ShaderRedux 地形扩展。地形扩展可随附加节整体移动，转发时保留其原始分支和设备回退。绘制入口、近景深度分界、全屏镜和热成像各有准入条件；诊断中 `nearClears=0` 时先检查材质桥与深度分界。参见 [绘制识别](../../lens-mvp/source/renderer_profiles.hpp) 和 [渲染节检查](../../lens-mvp/source/renderer_layout.hpp)。
@@ -68,6 +72,10 @@ py -3 -B tests-495/verify_renderer_contract.py --stock "$Stock" --redux "$Redux0
 
 ### 第一人称姿态交接
 
+[主瞄动作参考](../../work/native/action_core/MountedAdsMotion.h)只读取当前主瞄分支中的待机、移动、射击及根开镜过渡。以可见主瞄待机为显示基准，用过渡末帧、移动循环的首尾和开火回落互相核对。枪身与镜头的相对距离在移动时持续偏离 40 至 150 毫米、横向和竖向合计偏移不超过 10 毫米时，才继续检查循环内部。重复复用的动画对象或轨道数据、未挂载的声明、多个候选和混合冲突都不授予修正。只消除经确认的固定纵深差，开火层按权重覆盖移动层。动作曲线、后坐、相机与原生计时保持原样。此路径沿用开镜换弹功能的准入条件，切换装备、姿态或瞄准分支后随原参考缓存重建。
+
+[动作纵深](../../work/native/action_core/AdsActionDepth.h)以相机 Z 轴为准，拉栓和换弹的机械增量在 3 毫米以内不压缩，超过时平滑趋近 5 毫米。真正的开退镜和后坐不受这个上限约束。大幅拉栓偏移的横向与转动补偿还要求独立镜模、开镜终点和待机吻合。回归入口为 `tests-unified/test_mounted_ads_motion.py` 和 `tests-unified/test_sight_inertia.py`。
+
 展示使用的骨架资格按当前角色序号、骨架实例、定义和父链复核。已确认的结构或所有者失效会撤销缓存，恢复后重新核对骨名。借用中的局部姿态暂时拒绝写入，结构一致时可以继续使用原资格。名称确认不足的语义读取与固定槽写入各有准入。 [骨架缓存](../../work/native/action_core/FirstPersonRigResolver.h) · [骨架夹具](../../tests-unified/test_first_person_rig.py)
 
 物理输入按输入环、包、序号和阻塞状态去重。同包遇到角色或装备换代时刷新对象事实与动作代次，保留首次读取的输入。原生飞扑绑定仍可主动请求重读。翻越移动归还后，旧相机和手臂恢复按输入已观察到的发布代次撤销，换主、中断或游泳接管只影响该旧代次。 [输入快照](../../work/native/action_core/EngineAdapter.h) · [翻越回放](../../tests-unified/test_vault_recovery_owner.py)
@@ -76,14 +84,41 @@ py -3 -B tests-495/verify_renderer_contract.py --stock "$Stock" --redux "$Redux0
 | --- | --- |
 | 提前接管 | 入水收枪和游泳先判断是否接管表现。 |
 | 枪身与机械动作 | 拉栓接续、保镜和拉栓回退择一。没有这些写入时，才尝试 ADS 换弹或通用侧瞄的当前姿态。瞄准姿态与对应模型配对失败时，先归还临时写入，再维持有效配对。 |
-| 后续姿态 | 在既有归属检查下应用专用瞄具、翻越、轮盘手势。翻越可借用根骨及左臂。轮盘手势只写左臂。 |
-| 归还 | 先归还翻越借用，再归还压低根骨、镜片附件、换弹和侧瞄；最后结束手势借用。归还仍核对线程、骨架、缓冲和定义。 |
+| 后续姿态 | 在既有归属检查下应用专用瞄具、翻越、轮盘手势。翻越可借用根骨及左臂。轮盘手势只写左臂，可与同一次层级计算中不重叠的镜片附件借用共存。 |
+| 归还 | 先归还最后发布的轮盘或翻越借用，随后归还压低根骨、镜片附件、换弹和侧瞄。归还和嵌套回退均核对线程、骨架、缓冲和定义，手势验证受保护骨骼时附件仍保持同一次层级计算的值。 |
 
 [姿态调度](../../work/native/action_core/NativeRootReloadPolicy.h) · [归还顺序](../../work/native/action_core/UnifiedDisplayScope.h)。防穿模系数与手势源骨架由实际计算和校验返回，诊断字段只用于记录。调试快捷键继续单独控制主动采集。
 
 ### 第一人称调度诊断
 
 在「游戏实时观测」开启「调试快捷键」，应用并重启游戏后再使用本页的 F6、F7、F8、F9 或 Ctrl+F10。采集第一人称动作时，在本地单人第一人称腰射状态按一次 `Ctrl+F10`。先静止约 2 秒，再持续移动、冲刺与短暂停速约 12 秒。采集自动结束，日志写到游戏目录 `BF2OE/logs/motion-schedule/motion-*.jsonl`。读数区分原生动画更新、骨架计算完成、原始手部网格提交和主交换链成功提交。只在已验证的原始材质作用域、当前本地骨架及第一人称深度分界均匹配时计入绘制记录。材质表槽数表示表长，实际贡献槽和所消费的骨架版本无法确认时记为未知。此时复用和混代同样记为未知。
+
+当头部带有 `drawSampleVersion=1` 时，按以下顺序定位手部采集缺口。字段为 v4 的可选扩展，老记录缺字段时保留未知。
+
+1. `fullDepthCandidates` 只计完整清深候选，`nearClears` 只计进入采集边界的次数。`captureRoute` 区分原生渲染器分界、已配对的转发分界、无分界和取样失败。设备直通时仅允许在这两种已确认分界上只读观察，未开放额外的渲染权限。
+2. 在边界成立后，依次看 `originalCandidates`、`matchedTokens`、`handMatches`、`targetMisses`、`ownerMisses`、`drawFailures`。比较同一进程创建时间、PID、线程和设备内的数据。材质作用域匹配只说明该原始调用被识别。
+3. `preDrawHierarchy` 按成功的原始绘制保存绘制前骨架观测（旧采集每个间隔前 8 次，带 paletteMatchVersion 的采集整次共享 32768 条，满后在该间隔结束时停止），多余次数记入 `drawSamplesLost`。`dip` 顺序为类型、基顶点、最小顶点、顶点数、起始索引和图元数。用序号和 QPC 区分绘制前的骨架与 Present 时的最新骨架。两者相同也不能证明设备已使用这次骨架，仍保留 `consumedHierarchy=null`。测试入口为 `python -B tests-unified/test_motion_draw_capture.py`，运行隐藏窗口 D3D9 设备和模拟的手部提交。
+
+头部有 `paletteMatchVersion=1` 时，用 `python -B diagnostics/analyze_motion_draws.py --draws motion-示例.jsonl` 查看各次绘制，省略 `--draws` 只列汇总。每份文件单独统计。旧文件可用 native 部分，缺少绘制证据时 result 为 insufficient_evidence。
+
+- 动画更新 U 与层级完成 H 分开计数。native 只比较相邻成功提交、同一装备和骨架、线程和代次一致、无丢记录的样本。singleStep 只计两者各前进一步且都在上次提交开始之后的 U→H 间隔。updateOnly 表示 U 前进而 H 不动。longestUpdateOnly 定位最长连续段，hierarchyAgeMs 表示段末距离最后一次观测到 H 的时间。隐藏手部、观测入口失配也可能导致 H 停止。
+- `preDrawHierarchy[].paletteMatch` 比对当前原始绘制前的设备 VS 常量、当前材质矩阵表和最近至多四次连续 H。仅识别 VS3 MatBones 列布局。按材质槽的 partId 取骨架，计算绑定矩阵乘骨架的前三列，每个分量绝对误差上限 0.00002。matches 和 tableMatches 分别为设备和表的整表匹配位，低位起表示 H、H−1、H−2、H−3。sameSlots 是设备和表逐槽按位相同的掩码。stamp 只供对照。
+- current_match 和 older_match 表示窗口内唯一数值候选，serial 是候选 H，update 是当时最近的同归属 U。ambiguous 表示多个 H 等价，split_candidates 表示各槽都能找到候选却没有公共版本，unmatched 表示窗口内无法解释。缺表、布局未知、快照竞争等单列，不能算作旧姿态。未验证真正起作用的顶点权重、代理后续改写或最终像素，consumedHierarchy、reuse 和 mixed 仍为 null。
+- 只统计 drawWitness 成立的间隔。比较同一设备、线程、对象、LOD、着色器、材质和绘制参数在同一或相邻间隔的记录。repeatCandidate 表示 H 已前进而唯一候选未变。此时若 tableMask 为 1 而 deviceMask 为 2，优先查表到设备的常量提交。两者都为 2 时优先查材质表生成。noNewHierarchy 表示观测到的 H 未变，若同时 updateAdvanced，优先查更新到层级的路径。ageH 为层级次数，candidateToProbeMs 终点为读取着色器之前，probeMs 单列观测成本，均不能当作 GPU 延迟。
+
+头部有 `timingVersion=1` 时，执行 `python -B diagnostics/analyze_motion_draws.py --timing --draws motion-示例.jsonl`。ReadTiming 用独立的 92 字节结构，保留运动快照的布局。它在 Present 前单独读取，更新、层级或丢记录计数变化时 timing 为 null。
+
+- 先看相邻成功提交内的 updateToEntryMs、entryToReturnMs、returnToHMs 和 hToPresentMs。仅当 U、H、同线程入口与返回各一步且顺序成立时拆分。入口与返回来自 RootHierarchyHook 的两个观测点，包含回调和姿态处理。alignedDraws 要求同一 U 和 H 的序号及 QPC 均匹配，列出 H 到探测、探测本身、绘制前到 Present 的间隔。后者包括其他提交工作。不同步的绘制仍可在 --draws 中按自身快照查看。
+- U 前进而 H 停留时，gapEvidence 区分没有入口、未见返回、观测锁冲突、作用域/深度/资格不符。entered、local、returned 分别累计上一次有效 U 对应骨架的层级入口、局部处理事件 2、事件 4 返回。markLoss 变化时不做分段归因。noEntryGateSet 表示 U 和 Present 前两次抽样中角色 +0x254 都非零，该字段能触发原生跳过，但没有直接观测分支。noEntryGateClear 仍可能是上层调度未调用。
+- paletteAtUpdate 按 U 时当前有效的同一骨架数组与上次 H 对照全部 70×16 个分量的位值。different 表示期间有其他写入或未被观察的变化，same 不能排除重复写入相同姿态。witnessAfterUpdate 只说明有 U 之后且与当前 H 对齐的原始手部绘制。缺少绘制记录时不推断手部是否可见。
+
+头部有 `movementVersion=1` 时，`native.movement` 提供本地第一人称的只读运动记录。保留原有版本 4、绘制前观测和最近切瞄记录。按以下顺序分析冲刺退出。
+
+1. 用同一角色、装备、上下文、骨架、线程和代次内的 `movement.updateSerial`、`movement.pass` 区分动画更新与本次层级。按 pass 对齐 `native.action`。Present 时的最新 update 可能已经前进。没有配对时 movement 为 null。多次更新以最终配对为准，遇到序号跳变、丢记录或截断不能推断中间动作。
+2. `worldTick` 是 B420 世界步数，`speed` 是动画上下文速度，已可能受姿势或开火限制覆盖。仅在同一世界步和对象、线程匹配时提供 `sprintStep`。其 serial 为采集期间本地非视觉仿真调用序号，qpc 记录原生冲刺更新返回后的时间。多帧共用一步时先去重。requested、previousRequest 是玩家当前与上次请求，未知为 null。pending 是调用前的一次性请求，activeBefore/After 是实际活动状态。对照 blocked、staminaBefore/After、原始 dt 和实际 appliedDt。返回 43 也可由受阻或耗尽产生，不能单独认定松键。不要用 action.messages 代替冲刺请求。
+3. plays 记录本次更新中送入原生 Play 的 trigger、bundle、priority、start、speed 和返回 instance，按返回次序至多 8 条。weights 最多 12 条，按 apply、path、instance 对照事件和姿态两路。source 是实际取权重的实例，可能与原采样 instance 不同。native 和 selected 分别为来源 +28 原值和实际加载标量，decision 为 0 旁路、1 应用、2 无效。后续原生运算仍乘原采样实例 factor24 和 factor20，事件路径另乘 eventFactor。记录不代表最终骨骼或 GPU 贡献。以 playCount、weightCount 对照数组长度判断截断。仅过渡开关打开且当前采样通过归属检查时有权重观测，空数组不能解释为权重为零。
+
+源码检查可运行 `py -B tests-unified/test_sprint_capture.py`。实测优先比较主动松开、按住减速、快速重按和体力耗尽，按同一 sprint 实例记录从请求撤销到首次 base 下降间的更新数。未接入预测或权重修正。
 
 [动作诊断日志 v4](../../lens-mvp/source/motion_schedule_capture.hpp) 沿用同一快捷键，记录全屏镜识别、ADS 参考来源、换弹姿态发布结果与侧瞄准入状态。复现动作交接时，可在静止校准后正常进行换弹、主侧瞄切换和切枪。先查看末行的 `wristJumpAttempts`，按 `attempt` 找对应记录并查看前后约 100 ms。连续同一角色、装备、上下文和骨架的相邻层级中，手腕相对装备 54 单步转角超过 30° 或位移超过 0.05 个资源单位时标记。左腕为 `wristJumpMask` 的位 0，右腕为位 1。该标记用于选取复查片段，切换装备时另看 `hierarchy.epoch` 和 `weapon` 的变化。
 
@@ -93,7 +128,7 @@ py -3 -B tests-495/verify_renderer_contract.py --stock "$Stock" --redux "$Redux0
 
 `native.lastSightSwitch` 记录最近一次瞄准切换决策。只有角色、装备和动画上下文与当前层级一致，且处于 250 毫秒窗口内才会输出事件。`WaitFire`、`KeepReload`、`KeepModern`、`CarryBolt` 分别表示等待射击、保留原生换弹、保留改进换弹和承接拉栓。该字段记录动作层决策，最终画面仍要与层级和实际绘制证据对照。
 
-[快照协议](../../lens-mvp/source/motion_schedule_protocol.hpp) 在原 2684 字节之后追加 44 字节事件，现为 2728 字节。新原生端按旧请求长度返回原前缀，新镜片端读取 2728 字节。正式构建需要同步更新原生运行时、启动桥、镜片组件和宿主，按构建产物校验内嵌配对。
+[快照协议](../../lens-mvp/source/motion_schedule_protocol.hpp) 的基础前缀为 2684 字节，加入切瞄事件后为 2728 字节，R181 追加 904 字节的运动诊断，完整长度为 3632 字节。新原生端仍可按旧请求长度返回原前缀，新镜片端读取完整快照。正式构建需要同步更新原生运行时、启动桥、镜片组件和宿主，按构建产物校验内嵌配对。
 
 ## 轮盘、移动态与游泳
 
@@ -194,7 +229,7 @@ CND 实机复测应在同一装备上分别用普通模式和 F8 强制模式双
 - 普通放大与准星裁剪在没有材质回调时可从当前 D3D9 绘制首次识别。先检查透明状态、紧凑顶点格式、第一人称投影、当前纹理和网格计数。着色器优先使用实际采样的漫反射绑定。没有常量表时，只有唯一声明且实际采样的 2D 纹理位于 s0 才接受该采样证据。它不能替代手动标记。已有材质回调拒绝、失效或作用域不匹配时不降级。
 - 扇形和同心环候选可以直接进入 GPU 验证。已确认的 K1 过渡玻璃仍可按同一对象、倍率档、缓冲及绘制目标补充筛选。只有当帧可见区域、原始覆盖、闭合边界和尺寸等检查通过后才能建立跟踪。独立路径不能用整图读回兜底。无需缩放时，支持当前行遮罩的路径从首次确认开始使用全分辨率行数据，跳过额外的显示遮罩生成。热成像、敌人高亮和具名材质标记仍依赖各自的渲染器支持。
 - F6 的 `diagnostic.independentCandidates`、`independentAttempts` 统计直接匹配或精确跟随的绘制及合成尝试。`pairedLodCandidates`、`pairedLodAttempts` 只记录用过渡玻璃匹配的当次绘制。结合 `initialGpuReason`、`initialCompactReads`、`lastComposite` 和 `hudClip` 核对首次确认、跟随和裁剪。提交成功不能证明最终画面。
-- 镜片投影和可见行遮罩都可能包含镜口装饰边。边缘处理由合成器的 `transition_control` 统一生成，识别分支不再决定是否补偿。固定遮罩、实时边界、行遮罩、CPU 上传和预缩放路径均使用同一规则。已缩放的输入保留原设置用于计算剩余边缘宽度，不重复缩放。启用内侧过渡时，沿 GPU 已有的各方向半径提前将放大位移平滑降到零。沿每条射线换算实际像素半径，在视口短边的 15% 到 27.5% 之间连续插值。默认 25% 过渡时，常规预留为半径的 12.5%，大镜片上限为 20%，两端均扣除已有内缩。F6 的 `edgeReserveFraction` 和 `largeEdgeReserveFraction` 记录两端参数，未读回逐像素结果。此策略不检测实际镜筒深度，也不修改镜片遮罩、准星或后处理范围。过渡为 0 时不使用该策略。
+- 镜片投影和可见行遮罩都可能包含镜口装饰边。边缘处理由合成器的 `transition_control` 统一生成，识别分支不再决定是否补偿。固定遮罩、实时边界、行遮罩、CPU 上传和预缩放路径均使用同一规则。已缩放的输入保留原设置用于计算剩余边缘宽度，不重复缩放。启用内侧过渡时，沿 GPU 已有的各方向半径提前将放大位移平滑降到零。沿每条射线换算实际像素半径，在视口短边的 15% 到 27.5% 之间连续插值。只要内侧过渡大于 0，常规预留为半径的 12.5%，大镜片上限为 20%，两端均扣除已有内缩。默认过渡宽度仍为 25%，宽度随实际放大倍率略作调整。放大过渡带内有轻微暗角，完整放大区、边缘保护区以及热成像和敌人高亮不受这项暗角影响。F6 的 `edgeReserveFraction` 和 `largeEdgeReserveFraction` 记录两端参数，未读回逐像素结果。此策略不检测实际镜筒深度，也不修改镜片遮罩、准星或后处理范围。过渡为 0 时不使用该策略。
 - F6 的 `diagnostic.lastComposite` 在合成提交后记录 `maskPath`、`regionScalePercent`、`edgeReserveFraction` 和 `largeEdgeReserveFraction`。末两项是提交给着色器的半径预留系数，实际预留按当帧镜片尺寸插值。旧版仅有一个预留值时，汇总工具用该值表示原固定过渡。从仓库运行 `python -B build-tools/lens_f6_review.py <采集目录或 summary.json>` 可逐份核对合成路径、过渡参数和读回尝试次数。输出的合成耗时是 CPU 经过时间，包含驱动等待。旧记录缺少这些字段时标明缺失。成功提交仍需对照截图或录屏确认画面。 [F6 汇总工具](../../build-tools/lens_f6_review.py)
 - K1 在倍率未达标时，完整的当前镜片也可建立仅用于 HUD 的跟踪。中心移出后用当前几何重建，不需要再次命中中心。首次就偏心且没有可信历史时仍需取得有效选区。临时过渡玻璃不能单独建立跟踪。
 - F6 的 `diagnostic.hudClip` 按帧记录已发布遮罩 `published`、进入准星绘制分支 `scoped`、缺少当帧遮罩 `noMask`、身份或瞄具变化 `ownerMismatch`、HUD 索引不匹配 `indexMismatch`、合成提交成功 `submitted`、回退原绘制 `bypass` 和调用失败 `failed`。一个遮罩可对应多个 HUD 绘制。提交成功不保证可见像素，未增加 GPU 读回。

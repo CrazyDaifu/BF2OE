@@ -1,4 +1,5 @@
 #pragma once
+#include "AdsActionDepth.h"
 #include "BoltFallbackBlend.h"
 #include "GripSpace.h"
 // Missing-ADS-shift fallback. Native normal32 still owns time, events, priority
@@ -222,7 +223,8 @@ static bool BoltFallbackApply(void* skeleton,void* actor,u32 caller,bool* sideSa
  PoseMatrix aimRoot=PoseMul(bolt_fallback_output[0],PoseInv(targetCamera));
  if(!side){PoseMatrix baseCamera=RootArmInterpolate(targetCamera,c.hip[0],weight);
   baseRoot=PoseMul(RootArmInterpolate(bolt_fallback_output[0],c.hip[1],weight),PoseInv(baseCamera));baseGun=RootArmInterpolate(bolt_fallback_output[53],baseGun,weight);}
- PoseMatrix correction=PoseMul(PoseInv(PoseMul(baseGun,baseRoot)),PoseMul(bolt_fallback_output[53],aimRoot));
+ const PoseMatrix targetGun=PoseMul(bolt_fallback_output[53],aimRoot);
+ PoseMatrix correction=PoseMul(PoseInv(PoseMul(baseGun,baseRoot)),targetGun);
  bolt_fallback_next_lift=r.entryLift;
  const float age=PresentationTime::Elapsed(r.entryClock,clock_ms(),display_scope.serial,true);
  const float entry=ActionInertia::ease(age/(float)RootReloadBlendMs());
@@ -253,6 +255,9 @@ static bool BoltFallbackApply(void* skeleton,void* actor,u32 caller,bool* sideSa
   if(!GripSpace::follow(field<PoseMatrix>(pose,54*72),bolt_fallback_output[53],bolt_fallback_output[0]))return false;
   last=1;
  }
+ const float depthGain=(side?1.f:r.aimPhase)*(r.hasEntry?entry:1.f);
+ if(depthGain>0)AdsActionDepth::constrain(bolt_fallback_output[0],last==1?field<PoseMatrix>(pose,54*72):bolt_fallback_output[53],camera,targetGun.a[14],depthGain);
+ if(!GripSpace::guard(pose,camera,bolt_fallback_output,last,side))return false;
  bool published=BoltFallbackCacheLive()&&BoltFallbackContributes(r.context)&&
   (last==69?DisplaySidePublish(skeleton,pose,c.defs,hash,bolt_fallback_output):
             DisplayLocalsPublish(skeleton,pose,c.defs,hash,1,last,bolt_fallback_output));
@@ -260,7 +265,7 @@ static bool BoltFallbackApply(void* skeleton,void* actor,u32 caller,bool* sideSa
   // Do not carry an unsubmitted attachment arc into the next frame.
   if(!rootOnly&&r.hasEntry&&last<r.entryLast)r.entryLast=last;
   r.routeKnown=true;r.lastSide=side;
-  r.holdGrip=rootOnly;r.entryLift=bolt_fallback_next_lift;
+  r.holdGrip=last==1;r.entryLift=bolt_fallback_next_lift;
   if(sideSample)*sideSample=side;
  }
  return published;

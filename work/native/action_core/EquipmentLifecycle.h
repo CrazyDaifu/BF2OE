@@ -557,6 +557,8 @@ extern "C" void* __fastcall EquipmentPlayDispatch(void* context,void*,void* trig
  const bool boltSwitch=BoltAimBeforePlay(context,trigger,priority);
  u32 diagnosticToken=MotionPlayBefore(context,trigger,bundle);
  void* result=((EquipmentPlayFn)EquipmentOriginalPlay)(context,trigger,bundle,priority,start,speed);
+ if(MotionDiagnostic::scheduleActive&&diagnosticToken)
+  MotionDiagnostic::SchedulePlay(context,diagnosticToken,trigger,bundle,priority,start,speed,result);
  void* actualTrigger=0;
  if((retimed||playback.fades.mask)&&RootPlayedMember(context,bundle,result,actualTrigger)){
   if(retimed&&field<float>(result,0x38)!=speed)*(float*)((u8*)result+0x38)=speed;

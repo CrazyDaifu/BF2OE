@@ -1,5 +1,60 @@
 # 更新记录
 
+## R186
+
+- 修正部分武器在轮盘手势起手、收手或移动中接续时的手腕突跳，改善前臂折叠时的旋转过渡。
+  Fixed sudden wrist flips on some weapons when starting, ending, or chaining radial gestures while moving. Arm rotation is smoother when the elbow bends close to the shoulder.
+
+- 更新 MCX 示例的首次上膛、换弹、翻镜、跑动和转趴动作，以及配套模型和声音。完整试玩包中的覆盖层需要成套使用。
+  Updated the MCX example's initial chambering, reloads, magnifier movement, running and transitions to prone, along with the matching model and sounds. Use the complete overlay from the full test package.
+
+- 自定义配装支持搜索、收藏、单栏恢复和条件批量编辑。规则编辑器增加预检，以及整局、连杀、限时和武器熟练度预设。
+  Custom loadouts now support search, favorites, per-slot restore, and bulk condition edits. The rule editor adds validation and presets for round-wide, killstreak, timed, and weapon-proficiency rules.
+
+- 异步局部寻路减少请求报文的重复复制，跳过无待处理项时的空回收和空预留。取消、退出、代次和容量校验沿用现有流程。
+  Asynchronous local pathfinding now copies its request packet once and skips empty reclamation and reservation work. Cancellation, shutdown, generation, and capacity checks are preserved.
+
+- 两个局部寻路工作进程同时空闲且当前重批次独占就绪时，可分摊该批请求，按原顺序合并并整批交付。
+  When both local pathfinding workers are idle and a qualifying heavy batch is the only ready batch, they can share its requests. Results are merged in order and delivered as one batch.
+
+- 改善部分武器开镜后起步、停步和开火时枪身突然前后跳动的问题。保留原有的行走起伏和射击后坐。
+  Reduced sudden forward and backward shifts when starting to walk, stopping or firing while aiming. Native movement and firing recoil are preserved.
+
+- 减少开镜拉栓和换弹时枪身的前后位移。独立瞄具使用的拉栓动作若偏离原瞄准位置，会校正偏移并减轻晃动。保留开火后坐和原生动作时序。
+  Reduced forward and backward weapon movement while cycling the bolt or reloading in ADS. Bolt animations that start and end off-center on separate sight models now stay closer to the aiming position. Firing recoil and animation timing are preserved.
+
+- 镜内放大的内外倍率过渡更平缓，过渡带内增加轻微暗角。调整过渡宽度时保留镜口边缘保护，热成像和敌人高亮不叠加暗角。
+  In-scope magnification blends more smoothly toward the rim, with subtle darkening confined to the transition band. The rim guard stays in place when the transition width changes. Thermal vision and enemy highlighting do not get the darkening effect.
+
+## R181
+
+- 重做 11 个轮盘指令的 23 条默认手势，调整左手位置，减少与持枪右手和枪身的干涉。改进松指、回握、连续指令接续和低帧率回稳。默认一秒完成，进入、主体和退出分别为 180、550、270 毫秒，支持逐指令调节位置。
+  Reworked all 23 default animations across 11 radial commands. The left hand has more clearance from the weapon and right hand. Improved finger release, regripping, chained gestures and settling at low frame rates. The default one-second gesture uses 180 ms to enter, 550 ms for the main action and 270 ms to return. Position can be tuned per command.
+
+- 更新第一人称潜泳前进和冲刺动作。双手靠拢前伸、向两侧划水后从低位回收。
+  Updated first-person underwater forward and sprint strokes. Both hands extend together, sweep outward and recover low.
+
+- 更新 MCX 示例的双向翻镜、两条检视和两条非空仓换弹动作，保留双手与枪身的相对握持。新动作随示例覆盖层提供。
+  Updated six MCX example animations for both magnifier directions, two inspections and two reloads with rounds remaining. Both hands retain their relative grip on the weapon. The updated assets are included in the example overlay.
+
+- Ctrl+F10 增加冲刺仿真步、原生 Play 与两路采样权重，以及层级耗时和手模绘制前的骨谱对照。骨谱对照给出数值候选，实际提交来源仍以采集证据为准。
+  Ctrl+F10 now records sprint simulation steps, native Play calls, and both weight sampling paths. It also reports hierarchy timing and compares bone matrices before hand draws. Matrix matches are numerical candidates. Actual submission provenance still requires supporting evidence.
+
+- 改善多级附件、多片玻璃及高面数镜片的识别。用当前模型和实际镜口区分玻璃与全屏二维准星。F6 增加选中遮罩及候选信息，F7 可核对实际选区。
+  Improved detection for nested attachments, multi-pane optics, and dense lens meshes. The current model and aperture help distinguish glass from full-screen 2D reticles. F6 adds selection diagnostics, and F7 shows the selected aperture.
+
+- 改善开镜换弹时对隐藏枪身的识别，支持向后或侧向移开枪身的瞄具。独立旋转的镜片可保留原生瞄准角度，活动附件仍可随换弹动作移动。
+  Improved ADS reloads for sights that move the weapon mesh backward or sideways. Independently rotated lenses can keep their native aiming angle while moving attachments follow the reload.
+
+- 改善侧瞄、换弹和拉栓的姿态检查。遇到异常手臂变形时保留原生握姿，避免将整套手臂移向隐藏的枪身。扩展了对不同骨骼命名及额外前臂辅助骨骼的识别。
+  Improved pose checks for alternate aiming, reloads and bolt cycling. The game keeps the native grip when an arm would distort and avoids pulling both arms toward a hidden weapon mesh. More bone naming variants and extra forearm helper bones are recognized.
+
+- 离线武器配置检查会跳过动画图的注释块，注释中的 Bundle 或 Trigger 声明不会通过引用检查。
+  The offline weapon profile checker skips comment blocks when validating Bundle and Trigger references.
+
+- 修正 MCX 镜片附件可能阻止轮盘手势的问题。左臂和镜片附件可以在同一次骨架更新中独立显示，并按顺序恢复。
+  Fixed an optic attachment conflict that could block radial gestures on the MCX. The left arm and optic attachment can render independently within the same skeleton update and are restored in order.
+
 ## R180
 
 - 改善开镜时隐藏主枪身的武器在通用侧瞄和滑铲中的持枪位置。射击和拉栓沿用同一侧瞄参考，换弹切回主瞄时按枪模交接结果保留或归还临时姿态。

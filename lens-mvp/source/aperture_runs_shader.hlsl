@@ -7,11 +7,41 @@ sampler2D Runs : register(s3);
 float4 Size : register(c0);
 float4 Mode : register(c1);
 float freeAt(float x,float y){return tex2Dlod(Open,float4((float2(x,y)+.5)/Size.xy,0,0)).a;}
+float4 lineAt(float y){return tex2Dlod(Runs,float4(.5,(y+.5)/Size.y,0,0));}
+bool contains(float4 r,float x){return (x>=r.x&&x<r.y)||(x>=r.z&&x<r.w);}
+float4 verify(float y){
+    if(y==0)return float4(0,0,3,0);
+    float4 r=lineAt(y);
+    if(r.y==0)return 0;
+    float4 a=lineAt(y-1),b=lineAt(y+1);
+    float miss=0,first=r.y-r.x,n=first+r.w-r.z;
+    [loop]for(int group=0;group<40;++group){
+        [loop]for(int i=0;i<192;++i){
+            float k=group*192+i;
+            if(k>=n)break;
+            float x=k<first?r.x+k:r.z+k-first;
+            if(!contains(a,x))miss=max(miss,freeAt(x,y-1));
+            if(!contains(b,x))miss=max(miss,freeAt(x,y+1));
+        }
+        if((group+1)*192>=n)break;
+    }
+    return miss>.5?float4(-1,-1,-1,-1):r;
+}
 // Read four pixels at a time. Only mixed groups and transitions need
 // per-pixel run accounting. This pass is skipped on any fast acceptance.
 float4 main(float2 pos:VPOS):COLOR0{
     float4 h=tex2Dlod(Choices,float4(.25,.5,0,0));
     float4 v=tex2Dlod(Choices,float4(.75,.5,0,0));
+    [branch]if(Mode.x>4.5){
+        [branch]if(h.z>h.x||v.z>v.x){
+            float y=floor(pos.y);
+            if(h.z>h.x)return tex2Dlod(Fast,float4(.25,(y+.5)/Size.y,0,0));
+            if(y>=v.z-v.x)return 0;
+            return float4(tex2Dlod(Fast,float4(.75,(y+.5)/Size.y,0,0)).xy,2,0);
+        }
+        if(h.w<0||v.w<0)return 0;
+        return verify(floor(pos.y));
+    }
     if(h.z>h.x||v.z>v.x||h.w<0||v.w<0)return 0;
     float y=floor(pos.y);
     if(y<1||y>=Size.y-1||abs(y-Size.w)>Mode.y)return 0;

@@ -3,7 +3,7 @@
 
 namespace bf2oe_motion_schedule {
 constexpr int Request=48;
-enum Command : uint32_t { Read=2, End=3, Begin=4 };
+enum Command : uint32_t { Read=2, End=3, Begin=4, ReadTiming=6 };
 struct Pose {
     uint32_t serial, actor, weapon, context, skeleton, palette, epoch, thread, tick;
     uint32_t qpcLow, qpcHigh;
@@ -37,12 +37,45 @@ struct SwitchEvent {
     SwitchDecision decision;
     uint32_t trigger, bundle, instance;
 };
+// Appended to the R180 snapshot. Zero serial means no matching observation.
+struct SprintStep {
+    uint32_t serial, worldTick, qpcLow, qpcHigh, flags, requested, previousRequest, pending, activeBefore;
+    uint32_t blocked, activeAfter, pendingAfter, result;
+    float dt, appliedDt, factor, staminaBefore, staminaAfter;
+};
+struct PlaySample {
+    uint32_t token, trigger, bundle, priority, instance;
+    float start, speed;
+};
+struct WeightSample {
+    uint32_t apply, eventPath, instance, source, bundle, decision;
+    uint32_t nativeBits, selectedBits, factor20Bits, factor24Bits, eventBits;
+    float base;
+};
+constexpr unsigned MaxPlays=8, MaxWeights=12;
+struct Movement {
+    uint32_t update, worldTick, pass, mode, playCount, weightCount;
+    float dt, speed;
+    SprintStep step;
+    PlaySample plays[MaxPlays];
+    WeightSample weights[MaxWeights];
+};
+// Independent query. Only accept in conjunction with the same U/H and drops.
+struct Timing {
+    uint32_t update, hierarchy, dropped, gateAtUpdate, gateAtPresent;
+    uint32_t entered, local, returned, lockMiss, scopeMiss, depthMiss, proofMiss;
+    uint32_t markLoss, comparedHierarchy, paletteDifferent;
+    uint32_t entryUpdate, entryThread, entryLow, entryHigh;
+    uint32_t returnUpdate, returnThread, returnLow, returnHigh;
+};
+static_assert(sizeof(Timing)==92,"motion timing ABI");
 struct Snapshot {
     Pose update, hierarchy;
     uint32_t dropped, mesh, paletteHash;
     uint32_t matrices[3][16]; // left wrist 7, right wrist 33, weapon bone 54
     ActionSample action;
     SwitchEvent lastSwitch; // Most recent decision, independent of the sampled hierarchy.
+    Movement movement;
 };
-static_assert(sizeof(Snapshot)==2728,"motion schedule x86 ABI");
+static_assert(sizeof(Snapshot)==2728+sizeof(Movement),"motion schedule x86 ABI");
 }

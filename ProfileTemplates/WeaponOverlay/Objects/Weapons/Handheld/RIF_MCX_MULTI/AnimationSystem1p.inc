@@ -1,7 +1,7 @@
 animationSystem.cameraSpring.use 1
-animationSystem.cameraSpring.amplitude 0.02/0.02/0.02
-animationSystem.cameraSpring.zoomDamping 2.9/2.9/0
-animationSystem.cameraSpring.stiffness 10/10/10
+animationSystem.cameraSpring.amplitude 0.03/0.02/0.03
+animationSystem.cameraSpring.zoomDamping 3/3/4
+animationSystem.cameraSpring.stiffness 60/60/60
 animationSystem.cameraSpring.move 2/2/2
 animationSystem.cameraSpring.look 1/1
 animationSystem.cameraSpring.fire 0/0/50
@@ -15,7 +15,7 @@ animationManager.looping 0
 
 rem RELOAD R0 ordinary branch candidates, native timing owned by A
 animationSystem.createAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_MCX_reload_tactical.baf
-animationManager.length 1.2
+animationManager.length 1.65
 animationManager.looping 0
 
 animationSystem.createAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_MCX_reload_fast.baf
@@ -33,9 +33,9 @@ animationSystem.createAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animation
 animationManager.looping 0
 animationManager.length 3.5
 animationSystem.createAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_CQ300_run.baf
-animationManager.length 0.666667
+animationManager.length 1.2
 animationSystem.createAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_CQ300_sprint.baf
-animationManager.length 0.708333
+animationManager.length 0.7
 animationSystem.createAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_CQ300_stand.baf
 animationSystem.createAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_MCXSE_tozoom.baf
 animationManager.looping 0
@@ -76,8 +76,8 @@ animationBundle.fadeOutTime 0.2
 animationBundle.addAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_CQ300_run.baf
 
 animationSystem.createBundle sprint
-animationBundle.fadeInTime 1.2
-animationBundle.fadeOutTime 0.4
+animationBundle.fadeInTime 0.22
+animationBundle.fadeOutTime 0.2
 animationBundle.addAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_CQ300_sprint.baf
 
 animationSystem.createBundle still
@@ -167,8 +167,8 @@ animationBundle.isLooping 1
 animationBundle.addAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_CQ300_run.baf
 
 animationSystem.createBundle ac_CQ300_sprint_base
-animationBundle.fadeInTime 1.2
-animationBundle.fadeOutTime 0.4
+animationBundle.fadeInTime 0.22
+animationBundle.fadeOutTime 0.2
 animationBundle.isLooping 1
 animationBundle.addAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_CQ300_sprint.baf
 
@@ -233,8 +233,8 @@ animationBundle.isLooping 1
 animationBundle.addAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_CQ300_run.baf
 
 animationSystem.createBundle ac_CQ300_sprint_alt
-animationBundle.fadeInTime 1.2
-animationBundle.fadeOutTime 0.4
+animationBundle.fadeInTime 0.22
+animationBundle.fadeOutTime 0.2
 animationBundle.isLooping 1
 animationBundle.addAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_CQ300_sprint.baf
 
@@ -415,8 +415,8 @@ animationBundle.isLooping 1
 animationBundle.addAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_CQ300_run.baf
 
 animationSystem.createBundle ac_CQ300_sprint_side_base
-animationBundle.fadeInTime 1.2
-animationBundle.fadeOutTime 0.4
+animationBundle.fadeInTime 0.22
+animationBundle.fadeOutTime 0.2
 animationBundle.isLooping 1
 animationBundle.addAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_CQ300_sprint.baf
 
@@ -475,8 +475,8 @@ animationBundle.isLooping 1
 animationBundle.addAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_CQ300_run.baf
 
 animationSystem.createBundle ac_CQ300_sprint_side_alt
-animationBundle.fadeInTime 1.2
-animationBundle.fadeOutTime 0.4
+animationBundle.fadeInTime 0.22
+animationBundle.fadeOutTime 0.2
 animationBundle.isLooping 1
 animationBundle.addAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_CQ300_sprint.baf
 
@@ -607,12 +607,112 @@ animationTrigger.addChild normal
 animationTrigger.addBundle ac_aim_enter_normal
 animationTrigger.message 4
 
+rem MCX first-person prone transitions. Native specialMoves dispatch owns playback.
+animationSystem.createAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_MCX_sprint_toprone.baf
+animationManager.length 1.7
+animationManager.looping 0
+animationSystem.createBundle mcx_sprint_toprone
+animationBundle.isLooping 0
+animationBundle.fadeInTime 0.06
+animationBundle.fadeOutTime 0.3
+animationBundle.addAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_MCX_sprint_toprone.baf
+
+animationSystem.createAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_MCX_toprone.baf
+animationManager.length 1.1
+animationManager.looping 0
+animationSystem.createBundle mcx_toprone
+animationBundle.isLooping 0
+animationBundle.fadeInTime 0.06
+animationBundle.fadeOutTime 0.3
+animationBundle.addAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_MCX_toprone.baf
+
+animationSystem.createAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_MCX_toprone_rev.baf
+animationManager.length 1.2
+animationManager.looping 0
+animationSystem.createBundle mcx_toprone_rev
+animationBundle.isLooping 0
+animationBundle.fadeInTime 0.06
+animationBundle.fadeOutTime 0.2
+animationBundle.addAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_MCX_toprone_rev.baf
+
+animationSystem.createAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_MCX_zoom_toprone.baf
+animationManager.length 0.7
+animationManager.looping 0
+animationSystem.createBundle mcx_zoom_toprone
+animationBundle.isLooping 0
+animationBundle.fadeInTime 0.12
+animationBundle.fadeOutTime 0.2
+animationBundle.addAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_MCX_zoom_toprone.baf
+
+animationSystem.createAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_MCX_zoom_toprone_rev.baf
+animationManager.length 1.2
+animationManager.looping 0
+animationSystem.createBundle mcx_zoom_toprone_rev
+animationBundle.isLooping 0
+animationBundle.fadeInTime 0.12
+animationBundle.fadeOutTime 0.2
+animationBundle.addAnimation Objects/Weapons/Handheld/RIF_MCX_MULTI/Animations/1p/1p_MCX_zoom_toprone_rev.baf
+
+animationSystem.createTrigger Trigger fromProne_zoom
+animationTrigger.addBundle mcx_zoom_toprone_rev
+
+animationSystem.createTrigger Trigger fromProne_normal
+animationTrigger.addBundle mcx_toprone_rev
+
+animationSystem.createTrigger Trigger stillToProne_zoom
+animationTrigger.addBundle mcx_zoom_toprone
+
+animationSystem.createTrigger Trigger stillToProne_normal
+animationTrigger.addBundle mcx_toprone
+
+animationSystem.createTrigger Trigger sprintToProne
+animationTrigger.addBundle mcx_sprint_toprone
+
+animationSystem.createTrigger SwitchMessageTrigger fromProne
+animationTrigger.addChild fromProne_zoom
+animationTrigger.addChild fromProne_normal
+animationTrigger.message 4
+
+animationSystem.createTrigger SwitchMessageTrigger stillToProne
+animationTrigger.addChild stillToProne_zoom
+animationTrigger.addChild stillToProne_normal
+animationTrigger.message 4
+
+animationSystem.createTrigger SwitchMessageTrigger forwardToProne
+animationTrigger.addChild stillToProne_zoom
+animationTrigger.addChild sprintToProne
+animationTrigger.message 4
+
+animationSystem.createTrigger SwitchMessageTrigger backwardToProne
+animationTrigger.addChild stillToProne_zoom
+animationTrigger.addChild sprintToProne
+animationTrigger.message 4
+
+animationSystem.createTrigger SwitchMessageTrigger leftToProne
+animationTrigger.addChild stillToProne_zoom
+animationTrigger.addChild sprintToProne
+animationTrigger.message 4
+
+animationSystem.createTrigger SwitchMessageTrigger rightToProne
+animationTrigger.addChild stillToProne_zoom
+animationTrigger.addChild sprintToProne
+animationTrigger.message 4
+
+animationSystem.createTrigger Trigger specialMoves
+animationTrigger.addChild fromProne
+animationTrigger.addChild stillToProne
+animationTrigger.addChild forwardToProne
+animationTrigger.addChild backwardToProne
+animationTrigger.addChild leftToProne
+animationTrigger.addChild rightToProne
+
 animationSystem.createTrigger Trigger startup
 animationTrigger.addBundle deploy
 
 animationSystem.createTrigger Trigger completeTree
 animationTrigger.addChild root
 animationTrigger.addChild startup
+animationTrigger.addChild specialMoves
 
 
 rem Tactical R3 profiles only; original resources retained

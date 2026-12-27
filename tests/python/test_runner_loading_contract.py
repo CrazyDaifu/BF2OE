@@ -174,9 +174,11 @@ class Installation(unittest.TestCase):
         Game.Timer=Timer
         self.h.timer_getWallTime=lambda:now[0]
         self.b.loadout_access=states.append
+        feedback=[]
+        self.b.rule_feedback=lambda *args:feedback.append(args)
         host=(ROOT/'work/bf2-native/Host/Resources/CustomKitUnlockDocument.cs').read_text(encoding='utf-8-sig')
         script=json.loads(re.search(r'internal const string AccessScript=(".*?");',host).group(1))
-        config=dict(enabled=False,effective_rules=[],access_minutes=3,access_kills=50,script=script)
+        config=dict(enabled=False,effective_rules=[],access_minutes=3,access_kills=50,access_display=3,script=script)
         manager=self.m.install(config,self.b,self.h,Game)
         self.assertFalse(manager.enabled)
         self.m._status(base.States.Playing)
@@ -190,6 +192,7 @@ class Installation(unittest.TestCase):
         current=manager.access.timer
         current.callback(current.data)
         self.assertEqual(states,[0])
+        self.assertEqual(feedback[-1],(0,-1,179,180,0,50,3))
         now[0]=390
         current.callback(current.data)
         self.assertEqual(states,[0,2])
@@ -214,6 +217,67 @@ class Installation(unittest.TestCase):
         self.m._status(base.States.EndGame)
         self.assertEqual(states[-1],0)
         self.assertEqual(manager.access.kills,0)
+
+    def test_access_silent_unlock_has_no_notice(self):
+        states=[]
+        class Timer(base.Timer):
+            def setRecurring(self, interval):self.interval=interval
+        class Game(base.BF2):pass
+        Game.Timer=Timer
+        self.h.timer_getWallTime=lambda:0
+        self.b.loadout_access=states.append
+        script="# bf2oe:notice=off\ndef allow_loadout(p):\n    return p['kills'] >= 1\n"
+        manager=self.m.install(dict(enabled=False,effective_rules=[],access_minutes=3,
+                                   access_kills=1,script=script),self.b,self.h,Game)
+        self.m._status(base.States.Playing)
+        self.m._killed(base.Player(2,2),base.Player(),None,None,None)
+        self.assertEqual(states,[0,1])
+        self.assertIsNone(manager.access.timer)
+
+    def test_round_scope_grant_and_death_reset(self):
+        grants=[]
+        self.b.loadout_grant=lambda *args:grants.append(args) or True
+        script=("# bf2oe:scope=round\ndef accept_kill(event):\n    return event['is_enemy']\n"
+                "def unlock_level(p):\n    return {'all': p['streak']>=2,'reset_on_death':True}\n")
+        manager=self.install(self.config(unlock=script))
+        player,victim=base.Player(),base.Player(2,2)
+        for i in range(2):
+            manager.onPlayerSpawn(victim,None)
+            for _ in range(2):manager.onPlayerKilled(victim,player,None,None,None)
+        runner=manager.runners[0]
+        self.assertFalse(runner.failed,self.h.logs)
+        self.assertEqual(runner.total_kills,2)
+        self.assertEqual([g[2] for g in grants],[0,255])
+        manager.onPlayerKilled(player,victim,None,None,None)
+        self.assertEqual(grants[-1][2:],(0,0,''))
+        self.assertEqual((runner.total_kills,runner.streak),(2,0))
+
+    def test_timed_grant_replacement_keeps_new_ticket(self):
+        grants=[]
+        self.b.loadout_grant=lambda *args:grants.append(args) or True
+        script=("def accept_kill(event):\n    return True\ndef unlock_level(p):\n"
+                "    return {'slots':[2,3], 'class_all':True, 'equipment':['kit_a'], 'seconds':30}\n")
+        manager=self.install(self.config(unlock=script))
+        self.kill(manager)
+        runner=manager.runners[0]
+        old=runner.bonus_timer
+        self.kill(manager)
+        timer=runner.bonus_timer
+        self.assertEqual((runner.by_class[(1,2)],runner.by_weapon['rifle'],runner.team_kills[1]),(2,2,2))
+        old.callback(old.data)
+        self.assertEqual(grants[-1][2:],(6,4,'kit_a'))
+        timer.callback(timer.data)
+        self.assertEqual(grants[-1][2:],(0,0,''))
+        self.assertFalse(runner.failed,self.h.logs)
+
+    def test_grant_error_reports_rule_and_preserves_traveler(self):
+        lines=[]
+        self.b.rule_feedback=lambda *args:lines.append(args)
+        manager=self.install(self.config(unlock="def accept_kill(e):\n    return True\ndef unlock_level(p):\n    return {'slots':[9]}\n"))
+        self.kill(manager)
+        self.assertTrue(manager.runners[0].failed)
+        self.assertTrue(any(row[0]==1 and row[1]>=0 for row in lines))
+        self.assertFalse(manager.runners[1].failed)
 
     def test_retail_tuple_without_index_keeps_sparse_progress(self):
         # Simulate the missing tuple API even on a modern test interpreter.

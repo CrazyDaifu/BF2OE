@@ -392,4 +392,16 @@ ObjectTemplate.pitch 1
 ObjectTemplate.pan .5
 ObjectTemplate.reverbLevel 1
 
+ObjectTemplate.create Sound S_RIF_MCX_MULTI_BF2OE_FirstDeploy
+ObjectTemplate.soundFilename "objects/weapons/handheld/rif_mcx_multi/sounds/bf2oe_mcx_first_deploy_1p.wav"
+ObjectTemplate.lowSamples 2147483647
+ObjectTemplate.mediumSamples 2147483647
+ObjectTemplate.loopCount 1
+ObjectTemplate.is3dSound 0
+ObjectTemplate.stopType 1
+ObjectTemplate.volume 0.8
+ObjectTemplate.pitch 1
+ObjectTemplate.pan .5
+ObjectTemplate.reverbLevel 1
+
 ObjectTemplate.activeSafe GenericFireArm RIF_MCX_MULTI

@@ -95,7 +95,17 @@ static int test(unsigned& checks){
  bolt_fallback_receipt.valid=true;bolt_aim=bolt_fallback_receipt;REQUIRE(!verify(root_reload,n)&&root_reload.sightPending);
  REQUIRE(draw()==diag::CheckProjection&&sampled==.4f&&submissions==1);
  REQUIRE(!verify(bolt_fallback_receipt,n)&&bolt_fallback_receipt.sightPending);
+ auto screen=[](){return br::fullscreen(42,(u32)actor,(u32)gun,(u32)(zoom+16),1);};
+ br::begin_scene(42);REQUIRE(!screen().instance);
  answer=Overlay;tick+=30;draw();
+ REQUIRE(screen().instance==(u32)renderer&&screen().mesh==(u32)definition);
+ REQUIRE(!br::fullscreen(41,(u32)actor,(u32)gun,(u32)(zoom+16),1).instance);
+ REQUIRE(!br::fullscreen(42,(u32)actor,(u32)gun+4,(u32)(zoom+16),1).instance);
+ REQUIRE(!br::fullscreen(42,(u32)actor,(u32)gun,(u32)(zoom+16),2).instance);
+ REQUIRE(!br::fullscreen(42,(u32)actor,(u32)gun,(u32)zoom,1).instance);
+ ++rev;REQUIRE(!screen().instance);--rev;
+ br::begin_scene(42);REQUIRE(!screen().instance);
+ draw();REQUIRE(screen().instance==(u32)renderer);
  REQUIRE(verify(root_reload,n)&&verify(bolt_fallback_receipt,n)&&n==1);
  u32 initial=submissions,proof=root_reload.sightProof;
  answer=Normal;
@@ -105,7 +115,7 @@ static int test(unsigned& checks){
  draw();REQUIRE(verify(root_reload,n)&&verify(bolt_fallback_receipt,n));
  REQUIRE(!root_reload.sightPending&&submissions==initial);
  REQUIRE(verify(bolt_aim,n)&&verify(bolt_fallback_receipt,n));
- projection.id++;draw();REQUIRE(!verify(root_reload,n)&&!verify(bolt_fallback_receipt,n));
+ projection.id++;draw();REQUIRE(!screen().instance);REQUIRE(!verify(root_reload,n)&&!verify(bolt_fallback_receipt,n));
  auto ordinary=Action{actor,gun,actor,false,true,tick};
  REQUIRE(!verify(ordinary,n)&&!ordinary.sightPending&&ordinary.sightStatus==diag::Ordinary);
  initial=submissions;answer=Overlay;tick+=2000;draw();REQUIRE(submissions==initial);

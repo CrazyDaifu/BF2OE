@@ -57,6 +57,12 @@ def main():
         assert heat["maskReady"] and heat["worldMaskSubmitted"] and not heat["paletteOnlySubmitted"]
         assert palette["compositeSubmitted"] and palette["paletteOnlySubmitted"] and not palette["worldMaskSubmitted"]
         assert highlight["highlightSubmitted"] and highlight["worldMaskSubmitted"] and not highlight["paletteOnlySubmitted"]
+        assert frames[0]["sceneReceipt"]["lensEvidence"]["eligiblePixels"] is None
+        assert frames[1]["adsElapsedTicks"]==0 and not frames[1]["firstObservedValid"]
+        assert frames[2]["firstObservedValid"] and frames[2]["firstObservedValidMs"]==17
+        sample=frames[2]["sceneReceipt"]["lensEvidence"]
+        assert sample["materialSlots"]==[0,None,13,None]
+        assert sample["boundsCenter"]==[25,35.5] and sample["channel"]==5 and sample["eligiblePixels"]==321
         f6=frames[0]["sceneReceipt"]
         f7=json.loads((d / "f7.json").read_text())
         assert f7["apertureProbe"]["bounds"] is None and not f7["apertureProbe"]["colorApplied"]

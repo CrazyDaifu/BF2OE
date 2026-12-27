@@ -24,7 +24,10 @@ def main():
     parser.add_argument('--aatw',type=Path,help='Optional AATW weapons_objects.zip for --mod tests')
     parser.add_argument('--feedback',type=Path,help='Optional 20261221 F7 reference directory')
     parser.add_argument('--panes',type=Path,help='AP weapons_client.zip for R179 pane tests with --mod')
+    parser.add_argument('--windows',type=Path,help='Iron_will Objects directory for the seven R180 LODs with --mod')
     args=parser.parse_args()
+    if args.windows and not args.mod:
+        parser.error('--windows requires --mod')
     if args.panes and not args.mod:
         parser.error('--panes requires --mod')
     if args.aatw and not args.mod:
@@ -47,7 +50,7 @@ def main():
         (d/contract).parent.mkdir(parents=True,exist_ok=True)
         shutil.copy2(ROOT/contract,d/contract)
         tests.mkdir()
-        for name in ('lens_connected_fixture.hpp','lens_aperture.cpp','lens_model_binding.cpp','model_optic_fixture.hpp','model_tube_fixture.hpp',
+        for name in ('lens_connected_fixture.hpp','lens_aperture.cpp','lens_gpu_glass.cpp','lens_model_binding.cpp','model_optic_fixture.hpp','model_tube_fixture.hpp',
                      'thermal_native_capture.cpp'):
             shutil.copy2(Path(__file__).with_name(name),tests)
         recipe=(ROOT/'build-tools/build.py').read_text(encoding='utf-8')
@@ -89,7 +92,7 @@ DepthColor depthPS(float2 uv:TEXCOORD0) {
         extra=[tests/'lens_model_binding.cpp'] if args.mod else []
         subprocess.run([cl,'/nologo','/LD','/MT','/O2','/EHsc','/std:c++17','/utf-8','/I'+td,
                         *(['/DTEST_MODEL_BINDING'] if args.mod else []),'/I'+str(source),tests/'lens_aperture.cpp',
-                        tests/'thermal_native_capture.cpp',
+                        '/DBF2OE_EDGE_SUITE',tests/'lens_gpu_glass.cpp',tests/'thermal_native_capture.cpp',
                         *extra,'/Fe:aperture.dll','/link','/EXPORT:Run=_Run@16','user32.lib','windowscodecs.lib','ole32.lib'],cwd=d,env=env,check=True)
         if args.mod:
             from model_optic_assets import prepare as prepare_models
@@ -97,6 +100,9 @@ DepthColor depthPS(float2 uv:TEXCOORD0) {
             if args.panes:
                 from model_optic_assets import prepare_panes
                 prepare_panes(args.panes,d)
+            if args.windows:
+                from model_optic_assets import prepare_windows
+                prepare_windows(args.windows,d)
             if args.feedback:
                 from model_optic_assets import prepare_feedback
                 prepare_feedback(args.feedback,args.mod,d)

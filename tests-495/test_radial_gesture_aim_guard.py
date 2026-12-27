@@ -45,8 +45,10 @@ def fixture_source():
         'STABLE': 'static GestureHeldPose GestureCheckHeldPose(',
         'LEFT_HAND': 'static bool GestureLeftHandOccupied(',
         'READY': 'static bool GestureCanHold(',
+        'ADVANCE': 'static bool GestureAdvance(',
         'DISPATCH': 'static void GestureOnDispatch(',
         'RESTORE': 'static void GestureRestore(',
+        'BEGIN': 'static void GestureBegin(',
         'END': 'static void GestureEnd(',
         'PREPARE': 'static bool GesturePrepareFrame(',
         'WRITE_BORROW': 'static bool GestureWriteBorrow(',
@@ -83,6 +85,13 @@ static bool fixedAllowed(void*,void* skeleton,bool direct) {
         'static PoseMatrix PoseIdentity(', 'static PoseMatrix PoseMul(',
         'static bool PoseRigid(', 'static PoseMatrix PoseInv(')))
     grip = (NATIVE / 'AdsReloadGrip.h').read_text(encoding='utf8')
+    display = (NATIVE / 'UnifiedDisplayScope.h').read_text(encoding='utf8')
+    fixture = fixture.replace('@@DISPLAY_TYPES@@', '\n'.join(extract(display, marker) for marker in (
+        'struct DisplayPoseScope', 'struct MirrorTemporaryPose', 'struct MirrorDisplayDebugData')))
+    fixture = fixture.replace('@@DISPLAY_BORROW@@', '\n'.join(extract(display, marker) for marker in (
+        'static bool DisplayMatrixEqual(', 'static void DisplayMirrorRestore(',
+        'static bool DisplayOpticPublish(', 'static bool DisplayMirrorPublish(',
+        'static void __cdecl DisplayPoseBegin(', 'static void __cdecl DisplayPoseEnd(')))
     fixture = fixture.replace('@@GRIP_DELTA@@', extract(grip, 'static float distance2(') + '\n' +
                               extract(grip, 'static u32 classify('))
     fixture = fixture.replace('@@HELD_PART@@', (NATIVE / 'HeldPartPolicy.h').read_text(encoding='utf8'))
@@ -102,7 +111,10 @@ static bool fixedAllowed(void*,void* skeleton,bool direct) {
     fixture = fixture.replace('@@OWNS_PRESENTATION@@',
                               extract(runtime, 'static bool GestureOwnsPresentation(){'))
     apply = extract(root, 'static void __cdecl RootLocalApply(')
+    assert apply.index('McxMirrorApply') < apply.index('GesturePostBlend(')
     assert apply.index('AuthoredOpticApply') < apply.index('GesturePostBlend(')
+    assert extract(root, 'static void __cdecl RootLocalRestore(').index('DisplayPoseEnd(') < extract(
+        root, 'static void __cdecl RootLocalRestore(').index('GestureEnd(')
     assert '@@' not in fixture
 
     guard = extract(source, 'static bool GestureAimBlocked(')

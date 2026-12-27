@@ -54,7 +54,7 @@ def metrics():
         cost_validation_phase='OWNED_PREPARATION_ORIGINAL_OWNER_AND_HOST_CST1',
         span_seed_cache_hits=c.hits,span_seed_cache_misses=c.misses,span_seed_cache_entries=c.currsize)
 
-def pack_plan(plan,request,reader,allocation_base,slot_index,*,helper):
+def pack_buffer(plan,request,reader,allocation_base,slot_index,*,helper):
     _METRICS['pack_calls']+=1;start=time.perf_counter_ns()
     if not 0<=slot_index<8:raise ValueError('invalid slot index')
     echo=plan['request_echo'];desc=plan['map_descriptor'];ready=request['ready_event']
@@ -105,4 +105,10 @@ def pack_plan(plan,request,reader,allocation_base,slot_index,*,helper):
     if callback_error:raise callback_error[0]
     if not ok:raise ValueError(error.value.decode('utf-8'))
     _METRICS['pack_succeeded']+=1;_METRICS['validation_words']+=stats[2];_METRICS['encoded_check_bytes']+=stats[3]
-    return output.raw
+    return output
+
+
+# Keep the immutable packet API for direct callers. The mailbox uses the
+# mutable buffer so it can finalize the descriptor before freezing once.
+def pack_plan(plan,request,reader,allocation_base,slot_index,*,helper):
+    return pack_buffer(plan,request,reader,allocation_base,slot_index,helper=helper).raw

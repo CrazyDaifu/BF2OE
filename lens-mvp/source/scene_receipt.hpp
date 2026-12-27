@@ -81,7 +81,39 @@ struct ModelTiming {
          <<",\"submitQpc\":"<<submitQpc<<'}';
     }
 };
+struct LensEvidence {
+    unsigned sight=0,role=0,attachmentDepth=0,candidates=0,eligibleChannels=0,limit=0;
+    const char* rejection=nullptr;
+    const char* summary="not_sampled";
+    unsigned pixels=0,channel=0,box[4]{},slots[4]{};
+    bool valid=false,fullscreen=false;
+    unsigned selection=0;
+    void select(unsigned channels){
+        ++selection;eligibleChannels=channels;
+        summary="not_sampled";valid=false;pixels=channel=0;
+    }
+    void reject(const char* why){if(!rejection)rejection=why;}
+    void json(std::ostream& s)const{
+        s<<"{\"fullscreenSuppressed\":"<<fullscreen<<",\"sight\":"<<sight<<",\"role\":"<<role<<",\"attachmentDepth\":"<<attachmentDepth
+         <<",\"candidates\":"<<candidates<<",\"eligibleChannels\":"<<eligibleChannels
+         <<",\"materialSlots\":[";
+        for(unsigned i=0;i<4;++i){
+            if(i)s<<',';
+            if(eligibleChannels&(1u<<i))s<<slots[i];else s<<"null";
+        }
+        s<<']'
+         <<",\"firstReject\":\""<<(rejection?rejection:"none")<<"\",\"extentLimit\":"<<limit
+         <<",\"sample\":\""<<summary<<"\",\"channel\":"<<channel<<",\"eligiblePixels\":";
+        if(valid)s<<pixels;else s<<"null";
+        s<<",\"bounds\":";
+        if(valid&&box[2]>box[0])s<<'['<<box[0]<<','<<box[1]<<','<<box[2]<<','<<box[3]<<']';else s<<"null";
+        s<<",\"boundsCenter\":";
+        if(valid&&box[2]>box[0])s<<'['<<(box[0]+box[2])*.5<<','<<(box[1]+box[3])*.5<<']';else s<<"null";
+        s<<'}';
+    }
+};
 struct Frame {
+    LensEvidence lens{};
     ModelTiming modelTiming{};
     uint64_t indexedDraws=0,candidateOrdinal=0,maskOrdinal=0;
     unsigned supportDraws=0,projectionGuides=0,predictedGuides=0,originX=0,originY=0;
@@ -131,7 +163,7 @@ struct Frame {
         if(clears)s<<uint32_t(clearHr);else s<<"null";
         s<<",\"back\":"<<back<<",\"target\":\""<<(!back||!scene.color?"unknown":back==scene.color?"primary":"other")
          <<"\",\"sceneValid\":"<<sceneValid<<",\"sceneColorRecorded\":"<<sceneRecorded<<",\"boundary\":";
-        scene.json(s);s<<",\"modelTiming\":";modelTiming.json(s);
+        scene.json(s);s<<",\"lensEvidence\":";lens.json(s);s<<",\"modelTiming\":";modelTiming.json(s);
         s<<",\"snapshot\":\""<<snapshot<<"\",\"baseValid\":"<<baseValid<<",\"baseUsed\":"<<baseUsed<<",\"base\":";
         base.json(s);
         s<<",\"nearPane\":";pane.json(s);

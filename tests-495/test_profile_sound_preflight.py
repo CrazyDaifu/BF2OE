@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the production profile checker against extracted sound and direct BAF fixtures in a DLL."""
+"""Run the production profile checker against sound, direct BAF and graph fixtures in a DLL."""
 from pathlib import Path
 import os
 import runpy
@@ -21,8 +21,10 @@ extern "C" void CALLBACK Run(HWND, HINSTANCE, LPSTR, int) {
     if (_wfreopen_s(&output, L"result.txt", L"wb", stdout)) return;
     wchar_t program[] = L"ProfileCheck";
     wchar_t profile[] = L"Weapon/BF2OE/Weapon.ini";
-    wchar_t* arguments[] = {program, profile, nullptr};
-    printf("\n[FIXTURE EXIT] %d\n", ProfileCheckMain(2, arguments));
+    wchar_t graph[] = L"Weapon/AnimationSystem1p.inc";
+    const bool hasGraph = GetFileAttributesW(graph) != INVALID_FILE_ATTRIBUTES;
+    wchar_t* arguments[] = {program, profile, hasGraph ? graph : nullptr, nullptr};
+    printf("\n[FIXTURE EXIT] %d\n", ProfileCheckMain(hasGraph ? 3 : 2, arguments));
     fclose(output);
 }
 '''
@@ -120,12 +122,49 @@ def run_direct_baf_cases(work, dll):
     print(f'PASS {len(cases)} offline direct BAF cases')
 
 
+def run_graph_cases(work, dll):
+    runner = Path(os.environ['WINDIR']) / 'SysWOW64/rundll32.exe'
+    weapon = work / 'Weapon'
+    (weapon / 'BF2OE/Weapon.ini').write_text(
+        'Candidate.inspect.1 "Inspect Clip"\nAction.deploy.first "First Trigger"\n',
+        encoding='utf-8',
+    )
+    graph = weapon / 'AnimationSystem1p.inc'
+    bundle = 'AnimationSystem.createBundle "Inspect Clip"\n'
+    trigger = 'AnimationSystem.createTrigger Trigger "First Trigger"\n'
+    typed_trigger = 'AnimationSystem.createFloatTrigger "First Trigger"\n'
+    unresolved = '[REFERENCE UNRESOLVED]'
+    cases = (
+        (bundle + trigger, 0, '[REFERENCE INVENTORY PASS]'),
+        ('\ufeffbeginRem\n' + bundle + 'endRem\n' + trigger, 1,
+         f'{unresolved} Candidate.inspect.1 = Inspect Clip; expected bundle declaration'),
+        (bundle + 'beginRem\n' + trigger + 'endRem\n', 1,
+         f'{unresolved} Action.deploy.first = First Trigger; expected trigger declaration'),
+        ('\tBEGINREM\nbeginRem\n' + bundle + 'endRem\n' + bundle + '\tENDREM\n' + trigger, 1,
+         f'{unresolved} Candidate.inspect.1 = Inspect Clip; expected bundle declaration'),
+        ('beginRem\n' + bundle + trigger + 'endRem\n' + bundle + typed_trigger, 0,
+         '[REFERENCE INVENTORY PASS]'),
+        ('beginRem\r\n"free text without a closing quote\r\nendRem\r\n' + bundle + trigger, 0,
+         '[REFERENCE INVENTORY PASS]'),
+    )
+    output = work / 'result.txt'
+    for source, exit_code, token in cases:
+        graph.write_text(source, encoding='utf-8')
+        output.unlink(missing_ok=True)
+        subprocess.run([str(runner), f'{dll},Run'], cwd=work, check=True, timeout=15)
+        report = output.read_text(encoding='utf-8')
+        assert token in report and f'[FIXTURE EXIT] {exit_code}' in report, report
+    print(f'PASS {len(cases)} offline graph reference cases')
+
+
 def main():
     if sys.platform != 'win32':
         raise SystemExit('This DLL fixture requires Windows.')
     sys.path.insert(0, str(TOOLS))
     runpy.run_path(str(TOOLS / 'build.py'))['find_tools']()
-    with tempfile.TemporaryDirectory(prefix='bf2oe-profile-sound-', dir=ROOT / 'temp') as tmp:
+    temp = (ROOT.parents[3] if ROOT.parent.name == 'BF2OE-5.2.0' else ROOT) / 'temp'
+    temp.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='bf2oe-profile-sound-', dir=temp) as tmp:
         work = Path(tmp)
         wrapper = work / 'fixture.cpp'
         wrapper.write_text(WRAPPER, encoding='utf-8')
@@ -135,6 +174,7 @@ def main():
                         '/NOIMPLIB', '/EXPORT:Run=_Run@16'], cwd=work, check=True, timeout=60)
         run_sound_cases(work, dll)
         run_direct_baf_cases(work, dll)
+        run_graph_cases(work, dll)
 
 
 if __name__ == '__main__':

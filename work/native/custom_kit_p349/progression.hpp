@@ -25,7 +25,15 @@ static bool ProgressionConfiguredEnabled=false;
 // Script mode is owned by the editor pack, not a native settings DWORD.
 // The launcher gate is independent of the unlock/Traveler progression mode.
 // Published by the simulation thread, rendered on the HUD thread.
+// Scalar feedback only. Script text and user strings never reach console commands.
+static volatile long RuleLines[3]={-1,-1,-1}; // -1 healthy, 0 unknown line
+static volatile long RuleProgress[5]={}; // elapsed, duration, kills, target, display flags
+static volatile long RuleFeedbackDirty=0;
 static volatile long LoadoutAccessState=0; // 0 locked, 1 open, 2 open with notice
+// Additive grants never bypass the source pool or the host's equipment mask.
+struct RuleGrant {U slots,classes,count;char names[32][64];};
+static RuleGrant CurrentGrant={};
+static void ClearRuleGrant(){CurrentGrant.slots=CurrentGrant.classes=CurrentGrant.count=0;}
 static U ProgressionRuleKind=0; // 0: cross-class local/team/slot unlock, 1: Traveler, 2: both
 static U ProgressionRuleErrors=0,TravelerKillsPerTrigger=2;
 static void ResetTravelerTickets();
@@ -42,7 +50,7 @@ static void ResetProgressionValues(){
  ++Progression.epoch;if(!Progression.epoch)++Progression.epoch;Progression.sequence=0;
  for(U i=0;i<ProgressionContextCount;i++){Progression.kills[i]=Progression.levels[i]=0;}
  ProgressionNoticeRead=ProgressionNoticeCount=0;
- ProgressionActiveTeam=0;ProgressionOtherEquipmentUnlocked=false;
+ ProgressionActiveTeam=0;ProgressionOtherEquipmentUnlocked=false;ClearRuleGrant();
  for(U i=0;i<8;i++)ProgressionSharedSteps[i]=0;
 }
 // Called by match's explicit empty-source scope observation as well as real
@@ -54,7 +62,7 @@ static bool ObserveProgressionTeam(U epoch,U team){
  if(!BeginProgressionWrite())return false;
  bool valid=epoch==Progression.epoch;
  if(valid&&team!=ProgressionActiveTeam){
-  ProgressionActiveTeam=team;Progression.sequence=0;ProgressionOtherEquipmentUnlocked=false;
+  ProgressionActiveTeam=team;ClearRuleGrant();Progression.sequence=0;ProgressionOtherEquipmentUnlocked=false;
   for(U i=0;i<ProgressionContextCount;i++)Progression.kills[i]=Progression.levels[i]=0;
   for(U i=0;i<8;i++)ProgressionSharedSteps[i]=0;
   ProgressionRuleErrors&=~1u;ProgressionNoticeRead=ProgressionNoticeCount=0;
@@ -81,14 +89,38 @@ static bool FailProgression(U epoch,int kind=-1){
  ++Progression.errors;
  ProgressionRuleErrors|=kind<0?3u:(1u<<(U)kind);
  if(ProgressionRuleErrors&2)ResetTravelerTickets();
- if(ProgressionRuleErrors&1){for(U i=0;i<ProgressionContextCount;i++)Progression.levels[i]=0;for(U i=0;i<8;i++)ProgressionSharedSteps[i]=0;ProgressionOtherEquipmentUnlocked=false;ProgressionNoticeRead=ProgressionNoticeCount=0;}
+ if(ProgressionRuleErrors&1){ClearRuleGrant();for(U i=0;i<ProgressionContextCount;i++)Progression.levels[i]=0;for(U i=0;i<8;i++)ProgressionSharedSteps[i]=0;ProgressionOtherEquipmentUnlocked=false;ProgressionNoticeRead=ProgressionNoticeCount=0;}
  EndProgressionWrite();return true;
 }
-static bool ProgressionAllows(U team,U position,U slot,U level){
+static bool PublishGrant(U epoch,U team,U slots,U classes,const char* names){
+ if(slots>255||classes>127||!BeginProgressionWrite())return false;
+ bool ok=epoch==Progression.epoch&&team==ProgressionActiveTeam&&team&&ProgressionConfiguredEnabled&&
+         ProgressionRuleKind!=1&&!(ProgressionRuleErrors&1);
+ if(ok){
+  ClearRuleGrant();
+  while(*names&&ok){
+   if(CurrentGrant.count==32){ok=false;break;}
+   char* dst=CurrentGrant.names[CurrentGrant.count];U len=0;
+   while(*names&&*names!=','){
+    char c=*names++;
+    if(len==63||!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='-')){ok=false;break;}
+    dst[len++]=c;
+   }
+   if(!ok||!len){ok=false;break;}
+   dst[len]=0;++CurrentGrant.count;if(*names)++names;
+  }
+  if(ok){CurrentGrant.slots=slots;CurrentGrant.classes=classes;Progression.mode=ProgressionReady;}
+  else ClearRuleGrant();
+ }
+ EndProgressionWrite();return ok;
+}
+static bool ProgressionAllows(U team,U position,U slot,U level,const char* name=0){
  if(UnlockPolicyChanging||team<1||team>2||position>6||slot<1||slot>8||level>64)return false;
  if(Progression.mode==ProgressionDisabled||ProgressionRuleKind==1)return true;
  if(!level)return true;
  if((ProgressionRuleErrors&1)||Progression.mode!=ProgressionReady||team!=ProgressionActiveTeam)return false;
+ if(name)for(U i=0;i<CurrentGrant.count;++i)if(unlockPolicySame(name,CurrentGrant.names[i]))return true;
+ if((CurrentGrant.slots&(1u<<(slot-1)))||(CurrentGrant.classes&(1u<<position)))return true;
  if(slot!=2&&slot!=3)return ProgressionOtherEquipmentUnlocked;
  U step=0;return ProgressionLevelStep(team,position,slot,level,&step)&&step<=ProgressionSharedSteps[slot-1];
 }

@@ -1,0 +1,58 @@
+#include <stddef.h>
+#include "motion_schedule_protocol.hpp"
+using u32=unsigned int;
+@TRACKER@
+using namespace MovementCapture;
+static_assert(offsetof(Snapshot,movement)==2728 && offsetof(Snapshot,lastSwitch)==2684);
+static_assert(sizeof(Snapshot)==3632);
+constexpr Identity local{1,2,3,4,5},changed{1,12,3,4,5},otherThread{1,2,3,4,9};
+constexpr bool normal(){
+    Tracker t{};
+    Movement out{};
+    SprintStep step{};
+    step.worldTick=71;step.activeBefore=1;step.result=43;
+    t.observe(local,step);
+    t.begin(local,8,true,0,71,1,.01f,6.f);
+    t.play(3,9,{});t.play(4,5,{});
+    t.play(3,5,{17,44,45,16,46,-1.f,.95f});
+    t.sample(local,{}); // cannot attach a sample to an unfinished update
+    t.complete(local,8,0,23);
+    t.sample(otherThread,{});
+    t.sample(local,{33,1,46,46,45,1,1,2,3,4,5,.5f});
+    t.sample(local,{33,0,47,46,45,1,1,2,7,8,0,.5f});
+    t.publish(local,8,0,23,30,out);
+    if(out.update!=23||out.step.serial!=1||out.step.result!=43||out.pass!=30||
+       out.playCount!=1||out.plays[0].instance!=46||out.plays[0].start!=-1.f||
+       out.weightCount!=2||out.weights[0].eventPath!=1||out.weights[1].eventPath||
+       out.weights[1].instance!=47||out.weights[1].source!=46||out.weights[0].eventBits!=5)return false;
+    t.publish(local,8,0,23,31,out);
+    if(out.update)return false;
+    t.begin(local,8,true,0,71,1,.01f,6.f);
+    t.complete(local,8,0,24);
+    t.publish(local,8,0,24,32,out);
+    return out.update==24&&out.step.serial==1&&!out.playCount&&!out.weightCount;
+}
+constexpr bool invalid(){
+    Tracker t{};Movement out{};
+    t.observe(local,{0,71});
+    for(u32 i=0;i<8;++i){
+        t.begin(local,8,i!=0,0,71,1,.01f,6.f);
+        t.complete(i==1?changed:local,8,0,23);
+        if(i==2)t.reset();
+        t.publish(i==3?otherThread:local,i==4?9:8,i==5, i==6?24:23,i==7?0:30,out);
+        if(out.update)return false;
+    }
+    t.observe(local,{0,71});
+    t.begin(changed,8,true,0,71,1,.01f,6.f);
+    if(t.pending.step.serial)return false;
+    t.begin(local,8,true,0,72,0,.01f,6.f);
+    if(t.pending.step.serial)return false;
+    for(u32 i=0;i<MaxPlays+2;++i)t.play(3,5,{i});
+    t.complete(local,8,0,25);
+    for(u32 i=0;i<MaxWeights+1;++i)t.sample(local,{i});
+    t.publish(local,8,0,25,33,out);
+    return out.update==25&&out.playCount==MaxPlays+2&&out.weightCount==MaxWeights+1&&
+           out.plays[MaxPlays-1].token==MaxPlays-1&&out.weights[MaxWeights-1].apply==MaxWeights-1;
+}
+static_assert(normal(),"Play and sampler association");
+static_assert(invalid(),"ownership, losses, overflow and old samples");

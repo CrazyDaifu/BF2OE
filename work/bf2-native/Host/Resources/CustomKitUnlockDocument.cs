@@ -47,7 +47,13 @@ namespace BF2Patcher {
    if(Kind=="access")item.Add("minutes",Minutes);
    return item;
   }
-  internal static CustomKitPythonRule Builtin(bool traveler){return new CustomKitPythonRule{Id=traveler?"builtin_traveler":"builtin_unlock",Name=traveler?"旅行者":"武器逐级解锁",Description=traveler?"出生保持普通配装；每累计 2 次敌方击杀，延迟 0.51 秒后随机 1 栏，并从合法主/副武器合池只抽一把，清空另一栏并自动切换。保留当前兵种和 4..8 栏；不提高解锁等级。":"同一玩家同阵营跨兵种共享进度，主/副武器各栏每累计 5 次有效击杀前进一级；本局首次实际解锁后其它栏统一全开。换阵营或新对局清零，死亡保留。",Kind=traveler?"traveler":"unlock",Enabled=false,KillsPerLevel=traveler?2:5,Script=traveler?CustomKitProgression.TravelerScript:CustomKitProgression.DefaultScript};}
+  internal static CustomKitPythonRule Builtin(bool traveler,bool english=false){
+   string name=traveler?(english?"Traveler":"旅行者"):(english?"Weapon progression":"武器逐级解锁");
+   string description=traveler
+    ?(english?"Request a loadout change 0.51 seconds after each kill target. The kit and slots 4–8 are retained. No unlock levels are granted.":"每达到一次击杀目标，延迟 0.51 秒随机换装。保留兵种和第 4–8 栏，不提高解锁等级。")
+    :(english?"Primary and secondary slots progress separately. Kits on the same team share progress. Death preserves progress, changing teams or starting a round resets it.":"同阵营跨兵种共享进度，主、副武器分别按击杀目标逐级开放，其它栏首次实际解锁后全开。换阵营或新对局清零，死亡保留。");
+   return new CustomKitPythonRule{Id=traveler?"builtin_traveler":"builtin_unlock",Name=name,Description=description,Kind=traveler?"traveler":"unlock",Enabled=false,KillsPerLevel=traveler?2:5,Script=traveler?CustomKitProgression.TravelerScript:CustomKitProgression.DefaultScript};
+  }
  }
  // Policy stays in the host table and owned HUD declarations; native Config is unchanged.
  internal sealed class CustomKitUnlockDocument {
@@ -59,7 +65,7 @@ namespace BF2Patcher {
   internal bool ContainsRuleMode;
   internal bool ContainsPythonRules;
   bool accessPresetOffered;
-  internal List<CustomKitPythonRule> GetPythonRules(){if(ContainsPythonRules)return PythonRules;var result=new List<CustomKitPythonRule>{CustomKitPythonRule.AccessPreset()};if(ContainsProgression||ContainsRuleMode||!Progression.IsDefault){var legacy=new CustomKitPythonRule{Id="legacy_rule",Name="旧自定义规则",Description="从旧版配置迁移，保留原开关、阈值和完整脚本。"};legacy.Apply(Progression);result.Add(legacy);var independent=CustomKitPythonRule.Builtin(legacy.Kind=="unlock");independent.Enabled=false;independent.Description="旧版迁移补充的独立示例，默认关闭。"+independent.Description;result.Add(independent);}else{result.Add(CustomKitPythonRule.Builtin(false));result.Add(CustomKitPythonRule.Builtin(true));}return result;}
+  internal List<CustomKitPythonRule> GetPythonRules(){if(ContainsPythonRules)return PythonRules;var result=new List<CustomKitPythonRule>{CustomKitPythonRule.AccessPreset()};if(ContainsProgression||ContainsRuleMode||!Progression.IsDefault){var legacy=new CustomKitPythonRule{Id="legacy_rule",Name="旧自定义规则",Description="从旧版配置迁移，保留原开关、阈值和完整脚本。"};legacy.Apply(Progression);result.Add(legacy);var independent=CustomKitPythonRule.Builtin(legacy.Kind=="unlock");independent.Enabled=false;independent.Description="旧版迁移补充的独立示例，默认关闭。"+independent.Description;result.Add(independent);}else{result.Add(CustomKitPythonRule.Builtin(false,UiLanguage.IsEnglish));result.Add(CustomKitPythonRule.Builtin(true,UiLanguage.IsEnglish));}return result;}
   internal void EnsurePythonRules(){
    if(!ContainsPythonRules){PythonRules.AddRange(GetPythonRules().Select(r=>r.Clone()));ContainsPythonRules=true;}
    else if(!accessPresetOffered&&PythonRules.Count<MaximumRules&&!PythonRules.Any(r=>r.Kind=="access"||String.Equals(r.Id,"builtin_access",StringComparison.OrdinalIgnoreCase))){

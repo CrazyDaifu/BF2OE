@@ -10,7 +10,7 @@ import pefile
 from unicorn import Uc, UC_ARCH_X86, UC_MODE_32, UC_HOOK_CODE
 from unicorn.x86_const import (UC_X86_REG_EAX, UC_X86_REG_EBX, UC_X86_REG_ECX,
                                UC_X86_REG_EDI, UC_X86_REG_ESI, UC_X86_REG_ESP,
-                               UC_X86_REG_EIP, UC_X86_REG_FPSW, UC_X86_REG_FPCW, UC_X86_REG_MXCSR)
+                               UC_X86_REG_EIP, UC_X86_REG_EBP, UC_X86_REG_FPSW, UC_X86_REG_FPCW, UC_X86_REG_MXCSR)
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'diagnostics'))
@@ -174,6 +174,77 @@ class Replay:
         return self.frees[start:]
 
 
+def check_loader(image, files):
+    """Replay actual v4 parsing from after the file read to publication and release."""
+    obj = Replay(image)
+    u = obj.u
+    source, arena = 0x320000, 0x340000
+    u.mem_map(source, 0x40000)
+    allocations = {}
+
+    def allocate(emu, pc, size, _):
+        nonlocal cursor
+        sp = emu.reg_read(UC_X86_REG_ESP)
+        length = obj.read(sp+4)
+        require(0 < length <= arena+0x20000-cursor, 'Loader fixture capacity')
+        allocations[cursor] = length
+        emu.reg_write(UC_X86_REG_EAX, cursor)
+        cursor += (length+15) & ~15
+        emu.reg_write(UC_X86_REG_EIP, obj.read(sp))
+        emu.reg_write(UC_X86_REG_ESP, sp+4)
+
+    def before_free(emu, pc, size, _):
+        require(not obj.frees and not (obj.read(A) & 255) and obj.read(0xa33bdc) == source+len(raw),
+                'Snapshot boundary must precede release and publication')
+        require(emu.mem_read(source, len(raw)) == raw, 'Load buffer changed')
+        captured.append(pc)
+
+    u.hook_add(UC_HOOK_CODE, before_free, begin=0x7fd50a, end=0x7fd50a)
+    u.hook_add(UC_HOOK_CODE, allocate, begin=0x402cf0, end=0x402cf0)
+    for raw in files:
+        require(len(raw) <= 0x20000, 'Loader input too large')
+        packed = b''.join(clip_records(raw))
+        count, frames, precision = struct.unpack_from('<III', packed)
+        ids = struct.unpack_from('<' + 'H'*count, raw, 6)
+        require(count <= 255 and max(ids) < 4096, 'Unsupported fixture mapping')
+        allocations.clear()
+        obj.frees.clear()
+        cursor = arena
+        obj.run(0x7fcc30, A)
+        u.mem_write(source, raw)
+        obj.put(0xa33bd8, source, source)
+        u.reg_write(UC_X86_REG_EBX, A)
+        u.reg_write(UC_X86_REG_EBP, STACK + 0x100)
+        captured = []
+        obj.run(0x7fd2e9, A, stop=0x7fd558)
+        require(captured == [0x7fd50a], 'Missing snapshot point')
+        require(obj.frees == [source] and obj.read(0xa33bdc) == source+len(raw),
+                'Temporary input was not consumed exactly once')
+        u.mem_write(source, bytes(len(raw)))
+        require(A in obj.live and obj.read(A+0x28) == count and
+                obj.read(A+0x3c) == (frames | count << 16 | precision << 24), 'Header')
+        id_ptr, mapping, table = (obj.read(A+offset) for offset in (0x2c, 0x30, 0x40))
+        require(u.mem_read(id_ptr, 2*count) == raw[6:6+2*count], 'Bone identifiers')
+        at = 12
+        for j, bone in enumerate(ids):
+            require(obj.read(mapping+2*bone) & 65535 == j, 'Mapping')
+            length = 2*struct.unpack_from('<H', packed, at+12)[0]
+            track = table+16*j
+            ptr = obj.read(track+12)
+            require(allocations[ptr] == length and u.mem_read(track, 12) == packed[at:at+12] and
+                    u.mem_read(ptr, length) == packed[at+14:at+14+length], 'Compressed track')
+            at += 14+length
+        released = obj.retire(A)
+        require(len(released) == count+3 and sorted(released) == sorted(allocations) and A not in obj.live,
+                'Release mismatch')
+        u.mem_write(arena, bytes(cursor-arena))
+    info = analyze(obj.trace)
+    require(len(info['generations']) == len(files) and not info['openSnapshots'] and
+            not info['openResources'] and all(g['snapshot'] and g['release'] for g in info['generations']),
+            'Missing or inconsistent snapshot and lifetime markers')
+    print('PASS: actual B420 loader body and release', len(files))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('game', type=Path)
@@ -194,13 +265,24 @@ def main():
             print(*direct[2], sep='\n', file=stream)
     print('PASS: per-sample values, FP state, mixer output and event order')
 
-def compare(image, clips, control):
+def compare(image, clips, control, dense=None):
+    def install(obj, resource, index):
+        token, table = obj.install(resource, clips[index])
+        if dense is not None and fast:
+            for key, original in table.items():
+                _, track, frame, pc = key
+                start = (frame*8 + track)*28 + (0 if pc == 0x7FFE50 else 16)
+                value = dense[index][start:start+len(original)]
+                require(value == original, 'Predecoded channel mismatch')
+                table[key] = value
+        return token, table
+
     passes = []
     for fast in (False, True):
         obj = Replay(image)
         obj.u.reg_write(UC_X86_REG_FPCW, control)
-        stale, old = obj.install(A, clips[0])
-        token, second = obj.install(B, clips[1])
+        stale, old = install(obj, A, 0)
+        token, second = install(obj, B, 1)
         require(obj.publish(A, stale, old), 'Initial publication')
         obj.fast = fast
         half, full = 0x3f000000, 0x3f800000
@@ -230,7 +312,7 @@ def compare(image, clips, control):
         release(A)
         check([(B,0,half)], [B])
         require(not obj.publish(A, stale, old), 'Late result after retirement')
-        current, new = obj.install(A,clips[2])
+        current, new = install(obj, A, 2)
         require(stale == current and not obj.publish(A, stale, old), 'Same-address stale result')
         require(obj.publish(A, current, new), 'Same-address new result')
         require(any(v!=previous[k] for k,v in obj.snapshot.items() if k[0]==A), 'No ABA contrast')

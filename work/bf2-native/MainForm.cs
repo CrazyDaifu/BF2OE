@@ -111,6 +111,8 @@ namespace BF2Patcher {
         readonly NumericUpDown healthSegment=new ClickToEditNumericUpDown{Minimum=0.10m,Maximum=5,DecimalPlaces=2,Increment=0.10m,Value=0.80m,Width=66};
         readonly CheckBox healthKillSkipDelay=new CheckBox{Name="healthKillSkipDelay",Text="击杀后跳过回血等待（仅本地玩家）",AutoSize=true};
 
+        readonly Label gestureSummary=new Label{AutoSize=true,Margin=new Padding(4,7,3,3)};
+        InstallationBinding gestureSummaryBinding;
         readonly Button gestureParameters=new Button{Text="设置手势过渡与位置…",Width=185,Height=28};
         readonly Button crawlParameters=new Button{Name="crawlParameters",Text="设置匍匐栏位…",Width=185,Height=28};
         readonly Label customKitRuleHint=new Label{Name="customKitRuleHint",AutoSize=true,MaximumSize=new Size(310,0),Margin=new Padding(3,5,3,8)};readonly Button customKitLayout=new Button{Name="customKitLayout",Text="界面编辑…",Width=150,Height=28};readonly Button customKitEquipmentRules=new Button{Name="customKitEquipmentRules",Text="装备条件…",Width=150,Height=28};readonly Button customKitPythonRules=new Button{Name="customKitPythonRules",Text="Python 规则…",Width=150,Height=28};readonly Button customKitParameters=new Button{Name="customKitParameters",Text="装备 / Bot 参数…",Width=150,Height=28};
@@ -261,7 +263,7 @@ namespace BF2Patcher {
                 }
             };
             jetpackParameters.Click+=(s,e)=>{if(!Ready||Row!=FeatureUiRows.Index("jetpack"))return;using(var dialog=new JetpackParameterDialog(settingsDraft.Clone())){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
-            parameters.Controls.Add(gestureParameters);gestureParameters.Click+=(sender,e)=>{using(var dialog=new GestureParameterDialog(settingsDraft.RadialGestureEnterPercent,settingsDraft.RadialGestureExitPercent,settingsDraft.RadialGestureOffsetXMm,settingsDraft.RadialGestureOffsetYMm,settingsDraft.RadialGestureOffsetZMm)){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){settingsDraft.RadialGestureEnterPercent=dialog.EnterPercent;settingsDraft.RadialGestureExitPercent=dialog.ExitPercent;settingsDraft.RadialGestureOffsetXMm=dialog.XMm;settingsDraft.RadialGestureOffsetYMm=dialog.YMm;settingsDraft.RadialGestureOffsetZMm=dialog.ZMm;UpdateApply();}}};
+            parameters.Controls.Add(gestureParameters);parameters.Controls.Add(gestureSummary);gestureParameters.Click+=(sender,e)=>{using(var dialog=new GestureParameterDialog(settingsDraft.RadialGestureEnterPercent,settingsDraft.RadialGestureExitPercent,settingsDraft.RadialGestureOffsetXMm,settingsDraft.RadialGestureOffsetYMm,settingsDraft.RadialGestureOffsetZMm,inspection.Snapshot.Binding)){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){settingsDraft.RadialGestureEnterPercent=dialog.EnterPercent;settingsDraft.RadialGestureExitPercent=dialog.ExitPercent;settingsDraft.RadialGestureOffsetXMm=dialog.XMm;settingsDraft.RadialGestureOffsetYMm=dialog.YMm;settingsDraft.RadialGestureOffsetZMm=dialog.ZMm;UpdateApply();}}gestureSummaryBinding=null;UpdateActions();};
             parameters.Controls.Add(crawlParameters);crawlParameters.Click+=(sender,e)=>{using(var dialog=new CrawlParameterDialog(settingsDraft.Clone())){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
             parameters.Controls.Add(customKitParameters);customKitParameters.Click+=(sender,e)=>{if(!Ready||Row!=FeatureUiRows.Index("custom-kit"))return;using(var dialog=new CustomKitParameterDialog(settingsDraft.Clone()){GameExecutablePath=target.Text}){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK){dialog.CopyTo(settingsDraft);UpdateApply();}}};
             parameters.Controls.Add(customKitLayout);customKitLayout.Click+=(sender,e)=>{if(!Ready||Row!=FeatureUiRows.Index("custom-kit"))return;var value=DraftSettings();if(CustomKitParameterDialog.EditLayout(this,value,target.Text)){settingsDraft.CopyCustomKitParameters(value);UpdateApply();}};
@@ -1117,6 +1119,11 @@ namespace BF2Patcher {
             if(customKit)customKitRuleHint.Text=Choice(r)>0?"规则与界面修改先保存草稿，再点击主界面应用；列表状态只表示本配置的优先级。":"配装功能当前关闭：仍可编辑草稿。需要开启此功能并点击应用，已启用的规则才会加载。";
             bool gesture=rowKey=="radial-gestures";
             gestureParameters.Visible=gesture;gestureParameters.Enabled=Ready&&gesture;
+            gestureSummary.Visible=Ready&&gesture;
+            if(Ready&&gesture&&gestureSummaryBinding!=inspection.Snapshot.Binding){
+                gestureSummaryBinding=inspection.Snapshot.Binding;
+                gestureSummary.Text=GestureCommandDialog.Summary(gestureSummaryBinding);
+            }
             bool crawl=r==CrawlRow;
             crawlParameters.Visible=crawl;crawlParameters.Enabled=Ready&&crawl;
             bool drop=rowKey=="real-equipment-drop";
@@ -1666,6 +1673,20 @@ namespace BF2Patcher {
             try{request=CaptureApplyRequest(repairAudio);}
             catch(Exception ex){
                 UiLanguage.MessageBox(this,FailureHelp.Describe(ex,"读取修改草稿",target.Text),"操作未完成",MessageBoxButtons.OK,MessageBoxIcon.Error);return;
+            }
+            if(!repairAudio && request.Draft.CustomKitEnabled &&
+                (!request.Previous.CustomKitEnabled || request.Draft.CustomKitUnlockRules!=request.Previous.CustomKitUnlockRules)){
+                try{
+                    var document=CustomKitUnlockDocument.Read(request.Draft.CustomKitUnlockRules);
+                    bool en=UiLanguage.IsEnglish;
+                    string issues=CustomKitRuleChecks.Review(document,en);
+                    if(issues.Length>0 && UiLanguage.MessageBox(this,issues+Environment.NewLine+Environment.NewLine+
+                        (en?"Apply anyway? No script was executed.":"仍要应用吗？本次检查未执行脚本。"),
+                        en?"Rule preflight":"规则预检",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,
+                        MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                }catch(InvalidDataException ex){
+                    UiLanguage.MessageBox(this,ex.Message,UiLanguage.IsEnglish?"Rule preflight":"规则预检",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;
+                }
             }
             StartFileOperation(request,timing);
         }

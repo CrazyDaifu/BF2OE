@@ -69,6 +69,11 @@ static void GestureEnd(void*);
 static void GesturePostBlend(void*,void*,u32);
 static void GestureDispatchRaw(u32,const u8*);
 static void* GestureRequestPlayer(const u8*);
+namespace MotionDiagnostic {
+static volatile long scheduleActive=0;
+static void SchedulePlay(void*,u32,void*,void*,u32,float,float,void*);
+static int ScheduleSprint(void*,void*,u32,bool,float,float,float);
+}
 extern "C" u32 __cdecl MotionPlayBefore(void*,void*,void*);
 extern "C" void __cdecl MotionPlayAfter(void*,void*,u32);
 extern "C" void __cdecl MotionObserveEnter(void*,u32,u32,u32);

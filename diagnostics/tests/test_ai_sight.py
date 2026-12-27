@@ -59,6 +59,21 @@ class Sight(unittest.TestCase):
         self.assertEqual(result['skeletonBreakdown'], {'temporaryMode': 1, 'sample': 1, 'poseOther': 1})
         self.assertEqual(result['sampleBreakdown'], {'slerp': 1})
 
+    def test_line_callers(self):
+        renderer = b'ImageId,1,BF2.exe (7),0x7200000,0x2d1000,0x4aa4de2d,"RendDX9.dll"'
+        images = [IMAGES[0].replace(b'1022000', b'1322000'), IMAGES[1].replace(b'1a8000', b'405000')]
+        stacks = [[1, 0x726fe9, 0x73a7071, 0x7271ca] + LINE, [2, 0x726ffd] + LINE,
+                  [3, 0x7271ca], [0x726fe9, 0x73a7071], [4, 0x7270c6, 0x818b1f, 0, SITE]]
+        rows = [row for i, stack in enumerate(stacks) for row in sample(stack, i)]
+        result = analyze(images + [renderer] + rows, 7)
+        self.assertEqual(result['linePhasesByCaller'], {
+            'renddx9': {'collectFirst': 1}, 'botSight': {'collectSecond': 1},
+            'other': {'objectTest': 1, 'expand': 1}})
+        for extra in ([], [renderer, renderer.replace(b'7200000', b'7500000')]):
+            self.assertNotIn('renddx9', analyze(images + extra + rows, 7)['linePhasesByCaller'])
+        with self.assertRaises(ValueError):
+            analyze([IMAGES[0], images[1]] + rows, 7)
+
     def test_missing_or_conflicting_images(self):
         for images in (IMAGES[:1], IMAGES + [IMAGES[1].replace(b'253e', b'243e')],
                        [IMAGES[0], IMAGES[1].replace(b'599', b'598')]):

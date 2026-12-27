@@ -42,14 +42,16 @@ class TimingTests(unittest.TestCase):
         tracker=cluster_runtime.Tracker.__new__(cluster_runtime.Tracker)
         tracker.services={key:Service(envelope)}
         tracker.maps={key:dict(generation=9)}
+        tracker.reply_ids=set()
         tracker.attempts={batch:(rid,revision)}
         tracker.submitted_ns={batch:1000}
         tracker.timing=TimingSamples()
-        tracker.requests={rid:dict(batch=batch,input_revision=revision)}
+        tracker.requests={rid:dict(request_id=rid,batch=batch,input_revision=revision)}
         tracker.counts=Counter()
 
         tracker.drain()
 
+        self.assertEqual(tracker.reply_ids,{rid})
         self.assertEqual(tracker.requests[rid]['reply']['status'],'found')
         timings=tracker.timing.snapshot()
         self.assertEqual(timings['workerBatchWall']['meanUs'],2500)

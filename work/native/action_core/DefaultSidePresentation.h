@@ -472,8 +472,8 @@ struct SideOrigin {
   if(!idle||!PoseRigid(hip)||!RootReadAssetFrame(idle,54,0,&gun)||
      !RootReadAssetFrame(idle,0,0,&camera)||!RootReadAssetFrame(idle,1,0,&root))return;
   const PoseMatrix base=PoseMul(root,PoseInv(camera));
-  bool matched=false;
-  if(!ParkedAds::extent(idle,PoseMul(gun,base),base,default_side.contract.animation,&matched))return;
+  const auto held=ParkedAds::assess(idle,PoseMul(gun,base),base,default_side.contract.animation,true,54);
+  if(!held.last)return;
   PoseMatrix start;
   if(!PoseBaseline::sample(default_side.contract.animation,0,camera,start))return;
   const float x=hip.a[12]-start.a[12],y=hip.a[13]-start.a[13],z=hip.a[14]-start.a[14];
@@ -481,7 +481,7 @@ struct SideOrigin {
   // Only an independently verified endpoint and the actual HIP grip can
   // justify extra depth. A wrist behind the camera alone proves nothing.
   PoseMatrix wrist;
-  if(matched&&basis&&DefaultSideWrist(*basis,wrist)&&wrist.a[14]>.05f&&wrist.a[14]<.45f&&
+  if(held.matched&&basis&&DefaultSideWrist(*basis,wrist)&&wrist.a[14]>.05f&&wrist.a[14]<.45f&&
      DefaultSideRawBone(0,.5f,camera)&&DefaultSideRawBone(1,.5f,root)&&DefaultSideRawBone(54,.5f,gun)){
    const PoseMatrix mid=PoseMul(PoseMul(gun,root),PoseInv(camera));
    const PoseMatrix hand=PoseMul(PoseMul(wrist,PoseInv(hip)),mid);
@@ -994,8 +994,14 @@ static bool DefaultSideRetarget(void* skeleton,void* actor,u32 caller){
    }
   }
  }
+ if(!GripSpace::guard(pose,camera,default_side_pose_output,lastBone))return false;
  if(DefaultSideLive()&&DisplayLocalsPublish(skeleton,pose,field<void*>(skeleton,8),rawHash,1,lastBone,default_side_pose_output)){
-  if(blendTail){tail.fullSerial=display_scope.serial;tail.wrists[0]=arcs[0];tail.wrists[1]=arcs[1];}
+  if(blendTail){
+   tail.fullSerial=display_scope.serial;
+   // A root-only fallback never published the proposed wrist rotation.
+   if(lastBone==1)arcs[0].valid=arcs[1].valid=0;
+   tail.wrists[0]=arcs[0];tail.wrists[1]=arcs[1];
+  }
   ++DefaultSideDebug.retargeted;
   return true;
  }
@@ -1175,7 +1181,10 @@ static bool DefaultSideApplyDisplay(void* skeleton,void* actor,u32 caller,bool t
  PoseMatrix relative=PoseMul(root,PoseInv(camera)),displayRoot=root;
  DefaultSideRootDisplayHistory next{};
  bool recovered=align&&DefaultSideAlignedRoot(skeleton,pose,camera,root,gun,progress,reloadTail,relative,next);
- if(recovered)displayRoot=PoseMul(relative,camera);
+ if(recovered){
+  displayRoot=PoseMul(relative,camera);
+  if(!holster&&PoseSafety::unsafe(camera,root,displayRoot,gun))return false;
+ }
  else if(align)default_side_root_display.state.valid=false;
  if((tailOnly||requireAlignment||!adjust)&&!recovered)return false;
  auto& tail=default_side_tail;

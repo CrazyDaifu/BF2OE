@@ -3,7 +3,10 @@
 // writers still use RootSkeletonProfile. Only the input owner resolves names.
 namespace SemanticRig {
 enum : u32 { MaxBones=256, Missing=0xffff };
-struct Arm {u8 count,slot[6];};
+// Variable chains are read only by the arm envelope. Fixed writers still
+// require the canonical names, slots and the audited fixed parent graph.
+enum : u32 { MaxArm=8 };
+struct Arm {u8 count,slot[MaxArm];};
 struct Layout {
  u32 count,camera,root,mesh,revision;
  Arm arms[2];
@@ -121,11 +124,37 @@ static bool label(const Entry& e,const char* s){
  }
  return !s[e.size];
 }
+// Inline names only. Match whole anatomical tokens, never substrings or
+// numeric suffixes (mesh10 is not mesh1). Aliases cannot enable fixed writes.
+static const char* const keys[]={"camerabone","torus","mesh1","l_collar","l_arm","l_wrist","r_collar","r_arm","r_wrist"};
+static int role(const Entry& e){
+ if(e.capacity>=16||e.size<4)return -1;
+ for(int k=0;k<9;k++)if(label(e,keys[k]))return k;
+ Entry key={};key.capacity=15;
+ u32 boundary=0;
+ for(u32 i=0;i<e.size;i++){
+  char c=e.text[i];
+  if(c=='_'||c=='-'||c=='.'||c==' '){
+   if(!i||i+1==e.size||boundary)return -1;
+   boundary=i;continue;
+  }
+  key.text[key.size++]=c;
+ }
+ if(boundary==6&&label(key,"camerabone"))return 0;
+ if(boundary==4&&label(key,"mesh1"))return 2;
+ static const char* const shortNames[]={"lcollar","larm","lwrist","rcollar","rarm","rwrist"};
+ static const char* const fullNames[]={"leftcollar","leftarm","leftwrist","rightcollar","rightarm","rightwrist"};
+ for(int i=0;i<6;i++){
+  if((!boundary||boundary==1)&&label(key,shortNames[i]))return i+3;
+  if((!boundary||boundary==(i<3?4u:5u))&&label(key,fullNames[i]))return i+3;
+ }
+ return -1;
+}
 static Arm arm(const Definition& d,u32 root,u32 collar,u32 upper,u32 wrist){
  Arm a={};
  if(collar==Missing||upper==Missing||wrist==Missing)return a;
  u32 p=wrist;
- while(p!=root&&p<d.count&&a.count<6){
+ while(p!=root&&p<d.count&&a.count<MaxArm){
   a.slot[a.count++]=(u8)p;p=d.links[p]>>16;
  }
  if(p!=root||a.count<4||a.slot[a.count-1]!=collar||a.slot[a.count-2]!=upper)return {};
@@ -135,7 +164,6 @@ static Arm arm(const Definition& d,u32 root,u32 collar,u32 upper,u32 wrist){
  return a;
 }
 static bool resolve(const Definition& d,const Names& names,Layout& out,bool& fixedNames){
- static const char* const keys[]={"camerabone","torus","mesh1","l_collar","l_arm","l_wrist","r_collar","r_arm","r_wrist"};
  const u32 fixed[]={0,1,54,2,3,7,28,29,33};
  u32 roles[9];for(auto& x:roles)x=Missing;
  bool ambiguous[2]={};
@@ -156,12 +184,13 @@ static bool resolve(const Definition& d,const Names& names,Layout& out,bool& fix
   }
   seen[bucket]=(unsigned short)(id+1);
   Entry e;if(!names.entry(t,id,block,e))return false;
-  for(u32 k=0;k<9;k++)if(label(e,keys[k])){
+  const int k=role(e);
+  if(k>=0){
    if(roles[k]!=Missing){
     if(k<3)return false;
     ambiguous[(k-3)/3]=true;
    }
-   roles[k]=i;break;
+   roles[k]=i;
   }
  }
  if(roots!=2||roles[0]==Missing||roles[1]==Missing||roles[2]==Missing||
@@ -172,7 +201,8 @@ static bool resolve(const Definition& d,const Names& names,Layout& out,bool& fix
   fixedNames=fixedNames&&roles[k]==fixed[k];
   if(roles[k]==Missing)continue;
   Entry e;block.count=0;
-  if(!names.entry(t,d.links[roles[k]]&65535,block,e)||!label(e,keys[k]))return false;
+  if(!names.entry(t,d.links[roles[k]]&65535,block,e)||role(e)!=(int)k)return false;
+  if(!label(e,keys[k]))fixedNames=false;
  }
  if(!names.table(end)||t.begin!=end.begin||t.end!=end.end||t.limit!=end.limit)return false;
  out={d.count,roles[0],roles[1],roles[2],0,{}};

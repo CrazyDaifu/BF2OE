@@ -523,7 +523,11 @@ static float DrySprintStaminaStep(void* sprint, void* actor, float dt) {
 static int __cdecl SwimStaminaUpdate(void* sprint, void* actor, u32 flags, bool blocked, float factor, float dt) {
     using namespace SwimRuntime;
     using namespace SwimBreathPolicy;
-    const auto update = engine<SwimSprintUpdate>(0x66e860);
+    const auto update = [&](void* state,bool stop,float amount,float step) {
+        if(MotionDiagnostic::scheduleActive && !(flags&4u) && actor==local_actor())
+            return MotionDiagnostic::ScheduleSprint(state,actor,flags,stop,amount,dt,step);
+        return engine<SwimSprintUpdate>(0x66e860)(state,stop,amount,step);
+    };
     const auto updateDry = [&] { return update(sprint, blocked, factor, DrySprintStaminaStep(sprint, actor, dt)); };
     if (actor != swimObservedSoldier && actor != swimBreathSoldier)
         return updateDry();

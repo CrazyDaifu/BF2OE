@@ -11,6 +11,7 @@ struct BoltAimPlayback {
  float elapsed,seconds,rate,assetScale,assetOffset,fadeIn,fadeOut;
  u32 thread,cycle;
  bool valid,carrying,scopeOrigin,holdGrip;
+ BoltAdsReference steady;u32 stance;
  u32 sightProof,sightSerial,sightSince;int sightEntry,sightStatus;bool sightPending;
  PresentationTime::State clock;
  // An interrupted bolt remains bound to this exact owner/clip/cycle.
@@ -114,6 +115,30 @@ static bool BoltAimBeforePlay(void* context,void* trigger,u32 priority){
  if(native&&s.carrying)PresentationTime::Begin(s.clock,clock_ms());
  return native||(s.carrying&&s.elapsed<s.seconds);
 }
+static void BoltPrepareSteady(BoltAimPlayback& s,const PoseMatrix& rest){
+ if(!AdsReloadEnabledFor(s.weapon)||s.assetOffset!=0||s.assetScale!=1||
+    (field<u32>(s.context,8)&20)!=4)return;
+ void* root=NativeAimRoot(s.context);
+ void* branch=NativeAimMountedBranch(root,true);
+ void *trigger=nullptr,*bundle=nullptr;
+ if(!BoltShiftBranch(branch,trigger,bundle)||trigger!=s.trigger||bundle!=s.bundle)return;
+ void* idle=RootSingleAnimation(RootMountedAdsIdle(s.context));
+ const u32 frames=field<unsigned short>(s.asset,0x3c);
+ PoseMatrix camera,aim,tail;
+ if(!idle||frames<2||frames>10000||!PoseBaseline::sample(idle,0,camera,aim)||
+    !PoseBaseline::sample(s.asset,frames-1,camera,tail))return;
+ s.stance=field<u32>(s.context,4);
+ if(s.steady.bind(aim,rest,tail)&&s.steady.rebase){
+  // Only the independent scope needs lateral/rotation compensation.
+  // Conflicting mounted endpoints retain native swing and depth-only control.
+  void* entry=RootSingleAnimation(DefaultSideRootTransition(root));
+  const u32 n=entry?field<unsigned short>(entry,0x3c):0;
+  PoseMatrix end;
+  s.steady.rebase=SideZoomLodHasDisplayedScopeModel(s.actor)&&entry&&entry!=idle&&entry!=s.asset&&
+     n>=2&&n<=10000&&PoseBaseline::sample(entry,n-1,camera,end)&&PoseBaseline::agrees(aim,end);
+ }
+}
+
 static void BoltAimAfterPlay(void* context,void* trigger,void* bundle,void* instance,bool switchSeen){
  if(!instance||!trigger)return;
  auto& s=bolt_aim;
@@ -159,12 +184,36 @@ static void BoltAimAfterPlay(void* context,void* trigger,void* bundle,void* inst
  candidate.seconds=seconds;candidate.assetScale=visualSeconds/seconds;candidate.assetOffset=field<float>(node,8);
  candidate.fadeIn=field<float>(bundle,0x20);candidate.fadeOut=field<float>(bundle,0x24);
  candidate.thread=DisplayPoseThread();candidate.cycle=cycle;candidate.valid=true;
- PoseMatrix sample;
+ PoseMatrix camera,root,mesh;
  const float restTime=BoltAimAssetTime(candidate,0);
  if(!candidate.factory||!candidate.pose||!candidate.definition||!BoltAimOwner(candidate)||!BoltAimRefreshCursor(candidate)||
-    !BoltAimSampleBone(asset,0,restTime,sample)||!BoltAimSampleBone(asset,1,restTime,sample)||
-    !BoltAimSampleBone(asset,54,restTime,sample)){BoltAimClear(candidate);return;}
+    !BoltAimSampleBone(asset,0,restTime,camera)||!BoltAimSampleBone(asset,1,restTime,root)||
+    !BoltAimSampleBone(asset,54,restTime,mesh)){BoltAimClear(candidate);return;}
+ if(visualBundle==bundle)BoltPrepareSteady(candidate,PoseMul(PoseMul(mesh,root),PoseInv(camera)));
  BoltAimClear(s);s=candidate;
+}
+// Called only after the exact instance, owner, elapsed time and rig have
+// been rechecked. A real zoom change continues through the carry path.
+static bool BoltSteadyApply(BoltAimPlayback& s){
+ if(!s.steady.active||!s.instance||field<u32>(s.context,4)!=s.stance||
+    (field<u32>(s.context,8)&20)!=4||!AdsReloadEnabledFor(s.weapon)||
+    GestureOwnsPresentation()||GenericHolsterDisplayOwns(s.actor,s.weapon)||SlideSideDefaultOwns()||
+    !(s.steady.rebase?SideZoomLodHasDisplayedScopeModel(s.actor):SideZoomLodNativeMainPoseCompatible(s.actor)))return false;
+ void* zoom=DefaultSideZoomComponent(s.weapon);
+ if(!zoom||field<u32>(zoom,0xc)!=1||RootSingleAnimation(s.bundle)!=s.asset||
+    !(GripSpace::layout(s.asset)==s.sourceLayout))return false;
+ const float weight=AdsActionDepth::weight(s.instance);
+ if(!(weight>0)||!PoseRigid(s.rawRoot)||!PoseRigid(s.rawGun)||!PoseRigid(s.rawCamera))return false;
+ const u32 hash=RootBytesHash((u8*)s.pose,70*72);
+ PoseMatrix camera,root,mesh;
+ const float time=BoltAimAssetTime(s,s.elapsed);
+ if(!BoltAimSampleBone(s.asset,0,time,camera)||!BoltAimSampleBone(s.asset,1,time,root)||
+    !BoltAimSampleBone(s.asset,54,time,mesh))return false;
+ PoseMatrix live=PoseMul(PoseMul(s.rawGun,s.rawRoot),PoseInv(s.rawCamera));
+ if(!s.steady.correct(PoseMul(PoseMul(mesh,root),PoseInv(camera)),weight,live))return false;
+ const PoseMatrix shown=PoseMul(PoseInv(s.rawGun),PoseMul(live,s.rawCamera));
+ if(!PoseRigid(shown)||PoseSafety::unsafe(s.rawCamera,s.rawRoot,shown,s.rawGun))return false;
+ return DisplayLocalsPublish(s.skeleton,(u8*)s.pose,s.definition,hash,1,1,&shown);
 }
 static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
                          bool (*holdScope)(BoltAimPlayback&,float)=nullptr){
@@ -174,12 +223,12 @@ static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
  if(!BoltAimOwner(s)){BoltAimClear(s);return false;}
  s.pending=s.staged=false;
  if(!s.carrying){
-  // A steady sight already has its native bolt pose and matching gun model.
-  // Borrow the pose only when a real sight switch interrupts that playback.
+  // Preserve native playback. A verified scoped shift can borrow Root1 only.
   if(!BoltAimRefreshCursor(s))BoltAimClear(s);
   else if(s.skeleton==skeleton&&RootSkeletonProfile(skeleton)){
    s.rawCamera=field<PoseMatrix>(s.pose,0);s.rawRoot=field<PoseMatrix>(s.pose,72);
    s.rawGun=field<PoseMatrix>(s.pose,54*72);s.serial=display_scope.serial;s.pending=true;
+   if(BoltSteadyApply(s)){fullModel=false;return true;}
   }
   return false;
  }
@@ -209,7 +258,7 @@ static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
  // BAF slots alone do not prove that a borrowed source uses the live wrist
  // parents. For short chains carry the validated gun target with Root1.
  bool nativeGrip=s.holdGrip||BoltAimNeedsNativeGrip(s.definition);
- PoseMatrix camera,sourceCamera,restCamera,baseCamera;
+ PoseMatrix camera,sourceCamera,restCamera,baseCamera,baseRoot,baseGun;
  for(u32 j=0;j<16;j++)camera.a[j]=field<float>(pose,j*4);
  if(!PoseRigid(camera)||!BoltAimSampleBone(s.asset,0,time,sourceCamera)||!BoltAimSampleBone(s.asset,0,restTime,restCamera))return false;
  baseCamera=camera;if(reference&&(!DefaultSideBasis()||!DefaultSideCachedBone(0,baseCamera)))return false;
@@ -222,6 +271,8 @@ static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
   PoseMatrix source,rest,base=raw;auto& shown=bolt_aim_output[bone-1];shown=raw;
   if(!BoltAimSampleBone(s.asset,bone,time,source)||!BoltAimSampleBone(s.asset,bone,restTime,rest)||
      (reference&&!DefaultSideCachedBone(bone,base))){if(bone==1||bone==54)return false;if(GripSpace::segment(bone))nativeGrip=true;continue;}
+  if(bone==1)baseRoot=base;
+  if(bone==54)baseGun=base;
   if(GripSpace::segment(bone)&&(GripSpace::conflict(rest,base)||GripSpace::conflict(rest,raw))){
    nativeGrip=true;continue;
   }
@@ -237,6 +288,9 @@ static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
   last=FirstPersonRig::Root;
  }
  s.rawCamera=camera;s.rawRoot=field<PoseMatrix>(pose,72);s.rawGun=field<PoseMatrix>(pose,54*72);
+ if(field<u32>(s.context,8)&4)
+  AdsActionDepth::constrain(bolt_aim_output[0],last==1?s.rawGun:bolt_aim_output[53],camera,
+      AdsActionDepth::depth(baseGun,baseRoot,baseCamera),1.f);
  s.trial=s.seam;
  // Independent scope models already perform a coupled model/pose handoff.
  // Never blend the outgoing scope's axis into the complete weapon.
@@ -257,7 +311,8 @@ static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
    if(s.trial.duration)bolt_aim_output[0]=PoseMul(PoseInv(gun),PoseMul(target,camera));
   }
  }
+ if(!GripSpace::guard(pose,camera,bolt_aim_output,last,fullModel||(reference&&default_side.owns)))return false;
  if(!BoltAimOwner(s)||!DisplayLocalsPublish(skeleton,pose,s.definition,rawHash,1,last,bolt_aim_output,true))return false;
- s.serial=display_scope.serial;s.pending=true;s.holdGrip=nativeGrip;
+ s.serial=display_scope.serial;s.pending=true;s.holdGrip=last==1;
  return true;
 }

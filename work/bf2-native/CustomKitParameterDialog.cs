@@ -28,7 +28,13 @@ namespace BF2Patcher {
             panel.Controls.Add(new Label{Text="影响 Bot（两种方案互斥）",AutoSize=true});
             botMode.Items.AddRange(new object[]{"关闭（默认）","跟随我的配装：同阵营、同兵种 Bot","随机主/副武器：双方 Bot 各自兵种的解锁武器"});
             botMode.SelectedIndexChanged+=(sender,e)=>UpdateBotHint();botMode.SelectedIndex=settings.CustomKitBotMode;panel.Controls.Add(botMode);panel.Controls.Add(botHint);
-            var layout=new Button{Text="界面编辑器 / 文字与元素…",Width=280,Height=30};panel.Controls.Add(layout);
+            var layout=new Button{Text="界面编辑器 / 文字与元素…",Width=280,Height=30};var tools=new FlowLayoutPanel{Width=440,Height=36,Margin=Padding.Empty,WrapContents=false};
+            var shortcuts=new Button{Text=UiLanguage.IsEnglish?"Loadout keys":"配装快捷键",Width=135,Height=30};
+            tools.Controls.AddRange(new Control[]{layout,shortcuts});panel.Controls.Add(tools);
+            shortcuts.Click+=(sender,e)=>UiLanguage.MessageBox(this,UiLanguage.IsEnglish?
+                "While LOADOUT is open, hold Ctrl and press a key below.\n\nF   Search equipment codes and HUD keys (Latin letters, digits, spaces, - and _). Enter keeps the filter. Esc clears it.\nA   Available only\nT   Cycle weapon groups inferred from codes\nD   Star or unstar the saved item in this slot\nG   Favorites only\nP   Toggle pinning the saved item first\nR   Restore this slot to stock for the next spawn\nL   Clear filters for this slot\n\nSelections, filters, favorites and scroll positions reset on map change. [X] means unavailable. [!] means the last spawn could not confirm the item. Rule errors show the rule type and line when available.":
+                "打开 LOADOUT 后，按住 Ctrl 并配合以下按键。\n\nF　搜索装备调用代码及 HUD 名称键，支持英文字母、数字、空格、减号和下划线。回车保留筛选，Esc 清空。\nA　只看可用装备\nT　切换武器类别（按装备代码推断）\nD　收藏或取消收藏当前栏已选装备\nG　只看收藏\nP　切换已选装备置顶\nR　仅恢复当前栏，下一次出生使用原装\nL　清空当前栏筛选\n\n换图后重置配装、筛选、收藏与滚动位置。[X] 表示当前不可用，[!] 表示上次未确认装上。规则出错时按钮显示规则类型和可定位的行号。",
+                shortcuts.Text,MessageBoxButtons.OK,MessageBoxIcon.Information);
             layout.Click+=(sender,e)=>OpenLayoutPreview();
             var unlock=new Button{Text="装备条件…",Width=330,Height=30};panel.Controls.Add(unlock);
             unlock.Click+=(sender,e)=>{using(var dialog=new CustomKitUnlockDialog(layoutDraft)){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK)dialog.CopyTo(layoutDraft);}};

@@ -15,11 +15,17 @@ struct GestureStats {
 };
 extern "C" GestureStats RadialGestureDebug={0x31534752,1};
 struct GestureString {u32 word[7];};
-static volatile u8 gesture_bytes[80000];static u32 gesture_asset=0;
+#include "GestureBafSource.h"
+#include "GestureDynamicArchive.h"
+#include "GestureParameters.h"
 struct GestureSession {
  ActionBareOwner owner;
+ GestureClip *clip,*queued;
+ GestureParameters params,nextParams;
+ u32 command,queuedCommand,lastCommand;
+ bool bridging,hasOutput,walking;
  void *player,*actor,*weapon,*ammo,*context,*skeleton,*definition,*source;
- u32 eventAt,pendingMs,started,lastStart,variant,lastHeldAt;
+ u32 eventAt,pendingMs,started,lastStart,variant,lastHeldAt,lastOutputAt;
  bool active,playing;
  PresentationTime::State visualClock;
 };
@@ -33,18 +39,21 @@ static u32 GestureHash(const u8* p,u32 n){return RootBytesHash(p,n);}
 static u32 GestureProtectedHash(const u8* p){u32 h=2166136261u;for(u32 bone=0;bone<70;bone++)if(bone<2||bone>27)for(u32 j=0;j<72;j++)h=(h^p[bone*72+j])*16777619u;return h;}
 static void GestureCancel(u32 why){
  if(gesture_session.active)++RadialGestureDebug.cancelled;
+ // A real interruption releases the duplicate gate. Natural completion
+ // retains the short tail for repeated callbacks from the same command.
+ if(why)gesture_session.lastCommand=0;
  gesture_session.active=gesture_session.playing=false;
+ gesture_session.hasOutput=gesture_session.bridging=false;
+ gesture_session.clip=gesture_session.queued=nullptr;gesture_session.queuedCommand=0;
  ActionBareClear(gesture_session.owner);RadialGestureDebug.reason=why;
 }
 static bool GestureHasStarted(){
  return gesture_session.active&&gesture_session.playing&&GestureEnabled()&&clock_ms()-gesture_session.started<GestureDurationMs;
 }
-#include "GestureBafSource.h"
 static bool GestureDenseSample(u32 bone,u32 frame,PoseMatrix* out){
- if(!gesture_asset)return false;return GestureBafSample(bone,frame,out);
+ return gesture_session.clip&&gesture_session.clip->GestureBafSample(bone,frame,out);
 }
-// X289 imported Win32 I/O; names registered, contents discovered on each request.
-#include "GestureDynamicArchive.h"
+#include "GestureMotion.h"
 static bool GestureOverlap(void* a,u32 an,void* b,u32 bn){u32 x=(u32)a,y=(u32)b;return x<=y?y-x<an:x-y<bn;}
 // Gesture tracks address fixed bone slots, not global registration IDs.
 // Callers accepting short wrists must keep native locals or retarget
@@ -95,14 +104,7 @@ static u32 GestureMessageAsset(const RadialFollowRow* row){
  if(row->number==17&&GestureSameMessage(row->message,"PLAYER_CONFIRM_sorry"))return 10;
  return 0;
 }
-static u32 gesture_random=0;
-static u32 GestureRandom(){u32 x=gesture_random;x^=x<<13;x^=x>>17;x^=x<<5;gesture_random=x;return x;}
-static u32 GestureSelectAsset(u32 command){
- if(command<1||command>11)return 0;
- const GesturePool& pool=GesturePools[command-1];if(!pool.count||pool.count>9)return 0;
- u32 pick=0;if(pool.count>1){u32 limit=0xffffffffu-(0xffffffffu%pool.count),r;do{r=GestureRandom();}while(r>=limit);pick=r%pool.count;}
- return pool.assets[pick];
-}
+#include "GesturePlayback.h"
 static bool GestureEquipment(void* weapon){
  if(!weapon)return false;void* ac=field<void*>(weapon,0x1a4);if(!ac||(field<void*>(ac,0)!=engine<void*>(0x8f6ca0)&&field<void*>(ac,0)!=engine<void*>(0x8f6ef8))||!field<void*>(ac,4))return false;
  void* ammo=field<void*>(weapon,0x194);if(ammo&&field<void*>(ammo,0)==engine<void*>(0x8f5420)&&(field<u32>(ammo,0x3c)>1||field<void*>(ammo,-4)!=weapon))return false;return true;
@@ -149,7 +151,9 @@ static bool GestureAimBlocked(void* actor,void* weapon){
  return false;
 }
 static float GestureEase(float t){float v=t*t*t*(10+t*(-15+6*t));return v<0?0:v>1?1:v;}
+#include "GestureEdges.h"
 #include "ArmRetarget.h"
+#include "GestureTrajectory.h"
 #include "VaultPresentation.h"
 static void* GestureContext(void* weapon){return GenericHolsterEquipmentContext(weapon);}
 static bool GestureOwnerLive(void* player,void* actor,void* weapon){
@@ -184,7 +188,8 @@ static bool GestureIdleTrigger(void* trigger,void* bundle){
  return false;
 }
 enum class GestureHeldPose { Conflict, GaitBlend, Ready };
-static GestureHeldPose GestureCheckHeldPose(void* context,bool requireWalk,bool protectGait){
+static GestureHeldPose GestureCheckHeldPose(void* context,bool requireWalk,bool protectGait,bool& moving){
+ moving=false;
  using Pose=GestureHeldPose;
  const auto list=PlaybackInstanceList::Read(context);
  if(!list.head||list.count>128)return Pose::Conflict;
@@ -214,6 +219,7 @@ static GestureHeldPose GestureCheckHeldPose(void* context,bool requireWalk,bool 
   walking=walking||(!idle&&weight>0);
  }
  if(node!=list.head)return Pose::Conflict;
+ moving=walking;
  return !gaitBlend&&held&&(!requireWalk||walking)?Pose::Ready:Pose::GaitBlend;
 }
 #include "HeldPartPolicy.h"
@@ -251,7 +257,7 @@ static bool GestureVisualWalkForContext(void* context){
 }
 static void GesturePresentationSample(float elapsed,bool pointing,u32 lastFrame,float& frame,float& alpha){
  if(elapsed>=1000){frame=(float)lastFrame;alpha=0;return;}
- u32 percent=RuntimeConfig.radialGestureExitPercent;if(percent>40)percent=22;u32 exitMs=1000*percent/100;u32 enterPercent=RuntimeConfig.radialGestureEnterPercent;if(enterPercent>40)enterPercent=18;u32 enterMs=1000*enterPercent/100;u32 exitAt=1000-exitMs;
+ const u32 enterMs=10*gesture_session.params.enter,exitMs=10*gesture_session.params.exit,exitAt=1000-exitMs;
  frame=elapsed<enterMs?0.0f:elapsed>=exitAt?(float)lastFrame:(pointing?(float)(elapsed-enterMs)/(exitAt-enterMs):GestureEase((float)(elapsed-enterMs)/(exitAt-enterMs)))*lastFrame;
  alpha=elapsed<enterMs?GestureEase((float)elapsed/enterMs):elapsed>=exitAt?1-GestureEase((float)(elapsed-exitAt)/exitMs):1;
 }
@@ -267,22 +273,50 @@ static void GestureOnDispatch(const RadialFollowRow* row){
   if(gesture_session.active&&gesture_session.actor==actor&&gesture_session.weapon==weapon)GestureCancel(14);
   ++RadialGestureDebug.ignored;RadialGestureDebug.reason=14;return;
  }
- if(!GestureCanHold(actor,weapon,context)){++RadialGestureDebug.ignored;RadialGestureDebug.reason=15;return;}
+ if(!GestureCanHold(actor,weapon,context)){
+  if(gesture_session.active&&gesture_session.actor==actor)GestureCancel(15);
+  ++RadialGestureDebug.ignored;RadialGestureDebug.reason=15;return;
+ }
  void* source=nullptr;
  if(!GestureOwnerProfile(actor,weapon,skeleton,true,true,&source)){++RadialGestureDebug.ignored;RadialGestureDebug.reason=3;return;}
  u32 now=clock_ms();
- if(gesture_session.active&&(!GestureOwnerLive(player,actor,weapon)||GestureExpired(now)))GestureCancel(8);
- if(gesture_session.active||(gesture_session.player==player&&gesture_session.lastStart&&now-gesture_session.lastStart<1100)){++RadialGestureDebug.ignored;RadialGestureDebug.reason=4;return;}
- if(!GestureRefresh(command)){++RadialGestureDebug.ignored;RadialGestureDebug.reason=5;return;}
+ auto& s=gesture_session;
+ if(s.active&&!GestureOwnerLive(player,actor,weapon))GestureCancel(8);
+ if(s.active&&GestureExpired(now))GestureCancel(s.playing?0:8);
+ const bool shortArm=FirstPersonRig::armMask(field<void*>(skeleton,8),FirstPersonRig::Left)!=FirstPersonRig::FullArm;
  if(!gesture_random){gesture_random=now^(u32)player^0x9e3779b9u;if(!gesture_random)gesture_random=1;}
- u32 variant=GestureSelectAsset(command);
- if(!variant||!GestureLoad(variant)){++RadialGestureDebug.ignored;RadialGestureDebug.reason=5;return;}
- if(!ActionBareCapture(gesture_session.owner,actor,weapon)){++RadialGestureDebug.ignored;RadialGestureDebug.reason=6;return;}
+ if(s.active){
+  // Coalesce duplicate radio callbacks. Only the newest different command
+  // may take over the exit, never an earlier weapon or a different rig.
+  if(source!=s.source||s.definition!=field<void*>(skeleton,8)){GestureCancel(7);return;}
+  // A -> B -> A: keep A playing without resurrecting B on exit.
+  if(command==s.command){s.queued=nullptr;s.queuedCommand=0;}
+  if(command==s.command||command==s.queuedCommand){
+   ++RadialGestureDebug.ignored;RadialGestureDebug.reason=4;return;
+  }
+  GestureClip* next=GestureAcquire(command,s.clip,s.queued,shortArm);
+  if(!next){++RadialGestureDebug.ignored;RadialGestureDebug.reason=5;return;}
+  if(!s.playing){
+   s.clip=next;s.command=command;s.variant=next->id;s.eventAt=now;
+   s.params=GestureReadParameters(command,weapon);RadialGestureDebug.variant=s.variant;
+  }else{
+   s.nextParams=GestureReadParameters(command,weapon);s.queuedCommand=command;s.queued=next;
+  }
+  return;
+ }
+ if(s.player==player&&s.lastCommand==command&&s.lastStart&&now-s.lastStart<1100){
+  ++RadialGestureDebug.ignored;RadialGestureDebug.reason=4;return;
+ }
+ GestureClip* clip=GestureAcquire(command,nullptr,nullptr,shortArm);
+ if(!clip){++RadialGestureDebug.ignored;RadialGestureDebug.reason=5;return;}
+ if(!ActionBareCapture(s.owner,actor,weapon)){++RadialGestureDebug.ignored;RadialGestureDebug.reason=6;return;}
+ s.clip=clip;s.command=command;s.queued=nullptr;s.queuedCommand=0;
+ s.bridging=s.hasOutput=false;s.params=GestureReadParameters(command,weapon);gesture_motion.ready=false;
  gesture_session.player=player;gesture_session.actor=actor;gesture_session.weapon=weapon;gesture_session.ammo=field<void*>(weapon,0x194);gesture_session.context=context;
  gesture_session.skeleton=skeleton;gesture_session.definition=field<void*>(skeleton,8);gesture_session.source=source;
  gesture_session.eventAt=now;gesture_session.pendingMs=field<u32>(actor,0x2d8)==4?GestureSprintPendingMs:GesturePendingMs;
  gesture_session.active=true;gesture_session.playing=false;
- gesture_session.variant=variant;
+ u32 variant=clip->id;gesture_session.variant=variant;
  RadialGestureDebug.player=(u32)player;RadialGestureDebug.actor=(u32)actor;RadialGestureDebug.weapon=(u32)weapon;RadialGestureDebug.variant=variant;RadialGestureDebug.reason=0;
 }
 static void GestureRestore(void* skeleton){
@@ -305,8 +339,6 @@ static void GestureRestore(void* skeleton){
  gesture_borrow.vaultRoot=false;
  _InterlockedExchange(&gesture_borrow.active,0);
 }
-// Vault borrows the already evaluated root and must return it before older layers.
-static void GestureRestoreVaultLayer(void* skeleton){if(gesture_borrow.vaultRoot)GestureRestore(skeleton);}
 static void GestureBegin(void* skeleton){
  if(RadialGestureMode!=1)return;u32 thread=GestureThread();
  if(_InterlockedCompareExchange(&gesture_scope_lock,1,0)){
@@ -351,7 +383,17 @@ static bool GesturePrepareFrame(void* skeleton,void* actor,u32 caller,u32 now){
     !DisplayPoseCanEvaluate()||display_scope.skeleton!=skeleton)return false;
  void* current=local_actor();void* weapon=current?inspect_weapon(current):0;
  if(!GestureOwnerLive(LocalInfantryAccess::currentLocalPlayer(),current,weapon)){GestureCancel(6);return false;}
- if(GestureExpired(now)){GestureCancel(s.playing?0:8);return false;}
+ if(GestureExpired(now)){
+  // A cut (zero exit) has no transition frame before the deadline.
+  // Admit its successor as a fresh request, never with the expired pose.
+  if(!s.playing||!s.queued||s.params.exit||now-s.started>=GestureDurationMs+100||
+     !s.hasOutput||now-s.lastOutputAt>100){
+   GestureCancel(s.playing?0:8);return false;
+  }
+  s.clip=s.queued;s.queued=nullptr;s.command=s.queuedCommand;s.queuedCommand=0;
+  s.params=s.nextParams;s.variant=s.clip->id;RadialGestureDebug.variant=s.variant;
+  s.eventAt=now;s.playing=s.bridging=s.hasOutput=false;gesture_motion.ready=false;
+ }
  // A different callback does not revoke a still-live local gesture owner.
  if(actor!=current||skeleton!=s.skeleton)return false;
  void* source=nullptr;
@@ -359,8 +401,13 @@ static bool GesturePrepareFrame(void* skeleton,void* actor,u32 caller,u32 now){
     source!=s.source){GestureCancel(7);return false;}
  if(GestureAimBlocked(current,weapon)){GestureCancel(14);return false;}
  if(!GestureCanHold(current,weapon,s.context)){GestureCancel(15);return false;}
- // Earlier writers must finish their pose and release it on their own frame.
- if(root_temporary.active||side_temporary.active||lower_temporary.active||mirror_temporary.active||
+ // An attachment in this hierarchy writes only equipment child bones.
+ // Return the left arm first so its protected hash still sees that attachment.
+ const bool foreignOptic=mirror_temporary.active&&
+  (mirror_temporary.thread!=GestureThread()||mirror_temporary.serial!=display_scope.serial||
+   mirror_temporary.skeleton!=skeleton||mirror_temporary.pose!=field<void*>(skeleton,4)||
+   mirror_temporary.definition!=s.definition||mirror_temporary.bone<55||mirror_temporary.bone>=70);
+ if(root_temporary.active||side_temporary.active||lower_temporary.active||foreignOptic||
     gesture_borrow.active){
   if(s.playing)GestureCancel(15);
   else RadialGestureDebug.reason=15;
@@ -368,7 +415,7 @@ static bool GesturePrepareFrame(void* skeleton,void* actor,u32 caller,u32 now){
  }
  const bool protectGait=s.playing&&field<u32>(actor,0x230)==0;
  const bool requireWalk=!s.playing&&field<u32>(actor,0x2d8)==4&&field<float>(s.context,0x20)>0;
- const auto heldPose=GestureCheckHeldPose(s.context,requireWalk,protectGait);
+ const auto heldPose=GestureCheckHeldPose(s.context,requireWalk,protectGait,s.walking);
  // Admission needs a settled pose. A playing gesture can borrow the fresh
  // pose through a short locomotion gap without restarting its visual clock.
  if(heldPose==GestureHeldPose::Ready)s.lastHeldAt=now;
@@ -380,21 +427,65 @@ static bool GesturePrepareFrame(void* skeleton,void* actor,u32 caller,u32 now){
  if(!s.playing){
   if(HeldPartPolicy::blocksLeft(weapon,s.context,skeleton)){GestureCancel(15);return false;}
   s.playing=true;s.started=s.lastStart=now;
+  s.lastCommand=s.command;GestureRemember(s.command,s.variant);
   PresentationTime::Begin(s.visualClock,now,gesture_scope_serial,true);
   RadialGestureDebug.reason=0;++RadialGestureDebug.starts;
   return false; // Publish the normal held pose before starting the left arm.
  }
  return true;
 }
+// Capture only a successfully published left arm. The collar is stored
+// relative to the camera so the bridge survives a changing weapon root.
+static PoseMatrix gesture_last_output[26],gesture_bridge[26];
+static GestureTrajectory::Path gesture_path;
+static GestureTrajectory::Carry gesture_velocity;
+static GestureTrajectory::History gesture_history;
+static float gesture_bridge_lead;
+static bool GestureAdvance(u32 now){
+ auto& s=gesture_session;
+ if(!s.queued||!s.playing||now-s.started>=GestureDurationMs||
+    now-s.started<GestureDurationMs-10*s.params.exit)return false;
+ s.clip=s.queued;s.queued=nullptr;s.variant=s.clip->id;
+ s.lastCommand=s.command=s.queuedCommand;s.queuedCommand=0;
+ s.params=s.nextParams;s.bridging=s.hasOutput&&now-s.lastOutputAt<=100&&s.params.enter!=0;s.hasOutput=false;
+ s.lastStart=s.started=now;
+ GestureRemember(s.command,s.variant);
+ PresentationTime::Begin(s.visualClock,now,gesture_scope_serial,true);
+ RadialGestureDebug.variant=s.variant;++RadialGestureDebug.starts;
+ return true;
+}
 static void GesturePostBlend(void* skeleton,void* actor,u32 caller){
  if(!gesture_session.active)return;
  const u32 now=clock_ms();
  if(!GesturePrepareFrame(skeleton,actor,caller,now))return;
+ auto& s=gesture_session;
+ const bool advanced=GestureAdvance(now);
+ if(!s.hasOutput){
+  gesture_path.bound=false;gesture_path.carry.interval=0;gesture_bridge_lead=0;
+  if(advanced&&s.bridging){
+   for(u32 bone=0;bone<26;bone++)gesture_bridge[bone]=gesture_last_output[bone];
+   u32 gap=now-s.lastOutputAt;
+   if(gap<=80&&gesture_velocity.interval>0){
+    gesture_path.carry=gesture_velocity;
+    gesture_bridge_lead=GestureLimit((float)gap,0,s.params.enter*3.f);
+   }
+  }
+  gesture_velocity.interval=0;
+  gesture_history.recent[0].interval=gesture_history.recent[1].interval=0;
+ }
  bool pointing=gesture_session.variant>=28&&gesture_session.variant<=36;
- u32 lastFrame=gesture_baf_data.frames-1;float frame=0,alpha=0;
+ u32 lastFrame=gesture_session.clip->gesture_baf_data.frames-1;float frame=0,alpha=0;
  float elapsed=PresentationTime::Elapsed(gesture_session.visualClock,now,gesture_scope_serial,true);
  GesturePresentationSample(elapsed,pointing,lastFrame,frame,alpha);
- RadialGestureDebug.frameBits=*(u32*)&frame;RadialGestureDebug.alphaBits=*(u32*)&alpha;if(!(alpha>0&&alpha<=1))return;
+ GestureEdge edge=GestureEdgeAt(elapsed,10*s.params.enter,10*s.params.exit);
+ if(s.bridging&&elapsed<10*s.params.enter){
+  // The published pose is one presentation sample old, not the current
+  // pose. Include that interval without extending the new gesture.
+  edge.phase=(elapsed+gesture_bridge_lead)/(10*s.params.enter+gesture_bridge_lead);
+ }
+ RadialGestureDebug.frameBits=*(u32*)&frame;RadialGestureDebug.alphaBits=*(u32*)&alpha;if(!(alpha>=0&&alpha<=1))return;
+ if(elapsed>=10*s.params.enter)s.bridging=false;
+ if(!s.bridging&&alpha==0)return;
  u8* pose=field<u8*>(skeleton,4);u32 rawHash=GestureHash(pose,70*72);PoseMatrix output[26];u32 low=0;while(low<lastFrame&&frame>=(float)(low+1))++low;u32 high=low<lastFrame?low+1:lastFrame;float f=frame-(float)low;
  PoseMatrix camera,root;for(u32 j=0;j<16;j++){camera.a[j]=*(float*)(pose+j*4);root.a[j]=*(float*)(pose+72+j*4);}
  if(!PoseRigid(camera)||!PoseRigid(root)){GestureCancel(9);return;}
@@ -403,22 +494,59 @@ static void GesturePostBlend(void* skeleton,void* actor,u32 caller){
  const bool shortArm=mask!=FirstPersonRig::FullArm;
  for(u32 bone=0;bone<(shortArm?6u:26u);bone++){
   PoseMatrix raw,a,b;for(u32 j=0;j<16;j++)raw.a[j]=*(float*)(pose+(bone+2)*72+j*4);
-  if(!GestureBafPresent(bone)){if(shortArm){GestureCancel(9);return;}output[bone]=raw;continue;}
+  if(!gesture_session.clip->GestureBafPresent(bone)){if(shortArm){GestureCancel(9);return;}output[bone]=raw;continue;}
   if(!PoseRigid(raw)||!GestureDenseSample(bone,low,&a)||!GestureDenseSample(bone,high,&b)){GestureCancel(9);return;}
   PoseMatrix sample=PoseFromQuat(PoseSlerp(PoseFromMatrix(a),PoseFromMatrix(b),f));for(u32 j=0;j<3;j++)sample.a[12+j]=a.a[12+j]+f*(b.a[12+j]-a.a[12+j]);
   if(bone==0){
-   int offset[3]={(int)RuntimeConfig.radialGestureOffsetXMm,(int)RuntimeConfig.radialGestureOffsetYMm,(int)RuntimeConfig.radialGestureOffsetZMm};
-   for(u32 axis=0;axis<3;axis++){if(offset[axis]<-300||offset[axis]>300){GestureCancel(9);return;}sample.a[12+axis]+=(float)offset[axis]*0.001f;}
+   float offset[3];
+   for(u32 axis=0;axis<3;axis++){
+    int mm=s.params.offset[axis];
+    if(mm< -300||mm>300){GestureCancel(9);return;}
+    offset[axis]=mm*.001f;
+   }
+   GestureMotionOffset(pose,parentCompensation,now,offset);
+   for(u32 axis=0;axis<3;axis++)sample.a[12+axis]+=offset[axis];
    sample=PoseMul(sample,parentCompensation);if(!PoseRigid(sample)){GestureCancel(9);return;}}
-  if(shortArm){output[bone]=sample;continue;}
-  output[bone]=PoseFromQuat(PoseSlerp(PoseFromMatrix(raw),PoseFromMatrix(sample),alpha));for(u32 j=0;j<3;j++)output[bone].a[12+j]=raw.a[12+j]+alpha*(sample.a[12+j]-raw.a[12+j]);
-  if(!PoseRigid(output[bone])){GestureCancel(9);return;}
+  output[bone]=sample;
  }
- if(shortArm&&!ArmRetarget::apply(output,pose+2*72,mask,alpha)){GestureCancel(9);return;}
+ if(shortArm&&!ArmRetarget::apply(output,pose+2*72,mask,1.f)){GestureCancel(9);return;}
+ const PoseMatrix toCamera=PoseInv(parentCompensation);
+ if(edge.phase<1){
+  // Full chains solve the palm in camera space. Keep native wrist helpers
+  // for shortened rigs and preserve undriven channels on sparse clips.
+  PoseMatrix from[6],target[6];
+  bool full=!shortArm;
+  for(u32 i=0;i<6;i++){
+   from[i]=s.bridging?gesture_bridge[i]:field<PoseMatrix>(pose,(2+i)*72);
+   target[i]=output[i];
+   if(!s.clip->GestureBafPresent(i))full=false;
+  }
+  if(!s.bridging)from[0]=PoseMul(from[0],toCamera);
+  target[0]=PoseMul(target[0],toCamera);
+  float duration=edge.exiting?s.params.exit*10.f:s.params.enter*10.f+gesture_bridge_lead;
+  bool solved=full&&GestureTrajectory::blend(gesture_path,output,from,target,edge,duration,s.bridging);
+  if(!solved){
+   for(u32 i=0;i<(shortArm?3u:6u);i++)output[i]=GestureJointBlend(from[i],target[i],edge,i);
+  }
+  output[0]=PoseMul(output[0],parentCompensation);
+  float contact=solved&&!s.bridging?GestureTrajectory::support(GestureTrajectory::wrist(from)):0;
+  if(!shortArm)for(u32 i=6;i<26;i++){
+   const PoseMatrix& initial=s.bridging?gesture_bridge[i]:field<PoseMatrix>(pose,(i+2)*72);
+   output[i]=GestureTrajectory::finger(initial,output[i],edge,i,s.clip->GestureBafPresent(i)?contact:0);
+  }
+ }
+ for(u32 i=0;i<26;i++)if(!PoseRigid(output[i])){GestureCancel(9);return;}
  void* source=nullptr;
  if(field<void*>(skeleton,4)!=pose||!GestureOwnerProfile(actor,gesture_session.weapon,skeleton,true,true,&source)||
     source!=gesture_session.source||GestureHash(pose,70*72)!=rawHash||gesture_scope_depth!=1){GestureCancel(13);return;}
  if(!GestureWriteBorrow(skeleton,pose,output))return;
+ PoseMatrix previous;
+ const bool track=s.hasOutput&&!shortArm&&now!=s.lastOutputAt;
+ if(track)previous=GestureTrajectory::wrist(gesture_last_output);
+ gesture_last_output[0]=PoseMul(output[0],toCamera);
+ for(u32 bone=1;bone<26;bone++)gesture_last_output[bone]=output[bone];
+ if(track)GestureTrajectory::record(gesture_history,gesture_velocity,previous,GestureTrajectory::wrist(gesture_last_output),now-s.lastOutputAt);
+ s.hasOutput=true;s.lastOutputAt=now;
  ++RadialGestureDebug.applied;RadialGestureDebug.reason=0;
 }
 

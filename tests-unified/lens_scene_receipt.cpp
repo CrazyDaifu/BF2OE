@@ -280,6 +280,17 @@ static int exercise(bool ex){
         f.modelTiming.poseQpc=100;f.modelTiming.matchQpc=111;f.modelTiming.submitQpc=114;
         auto mixed=f.modelTiming;mixed.note(77,55,1,1);CHECK(mixed.conflict);
         bf2oe_perf::Job j;j.frames.resize(3);j.frames[0].sceneReceipt=f;
+        j.frequency=1000;j.before=1;j.after=2;
+        for(unsigned n=0;n<3;++n)j.frames[n].serial=n+8;
+        CHECK(!j.pending_sample(8)&&!j.pending_sample(11));
+        CHECK(j.pending_sample(9)==&j.frames[1].sceneReceipt.lens);
+        j.thermalGap=true;CHECK(!j.pending_sample(10));j.thermalGap=false;
+        j.frames[1].diagnostic.hadAds=j.frames[2].diagnostic.hadAds=true;
+        j.frames[2].intervalTicks=17;
+        auto& sample=j.frames[2].sceneReceipt.lens;
+        sample.summary="valid";sample.valid=true;sample.pixels=321;sample.channel=5;
+        sample.eligibleChannels=5;sample.slots[0]=0;sample.slots[2]=13;
+        sample.box[0]=10;sample.box[1]=20;sample.box[2]=40;sample.box[3]=51;
         auto& confirmed=j.frames[0].diagnostic.thermal;
         confirmed.maskReady=true;
         confirmed.note_submission(true,false,false);

@@ -22,6 +22,7 @@ struct Aperture {
     // A reconstructed rim and a native sheet share the same texture format.
     // Only a directly identified surface can request camera compensation.
     bool cameraSurface=false;
+    unsigned channels=0,slots[4]{};
 };
 struct Pass {
     bf2oe_aperture::Context geometry;
@@ -46,8 +47,11 @@ struct Pass {
     struct PlaneHint:Pending {
         U slot=0;
         float span=0;
-        bool predicted=false;
+        bool predicted=false,filled=false,rectangle=false;
+        U required=0;
+        float confidence=0;
     } flatHint;
+    live_mask_bounds::PaneSet panes{};
     bf2oe_aperture::Guides guides;
     coverage::DrawArgs hints[4]{};
     unsigned hintCount=0;
@@ -64,7 +68,7 @@ struct Pass {
     IDirect3DTexture9* support(const bf2oe_fov_probe::Sample& p,unsigned branch)const{
         return ready()&&binding.matches(p,branch)?hint.texture.p:nullptr;
     }
-    void invalidate_hint(){guides={};flatHint={};binding={};displayed={};hintTried=false;hintCount=0;}
+    void invalidate_hint(){panes={};guides={};flatHint={};binding={};displayed={};hintTried=false;hintCount=0;}
     coverage::Ref<IDirect3DIndexBuffer9> eye;
     uint16_t indices[4*3*eyeLimit]{};
     live_mask_bounds::Context competing;
@@ -104,6 +108,15 @@ struct Pass {
         if(!(x>=1&&x<v.Width-1&&y>=1&&y<v.Height-1&&span>=4))return;
         flatHint.owner={owner.player,owner.actor,owner.weapon,owner.zoom,owner.level,branch};
         flatHint.model={p.instance,p.mesh,p.lod,p.revision};
+        const auto& a=p.selection.anchor;
+        flatHint.confidence=previous?0:p.axis_score();
+        if(previous||flatHint.confidence>=axisThreshold){
+            // A predicted point can schedule a current depth search only.
+            flatHint.rectangle=!previous&&a.rectangular&&p.selection.flat==1;
+            flatHint.filled=!previous&&(flatHint.rectangle||(a.filled&&p.selection.guideCount>1));
+            if(p.selection.guideCount>1)flatHint.required=p.selection.guideCount;
+            else if(p.selection.flat==1&&(a.rectangular||(a.quality>0&&a.faces>2)))flatHint.required=1;
+        }
         flatHint.ordinal=ordinal;flatHint.slot=p.selection.anchor.slot;
         flatHint.x=UINT(x);flatHint.y=UINT(y);flatHint.span=span;flatHint.predicted=previous!=nullptr;
     }
@@ -115,6 +128,12 @@ struct Pass {
         if(!hintCount||guides.count>=4||!g.owner.matches(p,branch)||g.ordinal!=ordinal||
            g.model.instance!=live.instance||g.model.mesh!=live.mesh||
            g.model.lod!=live.lod||g.model.revision!=live.revision)return;
+        if(g.filled){
+            panes.eligible|=1u<<(hintCount-1);
+            panes.preferOpening|=g.rectangle;
+            panes.ranks[hintCount-1]=float(g.slot);
+            panes.confidence[hintCount-1]=g.confidence;
+        }
         auto& pt=guides.point[guides.count++];
         pt[0]=float(g.x);pt[1]=float(g.y);pt[2]=g.span;
         pt[3]=g.predicted?-float(hintCount):float(hintCount);
@@ -328,10 +347,33 @@ struct Pass {
             history={{owner.player,owner.actor,owner.weapon,owner.zoom,owner.level,sight},
                 proof.instance,proof.mesh,proof.revision,proof.lod,shape.anchor.slot,frame};
             attempted=true;
-            return {true,true,S_OK,hint.texture.p,winner.texture,false,true};
+            Aperture mask{true,true,S_OK,hint.texture.p,winner.texture,false,true};
+            mask.channels=(1u<<source.lanes)-1;
+            for(UINT i=0;i<source.lanes;++i)mask.slots[i]=shape.anchor.slot;
+            return mask;
         }
         attempted=true;
         return {true,true,S_OK,raster.texture.p,reduction.levels.back()->texture.p,false,false,!lip};
+    }
+    // Resolve only verified independent planes. The same-interval depth
+    // pass is already required for ambiguous reticle overlays. Its closed
+    // runs can replace an empty selection, never a rejected oversized one.
+    Aperture resolve_planes(IDirect3DDevice9* d,Aperture depth,live_mask_capture::Context& raster,UINT percent){
+        if(!depth.ready||!depth.restored||!depth.rows||!panes.eligible||!hintCount||hintCount>4)return depth;
+        const auto& vp=clear.bound.vp;
+        D3DSURFACE_DESC desc{};desc.Width=vp.Width;desc.Height=vp.Height;
+        if(FAILED(live_mask_capture::prepare(d,raster,desc)))return depth;
+        auto choices=panes;
+        choices.rows=depth.pixels;choices.box=depth.bounds;
+        auto result=live_mask_bounds::evaluate(d,competing,hint.texture.p,vp.Width,vp.Height,
+            hintCount,percent,false,raster.target.p,false,&choices);
+        if(!result.restored)return {false,false,result.hr};
+        if(!result.eligible)return depth;
+        history={}; // This competition uses material slots, not shared-draw lane IDs.
+        Aperture mask{true,true,S_OK,raster.texture.p,result.texture,false,true};
+        mask.channels=panes.eligible;
+        for(UINT i=0;i<4;++i)mask.slots[i]=unsigned(panes.ranks[i]);
+        return mask;
     }
     Aperture draw(IDirect3DDevice9* d,const Observation& proof,UINT percent){
         const auto& v=clear.bound.vp;

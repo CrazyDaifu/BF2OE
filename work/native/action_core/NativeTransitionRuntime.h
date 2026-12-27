@@ -110,7 +110,8 @@ extern "C" void __cdecl NativeTransitionApplyLeave(unsigned int id) {
         s->input=OwnedMotion::Input();s->closing=0;
     }
 }
-extern "C" unsigned int __cdecl NativeTransitionChooseWeightBits(void* instance) {
+extern "C" unsigned int __cdecl NativeTransitionChooseWeightBits(void* instance,unsigned int eventPath,unsigned int eventBits) {
+    void* const sampled=instance;
     using namespace NativeTransitionRuntime;
     instance=DefaultSideWeightSource(instance);
     NativeTransitionEventSampleResumeAddress=image_base()+0x3fe02au;
@@ -136,7 +137,10 @@ extern "C" unsigned int __cdecl NativeTransitionChooseWeightBits(void* instance)
     if(bundle&&trigger&&MovementTriggerAllowed(trigger)&&field<unsigned char>(bundle,0x2b))
         projected=SelectWeight(base,effective,true,true,field<unsigned char>(bundle,0x29),field<unsigned char>(bundle,0x2a),&decision);
     RecordSample(NativeFirstPersonTransitionMode,in.context,instance,bundle,base,effective,projected,decision);
-    return decision==Applied?FloatBits(projected):original;
+    const unsigned int selected=decision==Applied?FloatBits(projected):original;
+    if(MotionDiagnostic::scheduleActive)
+        MotionDiagnostic::ScheduleWeight(in,s->ids[0],eventPath,sampled,instance,bundle,decision,original,selected,eventBits);
+    return selected;
 }
 
 // Exact overwritten prologue: 55 8B EC 53 8B 5D 08. The original context
@@ -205,9 +209,12 @@ extern "C" __declspec(naked) void NativeTransitionEventWeightHook() {__asm {
     and esp,-16
     fxsave [esp]
     fninit
+    mov eax,[ebp+8]
+    push dword ptr [eax+14h]
+    push 1
     push dword ptr [ebp+24]
     call NativeTransitionChooseWeightBits
-    add esp,4
+    add esp,12
     mov [ebp+36],eax
     fxrstor [esp]
     mov esp,ebp
@@ -228,9 +235,11 @@ extern "C" __declspec(naked) void NativeTransitionDirectWeightHook() {__asm {
     and esp,-16
     fxsave [esp]
     fninit
+    push 3f800000h
+    push 0
     push dword ptr [ebp+24]
     call NativeTransitionChooseWeightBits
-    add esp,4
+    add esp,12
     mov [ebp+36],eax
     fxrstor [esp]
     mov esp,ebp

@@ -43,6 +43,9 @@ static void ResetTravelerTickets(){}
 '''
 s+='#include "selection_history.hpp"\n#include "unlock_policy.hpp"\n#include "progression.hpp"\n'
 s+=r'''
+// Minimal [0,1] human projection; the Bot selector reads its own container.
+static bool ProgressionLevelStep(U,U,U,U level,U* step){*step=level;return level<=1;}
+static U ProgressionLevelAtStep(U,U,U,U step){return step?1:0;}
 static const U WeaponType=1,ContainerType=2,SoldierType=3,RuntimeConfigVersion=128;
 static struct{U magic=0x32434642,version=128,customKitBotMode=2;}RuntimeConfig;
 static struct{U ready=1,generation=1;}CustomKitP349ExternalTrace;
@@ -64,7 +67,7 @@ struct Choice{U team,position,slot,level;char name[64];};static Choice SavedCont
 static U ActiveKit,ActiveTemp,ActiveId,ActiveHead,ActiveGeneration,ActiveUnlockPolicyTicket,SelectedItems[9];static bool ActiveBotRandomPolicy=false;static U rebuildMutation=0;
 static U checkedKit(U t,U p){return t==1&&p==2?root:0;}
 static bool localContext(U*,U*,U*){return false;}static U currentPlayer(){return other;}
-static U choiceCount(Choice*){return 0;}static bool resolveChoice(Choice*,U,U,U*,U*){return false;}
+static U choiceCount(Choice*){return 0;}static bool resolveSaved(Choice*,U,U,U*,U*){return false;}
 static U defaultLink(U,U slot){return slot+100;}
 static std::vector<U> made;static std::map<U,U> admitted;static U rebuilds=0;
 static bool knownExtra(U k,U item){for(U t:made)if(k==kit&&item==t)return true;return false;}
@@ -102,7 +105,7 @@ static void setup(){
  mem[actor+0x10]=10;mem[actor+0x14]=soldier;mem[soldier]=SoldierType;mem[actor+0x154]=0x8e7f80;mem[0x8e7f80+0x10]=0x5a6bc0;mem[actor+0x168]=proxy;mem[proxy+4]=player;
  mem[player]=mem[other]=0x8ac530;mem[0x8ac530+0x60]=0x504b00;mem[0x8ac530+0xe4]=0x504ac0;mem[player+0xd4]=mem[other+0xd4]=1;mem[player+0xd8]=mem[other+0xd8]=1;
  mem[kit]=0x8e5fb0;mem[kit+0x10]=20;mem[kit+0x14]=root;mem[kit+0x170]=30;
- mem[0x8ac530+0x50]=0x5049c0;mem[player+0xb8]=1;mem[other+0xb8]=2;BotHistory.clear();policy();ResetProgressionRound();allocationFailure=false;
+ mem[0x8ac530+0x50]=0x5049c0;mem[player+0xb8]=1;mem[other+0xb8]=2;BotHistory.clear();policy();ResetProgressionRound();ObserveProgressionTeam(Progression.epoch,1);allocationFailure=false;
 }
 static BotReceiveRecord receive(U caller=0x5aa9a9,U first=0){prepareBotReceive(actor,kit,caller,first);return CustomKitP349BotTrace.records[(CustomKitP349BotTrace.count-1)%128];}
 static void two(const char* why,U caller=0x5aa9a9,U first=0){BotReceiveRecord r=receive(caller,first);ck(r.reason==0&&r.result==2&&SelectedItems[2]==templates["pistol"]&&SelectedItems[3]==templates["rifle"],why);if(!r.reason){ck(admitted[2]==templates["pistol"]&&admitted[3]==templates["rifle"],"native rebuild admits selected 2/3 even with original eligibility=false");for(U slot=1;slot<=8;++slot)if(slot!=2&&slot!=3)ck(admitted[slot]==0x6000000+slot*0x400,"non-target inventory stays original");nativeRebuild(kit);ck(admitted[2]==templates["pistol"]&&admitted[3]==templates["rifle"],"carry-time second rebuild retains selected 2/3");}ck(allocationLive==0,"candidate scratch always released");}
@@ -126,7 +129,7 @@ int main(){
  setup();BeginProgressionWrite();two("Bot selection remains available during human progress write");EndProgressionWrite();
  setup();rebuildMutation=1;two("human progression publish during Bot native rebuild stays independent");
  setup();rebuildMutation=2;receive();ck(admitted[2]!=templates["pistol"]&&admitted[3]!=templates["rifle"],"static batch change during rebuild still revokes Bot choices");
- setup();PublishProgression(Progression.epoch,1,1,2,2,1,1);two("progression Ready independent");
+ setup();ck(PublishProgression(Progression.epoch,1,1,2,2,1,1),"publish human step");two("progression Ready independent");
  setup();FailProgression(Progression.epoch,0);two("progression Error independent");
  setup();policy(0);two("progression Disabled independent");
  setup();policy(1,"pistol");auto r=receive();ck(r.reason==0&&r.result==1&&!SelectedItems[2]&&SelectedItems[3]==templates["rifle"],"static deny and empty secondary preserve independent primary");

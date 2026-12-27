@@ -205,16 +205,16 @@ def measured_capacity(plan,request,message):
 
 
 def pack_plan(plan,request,reader,allocation_base,slot_index=0):
-    try:packed=_backend.pack_plan(plan,request,reader,allocation_base,slot_index,helper=_plan_helper())
+    try:packet=_backend.pack_buffer(plan,request,reader,allocation_base,slot_index,helper=_plan_helper())
     except ValueError as exc:
         changed=_retirement.classify_native_pack_error(str(exc))
         if changed is not None:raise changed from exc
         capacity=measured_capacity(plan,request,str(exc))
         if capacity is not None:raise PacketCapacityError(str(exc),capacity) from exc
         raise
-    packet=bytearray(packed)
+    # Finish the private native buffer before making the one immutable copy.
     packet[SNAPSHOT_DESCRIPTOR:SNAPSHOT_DESCRIPTOR+32]=_map_descriptor(plan)
-    return bytes(packet)
+    return packet.raw
 
 
 SNAPSHOT_VALUES, SNAPSHOT_METADATA, SNAPSHOT_DESCRIPTOR = 0x9000,0xD000,0xD040

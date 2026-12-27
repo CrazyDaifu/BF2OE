@@ -2,6 +2,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import struct
 import sys
 import tempfile
 import zipfile
@@ -13,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] /
 from bf2.bf2_collmesh import BF2CollMesh
 
 
-def run(mesh):
+def run(mesh, export=None):
     verts = np.array([list(v) for v in mesh.verts])
     faces = verts[[list(f.verts) for f in mesh.faces]]
     lo, hi = faces.min(axis=1), faces.max(axis=1)
@@ -61,6 +62,33 @@ def run(mesh):
         if not np.array_equal(np.sort(results[i]), expected):
             raise ValueError(f'Candidate mismatch on ray {i}')
     print('Mesh-order comparison passed')
+    if export is not None:
+        if not (np.isfinite(lo).all() and np.isfinite(hi).all() and np.isfinite(rays).all()):
+            raise ValueError('Nonfinite mesh input')
+        with export.open('wb') as out:
+            out.write(struct.pack('<II', len(lo), len(rays)))
+            out.write(np.stack([lo, hi], axis=1).astype('<f8').tobytes())
+            out.write(np.asarray(rays, dtype='<f8').tobytes())
+            for ids in baseline:
+                out.write(ids.astype('<u4').tobytes())
+                out.write(struct.pack('<I', 0xffffffff))
+
+
+def replay(game, scratch, export=None, *, karkand=False):
+    member = 'staticobjects/Castle/NavmeshFloor/Meshes/navmeshfloor.collisionmesh'
+    archive = game / 'mods/pw/levels/Aoppo/OS.zip'
+    if karkand:
+        archive = game / 'mods/bf2/Objects_server.zip'
+        member = 'staticobjects/_middle-east/city/city_architecture/house_double_03/meshes/house_double_03.collisionmesh'
+        with zipfile.ZipFile(game / 'mods/bf2/levels/strike_at_karkand/server.zip') as level:
+            if b'object.create house_double_03' not in level.read('StaticObjects.con').lower().splitlines():
+                raise ValueError('Karkand fixture object missing')
+    with tempfile.TemporaryDirectory(dir=scratch) as tmp:
+        path = Path(tmp) / 'floor.collisionmesh'
+        with zipfile.ZipFile(archive) as z:
+            path.write_bytes(z.read(member))
+        mesh = BF2CollMesh(str(path)).geom_parts[0].geoms[0]
+        run(next(c for c in mesh.cols if c.col_type == 2), export)
 
 
 if __name__ == '__main__':
@@ -68,9 +96,4 @@ if __name__ == '__main__':
     parser.add_argument('game', type=Path)
     parser.add_argument('--scratch', type=Path, required=True)
     args = parser.parse_args()
-    member = 'staticobjects/Castle/NavmeshFloor/Meshes/navmeshfloor.collisionmesh'
-    with tempfile.TemporaryDirectory(dir=args.scratch) as tmp:
-        path = Path(tmp) / 'floor.collisionmesh'
-        with zipfile.ZipFile(args.game / 'mods/pw/levels/Aoppo/OS.zip') as z:
-            path.write_bytes(z.read(member))
-        run(next(c for c in BF2CollMesh(str(path)).geom_parts[0].geoms[0].cols if c.col_type == 2))
+    replay(args.game, args.scratch)

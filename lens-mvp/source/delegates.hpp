@@ -55,6 +55,7 @@ uint64_t mcxQueryFrame=~uint64_t(0);
 bf2oe_mcx_optic::State mcxQueryState=bf2oe_mcx_optic::Unknown;
 bf2oe_mcx_optic::State current_mcx_optic(const bf2oe_fov_probe::Sample&);
 bf2oe_texture_marker::Result read_texture_marker(const r6bridge::Token*,bool manual=false);
+bf2oe_model::Summary lensSummary;
 unsigned preparationIndex=0;
 bf2oe_model::Pass modelPass;
 bool consume_aperture(const bf2oe_model::Aperture&,const bf2oe_scene::Domain&,
@@ -65,7 +66,7 @@ bool publish_aperture_clip(const bf2oe_model::Aperture&,const bf2oe_scene::Domai
 void capture_late_side_clip(const coverage::DrawArgs&,const bf2oe_scene::Domain&,const bf2oe_fov_probe::Sample&,
     unsigned,const bf2oe_model::Displayed&);
 bool complete_aperture(const bf2oe_fov_probe::Sample&,unsigned,bool);
-bool draw_model_optic(const coverage::DrawArgs&,const r6bridge::Token&,const r6bridge::MaterialSnapshot&,bool solid=false,masked_zoom::Replay* replay=nullptr,uintptr_t child=0);
+bool draw_model_optic(const coverage::DrawArgs&,const r6bridge::Token&,const r6bridge::MaterialSnapshot&,bool solid=false,masked_zoom::Replay* replay=nullptr,bf2oe_model::Attachment link={},const bf2oe_fov_probe::Sample* observed=nullptr);
 live_mask_capture::Context liveCapture,lateSideCapture;
 live_mask_bounds::Context liveBounds,lateSideBounds;
 bool seekLateSidePane=false;
@@ -116,7 +117,8 @@ void tick(); void finish_frame(); void clear_gpu(); void clear_probe(bool preser
 void draw_marker(IDirect3DSurface9*);
 void set_mode(LensMode); void report_mode(const char*,HRESULT=S_OK);
 void gate(const char*,HRESULT=S_OK); void report_gates();
-HRESULT try_lens(const coverage::DrawArgs&,masked_zoom::Replay* =nullptr,const r6bridge::MaterialSnapshot& ={},const r6bridge::Token* =nullptr,bool noMaterialScope=false); HRESULT wrapSwap(HRESULT,IDirect3DSwapChain9*,IDirect3DSwapChain9**);
+struct DrawBinding { bf2oe_fov_probe::Sample owner{};bf2oe_model::Displayed live{}; };
+HRESULT try_lens(const coverage::DrawArgs&,masked_zoom::Replay* =nullptr,const r6bridge::MaterialSnapshot& ={},const r6bridge::Token* =nullptr,bool noMaterialScope=false,std::optional<DrawBinding>* binding=nullptr); HRESULT wrapSwap(HRESULT,IDirect3DSwapChain9*,IDirect3DSwapChain9**);
 HRESULT STDMETHODCALLTYPE QueryInterface(REFIID riid,void** ppvObj) override;
 ULONG STDMETHODCALLTYPE AddRef() override;
 ULONG STDMETHODCALLTYPE Release() override;

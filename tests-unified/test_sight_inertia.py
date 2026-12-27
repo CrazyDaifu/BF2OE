@@ -32,8 +32,10 @@ def source():
     root=(CORE/'NativeRootReloadPolicy.h').read_text()
     reload=(CORE/'ModernReload.h').read_text()
     diagnostic=(CORE/'MotionDiagnostic.h').read_text()
+    marks=section(diagnostic,'static bf2oe_motion_schedule::Timing timing=', '#include "MotionSprint.h"')
+    marks=marks.replace('(*engine<Query*>(0x87f124))(&q);','q=12345;')
     parts={
-        'trace':section(diagnostic,'static void SightSwitch::observe','extern "C" u32 __cdecl MotionContextBefore'),
+        'trace':'#include "motion_palette_history.hpp"\nnamespace MotionDiagnostic {static bf2oe_motion_palette::History paletteHistory{};'+marks+'}\n'+section(diagnostic,'static void SightSwitch::observe','extern "C" u32 __cdecl MotionContextBefore'),
         'switch':function((CORE/'WeaponActionFades.h').read_text(),'WeaponActionSetRateForLength')+
             function(reload,'ReloadDedicatedSwitch')+function(reload,'ReloadSwitchSeconds')+
             function(reload,'ModernReloadZoomTransition')+function(aim,'BoltAimBeforePlay'),
@@ -46,7 +48,7 @@ def source():
         'state':section(aim,'struct BoltAimPlayback','static void BoltAimClear'),
         'carry':function(fallback,'BoltPreLowerRoot')+
             ''.join(function(aim,n) for n in ('BoltAimRemember','BoltAimCommit','BoltAimStartCarry','BoltAimAssetTime',
-                                               'BoltAimBeforeSideSwitch','BoltAimApply')),
+                                               'BoltAimBeforeSideSwitch','BoltPrepareSteady','BoltSteadyApply','BoltAimApply')),
     }
     s=Path(__file__).with_name('sight_inertia.cpp').read_text(encoding='utf8')
     for name,part in parts.items():
@@ -61,6 +63,9 @@ def run():
     with tempfile.TemporaryDirectory(prefix='sight-inertia-') as td:
         folder=Path(td)
         env.update(TMP=td,TEMP=td)
+        if os.getenv('BF2OE_TEST_BOLT_FRAMES'):
+            import shutil
+            shutil.copyfile(os.environ['BF2OE_TEST_BOLT_FRAMES'],folder/'bolt.dat')
         (folder/'test.cpp').write_text(source(),encoding='utf8')
         subprocess.run([cl,'/nologo','/LD','/O2','/MT','/EHsc','/std:c++14','/utf-8','/I'+str(CORE),'/I'+str(ROOT/'lens-mvp/source'),
                         'test.cpp','/link','/machine:x86','/NOIMPLIB','/EXPORT:Run=_Run@16'],env=env,cwd=td,check=True)
@@ -68,6 +73,8 @@ def run():
                        env=env,cwd=td,timeout=30,check=True)
         error,count=map(int,(folder/'checks.txt').read_text().split())
         assert not error,f'Expanded C++ fixture line {error}'
+        if os.getenv('BF2OE_TEST_BOLT_FRAMES'):
+            print((folder/'bolt.txt').read_text())
         print('SIGHT_INERTIA_PASS checks='+str(count))
 
 

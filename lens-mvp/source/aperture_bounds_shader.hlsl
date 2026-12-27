@@ -2,6 +2,7 @@ sampler2D Rows : register(s0);
 sampler2D Axis : register(s1);
 float4 Size : register(c0);
 float4 Mode : register(c1);
+#include "aperture_shape.hlsli"
 // Pass 1 verifies both directions. Passes 2 and 3 publish a single
 // decision for all consumers. Recovery never inherits a failed row.
 float4 main(float2 pos:VPOS):COLOR0{
@@ -33,8 +34,10 @@ float4 main(float2 pos:VPOS):COLOR0{
         if(a.x+(group+1)*192>=a.y)break;
     }
     float w=r-l,h=a.y-a.x;
-    if(min(w,h)<max(12,min(Size.x,Size.y)*.035)||max(w,h)>Mode.y||
-       max(w,h)>2.4*min(w,h)||area<.62*w*h)return 0;
-    if(abs((l+r-1)*.5-a.w)>.18*w)return 0;
+    if(!windowSize(w,h,area))return 0;
+    float delta=abs((l+r-1)*.5-a.w)/w;
+    if(pureHole()){
+        if(delta>.18)return 0;
+    }else if(windowScore(w,h,area,saturate(1-2*delta))<.66)return 0;
     return vertical?float4(a.x,l,a.y,r):float4(l,a.x,r,a.y);
 }

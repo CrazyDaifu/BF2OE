@@ -65,6 +65,61 @@ inline void action_value(std::ostream& out,float value){
     if(std::isfinite(value))out<<value;
     else out<<"null";
 }
+inline void movement_json(std::ostream& out,const Snapshot& n){
+    const auto& m=n.movement;
+    if(!m.update || !m.pass || m.pass!=n.action.pass || !n.hierarchy.serial){
+        out<<"null";return;
+    }
+    out<<R"({"updateSerial":)"<<m.update<<R"(,"pass":)"<<m.pass
+       <<R"(,"worldTick":)"<<m.worldTick<<R"(,"transitionMode":)"<<m.mode<<R"(,"dt":)";
+    action_value(out,m.dt);
+    out<<R"(,"speed":)";action_value(out,m.speed);
+    out<<R"(,"sprintStep":)";
+    const auto& s=m.step;
+    if(!s.serial)out<<"null";
+    else{
+        out<<R"({"serial":)"<<s.serial<<R"(,"worldTick":)"<<s.worldTick
+           <<R"(,"qpc":)"<<((uint64_t(s.qpcHigh)<<32)|s.qpcLow)<<R"(,"flags":)"<<s.flags;
+        auto bit=[&](const char* key,uint32_t v){
+            out<<",\""<<key<<"\":";
+            if(v>1)out<<"null";else out<<(v?"true":"false");
+        };
+        bit("requested",s.requested);bit("previousRequest",s.previousRequest);
+        bit("pending",s.pending);bit("pendingAfter",s.pendingAfter);
+        bit("activeBefore",s.activeBefore);bit("activeAfter",s.activeAfter);
+        bit("blocked",s.blocked);
+        out<<R"(,"result":)"<<s.result<<R"(,"dt":)";action_value(out,s.dt);
+        out<<R"(,"appliedDt":)";action_value(out,s.appliedDt);
+        out<<R"(,"factor":)";action_value(out,s.factor);
+        out<<R"(,"staminaBefore":)";action_value(out,s.staminaBefore);
+        out<<R"(,"staminaAfter":)";action_value(out,s.staminaAfter);out<<'}';
+    }
+    out<<R"(,"playCount":)"<<m.playCount<<R"(,"plays":[)";
+    for(unsigned i=0;i<m.playCount&&i<MaxPlays;++i){
+        if(i)out<<',';
+        const auto& p=m.plays[i];
+        out<<R"({"token":)"<<p.token<<R"(,"trigger":)"<<p.trigger<<R"(,"bundle":)"<<p.bundle
+           <<R"(,"priority":)"<<p.priority<<R"(,"instance":)"<<p.instance<<R"(,"start":)";
+        action_value(out,p.start);out<<R"(,"speed":)";action_value(out,p.speed);out<<'}';
+    }
+    out<<R"(],"weightCount":)"<<m.weightCount<<R"(,"weights":[)";
+    for(unsigned i=0;i<m.weightCount&&i<MaxWeights;++i){
+        if(i)out<<',';
+        const auto& w=m.weights[i];
+        out<<R"({"apply":)"<<w.apply<<R"(,"path":")"<<(w.eventPath?"event":"pose")
+           <<R"(","instance":)"<<w.instance<<R"(,"source":)"<<w.source<<R"(,"bundle":)"<<w.bundle
+           <<R"(,"decision":)"<<w.decision<<R"(,"base":)";action_value(out,w.base);
+        auto scalar=[&](const char* key,uint32_t bits){
+            float value;std::memcpy(&value,&bits,sizeof(value));
+            out<<",\""<<key<<"\":";action_value(out,value);
+        };
+        scalar("native",w.nativeBits);scalar("selected",w.selectedBits);
+        scalar("factor20",w.factor20Bits);scalar("factor24",w.factor24Bits);
+        if(w.eventPath)scalar("eventFactor",w.eventBits);
+        out<<'}';
+    }
+    out<<"]}";
+}
 inline void action_pose(std::ostream& out,const LocalPose& pose){
     out<<'[';
     for(unsigned i=0;i<4;++i){

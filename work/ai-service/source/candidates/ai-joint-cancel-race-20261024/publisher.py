@@ -169,7 +169,7 @@ class Publisher:
         return True
 
     def harvest(self):
-        if self.done:return
+        if self.done or not self.slots:return
         ready=[]
         headers=self.reader.slot_headers(self.base) if len(self.slots)>=3 else None
         if len(self.slots)>=3 and headers is None:raise RuntimeError('pool slot read failed before publisher acknowledgement')
@@ -340,6 +340,7 @@ class Publisher:
         for _ in range(len(self.pending)):
             rid=self.pending.popleft()
             if not self._wait_publication_retirement(tracker.requests[rid]):self.pending.append(rid)
+        if not self.pending:return
         # Keep ring/response polling frequent while owned plans are reconstructed.
         planned=[];reserved=set(self.slots);reserved_resources={e['resource'] for e in self.slots.values()}
         visits=len(self.pending)

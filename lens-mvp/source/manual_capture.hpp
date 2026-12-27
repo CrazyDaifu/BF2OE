@@ -154,7 +154,7 @@ struct Detail {uint64_t ordinal=0;Light light;std::string state;std::vector<BYTE
 // Keep float runs compact on the render thread; expand them only in the writer.
 struct SelectedMask {
     const char* status="not_selected";
-    unsigned width=0,height=0,limit=0;
+    unsigned width=0,height=0,limit=0,channel=0;
     uint64_t ordinal=0,visible=0;
     bool rows=false;
     float box[4]{};
@@ -174,13 +174,19 @@ struct SelectedMask {
         return SUCCEEDED(sys.p->UnlockRect())&&valid;
     }
     void capture(IDirect3DDevice9* d,IDirect3DTexture9* pixels,IDirect3DTexture9* bounds,
-                 bool runs,UINT w,UINT h,unsigned percent,uint64_t index,size_t& bytes) noexcept {
+                 bool runs,UINT w,UINT h,unsigned percent,uint64_t index,size_t& bytes,IDirect3DTexture9* winner=nullptr) noexcept {
         if(width)return;
         width=w;height=h;ordinal=index;rows=runs;limit=(std::min)(w,h)*percent/100;
         status="read_failed";
         try{
             if(!d||!w||!h||!pixels||!floats(d,bounds,1,box))return;
             for(float v:box)if(!std::isfinite(v))return;
+            float choice[4]{};
+            if(winner&&floats(d,winner,1,choice)){
+                if(choice[1]<-.5f){status="over_limit";return;}
+                if(choice[0]<-.5f)channel=5;
+                else for(unsigned n=0;n<4;++n)if(choice[n]>.5f)channel=n+1;
+            }
             if(box[2]<=box[0]||box[3]<=box[1]){status="empty";return;}
             if(box[0]<0||box[1]<0||box[2]>w||box[3]>h){status="invalid_bounds";return;}
             if(box[2]-box[0]>limit||box[3]-box[1]>limit){status="over_limit";return;}
@@ -304,9 +310,11 @@ inline std::string summary(const Job& job,const std::vector<std::string>& files)
     s<<",\"modelZoomStage\":";quoted(s,job.modelStage);
     const auto& m=job.selected;
     s<<",\"selectedMask\":{\"status\":";quoted(s,m.status);
-    s<<",\"ordinal\":"<<m.ordinal<<",\"width\":"<<m.width<<",\"height\":"<<m.height
+    s<<",\"channel\":"<<m.channel<<",\"ordinal\":"<<m.ordinal<<",\"width\":"<<m.width<<",\"height\":"<<m.height
      <<",\"extentLimit\":"<<m.limit<<",\"pixels\":"<<m.visible<<",\"bounds\":";
     if(m.visible)s<<'['<<m.box[0]<<','<<m.box[1]<<','<<m.box[2]<<','<<m.box[3]<<']';else s<<"null";
+    s<<",\"boundsCenter\":";
+    if(m.visible)s<<'['<<(m.box[0]+m.box[2])*.5<<','<<(m.box[1]+m.box[3])*.5<<']';else s<<"null";
     s<<'}';
     s<<",\"existingLensSubmissions\":"<<job.sceneReceipt.submitted;
     s<<",\"commonRenderFrameKnown\":false,\"semanticLensVerified\":false,\"effectPermission\":false,\"sourcePhase\":\"same_draw_pre_native_before_product_attempt\",\"visibleMask\":\"same_draw_native_depth_when_proven\",\"rejectedBusyRequests\":"<<job.rejectedBusyRequests<<",\"imagePriority\":\"actual_position_c78_c81_current_1P_projection_reserves_images_not_effect_permission\",\"genericDetails\":"<<job.genericDetails<<",\"projectedDetails\":"<<job.projectedDetails<<",\"knownAlphaDetails\":"<<job.knownAlphaDetails<<",\"unknownTechniqueDetails\":"<<job.unknownTechniqueDetails<<",\"shaderDetails\":"<<job.shaderDetails<<",\"payloadBytes\":"<<job.payloadBytes<<",\"drawsSeen\":"<<job.drawsSeen<<",\"imageOrdinalStart\":"<<job.imageOrdinalStart<<",\"projectedImageCandidates\":"<<job.projectedImageCandidates<<",\"imageAttempts\":"<<job.imageAttempts<<",\"maxImageAttempts\":"<<MaxImages<<",\"truncated\":"<<(job.truncated?"true":"false")<<",\"draws\":[";
@@ -373,8 +381,8 @@ public:
     bool active() const noexcept{return bool(job_);}
     bool restore_failed() const noexcept{return restoreFailed_;}
     void selected_mask(IDirect3DDevice9* d,IDirect3DTexture9* pixels,IDirect3DTexture9* bounds,
-                       bool rows,UINT w,UINT h,unsigned percent)noexcept{
-        if(job_)job_->selected.capture(d,pixels,bounds,rows,w,h,percent,job_->drawsSeen,job_->payloadBytes);
+                       bool rows,UINT w,UINT h,unsigned percent,IDirect3DTexture9* winner=nullptr)noexcept{
+        if(job_)job_->selected.capture(d,pixels,bounds,rows,w,h,percent,job_->drawsSeen,job_->payloadBytes,winner);
     }
     void model_stage(const char* stage)noexcept{if(job_)job_->modelStage=stage;}
     void aperture_clear(IDirect3DDevice9* d,HRESULT hr,bool exact,bool known){

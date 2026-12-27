@@ -42,8 +42,17 @@ static Set target;
 static Solve solve;
 static thread_local double tick;
 static thread_local unsigned reads;
+#ifdef BF2OE_REVIEW_TRACE
+#include <intrin.h>
+static const void *integrationReturn;
+static thread_local unsigned integrationReads;
+#endif
 static double __fastcall timer(void *)
 {
+#ifdef BF2OE_REVIEW_TRACE
+    if (_ReturnAddress() == integrationReturn)
+        ++integrationReads;
+#endif
     ++reads;
     return tick;
 }
@@ -77,6 +86,7 @@ struct Input
     int high;
     unsigned short cw;
     bool wantTime;
+    unsigned mxcsr = 0x1f80;
 };
 struct Output
 {
@@ -102,7 +112,7 @@ static void evaluate(const Input &in, Output &out)
     tick = in.dt;
     reads = 0;
     control(in.cw);
-    _mm_setcsr(0x1f80);
+    _mm_setcsr(in.mxcsr);
     out.ok =
         solve(&out.aim, in.now, in.accuracy, in.high, &out.direction, &out.point, in.wantTime ? &out.impact : nullptr);
     unsigned short sw, cw;
@@ -150,7 +160,7 @@ static bool sameInput(const Input &a, const Input &b)
 {
     return !memcmp(&a.aim, &b.aim, sizeof(Aim)) && !memcmp(&a.now, &b.now, sizeof(double)) &&
            !memcmp(&a.dt, &b.dt, sizeof(double)) && !memcmp(&a.accuracy, &b.accuracy, sizeof(float)) &&
-           a.high == b.high && a.cw == b.cw && a.wantTime == b.wantTime;
+           a.high == b.high && a.cw == b.cw && a.wantTime == b.wantTime && a.mxcsr == b.mxcsr;
 }
 static bool equalResult(const Output &a, const Output &b)
 {
@@ -505,12 +515,23 @@ static void run(ofstream &log)
     }
     check(lane.submit({4, 1, ++sequence}, timed.data(), 32), "stop pending");
 }
+#ifdef BF2OE_REVIEW_TRACE
+#include "review_plan.hpp"
+#elif defined(BF2OE_LEAD_TRACE)
+#include "lead_trace.hpp"
+#endif
 extern "C" void CALLBACK Run(HWND, HINSTANCE, LPSTR, int)
 {
     ofstream log("result");
     try
     {
+#ifdef BF2OE_REVIEW_TRACE
+        runReview(log);
+#elif defined(BF2OE_LEAD_TRACE)
+        runLead(log);
+#else
         run(log);
+#endif
         log << "PASS" << endl;
     }
     catch (const exception &e)

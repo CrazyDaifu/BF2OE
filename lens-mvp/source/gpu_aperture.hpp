@@ -187,7 +187,7 @@ inline Result evaluate(IDirect3DDevice9* d,Context& c,const Input& in,Purpose pu
             AP_TRY(d->SetTexture(3,c.linked.tex.p));
             mode[0]=5;
             AP_TRY(d->SetPixelShaderConstantF(1,mode,1));
-            AP_TRY(draw(1,h,5));
+            AP_TRY(draw(1,h,6));
             AP_TRY(d->SetRenderTarget(0,c.bounds.rt.p));
             AP_TRY(d->SetTexture(3,c.checked.tex.p));
             if(!in.modelSeed&&in.support)AP_TRY(d->SetTexture(0,in.support));

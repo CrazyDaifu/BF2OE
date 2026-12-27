@@ -1,6 +1,10 @@
 #pragma once
 #include "sight_probe_core.hpp"
+#include "model_optic_limits.hpp"
 #include <algorithm>
+#include <memory>
+#include <new>
+#include <type_traits>
 
 // A compact local-space anchor, never a color mask or an ADS authorization.
 // Use only referenced vertices. Materials can share a vertex allocation.
@@ -11,24 +15,113 @@ struct Anchor {
     Role role=Role::None;
     U part=0,slot=0,base=0,vertices=0,faces=0;
     float x=0,y=0,z=0,rx=0,ry=0,rz=0;
-    bool paired=false,matchedFaces=false,filled=false;
+    bool paired=false,matchedFaces=false,filled=false,rectangular=false;
+    float quality=0,axisX=0,axisY=0,tiltX=0,tiltY=0; // local optical center relative to the bounds
 };
 struct Point { float x,y,z; };
 inline float cross(Point a,Point b,Point c){
     return (b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
 }
-// Upload-side work limits, independent of the user screen-space cap.
-constexpr U vertexLimit=512,faceLimit=768;
+// Upload only. Count coverage of an entire normalized window, not a
+// prescribed outline. Multiple triangles hitting a cell cast a single vote.
+// This footprint never becomes a render mask.
+struct Footprint {
+    U rows[9]{};
+    float area=0,mx=0,my=0;
+    float z[5]{}; // center, opposing pairs for removing planar tilt
+    U samples=0;
+    void triangle(Point a,Point b,Point c){
+        const float det=cross(a,b,c);
+        if(std::fabs(det)<1.e-7f)return;
+        const float mass=.5f*std::fabs(det);
+        area+=mass;mx+=mass*(a.x+b.x+c.x);my+=mass*(a.y+b.y+c.y);
+        constexpr float step=.24f;
+        const auto first=[](float v){return (std::max)(0,int(4.9999f+v/.24f));};
+        const auto last=[](float v){return (std::min)(8,int(4.0001f+v/.24f));};
+        int l=first((std::min)({a.x,b.x,c.x})),r=last((std::max)({a.x,b.x,c.x}));
+        if(l>r)return;
+        int top=first((std::min)({a.y,b.y,c.y})),bottom=last((std::max)({a.y,b.y,c.y}));
+        const float sign=det<0?-1.f:1.f;
+        for(int y=top;y<=bottom;++y)for(int x=l;x<=r;++x){
+            const U bit=1u<<x;
+            if(rows[y]&bit)continue;
+            Point p{(x-4)*step,(y-4)*step,0};
+            const float u=cross(b,c,p),v=cross(c,a,p),w=det-u-v;
+            if(sign*u< -1.e-6f||sign*v< -1.e-6f||sign*w< -1.e-6f)continue;
+            rows[y]|=bit;
+            int k=y==4?(x==4?0:x==2?1:x==6?2:-1):x==4?(y==2?3:y==6?4:-1):-1;
+            if(k>=0){
+                samples|=1u<<k;
+                z[k]=a.z+((b.z-a.z)*v+(c.z-a.z)*w)/det;
+            }
+        }
+    }
+    static U bits(U x){
+        x-=((x>>1)&0x55555555u);
+        x=(x&0x33333333u)+((x>>2)&0x33333333u);
+        return (((x+(x>>4))&0x0f0f0f0fu)*0x01010101u)>>24;
+    }
+    float bow()const{
+        float bend=0;
+        if((samples&7)==7)bend=std::fabs(z[0]-.5f*(z[1]+z[2]));
+        if((samples&25)==25)bend=(std::max)(bend,std::fabs(z[0]-.5f*(z[3]+z[4])));
+        return bend;
+    }
+};
+
+// Reject partial duplicate sets instead of letting overlapping shrouds
+// artificially increase the fill score. Only small double-sided sheets
+// need the additional canonicalization, never the common single layer.
+inline bool paired_triangles(const Segment& s,const Point* v,const bool* seen,const uint16_t* indices){
+    if(s.faces>128||s.faces%2||s.n>vertexLimit)return false;
+    // Hard normals or UV seams may give the back face separate
+    // indices. Compare actual XYZ, including local depth.
+    uint16_t canonical[vertexLimit];
+    for(U i=0;i<s.n;++i)if(seen[i]){
+        canonical[i]=uint16_t(i);
+        for(U j=0;j<i;++j)if(seen[j]&&v[i].x==v[j].x&&v[i].y==v[j].y&&v[i].z==v[j].z){
+            canonical[i]=uint16_t(j);break;
+        }
+    }
+    uint64_t keys[128];
+    for(U i=0;i<s.faces;++i){
+        U x=canonical[indices[3*i]],y=canonical[indices[3*i+1]],z=canonical[indices[3*i+2]];
+        if(y<x)std::swap(x,y);
+        if(z<y)std::swap(y,z);
+        if(y<x)std::swap(x,y);
+        keys[i]=x|(uint64_t(y)<<16)|(uint64_t(z)<<32);
+    }
+    std::sort(keys,keys+s.faces);
+    for(U i=0;i<s.faces;i+=2)if(keys[i]!=keys[i+1]||(i&&keys[i]==keys[i-1])){
+        return false;
+    }
+    return true;
+}
+template<U MaxV=vertexLimit,U MaxF=faceLimit>
 inline Anchor classify(const Borrowed& mesh,const Segment& s,U slot,const uint16_t* subset=nullptr){
-    if(!mesh.vb||!mesh.ib||mesh.stride!=48||s.alpha!=1||s.n<4||s.n>vertexLimit||
-       s.faces<2||s.faces>faceLimit||mesh.vcount>2000000||mesh.icount>10000000||
+    if(!mesh.vb||!mesh.ib||mesh.stride!=48||s.alpha!=1||s.n<4||s.n>MaxV||
+       s.faces<2||s.faces>MaxF||mesh.vcount>2000000||mesh.icount>10000000||
        s.first>mesh.vcount||s.n>mesh.vcount-s.first||s.index>mesh.icount||
        s.faces>(mesh.icount-s.index)/3)return {};
-    uint16_t indices[faceLimit*3];
+    // Upload is called from the game thread. Never place the dense
+    // workspace on its stack. Allocation failure skips only this candidate.
+    constexpr bool dense=MaxV>vertexLimit||MaxF>faceLimit;
+    struct Scratch {uint16_t ix[MaxF*3];Point points[MaxV];bool used[MaxV];};
+    std::unique_ptr<Scratch> large;
+    typename std::conditional<dense,Byte,Scratch>::type local;
+    Scratch* storage;
+    if constexpr(dense){
+        large.reset(new(std::nothrow) Scratch);
+        if(!large)return {};
+        storage=large.get();
+    }else storage=&local;
+    auto* indices=storage->ix;
+    auto* v=storage->points;
+    auto* seen=storage->used;
+    std::fill_n(seen,s.n,false);
     if(subset)std::memcpy(indices,subset,s.faces*6);
     else std::memcpy(indices,mesh.ib+size_t(s.index)*2,s.faces*6);
-    Point v[vertexLimit],lo{100,100,100},hi{-100,-100,-100};
-    bool seen[vertexLimit]{};
+    Point lo{100,100,100},hi{-100,-100,-100};
     U part=MaxParts;
     for(U i=0;i<s.faces*3;++i){
         const U k=indices[i];
@@ -48,55 +141,78 @@ inline Anchor classify(const Borrowed& mesh,const Segment& s,U slot,const uint16
         (hi.x+lo.x)*.5f,(hi.y+lo.y)*.5f,(hi.z+lo.z)*.5f,
         (hi.x-lo.x)*.5f,(hi.y-lo.y)*.5f,(hi.z-lo.z)*.5f};
     const float shortRadius=(std::min)(a.rx,a.ry),longRadius=(std::max)(a.rx,a.ry);
-    if(shortRadius<.002f||longRadius>.095f||longRadius>shortRadius*2.4f||a.rz>shortRadius*.22f)return {};
+    if(shortRadius<.002f||longRadius>.095f||a.rz>shortRadius*.22f)return {};
+    Point tip{};float farthest=0;
     for(U i=0;i<s.n;++i)if(seen[i]){
         v[i].x=(v[i].x-a.x)/a.rx;
         v[i].y=(v[i].y-a.y)/a.ry;
+        const float r=v[i].x*v[i].x+v[i].y*v[i].y;
+        if(r>farthest){tip=v[i];farthest=r;}
     }
-    // Interior, annulus and diagonal exterior checks distinguish curved
-    // disks from thin rings and from the corners of a flat reticle quad.
-    auto covers=[&](float x,float y){
-        const Point p{x,y,0};
-        for(U i=0;i<3*s.faces;i+=3){
-            const auto& u=v[indices[i]];const auto& b=v[indices[i+1]];const auto& c=v[indices[i+2]];
-            if(std::fabs(cross(u,b,c))<1.e-7f)continue;
-            float x1=cross(u,b,p),x2=cross(b,c,p),x3=cross(c,u,p);
-            if((x1>=-1.e-6f&&x2>=-1.e-6f&&x3>=-1.e-6f)||
-               (x1<=1.e-6f&&x2<=1.e-6f&&x3<=1.e-6f))return true;
-        }
-        return false;
-    };
-    const bool middle=covers(0,0);
-    bool round=true;
-    for(float sign:{-1.f,1.f}){
-        if(covers(.45f*sign,0)!=middle||covers(0,.45f*sign)!=middle)return {};
-        if(!covers(.85f*sign,0)||!covers(0,.85f*sign))return {};
-        for(float other:{-1.f,1.f}){
-            if(!covers(.60f*sign,.60f*other))return {};
-            if(covers(.94f*sign,.94f*other))round=false;
-        }
+    Footprint grid;
+    for(U i=0;i<s.faces*3;i+=3)
+        grid.triangle(v[indices[i]],v[indices[i+1]],v[indices[i+2]]);
+    if(!(grid.area>0&&grid.area<=8.02f))return {};
+    const float aspect=longRadius/shortRadius;
+    U core=0,total=0;
+    for(U y=0;y<9;++y){
+        total+=Footprint::bits(grid.rows[y]);
+        if(y>=2&&y<=6)core+=Footprint::bits(grid.rows[y]&0x7cu);
     }
-    if(!middle){if(!round)return {};a.role=Role::Ring;}
-    else if(round&&s.n>=12&&a.rz>=shortRadius*.012f)a.role=Role::Curved;
-    else if(a.rz<=shortRadius*.015f){
+    const U corners=Footprint::bits(grid.rows[0]&257)+Footprint::bits(grid.rows[8]&257);
+    // An open center is never a filled surface. An annulus may guide a
+    // depth search, but always needs independent closure at render time.
+    if(!(grid.samples&1)){
+        if(!dense&&!corners&&core<=12&&total-core>=12&&aspect<=3.f){
+            a.role=Role::Ring;return a;
+        }
+        return {};
+    }
+    const bool doubled=grid.area>4.01f;
+    const bool layered=a.rz>=shortRadius*.012f;
+    // Distinct front/back surfaces project onto the same pixels. A
+    // coplanar overlap still has to prove exact paired triangles.
+    if(doubled&&!layered&&!paired_triangles(s,v,seen,indices))return {};
+    const float fill=grid.area*(doubled?.125f:.25f);
+    // Missing a rim sector reduces confidence rather than vetoing the
+    // entire sight. Slender bands need independent optical corroboration.
+    const float interior=core/25.f;
+    const float perimeter=(std::min)(1.f,(total-core)/30.f);
+    const float density=(std::min)(1.f,fill/.78f);
+    const U diagonals=Footprint::bits((grid.rows[1]|grid.rows[2])&0x82u)+
+        Footprint::bits((grid.rows[6]|grid.rows[7])&0x82u);
+    const float stretch=(std::max)(0.f,aspect-1.6f);
+    a.quality=.44f*interior+.26f*perimeter+.30f*density-.09f*stretch-.12f*(1-diagonals*.25f);
+    if(a.quality<.74f||fill<.50f)return {};
+    a.axisX=grid.mx*a.rx/(3*grid.area);
+    a.axisY=grid.my*a.ry/(3*grid.area);
+    if(!doubled&&(grid.samples&31)==31){
+        a.tiltX=(grid.z[2]-grid.z[1])/(.96f*a.rx);
+        a.tiltY=(grid.z[4]-grid.z[3])/(.96f*a.ry);
+    }
+    const float bend=doubled?0:grid.bow()/shortRadius;
+    // The four extreme points of a rotated decal enclose its entire
+    // projected area regardless of tessellation. Test both half diagonals
+    // in normalized space so a rotated rectangle cannot mimic a round rim.
+    bool rectangle=corners==4;
+    if(!rectangle&&corners<=1){
+        float halfArea=0;
+        for(U i=0;i<s.n;++i)if(seen[i])
+            halfArea=(std::max)(halfArea,std::fabs(tip.x*v[i].y-tip.y*v[i].x));
+        rectangle=std::fabs(.5f*halfArea-fill)<.002f*fill;
+    }
+    // A rounded brow above two square lower corners is also a contour
+    // when two separated glass layers independently cover the interior.
+    const bool contoured=(!rectangle&&corners<=1)||(corners==2&&doubled&&layered&&fill<.96f);
+    // An exactly flat, rectangular cover can be a HUD or a glass plane.
+    // It only supplies a guide unless a second optical surface proves it.
+    if(contoured&&layered)a.role=Role::Curved;
+    else{
         a.role=Role::Flat;
-        // A filled disk or rounded window, not an annulus, cross or a
-        // tessellated rectangular decal. Work only on uploaded triangles.
-        if(s.faces>=8){
-            float area=0;U rim=0;
-            for(U i=0;i<3*s.faces;i+=3)
-                area+=.5f*std::fabs(cross(v[indices[i]],v[indices[i+1]],v[indices[i+2]]));
-            for(U i=0;i<s.n;++i)if(seen[i]){
-                const float x=std::fabs(v[i].x),y=std::fabs(v[i].y);
-                if(x>.25f&&y>.25f&&x<.999f&&y<.999f&&x*x+y*y>.88f)
-                    rim|=1u<<((v[i].x<0?2:0)|(v[i].y<0?1:0));
-            }
-            a.filled=rim==15&&area>=2.85f&&area<=4.01f;
-            if(a.filled)for(float x:{-.99f,.99f})for(float y:{-.99f,.99f})
-                if(covers(x,y))a.filled=false;
-        }
+        a.filled=contoured;
+        a.rectangular=rectangle&&bend>.0005f;
     }
-    else return {};
+    if(dense&&!contoured)return {};
     return a;
 }
 constexpr U eyeLimit=128;
@@ -107,8 +223,8 @@ struct Selection {
     // independent of the runtime alpha sort order.
     U eyeFaces=0;
     uint16_t eyeIndices[3*eyeLimit]{};
-    // Unpaired planes may only guide a depth search. Preserve draw
-    // attribution even when there is no single authoritative surface.
+    // Ambiguous surfaces retain their own geometry confidence and draw
+    // attribution. Weak overlays can only guide the depth search.
     Anchor guides[4]{};
     U guideCount=0;
     bool guide_for(U base,U vertices,U faces){
@@ -331,13 +447,23 @@ inline Selection select(const Borrowed& mesh,U lod){
     if(mesh.count>MaxLods||lod>=mesh.count)return result;
     const auto& l=mesh.lod[lod];
     if(!l.n||l.n>MaxSegments)return result;
-    Anchor hints[16];U count=0,work=0;
+    Anchor hints[16];U count=0,work=0,denseWork=0;
     for(U i=0;i<l.n;++i){
         const auto& s=l.segments[i];
         // Alpha-test-only geometry is often a separate shroud, not glass.
         if(!s.alpha||s.alpha==2)continue;
         if(s.n>mesh.vcount||s.faces>mesh.icount/3)return {};
-        if(s.alpha!=1||s.n>vertexLimit||s.faces>faceLimit)continue;
+        if(s.alpha!=1)continue;
+        if(s.n>vertexLimit||s.faces>faceLimit){
+            if(s.n>denseVertices||s.faces>denseFaces||s.n+s.faces>denseBudget-denseWork)continue;
+            denseWork+=s.n+s.faces;
+            const auto dense=classify<denseVertices,denseFaces>(mesh,s,i);
+            if(dense.role!=Role::Curved&&!dense.filled)continue;
+            if(count==16||result.sharedSegment)return {};
+            hints[count++]=dense;
+            if(dense.role==Role::Curved)++result.curved;else ++result.flat;
+            continue;
+        }
         work+=s.n+s.faces;
         if(work>2048)return {};
         auto a=classify(mesh,s,i);
@@ -383,6 +509,16 @@ inline Selection select(const Borrowed& mesh,U lod){
         }
         result.curved=1;return result;
     }
+    // A single contoured sheet sharing its plane with a coaxial reticle
+    // quad wins regardless of which transparent draw was scheduled first.
+    if(count==2&&result.flat==2&&hints[0].filled!=hints[1].filled){
+        const auto& a=hints[hints[0].filled?0:1];
+        const auto& b=hints[hints[0].filled?1:0];
+        if(b.faces==2&&a.part==b.part&&std::fabs(a.z-b.z)<.0005f&&
+           std::fabs(a.x-b.x)<.15f*a.rx&&std::fabs(a.y-b.y)<.15f*a.ry){
+            result.anchor=a;result.flat=1;return result;
+        }
+    }
     // Two separate material draws may form the two faces of one optic.
     // Select the eye side by local depth, never by draw order. Coincident
     // copies, separate sights and different moving parts stay ambiguous.
@@ -398,9 +534,26 @@ inline Selection select(const Borrowed& mesh,U lod){
             return result;
         }
     }
-    if(!result.curved&&!result.rings&&result.flat>=2&&result.flat<=4){
-        result.guideCount=result.flat;
-        for(U i=0;i<result.flat;++i)result.guides[i]=hints[i];
+    // Distinct glass materials can belong to different axes. Keep their
+    // proven slots instead of guessing the sight from alpha draw order.
+    if(!result.eyeFaces&&count>=2&&count<=4&&!result.rings){
+        const auto sheet=[](const Anchor& a){return a.filled||a.role==Role::Curved;};
+        const auto confirmed=std::count_if(hints,hints+count,sheet);
+        bool overlap=false;
+        for(U i=0;i<count;++i)for(U j=0;j<i;++j){
+            const auto& a=hints[i];const auto& b=hints[j];
+            if(sheet(a)&&sheet(b)&&a.part==b.part&&std::fabs(a.x-b.x)<a.rx+b.rx&&
+               std::fabs(a.y-b.y)<a.ry+b.ry)overlap=true;
+        }
+        if(!result.curved||(confirmed>=2&&!overlap)){
+            for(U i=0;i<count;++i){
+                auto pane=hints[i];
+                pane.filled=sheet(pane)&&!overlap;
+                pane.role=Role::Flat;
+                result.guides[result.guideCount++]=pane;
+            }
+            result.curved=0;result.flat=count;
+        }
     }
     if(!count||result.curved>1||(!result.curved&&result.rings>1)||
        (!result.curved&&!result.rings&&result.flat!=1))return result;
@@ -422,17 +575,29 @@ inline Selection select(const Borrowed& mesh,U lod){
 struct Screen {
     float x=0,y=0,left=0,top=0,right=0,bottom=0;
     bool valid=false;
+    float facing=1;
 };
 // Current camera-space transform, NOT the idle classification's .87 slopes.
 inline Screen project(const Anchor& a,const Matrix& matrix,float sx,float sy,float nearZ,U w,U h){
     if(a.role==Role::None||!w||!h||w>16384||h>16384||!(sx>0&&sy>0&&nearZ>0))return {};
     Screen out{};
     const bool hole=a.role==Role::Tube||a.role==Role::Ring;
+    // Only optical sheets have a measured centroid and surface normal.
+    // Project the centroid for guidance, retaining the true eight corners.
+    // Only guides use a fitted center. Direct sheets are rasterized by the
+    // original vertex program, and retain their authored anchor for depth.
+    const bool measured=a.role==Role::Flat&&a.quality>0;
+    if(measured){
+        const float x=matrix.a[0][2],y=matrix.a[1][2],z=matrix.a[2][2];
+        const float dot=z-a.tiltX*x-a.tiltY*y;
+        const float norm=(1+a.tiltX*a.tiltX+a.tiltY*a.tiltY)*(x*x+y*y+z*z);
+        if(norm>1.e-8f)out.facing=(std::min)(1.f,dot*dot/norm);
+    }
     out.left=float(w);out.top=float(h);
     for(unsigned i=0;i<=8;++i){
         const bool center=i==8;
-        const auto p=bf2oe_sight::detail::project({a.x+(center?0:(i&1?a.rx:-a.rx)),
-            a.y+(center?0:(i&2?a.ry:-a.ry)),a.z+(center?0:(i&4?a.rz:-a.rz)),a.part},matrix);
+        const auto p=bf2oe_sight::detail::project({a.x+(center?(measured?a.axisX:0):(i&1?a.rx:-a.rx)),
+            a.y+(center?(measured?a.axisY:0):(i&2?a.ry:-a.ry)),a.z+(center?0:(i&4?a.rz:-a.rz)),a.part},matrix);
         if(!(p.z>nearZ&&p.z<10000))return {};
         const float x=w*.5f*(1+sx*p.x/p.z),y=h*.5f*(1-sy*p.y/p.z);
         // A projected tube corner can leave the viewport while the actual
