@@ -66,11 +66,12 @@ using Result=bf2oe_gpu_zoom::Result;
 enum class FailPoint { none, after_snapshot, before_draw, after_draw };
 struct Context {
     bf2oe_gpu_zoom::Context gpu;
-    Ref<IDirect3DTexture9> scene, mask;
+    Ref<IDirect3DTexture9> scene, mask, fullScreenMask;
     Ref<IDirect3DSurface9> sceneSurface;
     Ref<IDirect3DPixelShader9> pixel,transitionPixel;
     bool transitionShaderFailed=false;
     UINT width = 0, height = 0;
+    UINT fullScreenWidth = 0, fullScreenHeight = 0;
     D3DFORMAT format = D3DFMT_UNKNOWN;
     uint64_t snapshotSerial = 0;
     bool replayReady = false;
@@ -78,6 +79,7 @@ struct Context {
     void reset_default() {
         gpu.reset_default();
         sceneSurface.reset(); scene.reset(); mask.reset();
+        fullScreenMask.reset(); fullScreenWidth = fullScreenHeight = 0;
         width = height = 0; format = D3DFMT_UNKNOWN;
         ++snapshotSerial;replayReady=false;activeFeatherPixels=0.f;
     }
@@ -464,6 +466,34 @@ inline Result render_gpu_data(IDirect3DDevice9* d,Context& ctx,IDirect3DTexture9
         ++ctx.snapshotSerial;prepared->owner=&ctx;prepared->serial=ctx.snapshotSerial;prepared->gpuActive=true;ctx.replayReady=true;
     }
     return result;
+}
+// N-01 full-screen thermal fallback. One cached all-white mask in current target
+// dimensions; the caller presents it only at the verified HUD-pre stage so HUD/UI
+// drawn afterwards is never graded. Device reset/dimension changes release it via
+// Context::reset_all/reset_default. No prepared token or lens replay is produced.
+inline Result render_fullscreen_thermal(IDirect3DDevice9* d,Context& ctx,const Domain& domain,
+        const Settings& settings){
+    Result result;
+    if(!d||!domain.target){result.hr=E_INVALIDARG;result.stage="fullscreen_thermal_domain";return result;}
+    D3DSURFACE_DESC desc{};
+    if(FAILED(domain.target->GetDesc(&desc))){result.hr=E_FAIL;result.stage="fullscreen_thermal_target_desc";return result;}
+    if(desc.Format!=D3DFMT_A8R8G8B8&&desc.Format!=D3DFMT_X8R8G8B8){
+        result.hr=D3DERR_NOTAVAILABLE;result.stage="fullscreen_thermal_target_format";return result;}
+    if(!desc.Width||!desc.Height||!bf2oe_gpu_surface::allows(d,desc.Width,desc.Height,4,0,
+        bf2oe_gpu_surface::ColorTargetBudget)){
+        result.hr=D3DERR_NOTAVAILABLE;result.stage="fullscreen_thermal_mask_budget";return result;}
+    if(!ctx.fullScreenMask.p||ctx.fullScreenWidth!=desc.Width||ctx.fullScreenHeight!=desc.Height){
+        ctx.fullScreenMask.reset();ctx.fullScreenWidth=ctx.fullScreenHeight=0;
+        Ref<IDirect3DSurface9> surface;
+        HRESULT h=d->CreateTexture(desc.Width,desc.Height,1,D3DUSAGE_RENDERTARGET,D3DFMT_A8R8G8B8,
+            D3DPOOL_DEFAULT,ctx.fullScreenMask.out(),nullptr);
+        if(SUCCEEDED(h))h=ctx.fullScreenMask.p->GetSurfaceLevel(0,surface.out());
+        if(SUCCEEDED(h))h=surface.p?d->ColorFill(surface.p,nullptr,0xffffffffu):E_FAIL;
+        if(FAILED(h)){ctx.fullScreenMask.reset();result.hr=h;result.stage="fullscreen_thermal_mask";return result;}
+        ctx.fullScreenWidth=desc.Width;ctx.fullScreenHeight=desc.Height;
+    }
+    return render_gpu_data(d,ctx,ctx.fullScreenMask.p,desc.Width,desc.Height,
+        {0,0,desc.Width,desc.Height},domain,settings,0,FailPoint::none,nullptr);
 }
 // Current-draw overload retained for an uncached update-frame fallback.
 inline Result render_gpu(IDirect3DDevice9* d,Context& ctx,const gpu_summary::View& view,

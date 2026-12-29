@@ -26,7 +26,7 @@
   "nodes": [
     {
       "id": "settings",
-      "interface": "registry-v1/internal-cv146",
+      "interface": "registry-v1/internal-cv147",
       "owner": "BF2OE settings",
       "sources": [
         "work/bf2-native/settings-registry.json",
@@ -57,7 +57,7 @@
       "requires": [
         {
           "id": "settings",
-          "interface": "registry-v1/internal-cv146"
+          "interface": "registry-v1/internal-cv147"
         }
       ],
       "reads": [
@@ -237,7 +237,7 @@
       "requires": [
         {
           "id": "settings",
-          "interface": "registry-v1/internal-cv146"
+          "interface": "registry-v1/internal-cv147"
         },
         {
           "id": "shared-hooks",
@@ -356,7 +356,7 @@
       "requires": [
         {
           "id": "settings",
-          "interface": "registry-v1/internal-cv146"
+          "interface": "registry-v1/internal-cv147"
         }
       ],
       "reads": [
@@ -442,7 +442,7 @@
       "requires": [
         {
           "id": "settings",
-          "interface": "registry-v1/internal-cv146"
+          "interface": "registry-v1/internal-cv147"
         }
       ],
       "reads": [
@@ -504,7 +504,7 @@
         },
         {
           "id": "settings",
-          "interface": "registry-v1/internal-cv146"
+          "interface": "registry-v1/internal-cv147"
         }
       ],
       "reads": [
@@ -947,7 +947,7 @@
       "requires": [
         {
           "id": "settings",
-          "interface": "registry-v1/internal-cv146"
+          "interface": "registry-v1/internal-cv147"
         },
         {
           "id": "shared-hooks",
@@ -1001,7 +1001,7 @@
       "requires": [
         {
           "id": "settings",
-          "interface": "registry-v1/internal-cv146"
+          "interface": "registry-v1/internal-cv147"
         },
         {
           "id": "shared-hooks",
@@ -1037,8 +1037,8 @@
   ],
   "sharedWrites": {},
   "externalState": [],
-  "preservedLayoutSHA256": "fba8f1c0d9a5536cd7b51e719b8d0e726dc2ad10b9ad1669a5609a7daed02726",
-  "preservedLayoutOrigin": "CV146 appends the default-off debug hotkeys switch after CV145. Existing offsets are unchanged.",
+  "preservedLayoutSHA256": "e532c71204759eac57b59e3b328564f79df2c1590b381e2550ef7c2cf80500dd",
+  "preservedLayoutOrigin": "CV147 appends seven N-01 lens thermal-style and toggle-key fields after CV146. Existing offsets are unchanged.",
   "fixtureBindings": [
     {
       "provider": "work/native/runtime.cpp",
@@ -1088,6 +1088,57 @@
     "native-startup"
   ],
   "approvedLayoutAppend": {
+    "previousRuntimeAbi": {
+      "configVersion": 146,
+      "configBytes": 788,
+      "configWords": 197
+    },
+    "previousLayoutSHA256": "fba8f1c0d9a5536cd7b51e719b8d0e726dc2ad10b9ad1669a5609a7daed02726",
+    "addedFields": [
+      {
+        "stableKey": "lens.thermal-whitehot-contrast-percent",
+        "type": "int",
+        "offset": 788,
+        "member": "LensThermalWhiteHotContrastPercent"
+      },
+      {
+        "stableKey": "lens.thermal-whitehot-strength-percent",
+        "type": "int",
+        "offset": 792,
+        "member": "LensThermalWhiteHotStrengthPercent"
+      },
+      {
+        "stableKey": "lens.thermal-whitehot-detail-percent",
+        "type": "int",
+        "offset": 796,
+        "member": "LensThermalWhiteHotDetailPercent"
+      },
+      {
+        "stableKey": "lens.thermal-blackhot-contrast-percent",
+        "type": "int",
+        "offset": 800,
+        "member": "LensThermalBlackHotContrastPercent"
+      },
+      {
+        "stableKey": "lens.thermal-blackhot-strength-percent",
+        "type": "int",
+        "offset": 804,
+        "member": "LensThermalBlackHotStrengthPercent"
+      },
+      {
+        "stableKey": "lens.thermal-blackhot-detail-percent",
+        "type": "int",
+        "offset": 808,
+        "member": "LensThermalBlackHotDetailPercent"
+      },
+      {
+        "stableKey": "lens.thermal-toggle-key",
+        "type": "int",
+        "offset": 812,
+        "member": "LensThermalToggleKey"
+      }
+    ],
+    "previousAppend": {
     "previousRuntimeAbi": {
       "configVersion": 145,
       "configBytes": 784,
@@ -1438,5 +1489,6 @@
         }
       }
     }
+  }
   }
 }

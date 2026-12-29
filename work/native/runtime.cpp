@@ -268,6 +268,50 @@ static u32 clock_ms() {
     return (*engine<Clock*>(0x87f0ac))();
 }
 
+// N-01: read the configured thermal toggle key directly from user32. Resolve
+// GetAsyncKeyState once through the existing B420 main-image IAT slots for
+// GetModuleHandleA (0x87f148) and GetProcAddress (0x87f14c), caching only the
+// function pointer. No synthesized input, external polling or Controls.con edit.
+static bool LensThermalKeyDown() {
+    if(!BF2OELensComponentFlags())return false;
+    const u32 key=RuntimeConfig.LensThermalToggleKey;
+    if(key<8u||key>255u)return false;
+    typedef short (__stdcall* KeyState)(int);
+    typedef void* (__stdcall* Module)(const char*);
+    typedef void* (__stdcall* Proc)(void*,const char*);
+    static KeyState getAsyncKeyState=0;
+    if(!getAsyncKeyState) {
+        Module module=*engine<Module*>(0x87f148);
+        Proc proc=*engine<Proc*>(0x87f14c);
+        void* user=module&&proc?module("user32.dll"):0;
+        if(!user)return false;
+        getAsyncKeyState=(KeyState)proc(user,"GetAsyncKeyState");
+        if(!getAsyncKeyState)return false;
+    }
+    return (getAsyncKeyState((int)key)&0x8000)!=0;
+}
+
+// N-01: only the binding that owns the configured key is captured. B420
+// binding layout: kind at +4 (2/3 = keyboard), virtual key at +0xC.
+static bool LensThermalBindingOwnsKey(void* binding) {
+    if(!binding)return false;
+    const u32 kind=field<u32>(binding,4);
+    return (kind==2u||kind==3u)&&
+           field<u8>(binding,0x0c)==(u8)RuntimeConfig.LensThermalToggleKey;
+}
+
+// N-01: T gesture state. Short presses are suppressed; holding the key for the
+// threshold releases the original binding so T's tactical-comm/tooltip still
+// works. A second short press within the tap window toggles on its release.
+static const u32 thermal_toggle_hold_ms=350u;
+static const u32 thermal_toggle_tap_ms=300u;
+static u32 thermal_toggle_down,thermal_toggle_press_start,thermal_toggle_armed;
+static u32 thermal_toggle_released_at,thermal_toggle_second,thermal_toggle_long_press;
+static void ThermalToggleReset() {
+    thermal_toggle_down=thermal_toggle_press_start=thermal_toggle_armed=0;
+    thermal_toggle_released_at=thermal_toggle_second=thermal_toggle_long_press=0;
+}
+
 #include "action_core/CameraPairTrace.h"
 
 namespace AirborneP0 { static bool active(); static void damagePost(void*,float,float,float); }
@@ -720,6 +764,12 @@ static bool probe_shortcut_alongside_native(void* map,u32 action) {
 }
 
 extern "C" bool __cdecl ReadGrenadePrimary(void* map,void* device,void* binding,float dt,u32 action) {
+    // N-01: suppress only the binding that owns the configured toggle key
+    // (keyboard kind 2/3 at +4, virtual key at +0xC), and only while this press
+    // is still short. Reaching the hold threshold releases the original binding
+    // so T's tactical-comm/tooltip action can fire; other keyboard bindings,
+    // mouse buttons and axis reads keep their original path.
+    if(LensThermalKeyDown()&&LensThermalBindingOwnsKey(binding)&&!thermal_toggle_long_press)return false;
     typedef bool (__thiscall* Read)(void*,void*,void*,float);
     const int swimMap=swim_binding_map(map,action);
     if(swimMap>=0){
@@ -745,6 +795,10 @@ extern "C" bool __cdecl ReadGrenadePrimary(void* map,void* device,void* binding,
 }
 
 extern "C" bool __cdecl ReadGrenadeSecondary(void* map,void* binding,float dt,u32 action) {
+    // N-01: same scoped suppression for the secondary binding. A short press is
+    // withheld; a held press releases the original action. Mouse bindings
+    // (kind==1) and other keyboard bindings are untouched.
+    if(LensThermalKeyDown()&&LensThermalBindingOwnsKey(binding)&&!thermal_toggle_long_press)return false;
     typedef bool (__thiscall* Read)(void*,void*,float);
     const int swimMap=swim_binding_map(map,action);
     const u32 bindingKind=field<u32>(binding,4);
@@ -1500,6 +1554,8 @@ static void SlideClearAim() {
     reset(&aim_state,0,clock_ms(),RuntimeConfig.aimMs);
 }
 
+static void ThermalToggleInput(void* ring,void* packet);
+
 extern "C" void* __fastcall HoldInput(void* input_ring, void*) {
     void* packet = engine<PtrMethod>(0x6a47d0)(input_ring);
     const u32 diagnosticCall=InputFocusSample(InputFocusDiag::Entry,input_ring,packet,0);
@@ -1514,6 +1570,9 @@ extern "C" void* __fastcall HoldInput(void* input_ring, void*) {
        ActionCoreFrame.facts.inputBlocked||(swimControls&SwimVerticalPolicy::Owns)))
         VaultPresentation::cancelObserved(vaultGeneration);
     AirborneP0::input();
+    // N-01: sample the T hold/double-tap gesture every fresh input packet,
+    // before the duplicate-packet return below and before other input consumers.
+    ThermalToggleInput(input_ring,packet);
     JetP1::input(swimControls);
     if(swimControls&SwimVerticalPolicy::Crouch){
         SlideP1::exit(SlideP1::ExitSwim);
@@ -2211,6 +2270,124 @@ static u32 LensWeaponEffectFlags(void* weapon) {
     u32 length=0;const char* name=WeaponProfileTemplateName(weapon,length);
     return bf2oe_lens_effect::weapon_flags(available,name?LensProfile::Lookup(name,length):bf2oe_lens_effect::Magnification);
 }
+// N-01: per-local-actor slot toggles (slots 1..9, 1 = post-processing on).
+// Losing the actor, death/respawn or an actor/player identity change restores
+// every slot to on; leaving ADS or changing weapons keeps the table.
+struct ThermalSlotTable {
+    void* actor;
+    void* player;
+    volatile u8 enabled[10];
+};
+static ThermalSlotTable thermal_slots={0,0,{0,1,1,1,1,1,1,1,1,1}};
+static void ThermalSlotsReset(void* actor,void* player) {
+    thermal_slots.actor=actor;thermal_slots.player=player;
+    thermal_slots.enabled[0]=0;
+    for(u32 slot=1;slot<=9;slot++)thermal_slots.enabled[slot]=1;
+}
+static void ThermalSlotsRefresh() {
+    void* actor=LensLocalActor();
+    void* player=actor?LocalInfantryAccess::currentLocalPlayer():0;
+    if(!actor||!player||!LocalInfantryAccess::aliveAndControlled(actor)) {
+        ThermalSlotsReset(0,0);
+        return;
+    }
+    if(thermal_slots.actor!=actor||thermal_slots.player!=player)ThermalSlotsReset(actor,player);
+}
+static u32 ThermalSlotForWeapon(void* actor,void* weapon) {
+    if(!actor||!weapon)return 0;
+    typedef void* (__thiscall* Slot)(void*,u32);
+    for(u32 slot=1;slot<=9;slot++)if(engine<Slot>(0x5a9570)(actor,slot)==weapon)return slot;
+    return 0;
+}
+static bool ThermalSlotEnabled(u32 slot) {
+    return slot<1u||slot>9u||thermal_slots.enabled[slot]!=0;
+}
+static void ThermalSlotToggle(u32 slot) {
+    if(slot<1u||slot>9u)return;
+    thermal_slots.enabled[slot]=(u8)(thermal_slots.enabled[slot]?0:1);
+}
+// N-01: T gesture. A short press is withheld from the original binding and a
+// single short tap does nothing. Holding to thermal_toggle_hold_ms releases the
+// original binding so T's tactical-comm/tooltip can trigger. A second short
+// press within thermal_toggle_tap_ms of the first release toggles the current
+// slot on release when the current weapon is in ADS with post-processing.
+// After a successful toggle the next press starts over as a first press, so a
+// third click cannot toggle again immediately.
+static bool ThermalToggleAttempt() {
+    void* actor=LensLocalActor();
+    void* player=LocalInfantryAccess::currentLocalPlayer();
+    void* weapon=0;void* zoom=0;
+    if(!LensSelectedContext(actor,player,weapon,zoom,true)||
+       !(LensWeaponEffectFlags(weapon)&bf2oe_lens_effect::PostProcessing))return false;
+    ThermalSlotsRefresh();
+    if(LensLocalActor()!=actor||LocalInfantryAccess::currentLocalPlayer()!=player||
+       inspect_weapon(actor)!=weapon||!LocalInfantryAccess::aliveAndControlled(actor))return false;
+    const u32 slot=ThermalSlotForWeapon(actor,weapon);
+    if(!slot)return false;
+    ThermalSlotToggle(slot);
+    return true;
+}
+static void ThermalToggleInput(void* ring,void* packet) {
+    // Keep the identity/death table current on every input packet, so respawn
+    // and map changes restore every slot even when no query or toggle runs.
+    ThermalSlotsRefresh();
+    const u32 key=RuntimeConfig.LensThermalToggleKey;
+    if(!packet||!ring||field<u32>(ring,0x38)||!BF2OELensComponentFlags()||key<8u||key>255u) {
+        ThermalToggleReset();
+        return;
+    }
+    const bool down=LensThermalKeyDown();
+    const u32 now=clock_ms();
+    if(down) {
+        if(!thermal_toggle_down) {
+            thermal_toggle_down=1;
+            thermal_toggle_press_start=now;
+            thermal_toggle_long_press=0;
+            if(thermal_toggle_armed&&u32(now-thermal_toggle_released_at)<=thermal_toggle_tap_ms) {
+                thermal_toggle_second=1;
+                thermal_toggle_armed=0;
+                thermal_toggle_released_at=0;
+            } else {
+                // No live first-tap window: this is a new first press.
+                thermal_toggle_second=0;
+                thermal_toggle_armed=0;
+                thermal_toggle_released_at=0;
+            }
+        }
+        if(!thermal_toggle_long_press&&u32(now-thermal_toggle_press_start)>=thermal_toggle_hold_ms) {
+            // Holding releases the original binding; this press never toggles.
+            thermal_toggle_long_press=1;
+            thermal_toggle_second=0;
+            thermal_toggle_armed=0;
+        }
+        return;
+    }
+    if(!thermal_toggle_down)return;
+    thermal_toggle_down=0;
+    if(thermal_toggle_long_press) {
+        thermal_toggle_long_press=0;
+        thermal_toggle_second=0;
+        thermal_toggle_armed=0;
+        thermal_toggle_released_at=0;
+        return;
+    }
+    if(thermal_toggle_second) {
+        thermal_toggle_second=0;
+        if(ThermalToggleAttempt()) {
+            thermal_toggle_armed=0;
+            thermal_toggle_released_at=0;
+        } else {
+            // Not toggled: this release starts a fresh double-tap window, and a
+            // following press can still become a long press.
+            thermal_toggle_armed=1;
+            thermal_toggle_released_at=now;
+        }
+        return;
+    }
+    // First short press released: arm the double-tap window.
+    thermal_toggle_armed=1;
+    thermal_toggle_released_at=now;
+}
 static unsigned LensWeaponSettings(u32 expectedPlayer,u32 expectedActor,u32 expectedWeapon) {
     const bool currentOwner=!(expectedPlayer||expectedActor||expectedWeapon);
     if(!currentOwner&&(!expectedPlayer||!expectedActor||!expectedWeapon))return 0;
@@ -2224,6 +2401,12 @@ static unsigned LensWeaponSettings(u32 expectedPlayer,u32 expectedActor,u32 expe
     if((effects&bf2oe_lens_effect::PostProcessing)&&WeaponProfileIndex(weapon)==WeaponProfileIdMk47&&
        Mk47LensSight((u32)player,(u32)actor,(u32)weapon)!=1)
         effects&=~bf2oe_lens_effect::PostProcessing;
+    // N-01: refresh per-actor slot state after the existing effect/MK47 work.
+    // Only PostProcessing is withheld for a slot toggled off; Magnification and
+    // every other bit stay untouched, and the default-on path is unchanged.
+    ThermalSlotsRefresh();
+    const u32 toggleSlot=ThermalSlotForWeapon(actor,weapon);
+    if(toggleSlot&&!ThermalSlotEnabled(toggleSlot))effects&=~bf2oe_lens_effect::PostProcessing;
     if(LensLocalActor()!=actor||LocalInfantryAccess::currentLocalPlayer()!=player||inspect_weapon(actor)!=weapon)return 0;
     return bf2oe_lens_effect::WeaponSettingsTag|effects;
 }
@@ -2343,6 +2526,7 @@ static bool LensEpisodeIdentity(u32 expectedPlayer,u32 expectedActor,u32 expecte
        field<u32>(actor,0x10)!=as||field<u32>(weapon,0x10)!=ws||field<u32>(zoom,0xc)!=level||field<u32>(zoom,0x20)!=templ)return false;
     id={expectedPlayer,expectedActor,expectedWeapon,expectedZoom,as,ws,templ,level};return true;
 }
+static int AdsTransitionWaitFor(int,u32 player,u32 actor,u32 weapon);
 #include "action_core/LensFovCouplingRuntime.h"
 
 // Names resolve only within the live animation factory.
@@ -2366,6 +2550,73 @@ static void* aim_mode_named_object(void* table,const char* expected) {
         todo[count++]=field<void*>(node,0);todo[count++]=field<void*>(node,8);
     }
     return 0;
+}
+#include "action_core/PlaybackInstanceList.h"
+// N-01: read the current weapon's live ADS transition before the renderer starts
+// the full-screen thermal fallback. This read-only query caches no duration,
+// instance or clock; every missing, stale or malformed fact fails open to the
+// previous immediate-render behavior (0 = allow, 1 = still transitioning).
+static int AdsTransitionWaitFor(int,u32 player,u32 actor,u32 weapon) {
+    if(!player||!actor||!weapon)return 0;
+    void* playerNow=LocalInfantryAccess::currentLocalPlayer();
+    void* actorNow=LensLocalActor();
+    if(playerNow!=(void*)player||actorNow!=(void*)actor)return 0;
+    void* held=nullptr;void* zoom=nullptr;
+    // Owner, selected firearm and committed native ADS level, as R188 defines them.
+    if(!LensSelectedContext(actorNow,playerNow,held,zoom,true)||(u32)held!=weapon)return 0;
+    void* component=field<void*>(held,0x1a4);
+    if(!component||field<void*>(component,0)!=engine<void*>(0x8f6ca0))return 0;
+    void* context=field<void*>(component,4);
+    if(!context)return 0;
+    void* factory=field<void*>(context,0x48);
+    void* triggers=factory?field<void*>(factory,4):nullptr;
+    if(!triggers)return 0;
+    void* root=aim_mode_named_object(triggers,"root");
+    if(!root||field<void*>(root,0)!=engine<void*>(0x941610)||field<u32>(root,0x30)!=4u)return 0;
+    // Only the live root and its direct message-16 children are ADS entries.
+    // Same-mask stance triggers elsewhere in the graph are never considered.
+    const u32 begin=field<u32>(root,0x18),end=field<u32>(root,0x1c);
+    if((begin||end)&&((((begin|end)&3u)!=0)||end<begin||(!begin&&end)))return 0;
+    const u32 childCount=(end-begin)>>2;
+    if(childCount>8u)return 0;
+    void* modes[8]={};u32 modeCount=0;
+    for(u32 i=0;i<childCount;i++){
+        void* child=((void**)begin)[i];
+        if(!child)return 0;
+        if(field<void*>(child,0)==engine<void*>(0x941610)&&field<u32>(child,0x30)==16u)
+            modes[modeCount++]=child;
+    }
+    const PlaybackInstanceList::Header list=PlaybackInstanceList::Read(context);
+    if(!list.count)return 0;
+    if(!list.head||list.count>256u)return 0;
+    void* node=field<void*>(list.head,0);
+    bool waiting=false;
+    for(u32 i=0;i<list.count;i++){
+        if(!node||node==list.head)return 0;
+        void* instance=field<void*>(node,8);
+        node=field<void*>(node,0);
+        if(!instance)return 0;
+        void* trigger=field<void*>(instance,0xc);
+        bool aim=trigger==root;
+        for(u32 m=0;!aim&&m<modeCount;m++)if(trigger==modes[m])aim=true;
+        if(!aim)continue;
+        void* bundle=field<void*>(instance,8);
+        if(!bundle||field<u8>(bundle,0x2b))continue; // only forward, non-looping entries
+        const float length=field<float>(bundle,0x1c);
+        const float elapsed=field<float>(instance,0x10);
+        const float rate=field<float>(instance,0x38);
+        // NaN fails the comparisons; reverse/negative entries do not gate entry.
+        if(!(length>0.0f&&length<=60.0f)||!(elapsed>=0.0f)||!(rate>=0.0f))continue;
+        if(elapsed<length)waiting=true;
+    }
+    if(node!=list.head||!waiting)return 0;
+    // Re-prove owner, ADS and the exact animation graph after list traversal.
+    if(LocalInfantryAccess::currentLocalPlayer()!=playerNow||LensLocalActor()!=actorNow||
+       inspect_weapon(actorNow)!=held||!field<u8>(held,0x1cc)||field<u32>(zoom,0xc)==0||
+       field<void*>(held,0x18c)!=zoom||field<void*>(held,0x1a4)!=component||
+       field<void*>(component,0)!=engine<void*>(0x8f6ca0)||field<void*>(component,4)!=context||
+       field<void*>(context,0x48)!=factory||field<void*>(factory,4)!=triggers)return 0;
+    return 1;
 }
 #include "action_core/WeaponProfileBinding.h"
 static bool aim_mode_capability(void* weapon,AimModeContract& out);
@@ -2726,7 +2977,6 @@ static void* inspect_idle_child(void* trigger) {
     b=field<u32>(child,8);e=field<u32>(child,0xc);
     return b && e>b && e-b<=256 && !((e-b)&3)?child:0;
 }
-#include "action_core/PlaybackInstanceList.h"
 struct InspectCandidate {
     void* bundle;
     float rate;

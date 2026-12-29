@@ -92,7 +92,9 @@ static bool Eligible(bool global,unsigned mode,unsigned capacity,unsigned thresh
  return capacity>threshold&&capacity<=maximum;
 }
 
-struct Metadata {unsigned chamber,effects,crawl,sideHudIndex,adsReload,sideZoomFovMilli,sprintFire,jumpFire;};
+// thermalPalette stores WeaponProfile::LensThermalPaletteMode; zero inherits the modifier default.
+// thermalFullScreen stores Lens.FullScreenThermal (0/1); zero keeps the fallback disabled.
+ struct Metadata {unsigned chamber,effects,crawl,sideHudIndex,adsReload,sideZoomFovMilli,sprintFire,jumpFire,thermalPalette,thermalFullScreen;};
 struct DeploySounds {
  WeaponProfile::SoundReference ordinary,first;
  unsigned revision;
@@ -221,7 +223,8 @@ static bool StoreProfile(const char* source,const WeaponProfile::Profile& profil
          (profile.lensMagnification==WeaponProfile::LensMagnificationBypass?bf2oe_lens_effect::BypassMagnificationThreshold:0u);
  const unsigned effects=magnification|postProcess;
  SetMetadata(record,{profile.chamber,effects,profile.crawlMode,profile.sideHudIndex,profile.adsReload,
-                     profile.sideZoomFovMilli,profile.sprintFire,profile.jumpFire});
+                     profile.sideZoomFovMilli,profile.sprintFire,profile.jumpFire,
+                     profile.lensThermalPalette,profile.lensFullScreenThermal});
  return true;
 }
 
@@ -245,7 +248,8 @@ static void Reject(const char* source){
  records[i].deploySounds={};
  SetMetadata(records[i],{WeaponProfile::ChamberOff,bf2oe_lens_effect::Magnification,WeaponProfile::CrawlInherit,
                         WeaponProfile::HudNoOverride,WeaponProfile::ToggleDefault,WeaponProfile::SideZoomFovUnconfigured,
-                        WeaponProfile::ToggleDefault,WeaponProfile::ToggleDefault});
+                        WeaponProfile::ToggleDefault,WeaponProfile::ToggleDefault,
+                        WeaponProfile::LensThermalPaletteInherit,0});
 }
 
 struct Match {const Record* source;bool conflict;};

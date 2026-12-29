@@ -70,6 +70,10 @@
         {
           "type": "p",
           "text": "镜内效果需要开启「镜片区域识别」并识别到镜片。全局镜内放大开关优先。全局开启时，Lens.Magnification 填 1 跳过武器倍率门槛，填 0 禁用本枪放大，留空或省略按全局触发倍率。镜片识别与后处理独立于放大开关。Lens.PostProcess 填 0 关闭后处理（默认），1 启用热成像，2 高亮镜内可见的敌方步兵。高亮带横纹，默认橙色，可在修改器中调整颜色。"
+        },
+        {
+          "type": "p",
+          "text": "热成像色板可在 INI 用 Lens.ThermalPalette 指定：0 白热、1 黑热、2 铁红；留空或省略时使用修改器中的默认色板。无实体镜片建模的武器可填写 Lens.FullScreenThermal 1：仍需开启镜片区域识别等全局镜片功能，该武器在 ADS 动作完成后开始全屏热成像；若武器未设置 ADS 动作时长，则沿用原行为立即渲染；填 0 或留空关闭。这两项都只在 Lens.PostProcess=1 时生效，且全屏热成像不影响 HUD/UI；它只是兜底，实体镜片正常时仍走镜内热成像，Lens.PostProcess=2 的敌人高亮方式不变。"
         }
       ]
     },
@@ -157,6 +161,16 @@
     {
       "Key": "Lens.PostProcess",
       "Text": "0 关闭（默认），1 热成像，2 高亮显示敌人",
+      "Required": false
+    },
+    {
+      "Key": "Lens.ThermalPalette",
+      "Text": "0 白热，1 黑热，2 铁红，留空用修改器默认色板",
+      "Required": false
+    },
+    {
+      "Key": "Lens.FullScreenThermal",
+      "Text": "1 开启全屏热成像兜底（ADS 动作完成后），0 或留空关闭",
       "Required": false
     },
     {
