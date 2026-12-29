@@ -2,7 +2,7 @@
 
 从 [技术路线](feature-routes.md) 选功能，再用稳定键或 C# 属性搜索本页。生成源为 [设置注册表](../../work/bf2-native/settings-registry.json) 和 [功能合同](../../work/bf2-native/feature-contracts.json)。
 
-共 59 个启用条件，56 个目录模块，216 个持久键，11 个固定键。原生配置 CV147，偏移单位为字节。
+共 60 个启用条件，57 个目录模块，218 个持久键，11 个固定键。原生配置 CV148，偏移单位为字节。
 
 ## 功能如何启用
 
@@ -68,6 +68,7 @@
 | `toggle-sprint` | `input.sprint.mode == 2` | 关 | — |
 | `two-weapon` | `two-weapon.enabled == true` | 关 | two-weapon |
 | `vehicle-ai-spawn` | `vehicle-ai-spawn.enabled == true` | 开 | vehicle-ai-spawn |
+| `weapon-multi-zoom` | `weapon-multi-zoom.enabled == true` | 开 | weapon-multi-zoom |
 | `weapon-unlock` | `weapon-unlock.enabled == true` | 开 | weapon-unlock |
 
 ## 持久键如何传递
@@ -293,6 +294,8 @@
 | `sprint-fire.enabled` | `SprintFireEnabled` | `true` | `sprintFireEnabled` @ 648 | sprint-fire |
 | `two-weapon.enabled` | `TwoWeapon` | `false` | `twoWeapon` @ 56 | two-weapon |
 | `vehicle-ai-spawn.enabled` | `VehicleAiSpawn` | `true` | `vehicleAiSpawn` @ 108 | vehicle-ai-spawn |
+| `weapon-multi-zoom.enabled` | `WeaponMultiZoomEnabled` | `true` | `WeaponMultiZoomEnabled` @ 816 | weapon-multi-zoom |
+| `weapon-multi-zoom.key` | `WeaponMultiZoomKey` | `86` | `WeaponMultiZoomKey` @ 820 | weapon-multi-zoom |
 | `weapon-unlock.enabled` | `WeaponUnlock` | `true` | — | weapon-unlock |
 
 由 [generate_settings_map.py](../../build-tools/generate_settings_map.py) 生成。修改注册表后更新投影，再运行该脚本。传入 `--check` 只核对，不写入。

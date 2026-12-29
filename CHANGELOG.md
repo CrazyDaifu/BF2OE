@@ -2,6 +2,9 @@
 
 ## R188
 
+- 武器动作新增「多级变焦（默认 V + 滚轮）」：在单击切换或按住瞄准时，ADS 中按住变焦键（默认 V）滚动滚轮，按武器原生档位放大或缩小；按住期间滚轮不切换武器，变焦键原绑定暂不生效。可在武器动作对话框更换按键；混合瞄准时不可用。单击切换瞄准下，ADS 中再次点击右键直接退出 ADS。退出 ADS 后按当前武器保留主瞄档位。
+  Weapon actions add “Multi-level zoom (default V + wheel)”: with Click-to-toggle or Hold aim, hold the zoom key (default V) in ADS and scroll the wheel to step through the weapon's native zoom levels. While held, the wheel does not switch weapons and the key's original binding is suspended. The key is configurable in the weapon actions dialog; the option is unavailable with Hybrid aim. With Click-to-toggle aim, right-clicking again exits ADS directly. The main sight level is remembered per weapon after leaving ADS.
+
 - 轮盘手势默认延长到 1.4 秒，从 1.1 秒起可接续下一条指令。「发现敌人」恢复更直接的指向，低帧率下抬手更平缓。
   Radial gestures now last 1.4 seconds by default and can chain into the next command after 1.1 seconds. Enemy spotting uses a more direct point, and the hand lifts more smoothly at low frame rates.
 

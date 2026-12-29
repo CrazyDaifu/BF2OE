@@ -1,7 +1,7 @@
 {
   "Schema": 1,
-  "ConfigVersion": 147,
-  "ConfigBytes": 816,
+  "ConfigVersion": 148,
+  "ConfigBytes": 824,
   "FeatureIds": [
     "slide",
     "prone-dive",
@@ -58,7 +58,8 @@
     "infantry-vault",
     "infantry-swim",
     "infinite-sprint-stamina",
-    "coop-bot-cap"
+    "coop-bot-cap",
+    "weapon-multi-zoom"
   ],
   "Groups": {
     "*": {
@@ -529,6 +530,14 @@
       "MandatoryInfrastructure": true,
       "StateSource": "BF2 1.5 B420 engine clamp sites; independent of any optional setting",
       "Installation": "always; optional consumer settings still gate behavior"
+    },
+    "weapon-multi-zoom": {
+      "Owners": [
+        "weapon-multi-zoom"
+      ],
+      "SharedReason": "",
+      "StateSource": "RuntimeConfig.WeaponMultiZoomEnabled; hybrid aim fails open",
+      "Installation": "six HUD c_PINextItem/c_PIPrevItem action-test sites; optional feature gate"
     }
   },
   "Fields": [
@@ -2211,6 +2220,22 @@
       ]
     },
     {
+      "Name": "WeaponMultiZoomEnabled",
+      "Offset": 816,
+      "Bytes": 4,
+      "Owners": [
+        "weapon-multi-zoom"
+      ]
+    },
+    {
+      "Name": "WeaponMultiZoomKey",
+      "Offset": 820,
+      "Bytes": 4,
+      "Owners": [
+        "weapon-multi-zoom"
+      ]
+    },
+    {
       "Name": "reservedFirstPersonTransitionFadeThreshold",
       "Offset": 488,
       "Bytes": 4,
@@ -2274,7 +2299,8 @@
     "force-recoil-return": [],
     "sprint-fire": [],
     "jump-fire": [],
-    "persistent-weapon-crosshair": []
+    "persistent-weapon-crosshair": [],
+    "weapon-multi-zoom": []
   },
   "ParameterEncoding": "fixed offsets are a native ABI; adding fields requires a schema change, no implicit offset reuse",
   "AppendToggleSites": [

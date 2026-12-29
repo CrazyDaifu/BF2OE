@@ -213,6 +213,15 @@ for site in (0x7536f6,0x75374a,0x753852,0x7538c0):
     after=bytes([0xe8])+struct.pack('<i',symbols['AimModeHudSelect']-site-5)
     data[offset:offset+5]=after
     conditional.append(dict(Group='aim-mode-hud',Offset=offset,Before=before.hex(),After=after.hex()))
+# N-03a: the six HUD action tests for c_PINextItem/c_PIPrevItem (actions 60/61)
+# become a V-key-gated wheel filter. Disabled/hybrid aim retains native behavior.
+for site in (0x753088,0x753095,0x75317b,0x753190,0x753658,0x7536a7):
+    offset=pe.get_offset_from_rva(site-0x400000)
+    before=bytes([0xe8])+struct.pack('<i',0x4dc880-site-5)
+    assert data[offset:offset+5]==before,('N-03a wheel action site changed',hex(site))
+    after=bytes([0xe8])+struct.pack('<i',symbols['WeaponMultiZoomHudAction']-site-5)
+    data[offset:offset+5]=after
+    conditional.append(dict(Group='weapon-multi-zoom',Offset=offset,Before=before.hex(),After=after.hex()))
 
 # U2: one existing context-list dispatch seam. No second Play or time updater.
 for site in (0x78b409,0x78b41c,0x78b45f,0x78b46f):

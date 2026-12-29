@@ -189,15 +189,15 @@ class SourcePackage(unittest.TestCase):
         self.assertNotIn(b'_Standalone_Hotfix.zip', updates[meta.STATE])
 
     def test_feature_build_suffix(self):
-        self.assertEqual(('R188', 'R188S1'), (meta.round_name(self.project), meta.build_label(self.project)))
-        for bad in ('BF2OE_R188S0', 'BF2OE_R188S', 'BF2OE_R188S01', 'BF2OE_R188S1x',
+        self.assertEqual(('R188', 'R188S2'), (meta.round_name(self.project), meta.build_label(self.project)))
+        for bad in ('BF2OE_R188S0', 'BF2OE_R188S', 'BF2OE_R188S01', 'BF2OE_R188S2x',
                     'BF2OE_5.2.0_R201'):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 meta.round_name(dict(self.project, BuildOutputSubdirectory=bad))
         changelog = package.read('CHANGELOG.md').decode('utf-8-sig')
-        notes = meta.player_notes(changelog, 'R188', 'R188S1')
-        self.assertTrue(notes.startswith('# BF2OE R188S1\n'))
-        self.assertIn('本包对应 BF2OE_R188S1。', notes)
+        notes = meta.player_notes(changelog, 'R188', 'R188S2')
+        self.assertTrue(notes.startswith('# BF2OE R188S2\n'))
+        self.assertIn('本包对应 BF2OE_R188S2。', notes)
         with self.assertRaises(ValueError):
             meta.player_notes(changelog, 'R188', 'R189S1')
 

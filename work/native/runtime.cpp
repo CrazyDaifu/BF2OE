@@ -8,6 +8,7 @@ typedef unsigned char u8;
 #include "action_core/WeaponProfileState.h"
 #include "action_core/WeaponProfilePolicy.h"
 #include "action_core/WeaponActionNative.h"
+#include "action_core/WeaponMultiZoomPolicy.h"
 extern "C" volatile u32 UnifiedMcxResourceIssued=0;
 extern "C" const u32 DefaultSideU7DiagnosticIdentity[4]={0x55374f45u,10u,120u,88u};
 static void UnifiedAimMapFov(void*,float&,float&,const void*);
@@ -190,6 +191,8 @@ struct Hybrid { u32 down, latched, wasLatched, started; };
 static Hybrid aim_state, sprint_state, crouch_state;
 static void* last_actor;
 static void* last_zoom;
+static u32 WeaponMultiZoomEntryLevel(void* z,void* weapon);
+static bool WeaponMultiZoomHipEntry(void* z);
 // Hybrid aim short taps on an already latched ADS state advance the native
 // zoom-level sequence. Bind the pending step to the current ZoomComp so a
 // weapon/actor change can never replay it on another weapon.
@@ -298,6 +301,42 @@ static bool LensThermalBindingOwnsKey(void* binding) {
     const u32 kind=field<u32>(binding,4);
     return (kind==2u||kind==3u)&&
            field<u8>(binding,0x0c)==(u8)RuntimeConfig.LensThermalToggleKey;
+}
+
+// N-03a: reserve one configurable modifier key while the feature is usable.
+// Only the original toggle and hold aim modes are eligible; hybrid aim keeps
+// native key/right-click/multi-level behavior. A key collision with N-01's
+// thermal toggle fails open so the thermal shortcut is never stolen.
+static bool WeaponMultiZoomActive() {
+    if(RuntimeConfig.magic!=0x32434642u||RuntimeConfig.version!=RuntimeConfigVersion)return false;
+    if(RuntimeConfig.WeaponMultiZoomEnabled==0||!bf2oe_weapon_zoom::mode_allowed(RuntimeConfig.aimMode))return false;
+    return bf2oe_weapon_zoom::key_allowed(RuntimeConfig.WeaponMultiZoomKey,RuntimeConfig.LensThermalToggleKey);
+}
+
+static bool WeaponMultiZoomKeyDown() {
+    if(!WeaponMultiZoomActive())return false;
+    typedef short (__stdcall* KeyState)(int);
+    typedef void* (__stdcall* Module)(const char*);
+    typedef void* (__stdcall* Proc)(void*,const char*);
+    static KeyState getAsyncKeyState=0;
+    if(!getAsyncKeyState) {
+        Module module=*engine<Module*>(0x87f148);
+        Proc proc=*engine<Proc*>(0x87f14c);
+        void* user=module&&proc?module("user32.dll"):0;
+        if(!user)return false;
+        getAsyncKeyState=(KeyState)proc(user,"GetAsyncKeyState");
+        if(!getAsyncKeyState)return false;
+    }
+    return (getAsyncKeyState((int)RuntimeConfig.WeaponMultiZoomKey)&0x8000)!=0;
+}
+
+// Suppress the original action bound to the multi-zoom modifier key. The
+// binding layout is the same B420 keyboard record used by N-01's toggle key.
+static bool WeaponMultiZoomBindingOwnsKey(void* binding) {
+    if(!WeaponMultiZoomActive()||!binding)return false;
+    const u32 kind=field<u32>(binding,4);
+    return (kind==2u||kind==3u)&&
+           field<u8>(binding,0x0c)==(u8)RuntimeConfig.WeaponMultiZoomKey;
 }
 
 // N-01: T gesture state. Short presses are suppressed; holding the key for the
@@ -764,6 +803,8 @@ static bool probe_shortcut_alongside_native(void* map,u32 action) {
 }
 
 extern "C" bool __cdecl ReadGrenadePrimary(void* map,void* device,void* binding,float dt,u32 action) {
+    // N-03a: the configured multi-zoom modifier is reserved while usable.
+    if(WeaponMultiZoomBindingOwnsKey(binding))return false;
     // N-01: suppress only the binding that owns the configured toggle key
     // (keyboard kind 2/3 at +4, virtual key at +0xC), and only while this press
     // is still short. Reaching the hold threshold releases the original binding
@@ -795,6 +836,8 @@ extern "C" bool __cdecl ReadGrenadePrimary(void* map,void* device,void* binding,
 }
 
 extern "C" bool __cdecl ReadGrenadeSecondary(void* map,void* binding,float dt,u32 action) {
+    // N-03a: same scoped reservation for the secondary binding.
+    if(WeaponMultiZoomBindingOwnsKey(binding))return false;
     // N-01: same scoped suppression for the secondary binding. A short press is
     // withheld; a held press releases the original action. Mouse bindings
     // (kind==1) and other keyboard bindings are untouched.
@@ -1379,7 +1422,7 @@ static void reconcile(void* z, bool notify) {
         aim_state.latched=0; aim_held=0;
     }
     u32 currentLevel=field<u32>(z,0xc);
-    u32 desired = aim_held ? (currentLevel?currentLevel:1) : 0;
+    u32 desired = aim_held ? (currentLevel?currentLevel:WeaponMultiZoomEntryLevel(z,w)) : 0;
     if(desired&&EquipmentAdsSwitchBlocks(z))return;
     // Holding an already-aimed multi-level weapon must preserve its current
     // magnification. Only a fresh entry from hip is forced to level 1.
@@ -1430,6 +1473,33 @@ static void reconcile(void* z, bool notify) {
         void* animation = field<void*>(w, 0x190);
         if (animation) method<VoidMethod>(animation, 0x88)(animation);
     }
+}
+
+static void* LensLocalActor();
+static int LensSelectedContext(void* actor,void* player,void*& weapon,void*& zoom,bool requireAds);
+namespace LocalInfantryAccess { static void* currentLocalPlayer(); }
+// N-03a toggle-aim right-click owns the exit edge while the feature is usable.
+// This follows the same native zoom/LOD/FOV path as the hybrid reconcile exit,
+// but never wraps through higher levels. If the native setter refuses, return
+// false so HoldEvent can fall back to the original event 7 behavior.
+static bool WeaponMultiZoomExitAim(void* z) {
+    if(!z||!WeaponMultiZoomActive()||RuntimeConfig.aimMode!=0||!field<u32>(z,0xc))return false;
+    void* actor=LensLocalActor();void* player=LocalInfantryAccess::currentLocalPlayer();
+    void* weapon=0;void* zoom=0;
+    if(!LensSelectedContext(actor,player,weapon,zoom,true)||zoom!=z)return false;
+    const u32 before=field<u32>(z,0xc);
+    ReloadZoomUserExit(z);
+    engine<SetZoomMethod>(0x606c20)((u8*)z-0x10,0,false);
+    if(field<u32>(z,0xc)==0) {
+        *((u8*)z+0x14)=0;
+        *((u8*)z+0x16)=0;
+    }
+    const u32 after=field<u32>(z,0xc);
+    if(after!=before) {
+        void* animation=field<void*>(weapon,0x190);
+        if(animation)method<VoidMethod>(animation,0x88)(animation);
+    }
+    return after==0;
 }
 
 static void ReloadKeyInput(void* ring,void* packet,void* actor);
@@ -1758,7 +1828,8 @@ extern "C" void __fastcall HoldEvent(void* z, void*, u32 event) {
     if((event==7||event==8)&&(EquipmentAdsSwitchBlocks(z)||VaultBlocksAim(z)))return;
     if(ReloadReentryEvent(z,event))return;
     if(RootReloadEvent(z,event))return;
-    if(event==7&&bolt_auto_event==z) {
+    const bool boltAutoEvent=event==7&&bolt_auto_event==z;
+    if(boltAutoEvent) {
         bolt_auto_event=0;
         if(BoltKeepAutoZoom(z))return;
         // Generated immediately after the native +0x90 one-shot notification.
@@ -1767,6 +1838,15 @@ extern "C" void __fastcall HoldEvent(void* z, void*, u32 event) {
             if(field<u32>(z,0xc))engine<EventMethod>(0x6070e0)(z,event);
             return;
         }
+    }
+    if(event==7&&!boltAutoEvent&&raw_aim&&RuntimeConfig.aimMode==0&&WeaponMultiZoomActive()&&
+       !SlideBlocksZoom((u8*)z-0x10)) {
+        // N-03a: right-click leaves ADS directly in toggle mode instead of
+        // walking the multi-level sequence; the next click from hip enters at
+        // the remembered main level in one transition. Hybrid aim stays native.
+        if(field<u32>(z,0xc)) {
+            if(WeaponMultiZoomExitAim(z))return;
+        } else if(WeaponMultiZoomHipEntry(z))return;
     }
     if ((event == 7 || event == 8) && eligible(z)) {
         // The latest engine input is authoritative, including release.
@@ -1778,6 +1858,7 @@ extern "C" void __fastcall HoldEvent(void* z, void*, u32 event) {
 }
 
 static void ModernReloadAdsUpdate(void* z);
+static void WeaponMultiZoomPostUpdate(void* z);
 extern "C" void __fastcall HoldUpdate(void* z, void*, u32 a, u32 b) {
     // Reconcile even if a busy weapon previously dropped its release event.
     // Run before the original update to service its normal transition flags.
@@ -1790,8 +1871,9 @@ extern "C" void __fastcall HoldUpdate(void* z, void*, u32 a, u32 b) {
         }
     } else if (eligible(z)) { if(!VaultBlocksAim(z))reconcile(z, true); }
     engine<UpdateMethod>(0x606ad0)(z, a, b);
+    WeaponMultiZoomPostUpdate(z);
     if(bolt_auto_event==z)bolt_auto_event=0;
-    if((eligible(z)||BoltKeepAutoZoom(z))&&bolt_template(z)&&field<u8>(z,0x15)) {
+    if((eligible(z)||BoltKeepAutoZoom(z)||(RuntimeConfig.aimMode==0&&WeaponMultiZoomActive()))&&bolt_template(z)&&field<u8>(z,0x15)) {
         bolt_auto_event=z;
     }
     ModernReloadAdsUpdate(z);
@@ -2704,6 +2786,7 @@ static void StopLocalActionSound(void*& active);
 static void StartLocalActionSound(const WeaponProfile::SoundReference& reference,void*& active);
 #include "action_core/McxM3.h"
 #include "action_core/DefaultSideInput.h"
+#include "action_core/WeaponMultiZoom.h"
 #include "action_core/SlideSidePresentation.h"
 #include "action_core/SideZoomLod.h"
 #include "action_core/SideMovementGait.h"

@@ -49,14 +49,14 @@ class F00Events(unittest.TestCase):
         self.assertEqual(len(fixed), 11)
         self.assertEqual(self.registry['featurePredicates']['coop-bot-cap'], {'key': FIELD, 'eq': True})
         self.assertEqual(self.registry['counts'], {
-            'inventoryRows': 94, 'extraDerivedRows': 4, 'allRows': 220,
-            'persistedCanonicalKeys': 216, 'nativeConfigFields': 204,
+            'inventoryRows': 94, 'extraDerivedRows': 4, 'allRows': 222,
+            'persistedCanonicalKeys': 218, 'nativeConfigFields': 206,
             'nativeConfigMappedInventoryFields': 92, 'staticInventoryFields': 6,
             'hostOnlyPersistentFields': 11,
         })
-        self.assertEqual(len(self.registry['fields']), 220)
-        self.assertEqual(self.registry['runtimeAbi'], {'configVersion': 147, 'configBytes': 816, 'configWords': 204})
-        self.assertEqual(self.project['SettingsKeys'], 216)
+        self.assertEqual(len(self.registry['fields']), 222)
+        self.assertEqual(self.registry['runtimeAbi'], {'configVersion': 148, 'configBytes': 824, 'configWords': 206})
+        self.assertEqual(self.project['SettingsKeys'], 218)
 
     def test_catalog_module_and_ui_row(self):
         modules = {m['Id']: m for m in self.catalog['Modules']}
@@ -70,7 +70,8 @@ class F00Events(unittest.TestCase):
         # The new fixed row is append-only: it must not shift existing row indexes.
         lines = rows.rstrip().splitlines()
         index = next(i for i, line in enumerate(lines) if line.startswith('new FeatureUiRow("coop-bot-cap"'))
-        self.assertEqual(lines[index + 1].strip(), '};')
+        end = next(i for i in range(index + 1, len(lines)) if lines[i].strip() == '};')
+        self.assertTrue(all(line.startswith('new FeatureUiRow(') for line in lines[index + 1:end]))
         # Every allowed module is covered by exactly the catalog plus the two host-only UI rows.
         allowed = set(modules) | {'audio-enhancement', 'smoke'}
         row_lines = [line for line in rows.splitlines() if line.startswith('new FeatureUiRow(')]
@@ -134,7 +135,7 @@ class F00Events(unittest.TestCase):
         self.assertEqual(result['status'], 'PASS')
         self.assertEqual(result['fixedAvailability']['fields'], 11)
         self.assertEqual(result['reviewedHostOnlySettings'], 9)
-        self.assertEqual(result['reviewedLayoutAppend'], 39)
+        self.assertEqual(result['reviewedLayoutAppend'], 41)
         reduced = f.reviewed_smoke_host_additions(registry)
         self.assertNotIn(FIELD, {row['stableKey'] for row in reduced['fields']})
         self.assertEqual(f.layout_digest(reduced), f.read(ROOT / 'build-tools/feature-relations.json')['preservedLayoutSHA256'])

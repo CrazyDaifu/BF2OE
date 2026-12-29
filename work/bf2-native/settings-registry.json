@@ -14,9 +14,9 @@
   "counts": {
     "inventoryRows": 94,
     "extraDerivedRows": 4,
-    "allRows": 220,
-    "persistedCanonicalKeys": 216,
-    "nativeConfigFields": 204,
+    "allRows": 222,
+    "persistedCanonicalKeys": 218,
+    "nativeConfigFields": 206,
     "nativeConfigMappedInventoryFields": 92,
     "staticInventoryFields": 6,
     "hostOnlyPersistentFields": 11
@@ -16651,6 +16651,126 @@
         "missingDefault": 84
       },
       "notes": "Thermal post-processing toggle virtual-key code, 8..255, default 84 (VK_T); zero is not allowed. Missing/invalid fields use current default. Applies next game start."
+    },
+    {
+      "stableKey": "weapon-multi-zoom.enabled",
+      "featureId": "weapon-multi-zoom",
+      "featureIds": [
+        "weapon-multi-zoom"
+      ],
+      "currentProperty": "WeaponMultiZoomEnabled",
+      "type": "bool",
+      "valueKind": "bool",
+      "unit": "boolean",
+      "default": true,
+      "sourceDefault": true,
+      "minimum": 0,
+      "maximum": 1,
+      "step": 1,
+      "allowZero": true,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "SOURCE_INTEGRATED_PENDING_WINDOWS_AND_GAME_VALIDATION",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 148,
+        "offset": 816,
+        "bytes": 4,
+        "member": "WeaponMultiZoomEnabled",
+        "kind": "bool-u32-le",
+        "sourceInitializer": 1,
+        "transform": "identity",
+        "group": "weapon-multi-zoom"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 148,
+        "candidateSourceCvs": [
+          148
+        ],
+        "offset": 816,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": true
+      },
+      "notes": "Weapon multi-level zoom option, default on. Only available when AimMode is toggle (0) or hold (1); hybrid aim keeps native behavior. Requires the configured modifier key to be held with the mouse wheel. Missing/invalid fields use the current default. Applies next game start.",
+      "sourceRefs": [
+        {
+          "path": "native/runtime.cpp",
+          "symbol": "WeaponMultiZoomActive"
+        },
+        {
+          "path": "bf2-native/WeaponActionModule.cs",
+          "symbol": "weapon-multi-zoom"
+        }
+      ]
+    },
+    {
+      "stableKey": "weapon-multi-zoom.key",
+      "featureId": "weapon-multi-zoom",
+      "featureIds": [
+        "weapon-multi-zoom"
+      ],
+      "currentProperty": "WeaponMultiZoomKey",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "virtual-key-code",
+      "default": 86,
+      "sourceDefault": 86,
+      "minimum": 8,
+      "maximum": 255,
+      "step": 1,
+      "allowZero": false,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "SOURCE_INTEGRATED_PENDING_WINDOWS_AND_GAME_VALIDATION",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 148,
+        "offset": 820,
+        "bytes": 4,
+        "member": "WeaponMultiZoomKey",
+        "kind": "u32-le",
+        "sourceInitializer": 86,
+        "transform": "identity",
+        "group": "weapon-multi-zoom"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 148,
+        "candidateSourceCvs": [
+          148
+        ],
+        "offset": 820,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 86
+      },
+      "notes": "Multi-level zoom modifier virtual-key code, 8..255, default 86 (VK_V); zero is not allowed. Must differ from the thermal toggle key; a collision fails open to native behavior. Missing/invalid fields use current default. Applies next game start.",
+      "sourceRefs": [
+        {
+          "path": "native/runtime.cpp",
+          "symbol": "WeaponMultiZoomKeyDown"
+        },
+        {
+          "path": "bf2-native/WeaponActionsDialog.cs",
+          "symbol": "WeaponMultiZoomKey"
+        }
+      ]
     }
   ],
   "featurePredicates": {
@@ -16888,6 +17008,10 @@
     },
     "coop-bot-cap": {
       "key": "coop-bot-cap.enabled",
+      "eq": true
+    },
+    "weapon-multi-zoom": {
+      "key": "weapon-multi-zoom.enabled",
       "eq": true
     }
   },
@@ -18021,6 +18145,24 @@
           "symbol": "597690 HookKitDestroy"
         }
       ]
+    },
+    {
+      "group": "weapon-multi-zoom",
+      "sourceExpression": "s.WeaponMultiZoomEnabled",
+      "currentCv90Expression": "s.WeaponMultiZoomEnabled",
+      "declaredFeatureOwners": [
+        "weapon-multi-zoom"
+      ],
+      "sourceRefs": [
+        {
+          "path": "native/assemble.py",
+          "symbol": "weapon-multi-zoom"
+        },
+        {
+          "path": "native/action_core/WeaponMultiZoom.h",
+          "symbol": "WeaponMultiZoomHudAction"
+        }
+      ]
     }
   ],
   "nonPersistedSourceConstants": [
@@ -18489,9 +18631,9 @@
     ]
   },
   "runtimeAbi": {
-    "configVersion": 147,
-    "configBytes": 816,
-    "configWords": 204
+    "configVersion": 148,
+    "configBytes": 824,
+    "configWords": 206
   },
   "reservedNativeSlots": [
     {

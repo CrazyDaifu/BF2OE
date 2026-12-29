@@ -8,6 +8,7 @@ ROOT=Path(__file__).resolve().parents[1]
 HOST=ROOT/'work/bf2-native'
 NEW={'force-recoil-return':'ForceRecoilReturnEnabled','sprint-fire':'SprintFireEnabled',
      'jump-fire':'JumpFireEnabled','persistent-weapon-crosshair':'PersistentWeaponCrosshairEnabled'}
+APPENDED={'weapon-multi-zoom':'WeaponMultiZoomEnabled'}
 
 def validate_rows(rows,main,module):
     keys=re.findall(r'new FeatureUiRow\(("[^"]+"|WeaponActionModule.Key),',rows)
@@ -18,7 +19,7 @@ def validate_rows(rows,main,module):
     for index,key in {15:'weapon-actions',26:'bot-affinity',27:'real-equipment-drop',30:'crawl',31:'radial-gestures',32:'custom-kit',43:'dynamic-crosshair'}.items():
         if keys[index]!=key:raise ValueError('legacy row index shifted')
     if keys[44:48]!=list(NEW):raise ValueError('newer canonical rows must be append-only')
-    for key,prop in NEW.items():
+    for key,prop in {**NEW,**APPENDED}.items():
         line=next(line for line in rows.splitlines() if 'new FeatureUiRow("'+key+'",' in line)
         if 'new[]{"'+key+'","'+key+'"},v=>v.'+prop+'?1:0)' not in line:raise ValueError('wrong row read or module owner')
         if 'case "'+key+'":settingsDraft.'+prop+'=choice==1;' not in main:raise ValueError('missing typed draft setter')
@@ -100,7 +101,7 @@ class WeaponMainformDraft(unittest.TestCase):
     def test_complete_append_only_read_write_mapping(self):
         keys=validate_rows(self.rows,self.main,self.module)
         self.assertEqual(keys[49:],["smoke","generic-holster","infantry-vault","infantry-swim","handheld-ammo-counting",
-                                    "infinite-sprint-stamina","coop-bot-cap"])
+                                    "infinite-sprint-stamina","coop-bot-cap","weapon-multi-zoom"])
     def test_catalog_module_coverage(self):
         modules=set()
         for line in self.rows.splitlines():
