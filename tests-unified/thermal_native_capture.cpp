@@ -52,7 +52,7 @@ int capture(IDirect3D9* api, HWND window, D3DMULTISAMPLE_TYPE samples, FILE* rep
     const BYTE* programs[]{TestHeatPS2,TestHeatPS2x,TestHeatDepth};
     Capture heat;
     auto state=[&](D3DRENDERSTATETYPE type,DWORD value){return d.p->SetRenderState(type,value)==S_OK;};
-    for(unsigned profile=0;profile<3;++profile){
+    for(unsigned cold:{0u,128u})for(unsigned profile=0;profile<3;++profile){
         Ref<IDirect3DPixelShader9> ps;
         const float vertexDepth[4]{profile==2?.25f:0.f,0,0,0};
         CHECK(d.p->CreatePixelShader(reinterpret_cast<const DWORD*>(programs[profile]),ps.out())==S_OK&&
@@ -79,12 +79,12 @@ int capture(IDirect3D9* api, HWND window, D3DMULTISAMPLE_TYPE samples, FILE* rep
         const coverage::DrawArgs draw{D3DPT_TRIANGLELIST,0,0,4,0,2};
         for(unsigned i=0;i<3;++i){
             CHECK(d.p->SetScissorRect(&regions[i])==S_OK);
-            const auto queued=heat.record(d.p,draw,sources[i]);
+            const auto queued=heat.record(d.p,draw,sources[i],i==2?0:cold);
             CHECK(queued.hr==S_OK);
         }
         CHECK(heat.record(d.p,draw,Source::Vehicle).hr==S_OK);
         // A distinct current state verifies that replay both applies and restores the native state.
-        CHECK(d.p->SetPixelShader(nullptr)==S_OK&&state(D3DRS_ALPHATESTENABLE,FALSE)&&
+        CHECK(state(D3DRS_BLENDFACTOR,0x12345678)&&d.p->SetPixelShader(nullptr)==S_OK&&state(D3DRS_ALPHATESTENABLE,FALSE)&&
               state(D3DRS_COLORWRITEENABLE,D3DCOLORWRITEENABLE_GREEN));
         const auto replay=heat.before_world_clear(d.p);
         if(!replay.ready)fprintf(report,"thermal replay rejected: %s hr=%08lx\n",replay.stage,replay.hr);
@@ -92,7 +92,8 @@ int capture(IDirect3D9* api, HWND window, D3DMULTISAMPLE_TYPE samples, FILE* rep
         Ref<IDirect3DPixelShader9> current;
         Ref<IDirect3DSurface9> currentDepth,surface;
         DWORD value=~0u;
-        CHECK(d.p->GetPixelShader(current.out())==S_OK&&!current.p&&
+        CHECK(d.p->GetRenderState(D3DRS_BLENDFACTOR,&value)==S_OK&&value==0x12345678&&
+              d.p->GetPixelShader(current.out())==S_OK&&!current.p&&
               d.p->GetDepthStencilSurface(currentDepth.out())==S_OK&&currentDepth.p==depth.p&&
               d.p->GetRenderState(D3DRS_COLORWRITEENABLE,&value)==S_OK&&value==D3DCOLORWRITEENABLE_GREEN);
         const char* why=nullptr;
@@ -105,16 +106,27 @@ int capture(IDirect3D9* api, HWND window, D3DMULTISAMPLE_TYPE samples, FILE* rep
         auto pixel=[&](UINT x,UINT y){return reinterpret_cast<const DWORD*>(
             static_cast<const BYTE*>(result.pBits)+result.Pitch*y)[x];};
         const DWORD fireGreen=profile==2?0x0000f500u:0u;
+        const DWORD soldier=cold?0x00620000u:0,kit=cold?0x52u:0;
         const bool pixels=pixel(12,16)==ColdColor&&pixel(51,16)==ColdColor&&
-            pixel(40,6)==(0x000000a3u|fireGreen)&&pixel(40,15)==0&&pixel(40,26)==0xba000000u;
+            pixel(40,6)==(0x000000a3u|fireGreen|soldier)&&pixel(40,15)==(soldier|kit)&&pixel(40,26)==(0xba000000u|soldier|kit);
         CHECK(cpu.p->UnlockRect()==S_OK&&pixels);
-        fprintf(report,"native heat samples=%u profile=%u alpha/depth/channel/state PASS\n",unsigned(samples),profile);
+        fprintf(report,"native heat samples=%u profile=%u cold=%u alpha/depth/channel/state PASS\n",unsigned(samples),profile,cold);
     }
     return 0;
 }
 }
 
 int thermal_native_capture(IDirect3D9* api, HWND window, FILE* report) {
+    SoldierCooling cooling;
+    SoldierSample s{1234,7,true};
+    CHECK(cooling.cold(s,5)==255);
+    s.down=false;CHECK(cooling.cold(s,10)==0);
+    s.down=true;CHECK(cooling.cold(s,20)==0&&cooling.cold(s,620)==128);
+    CHECK(cooling.cold(s,620)==128&&cooling.cold(s,1220)==255);
+    s.down=false;CHECK(cooling.cold(s,1221)==0);
+    CHECK(cooling.cold({1234,8,true},1222)==255&&cooling.cold({1234,7,true},2000)==255);
+    CHECK(cooling.cold(s,0xfffffff0u)==0);
+    s.down=true;CHECK(cooling.cold(s,0xfffffff5u)==0&&cooling.cold(s,589)==128);
     CHECK(output_within_budget(3840,2160,D3DMULTISAMPLE_4_SAMPLES));
     CHECK(!output_within_budget(3840,2160,D3DMULTISAMPLE_8_SAMPLES));
     CHECK(!output_within_budget(~0u,~0u,D3DMULTISAMPLE_NONE));

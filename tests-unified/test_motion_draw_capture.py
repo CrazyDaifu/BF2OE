@@ -60,6 +60,9 @@ def main():
         assert header["pid"] and header["processStartFileTime"] and header["drawSampleVersion"]==1
         assert rows[0]["preDrawHierarchy"][0]["dip"]==[4,0,0,3,0,1]
         assert header["paletteConsumed"]=="unknown" and header["movementVersion"]==1
+        parts=rows[0]["native"]["gunParts"]
+        assert parts["lod"]==1 and parts["splitMask"]==128 and parts["after"][0][:4]==[7,0,0,.125]
+        assert rows[2]["native"]["gunParts"] is None
         move=rows[0]["native"]["movement"]
         assert move["sprintStep"]["requested"] is None and move["sprintStep"]["result"]==43
         assert move["plays"][0]["instance"]==42 and move["plays"][0]["start"]==-1

@@ -1,5 +1,6 @@
 #pragma once
 #include "coverage.hpp"
+#include "soldier_cooling.hpp"
 #include "retained_ps_id.hpp"
 #include <array>
 #include <new>
@@ -47,6 +48,9 @@ inline bool same_viewport(const D3DVIEWPORT9& a, const D3DVIEWPORT9& b) noexcept
 }
 
 class Capture {
+    SoldierCooling cooling_;
+    DWORD heatTick_=0;
+    bool haveHeatTick_=false;
     static constexpr unsigned NoDomain = 4;
     static constexpr unsigned MaxPrograms = 8;
 
@@ -57,6 +61,7 @@ class Capture {
         Ref<IDirect3DStateBlock9> state;
         D3DCMPFUNC depthCompare = D3DCMP_EQUAL;
         DWORD channel = 0;
+        DWORD cold = 0;
     };
     // Only immutable resource facts are reused. Bindings, offsets, stride
     // and frequency are checked on each draw. Release all pins with the view.
@@ -317,13 +322,18 @@ class Capture {
     }
 
 public:
+    unsigned cooling(const SoldierSample& sample,unsigned localTeam) noexcept {
+        if(!sample.actor)return 0;
+        if(!haveHeatTick_){heatTick_=GetTickCount();haveHeatTick_=true;}
+        return cooling_.cold(sample,heatTick_,localTeam);
+    }
     bool pending() const noexcept { return open_; }
     void begin_frame() noexcept {
-        clear_queue(); clear_fire(); publishedColor_.reset(); open_ = true;
+        clear_queue(); clear_fire(); publishedColor_.reset(); open_ = true; haveHeatTick_=false;
     }
     void discard_frame() noexcept { begin_frame(); open_ = false; }
     void reset() noexcept {
-        discard_frame(); output_.clear(); neutral_.reset();
+        discard_frame(); output_.clear(); neutral_.reset(); cooling_={};
         for (auto& entry : programs_) entry.clear();
         nextProgram_ = 0; device_ = nullptr;
     }
@@ -349,7 +359,7 @@ public:
         return hadMask && !publishedColor_.p;
     }
 
-    Result record(IDirect3DDevice9* device, const coverage::DrawArgs& args, Source source) noexcept {
+    Result record(IDirect3DDevice9* device, const coverage::DrawArgs& args, Source source, unsigned cold=0) noexcept {
         if (!open_ || !device || !args.vertices || !args.primitives || args.type != D3DPT_TRIANGLELIST)
             return {true, S_FALSE, "world_heat_record_unavailable"};
         if (device_ && device_ != device) { discard_frame(); return {true, S_FALSE, "world_heat_device_changed"}; }
@@ -406,6 +416,7 @@ public:
         draw.args = args;
         draw.depthCompare = pass.depthCompare;
         draw.channel = solid_channel(source);
+        draw.cold = cold;
         return {true, S_OK, pass.queuedStage};
     }
 
@@ -590,8 +601,8 @@ inline Result Capture::before_world_clear(IDirect3DDevice9* device) noexcept {
         check(device->Clear(0, nullptr, D3DCLEAR_TARGET, ColdColor, 1.f, 0), "world_heat_clear_color_only");
     for (const auto& draw : view.draws) {
         if (!ready) break;
-        // Use the captured native shader and alpha test. Zero/zero blending
-        // affects only surviving fragments, regardless of the shader's RGB.
+        // Keep native alpha/depth rejection. Surviving fragments multiply the
+        // cold channel by zero for live draws or by the cooling fraction.
         ready = check(draw.state.p->Apply(), "world_heat_apply_draw_state") &&
             check(device->SetViewport(&viewport), "world_heat_set_viewport") &&
             (!draw.scissorEnabled||check(device->SetScissorRect(&draw.scissor), "world_heat_set_scissor")) &&
@@ -599,7 +610,8 @@ inline Result Capture::before_world_clear(IDirect3DDevice9* device) noexcept {
             check(device->SetRenderState(D3DRS_COLORWRITEENABLE, draw.channel), "world_heat_solid_channel") &&
             check(device->SetRenderState(D3DRS_ALPHABLENDENABLE, TRUE), "world_heat_solid_blend") &&
             check(device->SetRenderState(D3DRS_SRCBLEND, D3DBLEND_ZERO), "world_heat_solid_source_zero") &&
-            check(device->SetRenderState(D3DRS_DESTBLEND, D3DBLEND_ZERO), "world_heat_solid_dest_zero") &&
+            (!draw.cold||check(device->SetRenderState(D3DRS_BLENDFACTOR,draw.cold*0x01010101u),"world_heat_cooling")) &&
+            check(device->SetRenderState(D3DRS_DESTBLEND, draw.cold?D3DBLEND_BLENDFACTOR:D3DBLEND_ZERO), "world_heat_solid_dest") &&
             check(device->SetRenderState(D3DRS_BLENDOP, D3DBLENDOP_ADD), "world_heat_solid_blend_add") &&
             check(device->SetRenderState(D3DRS_SEPARATEALPHABLENDENABLE, FALSE), "world_heat_solid_blend_alpha") &&
             check(device->SetRenderState(D3DRS_FOGENABLE, FALSE), "world_heat_disable_fog") &&

@@ -1,7 +1,7 @@
 {
   "status": "SOURCE_RESOURCE_CLOSURE_BUILT_NOT_ENGINE_LOADED",
   "file": "BF2OE.resources.zip",
-  "sha256": "d9e1a807f1f5d6989c2e2ab7d3881d0cd0cce340a93d021245e5c9d9e04f74bd",
+  "sha256": "a35defea24c6cf80b42e4401e71b1d1248c9f5178d1071cbdb1c2a1f8b7c47af",
   "packVersion": "0.4.0",
   "packRevision": 24,
   "resourceApiVersion": 1,
@@ -30,5 +30,5 @@
     "standard70 skeleton",
     "Common specular LUT"
   ],
-  "defaultGestureRevision": "m16a2-inertia-20261227"
+  "defaultGestureRevision": "gesture-1400-spotted-20261229"
 }

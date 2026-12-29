@@ -38,6 +38,22 @@ int main(){
     CHECK(classify(1)==HeatSource::Soldier&&classify(2)==HeatSource::None);
     CHECK(classify(0)==HeatSource::Soldier&&classify(3)==HeatSource::None);
     field(controlled,4)=0;CHECK(classify(1)==HeatSource::None);field(controlled,4)=actor;
+    alignas(4) BYTE armor[32]{};
+    field(actor,0x3c)=uintptr_t(armor);field(actor,0x10)=19;
+    field(uintptr_t(armor),0)=game+0x50b570;field(uintptr_t(armor),12)=actor;
+    auto& hp=*reinterpret_cast<float*>(armor+16);
+    bf2oe_world_heat::SoldierCooling cooling;
+    bf2oe_world_heat::SoldierSample sample;
+    auto intensity=[&](unsigned team,unsigned now){
+        return ClassifyWorldDraw(token,team,false,reason,&sample)==HeatSource::None?255u:cooling.cold(sample,now,team);
+    };
+    hp=100;CHECK(intensity(1,10)==0&&sample.serial==19);
+    hp=0;playerBytes[0xd5]=0;CHECK(intensity(1,20)==0);
+    field(proxy,4)=0;CHECK(intensity(1,620)==128&&intensity(2,620)==255);
+    field(proxy,4)=player;field(player,0xd8)=1;CHECK(intensity(1,630)==255);
+    field(player,0xd8)=2;CHECK(intensity(1,1220)==255);
+    hp=100;CHECK(intensity(1,1230)==255&&!sample.actor);
+    playerBytes[0xd5]=1;CHECK(intensity(1,1240)==0);
     field(mesh,0x340)=0;CHECK(classify(0)==HeatSource::None);field(mesh,0x340)=0xbf800000;
     field(mesh,0x330)=kit;field(kit,0)=game+KitInstanceVtable;
     field(kit,0x14)=tpl;field(tpl,0)=game+KitTemplateVtable;
@@ -46,6 +62,7 @@ int main(){
     CHECK(classify(1)==HeatSource::None);
     thermalWornKit_=true;
     CHECK(classify(1)==HeatSource::WornGear&&classify(2)==HeatSource::None);
+    hp=0;CHECK(intensity(1,1250)==0&&intensity(1,1850)==128&&sample.actor==actor);
     field(actor,0x1f0)=0;CHECK(classify(1)==HeatSource::None&&reason);
     field(record,0x118)=mesh+0x34;field(mesh,0)=renderer+BundledVtable;
     field(mesh,0x268)=0xbf800000;field(mesh,0x2ac)=actor;field(actor,0x38)=mesh;

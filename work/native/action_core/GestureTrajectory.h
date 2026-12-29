@@ -11,6 +11,7 @@ struct Path {
  Carry carry;
  PoseQuat direction,upperDirection,joints[6];
  bool bound,exiting,guideShoulder;
+ float liftGain;
 };
 static PoseMatrix shoulderAt(const PoseMatrix* p){return PoseMul(p[1],p[0]);}
 static PoseMatrix wrist(const PoseMatrix* p){
@@ -214,7 +215,7 @@ static PoseMatrix jointPose(const PoseMatrix& raw,const PoseMatrix& sample,PoseQ
 }
 // Work in camera coordinates. Drive the palm as a single frame instead
 // of accumulating several locally short rotations into a long flip.
-static bool blend(Path& path,PoseMatrix* out,const PoseMatrix* raw,const PoseMatrix* sample,
+static bool solve(Path& path,PoseMatrix* out,const PoseMatrix* raw,const PoseMatrix* sample,
                   GestureEdge edge,float duration,bool bridge){
  const PoseMatrix start=wrist(edge.exiting?sample:raw),end=wrist(edge.exiting?raw:sample);
  if(!PoseRigid(start)||!PoseRigid(end))return false;
@@ -293,14 +294,21 @@ static bool blend(Path& path,PoseMatrix* out,const PoseMatrix* raw,const PoseMat
  PoseMatrix natural=wrist(out);
  float guide=bridge?.16f+.20f*brake:.66f;
  hand=guideRotation(natural,hand,1-guide);
- float travel=GestureProgress(edge,0);
+ // Ease the second sixth of the reach into its middle. Keep the
+ // wrist turn, finger release, recoil and hand-off on the original clock.
+ GestureEdge reachEdge=edge;
+ if(!bridge&&!edge.exiting){
+  float r=1-t;
+  reachEdge.phase+=path.liftGain*t*r*r*r*(.50f-2.65f*t);
+ }
+ float travel=GestureProgress(reachEdge,0);
  for(u32 i=0;i<3;i++)hand.a[12+i]=start.a[12+i]+travel*delta[i];
  // Clear the support grip before lifting. On return approach from the left.
  const PoseMatrix& grip=edge.exiting?end:start;
  float low=bridge?0:GestureLimit((-.265f-grip.a[13])/.105f,0,1);
  float folded=low*GestureLimit((.28f-grip.a[14])/.15f,0,1);
  float closeGrip=bridge?0:GestureLimit((.47f-grip.a[14])/.075f,0,1)*GestureLimit((grip.a[12]+.02f)/.05f,0,1);
- float bell=edge.phase*(1-edge.phase);
+ float bell=reachEdge.phase*(1-reachEdge.phase);
  float bow=16*bell*bell*reach;
  hand.a[12]-=(bridge?.014f:.039f+.033f*closeGrip+.105f*low+.097f*(low-folded))*bow;
  // Parked hands leave the lower edge on the left. Clear a low-mounted
@@ -308,7 +316,7 @@ static bool blend(Path& path,PoseMatrix* out,const PoseMatrix* raw,const PoseMat
  hand.a[13]-=.04f*(low-folded)*bow;
  hand.a[13]+=(edge.exiting?.013f:.019f)*bow;
  if(!bridge){
-  float away=edge.exiting?1-t:t;
+  float away=edge.exiting?1-t:reachEdge.phase;
   float u=GestureLimit(away/.40f,0,1);
   float clear=support(grip)*u*u*(3-2*u)*(1-GestureEase((away-.31f)/.45f));
   // A deep, low support grip needs to pass left of the ammunition box.
@@ -370,5 +378,35 @@ static bool blend(Path& path,PoseMatrix* out,const PoseMatrix* raw,const PoseMat
  }
  for(u32 i=0;i<6;i++)if(!PoseRigid(out[i]))return false;
  return true;
+}
+// A 200 ms lift has six visible intervals at 30 Hz. Sample the actual
+// arm once at admission. A deep or tucked grip can peak late instead;
+// in that case do not move any of its early travel to the second half.
+static float liftGain(const PoseMatrix* raw,const PoseMatrix* sample,float duration){
+ float contact=support(wrist(raw));
+ if(contact<=0)return 0;
+ Path probe={};
+ PoseMatrix pose[6],previous=PoseIdentity();
+ float early=0,later=0;
+ for(u32 i=1;i<=5;i++){
+  if(!solve(probe,pose,raw,sample,{i/6.f,false,0},duration,false))return 0;
+  PoseMatrix current=wrist(pose);
+  if(i>1){
+   float delta[3];
+   for(u32 j=0;j<3;j++)delta[j]=current.a[12+j]-previous.a[12+j];
+   float distance=length(delta);
+   if(i==2)early=distance;
+   else if(distance>later)later=distance;
+  }
+  previous=current;
+ }
+ // Leave a margin for gait and for a later peak between samples.
+ if(early<=.001f)return 0;
+ return contact*GestureLimit((early-1.18f*later)/(.12f*early),0,1);
+}
+static bool blend(Path& path,PoseMatrix* out,const PoseMatrix* raw,const PoseMatrix* sample,
+                  GestureEdge edge,float duration,bool bridge){
+ if(!path.bound&&!bridge&&!edge.exiting)path.liftGain=liftGain(raw,sample,duration);
+ return solve(path,out,raw,sample,edge,duration,bridge);
 }
 }

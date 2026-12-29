@@ -442,7 +442,7 @@ static bool McxEntryBundle(void* c,void* b){
 // 0 unknown; 1 open BASE; 2 combined ALT; 3 authored mirror still moving.
 static u32 McxLensOpticSelection(u32 player,u32 actor,u32 weapon){
  void* a=(void*)actor;void* w=(void*)weapon;
- if(!player||(void*)player!=LocalInfantryAccess::currentLocalPlayer()||!a||a!=local_actor()||!w||inspect_weapon(a)!=w)return 0;
+ if(!player||(void*)player!=LocalInfantryAccess::currentLocalPlayer()||!a||a!=LensLocalActor()||!w||inspect_weapon(a)!=w)return 0;
  void* ac=field<void*>(w,0x1a4);void* c=ac?field<void*>(ac,4):0;
  if(!c||!mcx_live(c)||!aim_memory_live(field<void*>(w,0x7c),w))return 0;
  if(mcx_m3.weapon==w&&mcx_m3.context==c&&(!aim_memory_live(mcx_m3.weaponProxy,w)||field<u32>(w,0x10)!=mcx_m3.weaponId))return 0;

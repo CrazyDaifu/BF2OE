@@ -9,7 +9,10 @@ static bool DisplayMatrixEqual(const u8* current,const PoseMatrix& raw){
  return true;
 }
 #include "DisplayHistory.h"
-struct DisplayPoseScope {volatile long locked;u32 thread,depth,serial;void *skeleton,*sideLodActor;float sideLodPhase;bool sideLodReady,sideLodCommitted;};
+struct DisplayPoseScope {volatile long locked;u32 thread,depth,serial;void *skeleton,*sideLodActor;float sideLodPhase;bool sideLodReady,sideLodCommitted;
+ // One hierarchy only. Never retain a HUD or a drawing resource.
+ void* mainHudWeapon;u32 mainHudGeneration;
+};
 static DisplayPoseScope display_scope={0};
 static u32 DisplayPoseSerial(){return display_scope.serial;}
 static u32 DisplayPoseThread(){typedef u32 (__stdcall* F)();return (*engine<F*>(0x87f104))();}
@@ -105,10 +108,10 @@ static void __cdecl DisplayPoseBegin(void* skeleton){
   if(display_scope.sideLodCommitted&&display_scope.sideLodReady&&display_scope.sideLodActor)
    SideZoomLodPresent(display_scope.sideLodActor,1.0f,false);
   display_scope.sideLodActor=0;
-  display_scope.sideLodCommitted=false;
+  display_scope.sideLodCommitted=false;display_scope.mainHudWeapon=0;
   GestureRestore(display_scope.skeleton);
   DisplayLowerRestore(display_scope.skeleton);DisplayMirrorRestore(display_scope.skeleton);RootLocalRestoreOwned(display_scope.skeleton);DisplaySideRestore(display_scope.skeleton);
- }else {DisplayHistory::begin();++display_scope.serial;display_scope.thread=thread;display_scope.depth=1;display_scope.skeleton=skeleton;display_scope.sideLodActor=0;display_scope.sideLodCommitted=false;}
+ }else {DisplayHistory::begin();++display_scope.serial;display_scope.thread=thread;display_scope.depth=1;display_scope.skeleton=skeleton;display_scope.sideLodActor=0;display_scope.sideLodCommitted=false;display_scope.mainHudWeapon=0;}
 }
 static void __cdecl DisplayPoseEnd(void* skeleton){
  if(!display_scope.locked||display_scope.thread!=DisplayPoseThread())return;

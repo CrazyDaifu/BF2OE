@@ -73,7 +73,7 @@ static void kitFree(void* p){std::free(p);}
 code+=S[S.index('static Extra* Extras='):S.index('static void ExtraDiagnosticEvent(')]
 for n in ['eraseExtraRecord','pruneDestroyedExtras','CustomKitP349OnKitDestruct']:code+=fn(S,n)+'\n'
 code+=decl(S,'ExtraOwnerLease')+'\n'
-code+='static U SavedContexts[14][9]={},SavedContextGeneration=0,ActiveKit=0,SelectedItems[9]={};static bool ActiveBotRandomPolicy=false;static U ProbeResetEditor=1;static void ResetInteraction(U){}static void ClearWorkingChoices(){}\n'
+code+='struct StubChoice{char name[64];};static StubChoice SavedContexts[14][9]={};static U SavedContextGeneration=0,ActiveKit=0,SelectedItems[9]={};static bool ActiveBotRandomPolicy=false;static U ProbeResetEditor=1;static void ResetInteraction(U){}static void ClearWorkingChoices(){}\n'
 
 code+=r'''
 static std::map<std::pair<U,U>,U> inventory;
@@ -155,10 +155,11 @@ static U EditorOffset=0,WheelRemainder=0,ctx=0;
 static U editorContext(){return ctx;}
 static struct {U customKitNameMode;} RuntimeConfig={};
 static struct {U ticket;} ListTicket={};
-static struct {char name[64];} Saved[9]={};
+static StubChoice Saved[9]={};
+static bool SearchEditing=false,UnlockPolicyBuilding=true;
 struct TextBuffer {char b[64];};
 static void equipmentDisplayName(TextBuffer* out,DirectoryRow*,U){strcpy(out->b,"DISPLAY");}
-''' + fn((K/'unlock_policy.hpp').read_text(),'unlockPolicyLower')+'\n'+(K/'loadout_browser.hpp').read_text().replace('FilterKey.ticket','ListTicket.ticket')+r'''
+''' + '\n'.join(fn((K/'unlock_policy.hpp').read_text(),n) for n in ('unlockPolicyLower','unlockPolicyPrefix','unlockPolicyNumber'))+'\n'+fn((K/'directory.hpp').read_text(),'safeName')+'\n'+fn(S,'nameCopy')+'\n'+(K/'catalog_overrides.hpp').read_text()+'\n'+(K/'loadout_browser.hpp').read_text().replace('FilterKey.ticket','ListTicket.ticket')+r'''
 static void checkList(){
  static DirectoryRow rows[2049]={};
  CustomKitP349DirectoryTrace.rows=rows;CustomKitP349DirectoryTrace.count=2049;
@@ -187,6 +188,12 @@ static void checkList(){
  ck(EditorOffset==42,"restore scroll");ctx=1;openSlot(3);ck(!EditorOffset,"separate class scroll");
  ctx=0;++SavedContextGeneration;openSlot(3);ck(!FavoriteCount&&!EditorOffset&&!browsing().query[0],"no cross-map state");
  ck(category("usrif_m16a2")==1&&category("RUSNI_svd")==3&&category("custom")==8,"code categories");
+ beginCatalog();ck(catalogCommand("__ckxp_catalog_2_1_a4d342d41_gun9"),"catalog command");
+ ck(CatalogCount==1&&AliasCount==1&&catalogEntry("GUN9")->category==2,"override exact code");
+ browsing().category=2;strcpy(browsing().query,"m4-a");filterEditorRows(3);refineList(3);
+ ck(CustomKitP349EditorTrace.filtered==1&&Filtered[0]==4,"search ASCII alias and manual category without changing source");
+ catalogCommand("__ckxp_catalog_9_1_a4d_gun3");ck(CatalogCount==1,"reject invalid category");
+ beginCatalog();ck(!catalogEntry("gun9")&&!AliasCount,"HUD reload clears overrides");
  kitFree(Filtered);Filtered=nullptr;FilteredCapacity=0;
 }
 }
@@ -195,7 +202,22 @@ code+=r'''
 namespace Kit {
 '''+decl(S,'EditorListKey')+'\n'+decl(S,'DeploymentStatus')+'\n'+decl(S,'LocalDeployment')+r'''
 static DeploymentStatus Deployments[14]={};static EditorListKey FilterKey={};
-'''+fn(S,'finishLocalDeployment')+r'''
+static U SidebarRows[9]={};
+static bool ReceiveBusy=false,TravelerCommitting=false,controlled=false,permitted=true,earned=true;
+static U heldActor=0;
+struct TravelerTicket{U actor,player,oldTemplate;};
+static U checkedKit(U,U){return 77;}
+static U lookupTemplate(const char*){return 78;}
+static bool TravelerCapture(U,TravelerTicket* p){if(!controlled)return false;*p={heldActor,99,77};return true;}
+static U UnlockPolicyTicket(){return 1;}
+static bool UnlockPolicyAllows(const char*,U,U){return permitted;}
+static bool ProgressionAllows(U,U,U,U,const char*){return earned;}
+'''
+for helper in ['TravelerItemAt','TravelerInventoryMatches','TravelerOwned']:
+ code+=fn((K/'traveler.hpp').read_text(),helper)+'\n'
+for helper in ['StoreChoices','finishLocalDeployment','currentSlotState','slotState']:
+ code+=fn(S,helper)+'\n'
+code+=r'''
 static void checkDeployment(){
  EditorListKey key={1,2,1,3,4,5};
  ck(key.matches(key),"same list can scroll");
@@ -211,6 +233,37 @@ static void checkDeployment(){
  ++cell(item,0x10);finishLocalDeployment(d,actor,k,1);ck(Deployments[4].failed==12,"reused item address rejected");
  --cell(item,0x10);d.requested=8;finishLocalDeployment(d,actor,k,1);ck(!Deployments[4].failed,"retry clears failure");
  ++Deployments[4].revision;finishLocalDeployment(d,actor,k,0);ck(!Deployments[4].failed,"old receipt cannot replace a new selection");
+ ctx=4;CustomKitP349EditorTrace.team=1;CustomKitP349EditorTrace.position=4;CustomKitP349EditorTrace.generation=1;
+ memset(Saved,0,sizeof Saved);strcpy(Saved[2].name,"pistol");strcpy(Saved[3].name,"rifle");StoreChoices(0);
+ SidebarRows[3]=1;
+ ck(Deployments[4].pending==12&&!strcmp(slotState(3),"Next spawn"),"await only two chosen slots");
+ d.revision=Deployments[4].revision;d.requested=12;d.creation=4;finishLocalDeployment(d,actor,k,1);
+ ck(Deployments[4].confirmed==8&&!strcmp(slotState(3),"Last applied"),"deployment receipt never proves current inventory");
+ heldActor=actor;controlled=true;U owner=kit();cell(item,0x1e4)=owner;cell(owner,4)=99;cell(item,0x14)=78;
+ ck(!strcmp(slotState(3),"Carried"),"live local owner and current matching inventory");
+ cell(item,0x14)=79;
+ ck(!strcmp(slotState(3),"Other item"),"live replacement after spawn");
+ cell(owner,4)=100;
+ ck(!strcmp(slotState(3),"Last applied"),"untrusted owner cannot claim current loadout");
+ cell(rows,12)=0;ck(!strcmp(slotState(3),"Empty now"),"valid slot cleared live");controlled=false;
+ SidebarRows[3]=0;static DirectoryRow source={};source.slot=3;strcpy(source.name,"rifle");source.level=5;
+ CustomKitP349DirectoryTrace.rows=&source;CustomKitP349DirectoryTrace.count=1;
+ permitted=false;ck(!strcmp(slotState(3),"Condition"),"static condition distinguished");
+ permitted=true;earned=true;ck(!strcmp(slotState(3),"Missing"),"missing link with eligible positive level is not a lock");
+ earned=false;ck(!strcmp(slotState(3),"Locked"),"real progression block");
+ earned=true;SidebarRows[3]=1;
+ Saved[3]=StubChoice();StoreChoices(3);Saved[2]=StubChoice();StoreChoices(0);
+ ck(Deployments[4].pending==12&&!strcmp(slotState(3),"Default next"),"full reset retains prior single-slot reset");
+ d.defaults=12;d.revision=Deployments[4].revision;d.requested=d.creation=0;ActiveKit=0;
+ finishLocalDeployment(d,actor,k,0);
+ ck(!strcmp(slotState(3),"Retry default")&&Deployments[4].pending==12,"failed stock-only receive retains pending defaults");
+ finishLocalDeployment(d,actor,k,1);
+ ck(!strcmp(slotState(3),"Default")&&!Deployments[4].pending,"stock-only receive consumes reset without active rebuild");
+ strcpy(Saved[3].name,"rifle");StoreChoices(3);Saved[3]=StubChoice();StoreChoices(3);
+ d.defaults=8;d.revision=Deployments[4].revision;
+ ck(Deployments[4].pending==8,"last selected slot alone awaiting default");
+ finishLocalDeployment(d,actor,k,1);
+ ck(!Deployments[4].pending&&!Deployments[4].failed&&!Deployments[4].confirmed,"last single reset clears stale result");
  SelectedItems[3]=ActiveKit=SavedContextGeneration=0;
 }
 }

@@ -33,6 +33,11 @@ static volatile long LoadoutAccessState=0; // 0 locked, 1 open, 2 open with noti
 // Additive grants never bypass the source pool or the host's equipment mask.
 struct RuleGrant {U slots,classes,count;char names[32][64];};
 static RuleGrant CurrentGrant={};
+// A later grant supersedes an unread one. Never queue an expired award
+// behind an equipment list. The HUD consumes one complete scalar snapshot.
+static volatile long GrantNoticePending=0;
+static long GrantSeconds=0;
+static bool hasGrant(){return CurrentGrant.slots||CurrentGrant.classes||CurrentGrant.count;}
 static void ClearRuleGrant(){CurrentGrant.slots=CurrentGrant.classes=CurrentGrant.count=0;}
 static U ProgressionRuleKind=0; // 0: cross-class local/team/slot unlock, 1: Traveler, 2: both
 static U ProgressionRuleErrors=0,TravelerKillsPerTrigger=2;
@@ -51,6 +56,7 @@ static void ResetProgressionValues(){
  for(U i=0;i<ProgressionContextCount;i++){Progression.kills[i]=Progression.levels[i]=0;}
  ProgressionNoticeRead=ProgressionNoticeCount=0;
  ProgressionActiveTeam=0;ProgressionOtherEquipmentUnlocked=false;ClearRuleGrant();
+ GrantSeconds=0;_InterlockedExchange(&GrantNoticePending,0);
  for(U i=0;i<8;i++)ProgressionSharedSteps[i]=0;
 }
 // Called by match's explicit empty-source scope observation as well as real
@@ -62,7 +68,8 @@ static bool ObserveProgressionTeam(U epoch,U team){
  if(!BeginProgressionWrite())return false;
  bool valid=epoch==Progression.epoch;
  if(valid&&team!=ProgressionActiveTeam){
-  ProgressionActiveTeam=team;ClearRuleGrant();Progression.sequence=0;ProgressionOtherEquipmentUnlocked=false;
+  _InterlockedExchange(&GrantNoticePending,hasGrant()?4:0);
+  GrantSeconds=0;ProgressionActiveTeam=team;ClearRuleGrant();Progression.sequence=0;ProgressionOtherEquipmentUnlocked=false;
   for(U i=0;i<ProgressionContextCount;i++)Progression.kills[i]=Progression.levels[i]=0;
   for(U i=0;i<8;i++)ProgressionSharedSteps[i]=0;
   ProgressionRuleErrors&=~1u;ProgressionNoticeRead=ProgressionNoticeCount=0;
@@ -89,7 +96,7 @@ static bool FailProgression(U epoch,int kind=-1){
  ++Progression.errors;
  ProgressionRuleErrors|=kind<0?3u:(1u<<(U)kind);
  if(ProgressionRuleErrors&2)ResetTravelerTickets();
- if(ProgressionRuleErrors&1){ClearRuleGrant();for(U i=0;i<ProgressionContextCount;i++)Progression.levels[i]=0;for(U i=0;i<8;i++)ProgressionSharedSteps[i]=0;ProgressionOtherEquipmentUnlocked=false;ProgressionNoticeRead=ProgressionNoticeCount=0;}
+ if(ProgressionRuleErrors&1){_InterlockedExchange(&GrantNoticePending,0);ClearRuleGrant();for(U i=0;i<ProgressionContextCount;i++)Progression.levels[i]=0;for(U i=0;i<8;i++)ProgressionSharedSteps[i]=0;ProgressionOtherEquipmentUnlocked=false;ProgressionNoticeRead=ProgressionNoticeCount=0;}
  EndProgressionWrite();return true;
 }
 static bool PublishGrant(U epoch,U team,U slots,U classes,const char* names){
@@ -97,6 +104,8 @@ static bool PublishGrant(U epoch,U team,U slots,U classes,const char* names){
  bool ok=epoch==Progression.epoch&&team==ProgressionActiveTeam&&team&&ProgressionConfiguredEnabled&&
          ProgressionRuleKind!=1&&!(ProgressionRuleErrors&1);
  if(ok){
+  bool had=hasGrant(),different=CurrentGrant.slots!=slots||CurrentGrant.classes!=classes;
+  U priorCount=CurrentGrant.count;
   ClearRuleGrant();
   while(*names&&ok){
    if(CurrentGrant.count==32){ok=false;break;}
@@ -104,12 +113,23 @@ static bool PublishGrant(U epoch,U team,U slots,U classes,const char* names){
    while(*names&&*names!=','){
     char c=*names++;
     if(len==63||!((c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='-')){ok=false;break;}
+    if(!different&&dst[len]!=c)different=true;
     dst[len++]=c;
    }
    if(!ok||!len){ok=false;break;}
+   if(dst[len])different=true;
    dst[len]=0;++CurrentGrant.count;if(*names)++names;
   }
-  if(ok){CurrentGrant.slots=slots;CurrentGrant.classes=classes;Progression.mode=ProgressionReady;}
+  if(ok){
+   CurrentGrant.slots=slots;CurrentGrant.classes=classes;Progression.mode=ProgressionReady;
+   if(GrantSeconds<0)_InterlockedExchange(&GrantNoticePending,0);
+   else if(!hasGrant()){if(had)_InterlockedExchange(&GrantNoticePending,4);}
+   else if(different||priorCount!=CurrentGrant.count||GrantSeconds){
+    U kind=GrantSeconds?3:(slots==255?1:2);
+    _InterlockedExchange(&GrantNoticePending,(GrantSeconds<<3)|kind);
+   }
+   GrantSeconds=0;
+  }
   else ClearRuleGrant();
  }
  EndProgressionWrite();return ok;

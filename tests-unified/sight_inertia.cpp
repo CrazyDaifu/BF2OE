@@ -113,6 +113,7 @@ template<class T>static T engine(u32 address){return address==0x7f7a20?(T)&play:
 #include "SightSwitchPolicy.h"
 namespace MotionDiagnostic {
 static bf2oe_motion_schedule::Snapshot schedule;
+static bf2oe_motion_schedule::PartSample lastParts;
 static volatile long scheduleActive,scheduleDropped;
 static u32 scheduleStart;
 static void ResetMovement(){}
@@ -143,6 +144,11 @@ static int run(unsigned& count){
  auto& last=sample.lastSwitch.decision;
  field<void*>(weapon,0x1a4)=component;field<void*>(component,4)=context;
  CHECK(MotionScheduleControl(Begin,0,0));
+ static PartSample partCopy;
+ CHECK(!MotionScheduleControl(ReadParts,(u32)&partCopy,sizeof(partCopy)));
+ MotionDiagnostic::lastParts.serial=42;
+ CHECK(!MotionScheduleControl(ReadParts,(u32)&partCopy,sizeof(partCopy)-4));
+ CHECK(MotionScheduleControl(ReadParts,(u32)&partCopy,sizeof(partCopy))&&partCopy.serial==42);
  sample.hierarchy.actor=(u32)soldier;sample.hierarchy.weapon=(u32)weapon;
  sample.hierarchy.context=(u32)context;sample.hierarchy.serial=1;
  auto& aim=aim_mode_switch_state;

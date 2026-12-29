@@ -1,5 +1,6 @@
 #pragma once
 #include "PoseSafety.h"
+#include "AdsArmVisibility.h"
 // A hidden mesh can move in any direction independently of the sight.
 #include "AdsPoseBasis.h"
 namespace ParkedAds {

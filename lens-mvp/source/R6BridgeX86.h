@@ -1,5 +1,6 @@
 #pragma once
 #include "R6DrawScope.h"
+#include "soldier_cooling.hpp"
 #include "optic_attachment.hpp"
 #include "texture_lens_marker.hpp"
 #include "xm4_sort_history.hpp"
@@ -35,7 +36,8 @@ void ConfigureWorldFlame(uintptr_t renderer);
 bool WorldFlameSupported();
 uintptr_t WorldFlameTexture(uint32_t type, UINT first, UINT count);
 enum class HeatSource { None, Soldier, WornGear, Vehicle };
-HeatSource ClassifyWorldDraw(const Token&,unsigned localTeam,bool includeVehicles,const char*& wornRejection);
+HeatSource ClassifyWorldDraw(const Token&,unsigned localTeam,bool includeVehicles,const char*& wornRejection,
+    bf2oe_world_heat::SoldierSample* sample=nullptr);
 void BindWorldDepthClear(uintptr_t helperAddress);
 bool WorldDepthClearSupported();
 bool InWorldDepthClear();

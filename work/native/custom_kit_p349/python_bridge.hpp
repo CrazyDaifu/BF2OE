@@ -200,7 +200,13 @@ static ProgressionPyObject* RuleFeedbackPy(ProgressionPyObject*,ProgressionPyObj
  if(changed){_InterlockedExchange(&RuleFeedbackDirty,1);NotifyProgressionUi();}
  return ProgressionPython.boolean(1);
 }
-static ProgressionPyMethod ProgressionPythonMethods[16]={};
+static ProgressionPyObject* GrantTimePy(ProgressionPyObject*,ProgressionPyObject* args){
+ int epoch,seconds;
+ if(!ProgressionPython.parse(args,"ii",&epoch,&seconds))return 0;
+ if((U)epoch!=Progression.epoch||seconds< -1||seconds>86400)return ProgressionPython.boolean(0);
+ GrantSeconds=seconds;return ProgressionPython.boolean(1);
+}
+static ProgressionPyMethod ProgressionPythonMethods[17]={};
 extern "C" __declspec(dllexport) U __cdecl CustomKitP349InitPythonBridge(void* module,void* resolver){
  if(!module||!resolver)return 0;
  typedef void* (__stdcall* Resolve)(void*,const char*);
@@ -244,7 +250,8 @@ extern "C" __declspec(dllexport) U __cdecl CustomKitP349InitPythonBridge(void* m
  ProgressionPythonMethods[12]={"loadout_access",LoadoutAccessPy,1,"Set the round loadout launcher state."};
  ProgressionPythonMethods[13]={"loadout_grant",LoadoutGrantPy,1,"Replace additive round grants."};
  ProgressionPythonMethods[14]={"rule_feedback",RuleFeedbackPy,1,"Update launcher progress or a rule error line."};
- ProgressionPythonMethods[15]={0,0,0,0};
+ ProgressionPythonMethods[15]={"grant_time",GrantTimePy,1,"Set duration for a reward notice."};
+ ProgressionPythonMethods[16]={0,0,0,0};
  // This call-site marker lets targeted release checks distinguish a rebuilt
  // fork-capable bridge from an older 2.3-only template. Source checks alone
  // cannot establish which bridge is present in a deployed BF2.exe.

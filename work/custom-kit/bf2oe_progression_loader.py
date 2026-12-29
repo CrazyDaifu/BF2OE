@@ -31,7 +31,8 @@ def _bf2oe_read_rules(path):
             stream.seek(header[11] + header[12], 1)
             if name in wanted:
                 if (name in entries or header[3] & 1 or header[4] not in (0, 8) or
-                        header[8] > 131072 or header[9] > 65536 or header[13]):
+                        header[8] > 131072 or header[9] > 131072 or header[13] or
+                        (name != wanted[1] and header[9] > 65536)):
                     raise ValueError('invalid owned rule entry')
                 entries[name] = header
         if stream.tell() != length - 86 or len(entries) != len(wanted):

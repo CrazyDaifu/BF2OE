@@ -1,15 +1,15 @@
-# BF2OE R186 开发基线
+# BF2OE R188 开发基线
 
 本页由 [release_metadata.py](../../build-tools/release_metadata.py) 生成。修改配置后运行 `python -X utf8 -B build-tools/source_package.py sync`。
 
 | 项目 | 当前值 |
 | --- | --- |
-| 窗口版本、测试回执及 Git 标签 | R186 |
-| Release 标题 | R186 |
-| Release 附件 | BF2OE_R186.exe、BF2OE_R186_Source.zip |
-| 玩家包（仅本地构建） | dist/BF2OE_R186/BF2OE_R186_Full.zip |
-| 包内程序 | BF2OE_R186/BF2OE_R186.exe |
-| 本地导出文件 | BF2OE_R186_Source.zip |
+| 窗口版本、测试回执及 Git 标签 | R188 |
+| Release 标题 | R188 |
+| Release 附件 | BF2OE_R188.exe、BF2OE_R188_Source.zip |
+| 玩家包（仅本地构建） | dist/BF2OE_R188/BF2OE_R188_Full.zip |
+| 包内程序 | BF2OE_R188/BF2OE_R188.exe |
+| 本地导出文件 | BF2OE_R188_Source.zip |
 | 内部 ProgramVersion | 5.2.0 |
 | 设置语义版本 | 31 |
 | 持久键 | 208 |

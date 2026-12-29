@@ -179,6 +179,25 @@ def prepare_feedback(folder,mod,dest):
                 out.write(v+ix)
 
 
+def prepare_conflict(mod,dest):
+    # PID 40192 F6/F7. Only tests know the weapon names or draw ranges.
+    cases={'rif_m4a1sop':(0,51369,56,136068,52),
+           'rif_m1aebr':(1,94216,105,241761,176),
+           'rif_m1aebrs':(1,95105,105,245775,176)}
+    for name,data in meshes(mod):
+        if name not in cases:
+            continue
+        draw=cases.pop(name)
+        _,_,parts=next(x for x in layers(data) if x[0]==draw[0])
+        with (dest/(name+'.bin')).open('wb') as test:
+            test.write(struct.pack('<6I',*draw,len(parts)))
+            for slot,alpha,_,v,i in parts:
+                test.write(struct.pack('<4I',slot,alpha,len(v)//48,len(i)//6))
+                test.write(v+i)
+    if cases:
+        raise ValueError(sorted(cases))
+
+
 def prepare_panes(archive,dest):
     # R179 captures, in draw order. Only fixtures know the archive names.
     cases={'aimpoint2':(0,1970,34,4470,32),'uslmg_m249saw_elcan':(1,20798,150,52200,70),

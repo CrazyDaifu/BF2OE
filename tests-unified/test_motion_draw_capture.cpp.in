@@ -28,6 +28,14 @@ static unsigned effect_scalar(int,unsigned cmd,unsigned dest,unsigned size){
         if(size!=sizeof(history))return 0;
         *reinterpret_cast<bf2oe_motion_palette::History*>(dest)=history;
     }
+    if(cmd==ReadParts){
+        if(size!=sizeof(PartSample))return 0;
+        auto& p=*reinterpret_cast<PartSample*>(dest);
+        p.serial=current.hierarchy.serial;p.pass=current.movement.pass;
+        p.count=8;p.lod=1;p.borrowed=128;
+        p.after.valid=128;p.after.relative[6][2]=.125f;
+        return 1;
+    }
     if(cmd==ReadTiming){
         if(size!=sizeof(Timing))return 0;
         auto& t=*reinterpret_cast<Timing*>(dest);

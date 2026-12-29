@@ -12,7 +12,7 @@ extern "C" {
 static_assert(sizeof(EditorStats)==816,"P3 capture ABI");
 static Choice Saved[9]={},VisibleChoices[8]={},SavedContexts[14][9]={};
 static U SavedContextGeneration=0;
-struct DeploymentStatus {U revision,failed,pending,unavailable,creation;};
+struct DeploymentStatus {U revision,failed,pending,unavailable,creation,confirmed,receiveFailed;};
 static DeploymentStatus Deployments[14]={};
 static U editorContext(){return (CustomKitP349EditorTrace.team-1)*7+CustomKitP349EditorTrace.position;}
 static bool failedSlot(U slot){U context=editorContext();return context<14&&slot<=8&&(Deployments[context].failed&(1u<<slot))!=0;}
@@ -114,8 +114,13 @@ static void StoreChoices(U slot){
  if(CustomKitP349EditorTrace.generation&&CustomKitP349EditorTrace.generation==SavedContextGeneration&&CustomKitP349EditorTrace.team>=1&&CustomKitP349EditorTrace.team<=2&&CustomKitP349EditorTrace.position<7)
  {
   U context=editorContext();DeploymentStatus& state=Deployments[context];
-  state.pending=slot?state.pending|(1u<<slot):0;
-  ++state.revision;state.failed=slot?state.failed&~(1u<<slot):0;
+  // A reset is still a plan change. Do not invent work for untouched slots,
+  // or lose an earlier single-slot reset when the player resets the rest.
+  U changed=0;
+  for(U i=1;i<=8;++i)if((!slot||slot==i)&&(Saved[i].name[0]||SavedContexts[context][i].name[0]))changed|=1u<<i;
+  ++state.revision;state.pending|=changed;
+  state.failed&=~changed;state.unavailable&=~changed;state.creation&=~changed;
+  state.confirmed&=~changed;state.receiveFailed&=~changed;
   copyBytes(SavedContexts[context],Saved,sizeof(Saved));
  }
 }
@@ -165,17 +170,18 @@ static bool resolveChoice(Choice* choice,U destinationTeam,U destinationPosition
 static bool visibleRow(DirectoryRow* row,U slot){return row&&poolAllows(row->team,row->kit,CustomKitP349EditorTrace.team,CustomKitP349EditorTrace.position)&&row->slot==slot&&row->type==*(U*)0x91c250&&(row->status==0||row->status==2)&&row->level<=64&&safeName(row->name);}
 static void rowChoice(DirectoryRow* row,Choice* choice){choice->team=row->team;choice->position=row->kit;choice->slot=row->slot;choice->level=row->level;nameCopy(choice->name,row->name);}
 // A saved name can come from multiple kits. Retry only that exact slot/name,
- // validating the alternate source under the same static and progression rules.
+// validating the alternate source under the same static and progression rules.
 static bool resolveSaved(Choice* saved,U team,U position,U* target,U* link){
  if(resolveChoice(saved,team,position,target,link))return true;
  if(!saved->name[0]||!UnlockPolicyAllows(saved->name,team,position))return false;
- DirectoryReadBorrow borrow;if(!borrow.live())return false;
- for(U i=0;i<CustomKitP349DirectoryTrace.count;++i){
+ bool outer=directoryReadLive();DirectoryReadBorrow borrow;if(!outer&&!borrow.live())return false;
+ U ticket=UnlockPolicyTicket();if(!ticket)return false;
+ for(U i=0;i<CustomKitP349DirectoryTrace.count&&directoryReadLive();++i){
   DirectoryRow* row=&CustomKitP349DirectoryTrace.rows[i];
   if(row->slot!=saved->slot||!equals(row->name,saved->name)||row->type!=*(U*)0x91c250||
      (row->status!=0&&row->status!=2))continue;
   Choice alt={};rowChoice(row,&alt);
-  if(resolveChoice(&alt,team,position,target,link))return borrow.live();
+  if(resolveChoice(&alt,team,position,target,link))return directoryReadLive()&&UnlockPolicyTicketCurrent(ticket);
  }
  return false;
 }
@@ -225,13 +231,18 @@ static void filterEditorRows(U slot){
 }
 static bool HasSavedPrimary(U team){if(team<1||team>2)return false;for(U pos=0;pos<7;pos++)if(SavedContexts[(team-1)*7+pos][3].name[0])return true;return false;}
 static void refreshStockIcons(){U registry=*(U*)0x98734c;if(!registry)return;typedef void (__thiscall* Refresh)(U,U);((Refresh)field(field(registry,0),0x88))(registry,CustomKitP349EditorTrace.team);}
+#include "catalog_overrides.hpp"
 #include "loadout_browser.hpp"
+static char VisibleCodes[8][64]={};
+static void exportCatalog();
+static bool browserCommand(const char*);
 static void indexSidebar(){
  fillBytes(SidebarRows,0,sizeof(SidebarRows));
  for(U i=0;i<CustomKitP349DirectoryTrace.count;++i){
   DirectoryRow& row=CustomKitP349DirectoryTrace.rows[i];U slot=row.slot;
-  if(!slot||slot>8||SidebarRows[slot]||row.type!=*(U*)0x91c250)continue;
+  if(!slot||slot>8||row.type!=*(U*)0x91c250)continue;
   const Choice& c=Saved[slot];
+  if(SidebarRows[slot]&&(!c.name[0]||row.team!=c.team||row.kit!=c.position||row.level!=c.level))continue;
   bool match=c.name[0]?(equals(row.name,c.name)&&allowedRow(&row,slot)):
    (row.team==CustomKitP349EditorTrace.team&&row.kit==CustomKitP349EditorTrace.position&&!row.level);
   if(match)SidebarRows[slot]=i+1;
@@ -240,39 +251,37 @@ static void indexSidebar(){
 static void showEditorBody(U direction){
  if(DirectoryBusy||DirectoryBorrowDepth||DirectoryResetPending)return;
  if(!syncEditor()){uiLine("hudBuilder.setActiveObject CKXPPanel CKXPMessageTextNode");uiLine("hudBuilder.setTextNodeString \"Select a team and class in the native spawn menu first\"");RenderUiRules(false);return;}
- if(!CustomKitP349Enabled||!WheelRendering||CustomKitP349DirectoryTrace.generation!=CustomKitP349ExternalTrace.generation)CustomKitP349CollectDirectory();DirectoryReadBorrow borrow;if(!borrow.live())return;CustomKitP349EditorTrace.filtered=0;
+ if(!CustomKitP349EditorTrace.view)openSlot(3);
+ if(!WheelRendering||CustomKitP349DirectoryTrace.generation!=CustomKitP349ExternalTrace.generation)CustomKitP349CollectDirectory();DirectoryReadBorrow borrow;if(!borrow.live())return;exportCatalog();if(!borrow.live())return;CustomKitP349EditorTrace.filtered=0;
  EditorListKey key={CustomKitP349DirectoryTrace.generation,CustomKitP349DirectoryTrace.builds,
   CustomKitP349EditorTrace.team,CustomKitP349EditorTrace.position,CustomKitP349EditorTrace.view,UnlockPolicyTicket()};
  bool reuse=WheelRendering&&key.slot&&key.matches(FilterKey);
  FilterKey.ticket=0;
  if(!reuse)indexSidebar();
- if(!CustomKitP349EditorTrace.view){CustomKitP349EditorTrace.page=0;fillBytes(VisibleChoices,0,sizeof(VisibleChoices));}
- else{
-  if(reuse)CustomKitP349EditorTrace.filtered=CachedCount;
-  else{filterEditorRows(key.slot);refineList(key.slot);}
-  U pages=(CustomKitP349EditorTrace.filtered+7)/8;if(!pages)pages=1;
-  if(CustomKitP349Enabled){U max=CustomKitP349EditorTrace.filtered>8?CustomKitP349EditorTrace.filtered-8:0;if(direction==1)EditorOffset=EditorOffset+8<max?EditorOffset+8:max;if(direction==2)EditorOffset=EditorOffset>8?EditorOffset-8:0;if(EditorOffset>max)EditorOffset=max;CustomKitP349EditorTrace.page=EditorOffset/8;}
-  else if(direction==1&&CustomKitP349EditorTrace.page+1<pages)++CustomKitP349EditorTrace.page;if(!CustomKitP349Enabled&&direction==2&&CustomKitP349EditorTrace.page)--CustomKitP349EditorTrace.page;if(CustomKitP349EditorTrace.page>=pages)CustomKitP349EditorTrace.page=pages-1;
- }
- if(key.slot){browsing().offset=EditorOffset;browsing().visited=true;}
+ if(reuse)CustomKitP349EditorTrace.filtered=CachedCount;
+ else{filterEditorRows(key.slot);refineList(key.slot);}
+ U max=CustomKitP349EditorTrace.filtered>8?CustomKitP349EditorTrace.filtered-8:0;
+ if(direction==1)EditorOffset+=8;
+ if(direction==2)EditorOffset=EditorOffset>8?EditorOffset-8:0;
+ if(EditorOffset>max)EditorOffset=max;
+ CustomKitP349EditorTrace.page=EditorOffset/8;
+ browsing().offset=EditorOffset;browsing().visited=true;
  U renderErrors=CustomKitP349UiLineTrace.errors;VisibleGen=0;VisibleTeam=CustomKitP349EditorTrace.team;VisiblePosition=CustomKitP349EditorTrace.position;CustomKitP349ClickTrace.renderReady=0;
  for(U i=0;i<8;i++){
   DirectoryRow* row=0;TextBuffer caption;bool selectable=false;
-  if(!CustomKitP349EditorTrace.view){
-   if(i<7){U slot=i+1;caption.add("S");caption.number(slot);caption.add(" / ");if(Saved[slot].name[0]){caption.add(Saved[slot].name);caption.add(" [active]");}else caption.add("Native");
-    for(U n=0;n<CustomKitP349DirectoryTrace.count;n++){DirectoryRow* candidate=&CustomKitP349DirectoryTrace.rows[n];if(candidate->team==CustomKitP349EditorTrace.team&&candidate->kit==CustomKitP349EditorTrace.position&&candidate->slot==slot&&candidate->level==0&&candidate->type==*(U*)0x91c250){row=candidate;break;}}
-    if(Saved[slot].name[0])for(U n=0;n<CustomKitP349DirectoryTrace.count;n++){DirectoryRow* candidate=&CustomKitP349DirectoryTrace.rows[n];if(candidate->team==Saved[slot].team&&candidate->kit==Saved[slot].position&&candidate->slot==slot&&candidate->level==Saved[slot].level&&equals(candidate->name,Saved[slot].name)){row=candidate;break;}}
-   }else caption.add("Restore native loadout");
-  }else{
-   U at=(CustomKitP349Enabled?EditorOffset:CustomKitP349EditorTrace.page*8)+i;fillBytes(&VisibleChoices[i],0,sizeof(Choice));
-   if(at<CustomKitP349EditorTrace.filtered){row=&CustomKitP349DirectoryTrace.rows[Filtered[at]];if(CustomKitP349Enabled)equipmentDisplayName(&caption,row,36);else caption.add(row->name);if(!CustomKitP349Enabled&&row->level){caption.add(" [L");caption.number(row->level);caption.add("]");}selectable=allowedRow(row,CustomKitP349EditorTrace.view);if(selectable)rowChoice(row,&VisibleChoices[i]);}else caption.add("-");
-  }
+  U at=EditorOffset+i;VisibleChoices[i]=Choice();VisibleCodes[i][0]=0;
+  if(at<CustomKitP349EditorTrace.filtered){
+   row=&CustomKitP349DirectoryTrace.rows[Filtered[at]];
+   equipmentDisplayName(&caption,row,36);selectable=allowedRow(row,key.slot);
+   nameCopy(VisibleCodes[i],row->name);
+   if(selectable)rowChoice(row,&VisibleChoices[i]);
+  }else caption.add("-");
   if(!borrow.live())return;
   TextBuffer active;active.add("hudBuilder.setActiveObject CKXPPanel CKXPRow");active.number(i);active.add("TextNode");if(!uiLine(active.b)||!borrow.live())return;
-  TextBuffer text;text.add("hudBuilder.setTextNodeString \"");text.add(caption.b);text.add("\"");if(!text.ok||!uiLine(text.b)||!borrow.live())return;ShowRowIcon(i,row);if(!borrow.live())return;if(CustomKitP349Enabled&&!renderRowInteraction(i,row,!CustomKitP349EditorTrace.view?row!=0:selectable))return;if(!borrow.live())return;
+  TextBuffer text;text.add("hudBuilder.setTextNodeString \"");text.add(caption.b);text.add("\"");if(!text.ok||!uiLine(text.b)||!borrow.live())return;ShowRowIcon(i,row);if(!borrow.live())return;if(!renderRowInteraction(i,row,selectable))return;if(!borrow.live())return;
  }
- if(!uiLine("hudBuilder.setActiveObject CKXPPanel CKXPMessageTextNode")||!borrow.live())return;TextBuffer heading;heading.add("hudBuilder.setTextNodeString \"P3.3 / ");heading.add((const char*)CustomKitP349ExternalTrace.kits[(CustomKitP349EditorTrace.team-1)*7+CustomKitP349EditorTrace.position]);
- if(CustomKitP349EditorTrace.view){heading.add(" / S");heading.number(CustomKitP349EditorTrace.view);heading.add(" / ");heading.number(CustomKitP349EditorTrace.page+1);heading.add("/");heading.number((CustomKitP349EditorTrace.filtered+7)/8? (CustomKitP349EditorTrace.filtered+7)/8:1);}else heading.add(" / Selection applies on next deployment");heading.add("\"");uiLine(heading.b);if(!borrow.live())return;if(CustomKitP349Enabled)renderInteraction(!reuse);if(!borrow.live())return;CustomKitP349ClickTrace.renderErrors=CustomKitP349UiLineTrace.errors-renderErrors;
+ renderInteraction(!reuse);if(!borrow.live())return;
+ CustomKitP349ClickTrace.renderErrors=CustomKitP349UiLineTrace.errors-renderErrors;
  // Publish only a complete render under a stable custom unlock policy.
  if(!CustomKitP349ClickTrace.renderErrors&&key.slot&&CustomKitOwnsUnlocks()&&
     UnlockPolicyTicketCurrent(key.ticket)&&FilteredCapacity>=CustomKitP349DirectoryTrace.count){
@@ -280,21 +289,34 @@ static void showEditorBody(U direction){
  }
  VisibleGen=CustomKitP349EditorTrace.generation;CustomKitP349ClickTrace.renderReady=1;
 }
+static const char* currentSlotState(U slot);
 static const char* slotState(U slot){
  if(!slot||slot>8||editorContext()>=14)return "";
- DeploymentStatus& d=Deployments[editorContext()];U bit=1u<<slot;
- if(!Saved[slot].name[0])return (d.pending&bit)?"Default next":"Default";
+ const DeploymentStatus& d=Deployments[editorContext()];U bit=1u<<slot;
+ if(!Saved[slot].name[0]){
+  if(d.receiveFailed&bit)return "Retry default";
+  return (d.pending&bit)?"Default next":"Default";
+ }
  if(!SidebarRows[slot]){
-  if(!UnlockPolicyAllows(Saved[slot].name,CustomKitP349EditorTrace.team,CustomKitP349EditorTrace.position))return "Condition";
+  U team=CustomKitP349EditorTrace.team,pos=CustomKitP349EditorTrace.position;
+  if(!UnlockPolicyTicket())return "Checking";
+  if(!UnlockPolicyAllows(Saved[slot].name,team,pos))return "Condition";
+  bool locked=false;
   for(U i=0;i<CustomKitP349DirectoryTrace.count;++i){
    DirectoryRow& row=CustomKitP349DirectoryTrace.rows[i];
-   if(visibleRow(&row,slot)&&equals(row.name,Saved[slot].name)&&row.level)return "Locked";
+   if(!visibleRow(&row,slot)||!equals(row.name,Saved[slot].name))continue;
+   if(ProgressionAllows(team,pos,slot,row.level,row.name))return "Missing";
+   locked=true;
   }
-  return "Missing";
+  return locked?"Locked":"Missing";
  }
  if(d.pending&bit)return "Next spawn";
- if(d.failed&bit)return (d.creation&bit)?"Create failed":((d.unavailable&bit)?"Rejected":"Unconfirmed");
- return "Equipped";
+ if(d.creation&bit)return "Create failed";
+ if(d.unavailable&bit)return "Rejected";
+ if(d.receiveFailed&bit)return "Receive failed";
+ if(d.failed&bit)return "Unconfirmed";
+ const char* live=currentSlotState(slot);
+ return live?live:((d.confirmed&bit)?"Last applied":"Saved");
 }
 static void showEditor(U direction){showEditorBody(direction);RefreshEditorClip();MouseProbeWrite(ProbeState,ProbeAccepted,0,0,0,0,0,0,0,0,false);}
 static bool HandleEditorCommand(const char* text){
@@ -305,23 +327,24 @@ static bool HandleEditorCommand(const char* text){
   if(equals(text,"__ckxp_open"))uiLine("run /Menu/BF2OECKXP/ui/actions/close.con");
   return unlockPolicyPrefix(text,"__ckxp_");
  }
+ if(equals(text,"__ckxp_close")){ResetInteraction(ProbeCloseCommand);++CustomKitP349ExternalTrace.closed;updateToggle();return true;}
  if(DirectoryBusy||DirectoryBorrowDepth||DirectoryResetPending)return false;
+ if(browserCommand(text))return true;
  if(equals(text,"__ckxp_toggle")){uiLine(EditorOpen?"run /Menu/BF2OECKXP/ui/actions/close.con":"run /Menu/BF2OECKXP/ui/actions/open.con");return true;}
  if(equals(text,"__ckxp_open")){ResetInteraction(ProbeOpenCommand);++CustomKitP349ExternalTrace.opens;if(!syncEditor()){showEditor(0);return true;}if(HasSavedPrimary(CustomKitP349EditorTrace.team))refreshStockIcons();openSlot(3);showEditor(0);EditorOpen=true;CustomKitP349InteractionTrace.opened=1;updateToggle();RefreshEditorClip();MouseProbeWrite(ProbeState,ProbeOpenCommand,0,0,0,0,0);return true;}
- if(equals(text,"__ckxp_close")){ResetInteraction(ProbeCloseCommand);updateToggle();return false;}
+ if(!EditorOpen)return false;
  if(equals(text,"__ckxp_reset")){if(syncEditor()){ClearChoices();refreshStockIcons();showEditor(0);}return true;}
  if(equals(text,"__ckxp_first")||equals(text,"__ckxp_last")){if(syncEditor()){EditorOffset=equals(text,"__ckxp_first")?0:(CustomKitP349EditorTrace.filtered>8?CustomKitP349EditorTrace.filtered-8:0);WheelRemainder=0;showEditor(0);}return true;}
  for(U slot=1;slot<=8;slot++){char command[]="__ckxp_slot1";command[11]=(char)('0'+slot);if(equals(text,command)){if(syncEditor()){openSlot(slot);EditorOpen=true;showEditor(0);}return true;}}
  if(equals(text,"__ckxp_next")){showEditor(1);return true;}if(equals(text,"__ckxp_prev")){showEditor(2);return true;}
- if(equals(text,"__ckxp_back")){CustomKitP349EditorTrace.view=0;CustomKitP349EditorTrace.page=0;showEditor(0);return true;}
- // Old private command remains an inert acknowledgement; no save transaction.
- if(equals(text,"__ckxp_save"))return true;
+ if(equals(text,"__ckxp_back")){if(EditorOpen&&syncEditor()){openSlot(3);showEditor(0);}return true;}
  for(U index=0;index<8;index++){char token[]="__ckxp_pick0";token[11]=(char)('0'+index);if(!equals(text,token))continue;
   U oldGen=VisibleGen,oldTeam=VisibleTeam,oldPos=VisiblePosition;Choice choice=VisibleChoices[index];U view=CustomKitP349EditorTrace.view;
   ++CustomKitP349ClickTrace.attempts;CustomKitP349ClickTrace.lastIndex=index;CustomKitP349ClickTrace.lastView=view;CustomKitP349ClickTrace.visibleGeneration=oldGen;CustomKitP349ClickTrace.currentGeneration=CustomKitP349ExternalTrace.generation;CustomKitP349ClickTrace.lastReason=0;
   if(!syncEditor()||oldGen!=CustomKitP349EditorTrace.generation||oldTeam!=CustomKitP349EditorTrace.team||oldPos!=CustomKitP349EditorTrace.position){++CustomKitP349EditorTrace.rejected;++CustomKitP349ClickTrace.rejected;CustomKitP349ClickTrace.lastReason=1;showEditor(0);return true;}
-  if(!view){if(index==7){ClearChoices();refreshStockIcons();}else {openSlot(index+1);}}
-  else {U target,link;if(choice.slot==view&&resolveChoice(&choice,CustomKitP349EditorTrace.team,CustomKitP349EditorTrace.position,&target,&link)){Saved[view]=choice;StoreChoices(view);if(!browsing().unpinned)EditorOffset=0;CustomKitP349EditorTrace.savedCount=choiceCount(Saved);++CustomKitP349EditorTrace.saves;nameCopy(CustomKitP349EditorTrace.savedNames[view],choice.name);refreshStockIcons();++CustomKitP349EditorTrace.picks;++CustomKitP349ClickTrace.accepted;}else {++CustomKitP349EditorTrace.rejected;++CustomKitP349ClickTrace.rejected;CustomKitP349ClickTrace.lastReason=choice.slot!=view?2:3;}}
+  if(!EditorOpen||!view)return true;
+  SearchEditing=false;
+  {U target,link;if(choice.slot==view&&resolveChoice(&choice,CustomKitP349EditorTrace.team,CustomKitP349EditorTrace.position,&target,&link)){Saved[view]=choice;StoreChoices(view);if(!browsing().unpinned)EditorOffset=0;CustomKitP349EditorTrace.savedCount=choiceCount(Saved);++CustomKitP349EditorTrace.saves;nameCopy(CustomKitP349EditorTrace.savedNames[view],choice.name);refreshStockIcons();++CustomKitP349EditorTrace.picks;++CustomKitP349ClickTrace.accepted;}else {++CustomKitP349EditorTrace.rejected;++CustomKitP349ClickTrace.rejected;CustomKitP349ClickTrace.lastReason=choice.slot!=view?2:3;}}
   showEditor(0);return true;
  }return false;
 }
@@ -471,13 +494,15 @@ static void prepareBotReceive(U,U,U,U);
 // Only ordinary local deployments populate this receipt. Never retain engine
 // pointers beyond the synchronous receive or overwrite the saved selection.
 struct LocalDeployment {
- U generation,context,revision,actorId,kitId,requested,itemIds[9],unavailable,creation;
+ U generation,context,revision,actorId,kitId,requested,itemIds[9],unavailable,creation,defaults;
 };
 static void finishLocalDeployment(const LocalDeployment& d,U actor,U kit,U result){
- if(!d.requested||d.generation!=SavedContextGeneration||d.generation!=CustomKitP349ExternalTrace.generation||
+ if(!(d.requested|d.defaults)||d.context>=14||d.generation!=SavedContextGeneration||d.generation!=CustomKitP349ExternalTrace.generation||
     d.revision!=Deployments[d.context].revision)return;
  U failed=d.requested;
- if((result&255)&&ActiveKit==kit&&field(actor,0x10)==d.actorId&&field(actor,0x1f0)==kit&&field(kit,0x10)==d.kitId){
+ bool accepted=(result&255)&&actor&&kit&&(!d.requested||ActiveKit==kit)&&
+  field(actor,0x10)==d.actorId&&field(actor,0x1f0)==kit&&field(kit,0x10)==d.kitId;
+ if(accepted&&d.requested){
   U begin=field(actor,0x1fc),end=field(actor,0x200);
   if(begin&&end>=begin&&!((end-begin)&3)){
    for(U slot=1;slot<=8&&slot<(end-begin)/4;++slot){
@@ -487,7 +512,9 @@ static void finishLocalDeployment(const LocalDeployment& d,U actor,U kit,U resul
   }
  }
  DeploymentStatus& status=Deployments[d.context];
- status.pending=0;status.failed=failed;status.unavailable=d.unavailable;status.creation=d.creation;
+ status.pending=accepted?0:d.defaults;
+ status.failed=failed;status.unavailable=d.unavailable;status.creation=d.creation;
+ status.confirmed=d.requested&~failed;status.receiveFailed=accepted?0:(d.requested|d.defaults);
  FilterKey.ticket=0;
 }
 static void prepareReceive(U actor,U kit,U caller,U first,LocalDeployment& d){
@@ -503,17 +530,19 @@ static void prepareReceive(U actor,U kit,U caller,U first,LocalDeployment& d){
  U begin,end;if(!vectorBounds(root,&begin,&end)){CustomKitP349EditorTrace.lastReason=10;return;}
  nameCopy(CustomKitP349EditorTrace.lastKitName,(const char*)CustomKitP349ExternalTrace.kits[(team-1)*7+pos]);
  if(!field(kit,0x170)){CustomKitP349EditorTrace.lastReason=12;return;}
+ // A stock-only reset needs its normal receive receipt but never a forced rebuild.
+ d.context=editorContext();d.generation=SavedContextGeneration;d.revision=Deployments[d.context].revision;
+ d.actorId=field(actor,0x10);d.kitId=field(kit,0x10);
+ for(U slot=1;slot<=8;++slot)if(!Saved[slot].name[0])d.defaults|=Deployments[d.context].pending&(1u<<slot);
  bool needed=CustomKitP349EditorTrace.savedCount!=0;for(U i=0;i<ExtraCount;i++)if(Extras[i].kit==kit&&Extras[i].id==field(kit,0x10))needed=true;
  if(!needed){CustomKitP349EditorTrace.lastReason=11;return;}
  ActiveKit=kit;ActiveTemp=root;ActiveId=field(kit,0x10);ActiveHead=field(kit,0x170);ActiveGeneration=CustomKitP349ExternalTrace.generation;fillBytes(SelectedItems,0,sizeof(SelectedItems));
- d.context=editorContext();d.generation=ActiveGeneration;d.revision=Deployments[d.context].revision;
- d.actorId=field(actor,0x10);d.kitId=ActiveId;
  ActiveBotRandomPolicy=false;ActiveUnlockPolicyTicket=UnlockPolicyTicket();
  for(U slot=1;slot<=8;slot++)if(Saved[slot].name[0]){
   d.requested|=1u<<slot;
   U target,link;if(!resolveSaved(&Saved[slot],team,pos,&target,&link)){d.unavailable|=1u<<slot;++CustomKitP349EditorTrace.rejected;continue;}
   U origin=defaultLink(root,slot);if(origin)link=origin;
-  if(!UnlockPolicyTicketCurrent(ActiveUnlockPolicyTicket)){++CustomKitP349EditorTrace.rejected;continue;}
+  if(!UnlockPolicyTicketCurrent(ActiveUnlockPolicyTicket)){d.unavailable|=1u<<slot;++CustomKitP349EditorTrace.rejected;continue;}
   SelectedItems[slot]=makeExtra(kit,root,target,link,1);if(!SelectedItems[slot]){d.creation|=1u<<slot;++CustomKitP349EditorTrace.originalFallback;}else {d.itemIds[slot]=field(SelectedItems[slot],0x10);nameCopy(CustomKitP349EditorTrace.lastTarget,Saved[slot].name);}
  }
  // Same native inventory rebuild used before carry; selected policy remains
@@ -522,7 +551,22 @@ static void prepareReceive(U actor,U kit,U caller,U first,LocalDeployment& d){
 }
 #include "bot_candidate.hpp"
 #include "traveler.hpp"
+// Reuse the live local-infantry checks. Never retain a game pointer or infer
+// the carried item from the last deployment after a pickup or Traveler swap.
+static const char* currentSlotState(U slot){
+ if(ReceiveBusy||TravelerCommitting)return 0;
+ U team=CustomKitP349EditorTrace.team,pos=CustomKitP349EditorTrace.position;
+ U root=checkedKit(team,pos),wanted=lookupTemplate(Saved[slot].name);
+ TravelerTicket now={};
+ if(!root||!wanted||!TravelerCapture(team,&now))return 0;
+ if(now.oldTemplate!=root)return "Other kit";
+ U item=TravelerItemAt(now.actor,slot);
+ if(!item)return TravelerInventoryMatches(now.actor,slot,0)?"Empty now":0;
+ if(!TravelerOwned(item,now.player))return 0;
+ return field(item,0x14)==wanted?"Carried":"Other item";
+}
 #include "bot_log.hpp"
+#include "catalog_export.hpp"
 extern "C" __declspec(naked) void CustomKitP349OriginalReceive(){__asm{
  pushfd
  cmp dword ptr [CustomKitP349ReceiveNext],0

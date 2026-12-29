@@ -118,6 +118,12 @@ def _safe_name(value):
     return True
 
 
+def _starts_with_marker(source, marker):
+    if type(source) is _byte_type:
+        source = source.decode('utf-8')
+    return source.lstrip(u'\ufeff \r\n\t').splitlines()[:1] == [marker]
+
+
 def _compile_source(source, rule_mode='unlock'):
     if rule_mode not in ('unlock', 'traveler', 'access'):
         raise ValueError('unknown rule mode')
@@ -302,6 +308,8 @@ class Runner:
         self.kills_per_level = kills_per_level
         self.bonus_timer, self.bonus_serial, self.death_reset = None, 0, False
         self.round_scope = False
+        self.round_unlocked = False
+        self.bonus_due, self.bonus_remaining = 0, 0
         self.rule_mode = rule_mode
         self.playing = False
         self.paused = False
@@ -343,7 +351,7 @@ class Runner:
                 if error is not None:
                     raise error
             marker = '# bf2oe:scope=round'
-            self.round_scope = rule_mode == 'unlock' and script.lstrip().splitlines()[:1] in ([marker], [marker.encode('ascii')])
+            self.round_scope = rule_mode == 'unlock' and _starts_with_marker(script, marker)
             self.accept, self.level = _callbacks(script, rule_mode, code)
             self.failed = False
             self._diagnostic('installed threshold=%d epoch=%d' %
@@ -412,16 +420,40 @@ class Runner:
             self._diagnostic_failure('error_detail')
             self._write_diagnostic('BF2OE rule error; diagnostic detail unavailable')
 
-    def _clear_bonus(self):
+    def _grant_time(self, seconds):
+        # HUD metadata cannot decide whether a valid grant takes effect.
+        try:
+            send = getattr(self.bridge, 'grant_time', None)
+            if send is not None:
+                whole = int(seconds)
+                if seconds > whole:
+                    whole += 1
+                send(self.epoch, whole)
+        except Exception:
+            self._diagnostic_failure('grant_time')
+
+    def _stop_bonus_timer(self):
         timer = self.bonus_timer
         self.bonus_timer = None
         self.bonus_serial += 1
-        self.death_reset = False
         if timer is not None:
-            timer.destroy()
+            try:
+                timer.destroy()
+            except Exception:
+                # An already retired engine timer cannot spend the new serial.
+                self._diagnostic_failure('bonus_timer_cleanup')
+
+    def _clear_bonus(self):
+        self._stop_bonus_timer()
+        self.round_unlocked = self.death_reset = False
+        self.bonus_due, self.bonus_remaining = 0, 0
+
+    def _arm_bonus(self, seconds):
+        self.bonus_due = self.host.timer_getWallTime() + seconds
+        self.bonus_timer = self.bf2.Timer(self._expire_bonus, seconds, False, self.bonus_serial)
 
     def _expire_bonus(self, serial):
-        if self.bonus_serial != serial or not self.enabled:
+        if self.bonus_serial != serial or not self.enabled or not self.playing:
             return
         try:
             self._replace_bonus({}, None)
@@ -455,12 +487,20 @@ class Runner:
             if cls is None:
                 raise ValueError('class_all requires a matched kit')
             classes = 1 << cls
+        death_reset = result.get('reset_on_death', False)
+        keep_round = self.round_scope and result.get('all', False) and not seconds and not death_reset
+        if keep_round and self.round_unlocked:
+            return
         self._clear_bonus()
+        if not (mask or classes or names):
+            seconds, death_reset = 0, False
+        self._grant_time(seconds)
         if not self.bridge.loadout_grant(self.epoch, self.unlock_team, mask, classes, ','.join(names)):
             raise ValueError('native grant rejected')
-        self.death_reset = result.get('reset_on_death', False)
+        self.round_unlocked = keep_round
+        self.death_reset = death_reset
         if seconds:
-            self.bonus_timer = self.bf2.Timer(self._expire_bonus, seconds, False, self.bonus_serial)
+            self._arm_bonus(seconds)
 
     def _error(self, code):
         self.failed = True
@@ -474,8 +514,9 @@ class Runner:
         # Errors do not disable the native gate. Enabled+Error locks level > 0.
         try:
             self.bridge.fail(self.epoch, code)
-        finally:
-            self._log_error(code)
+        except Exception:
+            self._diagnostic_failure('report_failure')
+        self._log_error(code)
 
     def _reset(self, reason):
         self.serial += 1
@@ -547,12 +588,30 @@ class Runner:
             return
         states = self.bf2.GameStatus
         if status == states.Paused:
-            self.paused = self.playing
-            self.playing = False
+            if not self.playing:
+                return
+            self.paused, self.playing = True, False
+            if self.bonus_timer is not None:
+                try:
+                    remaining = self.bonus_due - self.host.timer_getWallTime()
+                    if remaining <= 0:
+                        self._replace_bonus({}, None)
+                    else:
+                        self._stop_bonus_timer()
+                        self.bonus_remaining = remaining
+                        self._grant_time(remaining)
+                except Exception:
+                    self._error('pause_grant')
             return
         if status == states.Playing:
-            self.playing = True
-            self.paused = False
+            self.playing, self.paused = True, False
+            if self.bonus_remaining:
+                remaining, self.bonus_remaining = self.bonus_remaining, 0
+                try:
+                    self._grant_time(remaining)
+                    self._arm_bonus(remaining)
+                except Exception:
+                    self._error('resume_grant')
             return
         self.playing = False
         self.paused = False
@@ -628,6 +687,7 @@ class Runner:
         # Empty-source match is an explicit scope observation, never a kill.
         # It retires only native unlock state; combined Traveler stays intact.
         self.bridge.match(self.epoch, team, '', '')
+        keep_round = self.round_unlocked
         if self.unlock_team is not None:
             self.serial += 1
             self._clear_bonus()
@@ -635,8 +695,17 @@ class Runner:
             self.progress = {}
             self.seq = 0
             self.victims = {}
-            self.failed = not (self.accept is not None and self.level is not None)
+            if self.failed and self.accept is not None and self.level is not None:
+                self.failed = False
+                _feedback(self.bridge, self.rule_mode, -1)
         self.unlock_team = team
+        if keep_round:
+            # Team observation clears the native mask. Restore only a permanent
+            # round-wide unlock, without inventing a kill or repeating the HUD.
+            self._grant_time(-1)
+            if not self.bridge.loadout_grant(self.epoch, team, 255, 0, ''):
+                raise ValueError('round grant restore rejected')
+            self.round_unlocked = True
 
     def _observe_unlock_player(self, player):
         if not self.enabled or self.rule_mode != 'unlock' or player is None:
@@ -1007,12 +1076,12 @@ class LoadoutAccess(Runner):
         self.display = config.get('access_display', 0)
         self.duration = config.get('access_duration_ms', 4000) / 1000.0
         self.minutes, self.target = config['access_minutes'], config['access_kills']
-        self.timer, self.serial = None, 0
+        self.timer, self.serial, self.playing = None, 0, False
         self.diagnostic_failures = 0
         self.reset()
         namespace = {}
         marker = '# bf2oe:notice=off'
-        self.silent = config['script'].splitlines()[:1] in ([marker], [marker.encode('ascii')])
+        self.silent = _starts_with_marker(config['script'], marker)
         eval(_compile_source(config['script'], 'access'), namespace, namespace)
         self.allow = namespace['allow_loadout']
 
@@ -1020,12 +1089,16 @@ class LoadoutAccess(Runner):
         self.serial += 1
         timer, self.timer = self.timer, None
         if timer is not None:
-            timer.destroy()
+            try:
+                timer.destroy()
+            except Exception:
+                self._diagnostic_failure('access_timer_cleanup')
 
     def reset(self):
         self.stop()
         self.elapsed, self.started, self.opened = 0.0, None, None
         self.kills, self.victims, self.failed = 0, {}, False
+        self.finished = False
         _feedback(self.bridge, 'access', -1, 0, self.minutes * 60, 0, self.target, self.display)
         self.bridge.loadout_access(0)
 
@@ -1039,8 +1112,7 @@ class LoadoutAccess(Runner):
             seconds = self.seconds()
             if self.opened is not None:
                 if seconds - self.opened >= self.duration:
-                    self.bridge.loadout_access(1)
-                    self.stop()
+                    self.finish()
                 return
             allowed = self.allow({'seconds': int(seconds), 'minutes': self.minutes,
                                   'kills': self.kills, 'kills_per_level': self.target})
@@ -1053,8 +1125,7 @@ class LoadoutAccess(Runner):
             if allowed:
                 self.opened = seconds
                 if self.silent:
-                    self.bridge.loadout_access(1)
-                    self.stop()
+                    self.finish()
                 else:
                     self.bridge.loadout_access(2)
         except Exception:
@@ -1062,13 +1133,19 @@ class LoadoutAccess(Runner):
             self.stop()
             self._log_error('allow_loadout')
 
+    def finish(self):
+        self.bridge.loadout_access(1)
+        self.finished = True
+        self.stop()
+
     rule_mode = 'access'
 
     def event(self, method, args):
         if method == 'onGameStatusChanged':
             status, states = args[0], self.bf2.GameStatus
+            self.playing = status == states.Playing
             if status == states.Playing:
-                if self.started is None and not self.failed and (self.opened is None or self.elapsed - self.opened < self.duration):
+                if self.started is None and not self.failed and not self.finished:
                     self.started = self.host.timer_getWallTime()
                     self.timer = self.bf2.Timer(self.update, 1.0, False, self.serial)
                     self.timer.setRecurring(1.0)
@@ -1078,16 +1155,23 @@ class LoadoutAccess(Runner):
                     self.elapsed = self.seconds()
                     self.started = None
                     self.stop()
+                    # A pause can race the last 1 Hz tick. Hide an elapsed
+                    # banner now rather than leave state 2 latched forever.
+                    if not self.finished and self.opened is not None and self.elapsed - self.opened >= self.duration:
+                        self.finish()
             else:
                 self.reset()
         elif method == 'onReset':
+            self.playing = False
             self.reset()
         elif method in ('onPlayerSpawn', 'onPlayerRevived', 'onPlayerConnect', 'onPlayerDisconnect'):
             player = args[0]
             if player is not None:
                 self.victims.pop(player.index, None)
-                if method == 'onPlayerDisconnect' and not player.isRemote() and not player.isAIPlayer():
+                if method in ('onPlayerDisconnect', 'onPlayerConnect') and not player.isRemote() and not player.isAIPlayer():
                     self.reset()
+                    if method == 'onPlayerConnect' and self.playing:
+                        self.event('onGameStatusChanged', (self.bf2.GameStatus.Playing,))
         elif method == 'kill' and self.started is not None and self.opened is None:
             context = args[0]
             if context and context['victim_index'] not in self.victims:
@@ -1102,6 +1186,8 @@ class Manager:
             try:
                 self.access.event(method, args)
             except Exception:
+                self.access.failed = True
+                self.access.stop()
                 self.access._log_error('access_event')
 
     def __init__(self, host_api, bf2_api, bridge, config, prepared=None):

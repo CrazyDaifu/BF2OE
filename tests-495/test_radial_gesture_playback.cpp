@@ -5,7 +5,7 @@ using u32=unsigned;
 using u8=unsigned char;
 
 struct {u32 resourceReason,resourceReady,resourceAttempts;} RadialGestureDebug;
-struct {u32 radialGestureEnterPercent,radialGestureExitPercent,radialGestureOffsetXMm,radialGestureOffsetYMm,radialGestureOffsetZMm;} RuntimeConfig={18,27};
+struct {u32 radialGestureEnterPercent,radialGestureExitPercent,radialGestureOffsetXMm,radialGestureOffsetYMm,radialGestureOffsetZMm;} RuntimeConfig={20,30};
 static u32 revision,reads,samples,opens,closes;
 static bool known=true;
 static std::vector<u8> zip;
@@ -65,8 +65,8 @@ extern "C" void __stdcall Run(void*,void*,char*,int){
  CHECK(p.enter==12&&p.exit==24&&p.follow==80&&!p.fit&&p.offset[0]==-123)
  CHECK(GestureParseParameters(data,sizeof(data),2).follow==50)
  data[5]=41;
- CHECK(GestureParseParameters(data,sizeof(data),1).enter==18)
- CHECK(GestureParseParameters(data,135,1).exit==27)
+ CHECK(GestureParseParameters(data,sizeof(data),1).enter==20)
+ CHECK(GestureParseParameters(data,135,1).exit==30)
  u8 profile[238]={71,83,80,50,1,12,24,80,0,0,0x85,0xff};
  profile[136]=3;std::memcpy(profile+137,"M16",3);
  profile[232]=56;profile[233]=255;profile[234]=45;
@@ -122,6 +122,40 @@ extern "C" void __stdcall Run(void*,void*,char*,int){
   start[i]=PoseIdentity();start[i].a[13]=i?.09f:0;
   end[i]=start[i];
  }
+ // Compare the same long supported reach at the six 30 Hz intervals.
+ // The entrance may redistribute translation only, never its endpoints.
+ {
+  PoseMatrix reach[6];
+  for(int i=0;i<6;i++)reach[i]=start[i];
+  reach[0].a[12]=-.30f;reach[0].a[14]=-.15f;
+  Path original={},adjusted={};
+  PoseMatrix lastOriginal=wrist(start),lastAdjusted=lastOriginal;
+  float peakBefore=0,peakAfter=0,gain=0;
+  for(int frame=1;frame<=6;frame++){
+   GestureEdge edge={frame/6.f,false,0};
+   CHECK(solve(original,out,start,reach,edge,200,false))
+   PoseMatrix before=wrist(out);
+   CHECK(blend(adjusted,out,start,reach,edge,200,false))
+   PoseMatrix after=wrist(out);
+   if(frame==1)gain=adjusted.liftGain;
+   CHECK(adjusted.liftGain==gain&&gain>0&&gain<=1)
+   float prev[3],next[3];
+   for(int j=0;j<3;j++){
+    prev[j]=before.a[12+j]-lastOriginal.a[12+j];
+    next[j]=after.a[12+j]-lastAdjusted.a[12+j];
+   }
+   if(length(prev)>peakBefore)peakBefore=length(prev);
+   if(length(next)>peakAfter)peakAfter=length(next);
+   lastOriginal=before;lastAdjusted=after;
+  }
+  CHECK(peakAfter<peakBefore)
+  for(int i=0;i<6;i++)for(int j=0;j<16;j++)CHECK(out[i].a[j]==reach[i].a[j])
+  Path bridge={},lower={};
+  CHECK(blend(bridge,out,start,reach,{.3f,false,0},200,true)&&bridge.liftGain==0)
+  CHECK(blend(lower,out,start,reach,{.5f,true,0},300,false)&&lower.liftGain==0)
+  reach[0].a[12]=-.4f;
+  CHECK(liftGain(reach,start,200)==0)
+ }
  for(int i=3;i<=4;i++){
   end[i]=PoseFromQuat(PoseUnit({0,.76604444f,0,.64278761f}));
   end[i].a[13]=.09f;
@@ -132,7 +166,7 @@ extern "C" void __stdcall Run(void*,void*,char*,int){
   PoseMatrix priorLocal=exit?end[3]:start[3];
   PoseMatrix previous=wrist(exit?end:start);
   for(int i=0;i<=60;i++){
-   CHECK(blend(path,out,start,end,{i/60.f,exit,0},exit?270.f:180.f,false))
+   CHECK(blend(path,out,start,end,{i/60.f,exit,0},exit?300.f:200.f,false))
    PoseMatrix cur=wrist(out);CHECK(PoseRigid(cur))
    float cosine=PoseFromMatrix(PoseMul(PoseInv(previous),cur)).w;
    total+=2*PoseAcos(cosine<0?-cosine:cosine);
@@ -158,7 +192,7 @@ extern "C" void __stdcall Run(void*,void*,char*,int){
   Path route={};
   PoseMatrix lastPose=wrist(returning?folded:start);
   for(int i=0;i<=180;i++){
-   CHECK(blend(route,out,start,folded,{i/180.f,returning,0},180,false))
+   CHECK(blend(route,out,start,folded,{i/180.f,returning,0},200,false))
    CHECK(route.guideShoulder)
    PoseMatrix hand=wrist(out);
    CHECK(PoseFromMatrix(PoseMul(PoseInv(lastPose),hand)).w>.999f)
@@ -189,7 +223,7 @@ extern "C" void __stdcall Run(void*,void*,char*,int){
    float step=.012f-.024f*k/120;
    changing[jointIndex]=PoseFromQuat(PoseUnit({0,1,0,step}));
    changing[jointIndex].a[13]=start[jointIndex].a[13];
-   CHECK(blend(route,out,changing,start,{k/120.f,returning,0},180,false))
+   CHECK(blend(route,out,changing,start,{k/120.f,returning,0},200,false))
    PoseMatrix now=wrist(out);
    if(k)CHECK(PoseFromMatrix(PoseMul(PoseInv(priorPose),now)).w>.995f)
    priorPose=now;
@@ -198,17 +232,17 @@ extern "C" void __stdcall Run(void*,void*,char*,int){
  PoseMatrix last=wrist(start),priorHand=last;
  priorHand.a[12]-=.018f;
  capture(path.carry,priorHand,last,16);
- CHECK(blend(path,out,start,end,{16.f/196,false,0},196,true))
+ CHECK(blend(path,out,start,end,{16.f/216,false,0},216,true))
  CHECK(wrist(out).a[12]>.006f)
  capture(path.carry,priorHand,last,101);CHECK(path.carry.interval==0)
  capture(path.carry,priorHand,last,0);CHECK(path.carry.interval==0)
  priorHand=PoseFromQuat(PoseUnit({0,-.07f,0,1}));
  for(int i=12;i<15;i++)priorHand.a[i]=last.a[i];
  capture(path.carry,priorHand,last,16);
- applyCarry(path.carry,last,.08f,196);
+ applyCarry(path.carry,last,.08f,216);
  CHECK(PoseFromMatrix(last).y>.025f)
  CHECK(settle(.6f)==0&&settle(.87f)>.99f&&settle(1)==0)
- CHECK(settle(167.f/180)>.3f&&settle(233.f/270)>.95f)
+ CHECK(settle(183.f/200)>.3f&&settle(266.f/300)>.95f)
  History history={};Carry filtered={};
  PoseMatrix p0=PoseIdentity(),p1=p0,p2=p0;
  p1.a[12]=.01f;p2.a[12]=.03f;
@@ -233,8 +267,32 @@ extern "C" void __stdcall Run(void*,void*,char*,int){
   for(int j=0;j<16;j++)CHECK(held.a[j]==bent.a[j])
  }
  CHECK(GestureProgress({.25f,false,1},0)>GestureProgress({.25f,false,0},0))
- CHECK(GestureEdgeAt(180,180,270).phase==1&&GestureEdgeAt(730,180,270).phase==1)
- CHECK(GestureEdgeAt(865,180,270).exiting&&GestureEdgeAt(865,180,270).phase==.5f)
+ CHECK(GestureDurationMs==1400)
+ CHECK(GestureEdgeAt(200,200,300).phase==1&&GestureEdgeAt(1100,200,300).phase==1)
+ CHECK(GestureEdgeAt(1250,200,300).exiting&&GestureEdgeAt(1250,200,300).phase==.5f)
  CHECK(GestureEdgeAt(0,0,0).phase==1)
+ gesture_session.params=GestureDefaults();
+ for(u32 id=1;id<=99;id++){
+  gesture_session.command=(id-1)/9+1;gesture_session.variant=id;
+  float lastFrame=0;
+  for(int ms=0;ms<=1400;ms++){
+   float frame,alpha;GesturePresentationSample((float)ms,59,frame,alpha);
+   CHECK(frame>=lastFrame-.0001f&&frame>=0&&frame<=59&&alpha>=0&&alpha<=1)
+   CHECK(ms>200||frame==0)
+   CHECK(ms<1100||frame==59)
+   CHECK(ms<200||ms>1100||alpha==1)
+   CHECK((ms!=0&&ms!=1400)||alpha==0)
+   lastFrame=frame;
+  }
+ }
+ CHECK(GestureBodyPhase(4,28,.35f)==.35f)
+ CHECK(GestureBodyPhase(6,46,.25f)>GestureBodyPhase(6,47,.25f))
+ CHECK(GestureBodyPhase(5,37,.5f)>.5f)
+ CHECK(GestureBodyPhase(1,1,.25f)==GestureEase(.25f))
+ gesture_session.params.enter=gesture_session.params.exit=0;
+ float sampleFrame,sampleAlpha;GesturePresentationSample(0,59,sampleFrame,sampleAlpha);
+ CHECK(sampleAlpha==1&&sampleFrame==0)
+ GesturePresentationSample(1400,59,sampleFrame,sampleAlpha);
+ CHECK(sampleAlpha==0&&sampleFrame==59)
  std::ofstream("result.txt")<<"PASS";
 }

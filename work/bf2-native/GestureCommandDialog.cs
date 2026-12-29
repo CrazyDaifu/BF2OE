@@ -178,9 +178,9 @@ namespace BF2Patcher {
             foreach(string name in Names)command.Items.Add(name);
             GestureParameterDialog.Add(panel,"轮盘指令",command);
             panel.Controls.Add(custom);panel.Controls.Add(summary);
-            string[] labels={"进入过渡（总时长%）","退出过渡（总时长%）","左右 X（+右 / −左，厘米）","上下 Y（+上 / −下，厘米）","前后 Z（+前 / −后，厘米）","行走随动强度（%）"};
+            string[] labels={"进入过渡（毫秒）","退出过渡（毫秒）","左右 X（+右 / −左，厘米）","上下 Y（+上 / −下，厘米）","前后 Z（+前 / −后，厘米）","行走随动强度（%）"};
             for(int i=0;i<values.Length;i++){
-                var box=values[i]=i>=2&&i<=4?GestureParameterDialog.Axis():new ClickToEditNumericUpDown{Minimum=0,Maximum=i==5?100:40,Width=110};
+                var box=values[i]=i>=2&&i<=4?GestureParameterDialog.Axis():i==5?new ClickToEditNumericUpDown{Minimum=0,Maximum=100,Width=110}:GestureParameterDialog.Transition();
                 GestureParameterDialog.Add(panel,labels[i],box);
                 if(i<2)box.ValueChanged+=(s,e)=>UpdateTime();
             }
@@ -210,9 +210,9 @@ namespace BF2Patcher {
             fit.Enabled=custom.Checked;timing.Enabled=custom.Checked;
             if(!custom.Checked)ShowDefaults();
         }
-        void UpdateTime(){timing.Text=GestureParameterDialog.Timing((int)values[0].Value,(int)values[1].Value);}
+        void UpdateTime(){timing.Text=GestureParameterDialog.Timing(GestureParameterDialog.Ticks(values[0]),GestureParameterDialog.Ticks(values[1]));}
         void ShowDefaults(){
-            for(int i=0;i<5;i++)values[i].Value=i<2?defaults[i]:defaults[i]/10m;
+            for(int i=0;i<5;i++)values[i].Value=i<2?defaults[i]*10:defaults[i]/10m;
             values[5].Value=50;fit.Checked=true;UpdateTime();
         }
         void LoadRow(){
@@ -220,7 +220,7 @@ namespace BF2Patcher {
             int at=4+selected*12;
             custom.Checked=data[at]!=0;
             if(custom.Checked){
-                values[0].Value=data[at+1];values[1].Value=data[at+2];values[5].Value=data[at+3];fit.Checked=data[at+4]!=0;
+                values[0].Value=data[at+1]*10;values[1].Value=data[at+2]*10;values[5].Value=data[at+3];fit.Checked=data[at+4]!=0;
                 for(int j=0;j<3;j++)values[j+2].Value=BitConverter.ToInt16(data,at+6+2*j)/10m;
             }
             EnableFields();UpdateTime();loading=false;RefreshPreview();
@@ -229,7 +229,7 @@ namespace BF2Patcher {
             if(selected<0)return;
             int at=4+selected*12;
             if(!custom.Checked){Array.Clear(data,at,12);return;}
-            data[at]=1;data[at+1]=(byte)values[0].Value;data[at+2]=(byte)values[1].Value;
+            data[at]=1;data[at+1]=(byte)GestureParameterDialog.Ticks(values[0]);data[at+2]=(byte)GestureParameterDialog.Ticks(values[1]);
             data[at+3]=(byte)values[5].Value;data[at+4]=(byte)(fit.Checked?1:0);
             for(int j=0;j<3;j++)BitConverter.GetBytes((short)(values[j+2].Value*10)).CopyTo(data,at+6+2*j);
         }

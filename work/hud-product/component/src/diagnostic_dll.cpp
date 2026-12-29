@@ -88,15 +88,16 @@ static void ConfigureAppliedLog(HMODULE self)noexcept {
 static hudapply::PositionProbe* BeginAppliedProbe(DWORD shader,DWORD kind,DWORD scope,DWORD width,DWORD height){
  if(groupDraw){groupContext.kind=kind;groupContext.mapScope=scope;return &groupProbe;}
 
- RefreshCaptureScene();
- if(!LayoutCaptureOpen())return nullptr;
- DWORD group=layoutIntervals.splitSize?layoutIntervals.splits[layoutIntervals.splitSize-1].node:0;
  const unsigned lane=scope?1:0; // reserve four Map receipts so startup GUI cannot consume them
- if(appliedPositionLog.empty()||appliedCounts[lane]>=4)return nullptr;
+ if(appliedPositionLog.empty()||appliedCounts[lane]>=4||!LayoutCaptureOpen())return nullptr;
+ DWORD group=layoutIntervals.splitSize?layoutIntervals.splits[layoutIntervals.splitSize-1].node:0;
  if(!scope&&(kind==DWORD(hudapply::Kind::FullCanvas)||kind==DWORD(hudapply::Kind::OverscanCanvas)))return nullptr; // reserve outside-domain slot for custom GUI branches
  const unsigned bucket=scope?4:hudlayout::sampleBucket(layoutIntervals);
  if(!scope&&(bucket==4||nonMapBuckets[bucket]))return nullptr;
  for(unsigned i=0;scope&&i<appliedCounts[lane];++i){const auto& k=appliedKeys[lane][i];if(k.shader==shader&&k.kind==kind&&k.scope==scope&&k.width==width&&k.height==height&&k.group==group)return nullptr;}
+ // The producer polls the scene. Recheck only when a new receipt is due.
+ RefreshCaptureScene();
+ if(!LayoutCaptureOpen())return nullptr;
  lastAppliedKey={shader,kind,scope,width,height,group};appliedKeys[lane][appliedCounts[lane]++]=lastAppliedKey;++appliedCount;
  if(!scope)nonMapBuckets[bucket]=true;
  appliedProbeStart=hudreport::Clock::now();
@@ -611,10 +612,20 @@ static bool MapDiagScopeCurrent()noexcept {
 }
 static void BeginOutboardTrace(const MapScopeEvidence& map,uint32_t frame,const float* parent,bool parentValid)noexcept {
  if(!map.node||map.mask!=12||!LayoutCaptureOpen()||appliedPositionLog.empty())return;
- const uint32_t elapsed=DWORD(GetTickCount()-captureWindow.started);if(!outboardTrace.due(elapsed))return;
+ const uint32_t elapsed=DWORD(GetTickCount()-captureWindow.started);
+ if(outboardTrace.active||outboardTrace.exhausted()||(outboardTrace.priorNode&&!outboardTrace.due(elapsed)))return;
  const double x=map.rect[0],y=map.rect[1],w=map.rect[2],h=map.rect[3];
  if(!std::isfinite(x)||!std::isfinite(y)||!std::isfinite(w)||!std::isfinite(h)||
     !(w>0&&w<=400&&h>0&&h<=400)||!(x< -400||x+w>400))return;
+ if(!outboardTrace.due(elapsed)){
+  for(unsigned i=0;i<edgeGroups.depth;++i){
+   const auto& domain=edgeGroups.frames[i];
+   if(domain.domain&&domain.inGame&&domain.passiveAllowed&&domain.kind==hudanchor::Runtime::FrameKind::Split){
+    outboardTrace.priorNode=domain.node;break;
+   }
+  }
+  return;
+ }
  Read read;const bool armed=ReadCaptureScene(false)==hudcapture::Scene::Armed;
  const bool passive=armed&&hudanchor::readHudScene(exeBase,read)==hudanchor::HudScene::Passive;
  const bool sameMap=passive&&hudanchor::sameMiniMap(map,ReadMapLayout(map.node));
@@ -638,10 +649,10 @@ static void BeginOutboardTrace(const MapScopeEvidence& map,uint32_t frame,const 
  }
 }
 static void ObserveOutboardExit(const hudanchor::Runtime::Frame& leaving,float appliedShift)noexcept {
- if(!LayoutCaptureOpen()){if(outboardTrace.active)outboardTrace.abandon();mapContextDiag.clear();return;}
+ if(!LayoutCaptureOpen()){outboardTrace.abandon();mapContextDiag.clear();return;}
  if(!leaving.inGame||!leaving.passiveAllowed||(leaving.kind!=hudanchor::Runtime::FrameKind::Split&&leaving.kind!=hudanchor::Runtime::FrameKind::Transform))return;
- const uint32_t elapsed=DWORD(GetTickCount()-captureWindow.started);
- if(!outboardTrace.active&&!outboardTrace.collectPrior(elapsed))return;
+ if(leaving.domain&&edgeGroups.depth)outboardTrace.closePrior(outboardDomainSerials[edgeGroups.depth-1]);
+ if(!outboardTrace.wantsExit())return;
  // Split +0xc / Transform +0x24 are names only for their exact stock classes. Read a bounded
  // copy while this callback's node is live; no name controls placement.
  char name[48]{};bool named=false;Read read;uint32_t v=0,p=0;
@@ -738,6 +749,25 @@ static bool DirectCanvasPicture(uint32_t node,uint32_t frame,bool allowOverscan)
  CanvasWord read;
  __try {return hudpicturesource::isDirectCanvasPicture(exeBase,node,frame,read,allowOverscan);}
  __except(EXCEPTION_EXECUTE_HANDLER){return false;}
+}
+static unsigned lowerLeftSamples=0;
+static bool WantsLowerLeft(const hudanchor::Runtime::Frame& frame)noexcept {
+ if(!frame.inGame||!frame.passiveAllowed||lowerLeftSamples>=24||appliedPositionLog.empty())return false;
+ const auto& b=frame.layout.group.bounds;
+ const auto& p=frame.observed.parent;
+ return (b.left<-200&&b.right<=80&&b.top>=200&&b.bottom>b.top)||
+        (p[0]<-200&&p[1]>=200&&p[1]<310&&p[2]>0&&p[3]>0);
+}
+// Keep both native callbacks paired. Ordinary unmodified Transform exits
+// need the runtime pop, but no full layout/receipt teardown.
+static bool TryPlainTransformExit(const HudSavedFrame* f)noexcept {
+ using Kind=hudanchor::Runtime::FrameKind;
+ const auto* top=edgeGroups.top();
+ if(!top||edgeGroups.broken||top->kind!=Kind::Transform||top->node!=f->esi||top->frame!=f->ebp||
+    top->argument||top->domain||outboardTrace.wantsExit()||mapDrawCompanion.node==top->node||
+    mapDrawMini.node==top->node||WantsLowerLeft(*top))return false;
+ edgeGroups.leave(f->esi,f->ebp,Kind::Transform);
+ return true;
 }
 static void EdgeLayout(const HudSavedFrame* f,bool entering,bool enabled,hudanchor::Runtime::FrameKind kind)noexcept {
  Read read;
@@ -852,9 +882,8 @@ static void EdgeLayout(const HudSavedFrame* f,bool entering,bool enabled,hudanch
   const bool wantsFirstBlock=diagnosticTraversal&&
     (firstBlockRecorder.emitted<hudfirstblock::kMaxRecords||firstCanvasRecorder.emitted<8)&&LayoutCaptureOpen();
   const bool wantsWideFade=diagnosticTraversal&&wideFadeBudget&&kind==hudanchor::Runtime::FrameKind::Transform;
-  const auto diagnosticScene=(wantsFirstBlock||wantsWideFade)?ReadCaptureScene(false):hudcapture::Scene::Unknown;
-  const bool observeFirstBlock=wantsFirstBlock&&diagnosticScene==hudcapture::Scene::Armed;
-  const bool observeWideFade=wantsWideFade&&hudcapture::isAlive(diagnosticScene);
+  const bool observeFirstBlock=wantsFirstBlock&&!appliedPositionLog.empty();
+  const bool observeWideFade=wantsWideFade&&!appliedPositionLog.empty();
   hudfirstblock::SideProof firstBlockProof;
   hudanchor::TreeLayout layout;
   // Optional first-failure evidence comes from this exact layout traversal;
@@ -862,7 +891,12 @@ static void EdgeLayout(const HudSavedFrame* f,bool entering,bool enabled,hudanch
   // to the already armed game session and native Transform candidates.
   hudtextedge::Evidence textEdgeEvidence;
   const bool observeTextEdge=captureWindow.armed&&kind==hudanchor::Runtime::FrameKind::Transform;
-  widefade::Evidence wideFadeEvidence{};Read wideFadeRead;
+  // EdgeLayout runs under the serialized callback gate. Only capture()
+  // populates the large evidence array and resets it before use.
+  static widefade::Evidence wideFadeEvidence;
+  wideFadeEvidence.status=widefade::Status::NotCaptured;
+  Read wideFadeRead;
+  auto fadeScene=[]()noexcept{return hudcapture::isAlive(ReadCaptureScene(false));};
   if(!enabled)layout.evidence.reason=hudanchor::TopologyFailure::Disabled;
   else if(!valid)layout.evidence.reason=hudanchor::TopologyFailure::Parent;
   else if(!sameScreen)layout.evidence.reason=hudanchor::TopologyFailure::Screen;
@@ -886,11 +920,11 @@ static void EdgeLayout(const HudSavedFrame* f,bool entering,bool enabled,hudanch
    if(passiveTransform&&!observeFirstBlock&&!deploymentCorner&&!ancestor->deploymentCorner&&
       !ancestor->deploymentSight&&!ancestor->weaponGui&&!passengerSelector&&!armorSide&&!safeSeatBounds){
     layout=leafLayouts.inspect(f->esi,exeBase,parent,read,weaponGuiSelector,edge,width,height,
-                               fade,budget,wideFadeRead,false);
+                               fade,budget,wideFadeRead,false,fadeScene);
    }else{
     layout=hudanchor::inspectLayout(f->esi,exeBase,parent,read,nullptr,false,weaponGuiSelector,
       observeFirstBlock?&firstBlockProof:nullptr,edge,passiveTransform?width:0.f,passiveTransform?height:0.f,
-      true,fade,budget,observeWideFade?&wideFadeRead:nullptr,safeSeatBounds);
+      true,fade,budget,observeWideFade?&wideFadeRead:nullptr,safeSeatBounds,fadeScene);
    }
   }
   if(wideFadeEvidence.status!=widefade::Status::NotCaptured&&!appliedPositionLog.empty()){
@@ -986,7 +1020,7 @@ static void EdgeLayout(const HudSavedFrame* f,bool entering,bool enabled,hudanch
      (hudanchor::cornerCanvasSide(parent)||ancestor->areaSide||layout.rootCornerSide)&&
      (entered->diagnosticBlockSource==hudfirstblock::Source::ManualOrOverscan||
       (entered->diagnosticBlockSource==hudfirstblock::Source::FullCanvas&&firstCanvasRecorder.emitted<8))&&layout.valid&&layout.leaves&&
-     layout.group.bounds.left<-100.f&&layout.group.bounds.right>100.f&&!appliedPositionLog.empty()){
+     layout.group.bounds.left<-100.f&&layout.group.bounds.right>100.f&&ReadCaptureScene(false)==hudcapture::Scene::Armed){
    hudfirstblock::Event e;e.node=entered->node;e.frame=entered->frame;e.kind=uint32_t(entered->kind);
    e.source=entered->diagnosticBlockSource;e.barrier=uint32_t(entered->barrierReason);e.choice=entered->diagnosticChoice;
    e.inGame=entered->inGame;e.passive=entered->passiveAllowed;e.owner=entered->owner;e.sidePartition=entered->sidePartition;e.areaSide=entered->areaSide;
@@ -1006,7 +1040,11 @@ static void EdgeLayout(const HudSavedFrame* f,bool entering,bool enabled,hudanch
   }
   if(entered&&entered->node==f->esi&&entered->frame==f->ebp){entered->sourceParent=pointer;
    const unsigned at=edgeGroups.depth-1;outboardDomainSerials[at]=0;
-   if(entered->domain&&outboardDomainSerial!=UINT64_MAX)outboardDomainSerials[at]=++outboardDomainSerial;
+   if(entered->domain&&outboardDomainSerial!=UINT64_MAX){
+    outboardDomainSerials[at]=++outboardDomainSerial;
+    if(entered->passiveAllowed&&outboardTrace.priorNode==entered->node&&LayoutCaptureOpen())
+     outboardTrace.startPrior(DWORD(GetTickCount()-captureWindow.started),entered->node,outboardDomainSerial);
+   }
    if(enabled&&valid&&sameScreen&&kind==hudanchor::Runtime::FrameKind::Map&&map.mask==12&&!map.side)
     BeginWideMapReceipt(*entered);
   }
@@ -1168,8 +1206,8 @@ static void EdgeLayout(const HudSavedFrame* f,bool entering,bool enabled,hudanch
    if(leaving->domain)wideMapReceipts.close(WideMapKey(edgeGroups.depth-1));
    if(mapDrawCompanion.node==leaving->node&&mapDrawCompanion.frame==leaving->frame)mapDrawCompanion={};
    if(mapDrawMini.node==leaving->node&&mapDrawMini.frame==leaving->frame)mapDrawMini={};
-   ObserveOutboardExit(*leaving,appliedShift);
-  }else {wideMapReceipts.clear();mapDrawCompanion={};mapDrawMini={};}
+   if(outboardTrace.wantsExit())ObserveOutboardExit(*leaving,appliedShift);
+  }else {outboardTrace.abandon();mapContextDiag.clear();wideMapReceipts.clear();mapDrawCompanion={};mapDrawMini={};}
   // Independent bounded gameplay evidence for a complete lower-right group
   // whose native parent has actually been replaced. This is before restore,
   // requires an armed passive scene, and never authorizes any movement.
@@ -1203,31 +1241,26 @@ static void EdgeLayout(const HudSavedFrame* f,bool entering,bool enabled,hudanch
       (kind==hudanchor::Runtime::FrameKind::Split&&(layout.leaves||layout.evidence.reason!=hudanchor::TopologyFailure::None)));
   const bool blocked=closing&&leaving->blocked;const auto barrier=closing?leaving->barrierReason:hudanchor::TopologyFailure::None;
   // Capture left-bottom carriers independently of the armed-player budget.
-  if(closing&&leaving->inGame&&leaving->passiveAllowed&&!appliedPositionLog.empty()){
+  if(closing&&WantsLowerLeft(*leaving)){
    static uint32_t sampled[24]{};
-   static unsigned samples=0;
    const auto& bounds=layout.group.bounds;
    const auto& parent=leaving->observed.parent;
-   const bool leftBottom=(bounds.left<-200&&bounds.right<=80&&bounds.top>=200&&bounds.bottom>bounds.top)||
-    (parent[0]<-200&&parent[1]>=200&&parent[1]<310&&parent[2]>0&&parent[3]>0);
-   if(leftBottom&&samples<24){
-    unsigned slot=0;
-    while(slot<24&&sampled[slot]&&sampled[slot]!=leaving->node)++slot;
-    if(slot<24&&!sampled[slot]&&ReadCaptureScene(false)==hudcapture::Scene::AliveUnarmed){
-     sampled[slot]=leaving->node;++samples;
-     const auto& identity=runtimeMonitor.data();
-     if(FILE* file=_wfsopen(appliedPositionLog.c_str(),L"a",_SH_DENYNO)){
-      std::fprintf(file,"hud_vehicle_left/v1 session=%u_%llu node=%08x kind=%u parent=%.4f,%.4f,%.4f,%.4f bounds=%.4f,%.4f,%.4f,%.4f valid=%u reason=%u failed=%08x owner=%u blocked=%u barrier=%u own=%.4f total=%.4f vertices=%u drawn=%u ancestors=",
-       identity.pid,(uint64_t(identity.creationHigh)<<32)|identity.creationLow,leaving->node,unsigned(kind),
-       parent[0],parent[1],parent[2],parent[3],bounds.left,bounds.top,bounds.right,bounds.bottom,
-       unsigned(layout.valid),unsigned(layout.evidence.reason),layout.evidence.node,unsigned(leaving->owner),unsigned(blocked),unsigned(barrier),
-       appliedShift,leaving->shift,leaving->observed.group.vertices,leaving->observed.drawn);
-      for(unsigned i=edgeGroups.depth-1,n=0;i>0&&n<10;--i,++n){
-       const auto& f=edgeGroups.frames[i-1];
-       std::fprintf(file,"%s%08x:%u:%u:%.4f",n?",":"",f.node,unsigned(f.owner),unsigned(f.barrierReason),f.shift);
-      }
-      std::fputs(" diagnosticOnly=1\n",file);std::fclose(file);
+   unsigned slot=0;
+   while(slot<24&&sampled[slot]&&sampled[slot]!=leaving->node)++slot;
+   if(slot<24&&!sampled[slot]&&ReadCaptureScene(false)==hudcapture::Scene::AliveUnarmed){
+    sampled[slot]=leaving->node;++lowerLeftSamples;
+    const auto& identity=runtimeMonitor.data();
+    if(FILE* file=_wfsopen(appliedPositionLog.c_str(),L"a",_SH_DENYNO)){
+     std::fprintf(file,"hud_vehicle_left/v1 session=%u_%llu node=%08x kind=%u parent=%.4f,%.4f,%.4f,%.4f bounds=%.4f,%.4f,%.4f,%.4f valid=%u reason=%u failed=%08x owner=%u blocked=%u barrier=%u own=%.4f total=%.4f vertices=%u drawn=%u ancestors=",
+      identity.pid,(uint64_t(identity.creationHigh)<<32)|identity.creationLow,leaving->node,unsigned(kind),
+      parent[0],parent[1],parent[2],parent[3],bounds.left,bounds.top,bounds.right,bounds.bottom,
+      unsigned(layout.valid),unsigned(layout.evidence.reason),layout.evidence.node,unsigned(leaving->owner),unsigned(blocked),unsigned(barrier),
+      appliedShift,leaving->shift,leaving->observed.group.vertices,leaving->observed.drawn);
+     for(unsigned i=edgeGroups.depth-1,n=0;i>0&&n<10;--i,++n){
+      const auto& f=edgeGroups.frames[i-1];
+      std::fprintf(file,"%s%08x:%u:%u:%.4f",n?",":"",f.node,unsigned(f.owner),unsigned(f.barrierReason),f.shift);
      }
+     std::fputs(" diagnosticOnly=1\n",file);std::fclose(file);
     }
    }
   }
@@ -2144,7 +2177,11 @@ static DWORD Observe(DWORD event,DWORD node,DWORD caller,const HudSavedFrame* f,
  DWORD tid=GetCurrentThreadId();hudapply::Outcome outcome;
  // Layout owns the generated rectangle, before any Map/Picture/Text callback.
  // Exit restoration must run even when stop or acquisition has been requested.
- if(event<2)EdgeLayout(f,event==0,!stopRequested&&!acquisitionFault&&!state.invalid&&(!owner||owner==tid),hudanchor::Runtime::FrameKind::Transform);
+ if(event<2){
+  const bool enabled=!stopRequested&&!acquisitionFault&&!state.invalid&&(!owner||owner==tid);
+  if(!event||!enabled||!TryPlainTransformExit(f))
+   EdgeLayout(f,event==0,enabled,hudanchor::Runtime::FrameKind::Transform);
+ }
  if(stopRequested){
   if(groupCapture.active){groupCapture.abandon();GroupBoundary(false,true);}
   bool drained=DrainSafe(tid);cacheLive=static_cast<LONG>(applyManager->cacheLive());

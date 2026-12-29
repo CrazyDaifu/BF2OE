@@ -30,7 +30,7 @@ struct GestureSession {
  PresentationTime::State visualClock;
 };
 static GestureSession gesture_session={0};
-static constexpr u32 GestureDurationMs=1000,GesturePendingMs=250,GestureSprintPendingMs=500,GestureGaitGraceMs=160;
+static constexpr u32 GestureDurationMs=1400,GesturePendingMs=250,GestureSprintPendingMs=500,GestureGaitGraceMs=160;
 struct GestureBorrow {volatile long active;u32 thread;void* skeleton;void* pose;void* definition;u32 bones,protectedHash,leftHash,leftBones;bool vaultRoot;PoseMatrix originalRoot;float original[26][16];};
 static GestureBorrow gesture_borrow={0};
 static volatile long gesture_scope_lock=0;static u32 gesture_scope_thread=0,gesture_scope_depth=0,gesture_scope_serial=0;static void* gesture_scope_skeleton=0;
@@ -255,11 +255,15 @@ static bool GestureVisualWalkForContext(void* context){
  return GestureOwnerLive(LocalInfantryAccess::currentLocalPlayer(),actor,weapon)&&
   !GestureAimBlocked(actor,weapon)&&GestureCanHold(actor,weapon,context);
 }
-static void GesturePresentationSample(float elapsed,bool pointing,u32 lastFrame,float& frame,float& alpha){
- if(elapsed>=1000){frame=(float)lastFrame;alpha=0;return;}
- const u32 enterMs=10*gesture_session.params.enter,exitMs=10*gesture_session.params.exit,exitAt=1000-exitMs;
- frame=elapsed<enterMs?0.0f:elapsed>=exitAt?(float)lastFrame:(pointing?(float)(elapsed-enterMs)/(exitAt-enterMs):GestureEase((float)(elapsed-enterMs)/(exitAt-enterMs)))*lastFrame;
- alpha=elapsed<enterMs?GestureEase((float)elapsed/enterMs):elapsed>=exitAt?1-GestureEase((float)(elapsed-exitAt)/exitMs):1;
+static void GesturePresentationSample(float elapsed,u32 lastFrame,float& frame,float& alpha){
+ if(elapsed>=GestureDurationMs){frame=(float)lastFrame;alpha=0;return;}
+ const auto& s=gesture_session;
+ const u32 enterMs=10*s.params.enter,exitMs=10*s.params.exit,exitAt=GestureDurationMs-exitMs;
+ if(elapsed<enterMs){frame=0;alpha=GestureEase(elapsed/enterMs);return;}
+ if(elapsed>=exitAt){frame=(float)lastFrame;alpha=1-GestureEase((elapsed-exitAt)/exitMs);return;}
+ float t=(elapsed-enterMs)/(exitAt-enterMs);
+ frame=GestureBodyPhase(s.command,s.variant,t)*lastFrame;
+ alpha=1;
 }
 static void GestureOnDispatch(const RadialFollowRow* row){
  if(!GestureEnabled())return;u32 command=GestureMessageAsset(row);if(!command||VaultPresentation::owns(clock_ms()))return;
@@ -304,7 +308,7 @@ static void GestureOnDispatch(const RadialFollowRow* row){
   }
   return;
  }
- if(s.player==player&&s.lastCommand==command&&s.lastStart&&now-s.lastStart<1100){
+ if(s.player==player&&s.lastCommand==command&&s.lastStart&&now-s.lastStart<GestureDurationMs+100){
   ++RadialGestureDebug.ignored;RadialGestureDebug.reason=4;return;
  }
  GestureClip* clip=GestureAcquire(command,nullptr,nullptr,shortArm);
@@ -473,10 +477,9 @@ static void GesturePostBlend(void* skeleton,void* actor,u32 caller){
   gesture_velocity.interval=0;
   gesture_history.recent[0].interval=gesture_history.recent[1].interval=0;
  }
- bool pointing=gesture_session.variant>=28&&gesture_session.variant<=36;
  u32 lastFrame=gesture_session.clip->gesture_baf_data.frames-1;float frame=0,alpha=0;
  float elapsed=PresentationTime::Elapsed(gesture_session.visualClock,now,gesture_scope_serial,true);
- GesturePresentationSample(elapsed,pointing,lastFrame,frame,alpha);
+ GesturePresentationSample(elapsed,lastFrame,frame,alpha);
  GestureEdge edge=GestureEdgeAt(elapsed,10*s.params.enter,10*s.params.exit);
  if(s.bridging&&elapsed<10*s.params.enter){
   // The published pose is one presentation sample old, not the current

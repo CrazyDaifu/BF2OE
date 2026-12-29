@@ -1,5 +1,34 @@
 # 更新记录
 
+## R188
+
+- 轮盘手势默认延长到 1.4 秒，从 1.1 秒起可接续下一条指令。「发现敌人」恢复更直接的指向，低帧率下抬手更平缓。
+  Radial gestures now last 1.4 seconds by default and can chain into the next command after 1.1 seconds. Enemy spotting uses a more direct point, and the hand lifts more smoothly at low frame rates.
+
+- 自定义配装增加地图装备选择器、跨筛选批量勾选、别名与分类。游戏内加入鼠标工具栏和装备目录导出。修正换队后整局授权丢失、暂停计时及恢复默认后的状态残留。
+  Custom loadouts add a map equipment picker, multi-selection across filters, aliases and categories. In-game controls add a mouse toolbar and catalog export. Fixed round-wide unlocks after team switches, pause timing and stale state after restoring defaults.
+
+- 减少宽屏 HUD 遍历的 CPU 开销。普通控件退出时跳过重复布局检查，越界小地图和淡变诊断改为按需采集。
+  Reduced CPU overhead in widescreen HUD traversal. Ordinary controls skip redundant layout checks on exit, and diagnostics for out-of-bounds minimaps and fade transitions run only when needed.
+
+- 开放式载具座位上使用个人枪械时，镜内放大、后处理和准星裁剪可随当前瞄具工作。
+  In-scope magnification, post-processing and reticle clipping now follow the active sight when passengers use personal weapons from open vehicle seats.
+
+- 热成像和敌人高亮会逐渐淡出已识别的倒地敌人。士兵和穿戴装备同步降温，救活后恢复。
+  Thermal vision and enemy highlighting fade previously identified enemies after they go down. Soldiers and worn gear cool together, and their heat signature returns when revived.
+
+- 改善同轴多层镜片与使用通用名称的瞄准准星识别。通用侧瞄切回主瞄时，主镜模交接完成即可刷新 HUD 准星。
+  Improved recognition of coaxial lens layers and aiming reticles with generic texture names. When switching from generic alternate aim back to the main sight, the HUD reticle can refresh as soon as the main sight model takes over.
+
+- 改善开镜换弹、拉栓和侧瞄切换时的附件错位，避免部分镜盖误跟随弹药移动。Ctrl+F10 增加附件相对枪身的姿态记录。
+  Improved attachment alignment during ADS reloads, bolt cycling and side-aim transitions. Some scope covers no longer move with ammunition. Ctrl+F10 now records attachment poses relative to the weapon.
+
+- 修正 MCX 等已配置武器在部分音频前端上误播空仓换弹的问题。换弹音效无法播放时，已验证的非空仓动作及装填时序仍可使用。
+  Fixed configured weapons such as the MCX incorrectly playing the empty reload with some audio frontends. A verified reload with rounds remaining keeps its animation and timing when its sound cue is unavailable.
+
+- 静音换弹仍推进原生音频状态。取消时停止该次已提交的自有音源，音效资源恢复后会在后续换弹重试。无声检视也会在切枪或失焦后及时取消。
+  Silent reloads still advance the native audio state. Cancelling stops the custom cue submitted for that reload, and later reloads retry a cue once its resource becomes available. Silent inspections also cancel promptly after switching weapons or losing focus.
+
 ## R186
 
 - 修正部分武器在轮盘手势起手、收手或移动中接续时的手腕突跳，改善前臂折叠时的旋转过渡。

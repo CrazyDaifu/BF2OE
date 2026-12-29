@@ -1746,19 +1746,21 @@ HRESULT Device::DrawIndexedPrimitive(D3DPRIMITIVETYPE type,INT base,UINT minimum
        world_mask_available()&&mode!=LensMode::Off&&!replacing&&gameSceneBegun&&world_heat_device()&&
        (worldHeatAdsKnown||(r6bridge::WorldThermalSupported()&&world_heat_requested()))){
         const char* wornRejection=nullptr;
+        bf2oe_world_heat::SoldierSample soldier{};
         const auto heat=r6bridge::ClassifyWorldDraw(token,worldEnemyTeam,
-            worldMaskEffect==bf2oe_lens_effect::Thermal,wornRejection);
+            worldMaskEffect==bf2oe_lens_effect::Thermal,wornRejection,&soldier);
         if(wornRejection){
             wrapperDiag.thermal.note_queue_rejection(wornRejection);
             if(++gates[wornRejection]==1)report_mode(wornRejection);
         }
-        if(heat!=r6bridge::HeatSource::None){
+        const unsigned cold=worldHeat.cooling(soldier,worldEnemyTeam);
+        if(heat!=r6bridge::HeatSource::None&&cold<255){
             const bool wornKit=heat==r6bridge::HeatSource::WornGear;
             const bool vehicleDraw=heat==r6bridge::HeatSource::Vehicle;
             if(wornKit)++wrapperDiag.thermal.wornSeen;
             using bf2oe_world_heat::Source;
             const Source source=wornKit?Source::WornGear:vehicleDraw?Source::Vehicle:Source::Soldier;
-            const auto queued=worldHeat.record(auxiliary,{type,base,minimum,vertices,first,primitives},source);
+            const auto queued=worldHeat.record(auxiliary,{type,base,minimum,vertices,first,primitives},source,cold);
             if(queued.hr!=S_OK)wrapperDiag.thermal.note_queue_rejection(queued.stage);
             if(worldEnemyTeam&&queued.hr==S_OK)worldEnemyDrawn=true;
             if(queued.hr==S_OK&&!std::strcmp(queued.stage,"world_heat_draw_queued"))

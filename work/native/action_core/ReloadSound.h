@@ -24,7 +24,7 @@ static void* ReloadSoundBackendModule() {
  // The stock B420 DLL and its AudioRedux variant retain the same audio
  // interface and pitch setter, though their mapped image sizes differ.
  const u32 imageSize=field<u32>(module,0x140);
- return imageSize==0x55000||imageSize==0x4d000||imageSize==0x67000?module:0;
+ return imageSize==0x55000||imageSize==0x4d000||imageSize==0x67000||imageSize==0x6b000?module:0;
 }
 static bool ReloadSoundBackend(void* sound){
  if(!sound)return false;
@@ -40,8 +40,9 @@ static bool ReloadSoundBackend(void* sound){
 struct ReloadSoundCache {
     void *component,*weapon,*original,*sounds[ReloadSoundNative];
     int profileIndex;
-    u32 generation,selectionSerial,modes[ReloadSoundNative];
-    void* selected;
+    u32 generation,incarnation,selectionSerial,resolving,modes[ReloadSoundNative];
+    bool retiring;
+    void *selected,*playing;
     void* originalEnvelope[ReloadSoundNative+1];
     void* originalTime[ReloadSoundNative+1];
     void* activeEnvelope[ReloadSoundNative+1];
@@ -51,12 +52,61 @@ struct ReloadSoundCache {
 };
 static ReloadSoundCache reload_sounds[32];
 static u32 reload_sound_serial;
+static u32 reload_sound_next_serial(){
+    if(!++reload_sound_serial)++reload_sound_serial;
+    return reload_sound_serial;
+}
+struct ReloadSoundMute {
+    ReloadSoundMute* previous;
+    void* component;
+    void* slots[2];
+};
+static ReloadSoundMute* reload_sound_mute;
+static ReloadSoundMute* reload_sound_mute_for(void* component){
+    for(auto* scope=reload_sound_mute;scope;scope=scope->previous)
+        if(scope->component==component)return scope;
+    return 0;
+}
+static void reload_sound_return_slots(ReloadSoundMute& scope){
+    void* component=scope.component;
+    if(!component)return;
+    scope.component=0;
+    auto** slots=(void**)((u8*)component+0x28);
+    for(u32 i=0;i<2;++i)if(!slots[i])slots[i]=scope.slots[i];
+}
+static void reload_sound_return_slots(void* component){
+    if(auto* mute=reload_sound_mute_for(component))reload_sound_return_slots(*mute);
+}
+static void reload_sound_silent_event(void* component,u32 state){
+    // B420 chooses +28 or +2C, then advances its own audio state even
+    // with no cue. Stop, destruction, and a new Start return this borrow.
+    auto** slots=(void**)((u8*)component+0x28);
+    ReloadSoundMute scope={reload_sound_mute,component,{slots[0],slots[1]}};
+    reload_sound_mute=&scope;
+    slots[0]=slots[1]=0;
+    engine<EventMethod>(0x608470)(component,state);
+    reload_sound_return_slots(scope);
+    reload_sound_mute=scope.previous;
+}
 static ReloadSoundCache* reload_sound_find(void* component) {
     for(u32 i=0;i<32;i++)if(reload_sounds[i].component==component)return &reload_sounds[i];
     return 0;
 }
-static void reload_sound_restore(ReloadSoundCache* c) {
+static bool reload_sound_can_stop(void* sound){
+    auto* module=static_cast<u8*>(ReloadSoundBackendModule());
+    void* table=sound?field<void*>(sound,0):0;
+    return module&&table==module+0x3b128&&field<void*>(table,0x34)==module+0x160d0;
+}
+static void reload_sound_bind(ReloadSoundCache* c,void* sound){
+    *(void**)((u8*)c->component+0x28)=sound;
+    // The native event owns the actual Play. Only remember our own handle
+    // published to it, never the borrowed native cue.
+    if(sound!=c->original)c->playing=sound;
+}
+static void reload_sound_restore(ReloadSoundCache* c,bool stopPlaying=true) {
     if(!c)return;
+    void* playing=stopPlaying?c->playing:0;
+    if(stopPlaying)c->playing=0;
     // Restore only our instance-owned overrides; never edit a SoundTemplate.
     for(u32 n=0;n<=ReloadSoundNative;n++)if(c->pitchCaptured[n]){
         void* sound=n<ReloadSoundNative?c->sounds[n]:c->original;
@@ -72,6 +122,9 @@ static void reload_sound_restore(ReloadSoundCache* c) {
     for(u32 i=0;i<ReloadSoundNative;i++)if(c->sounds[i]&&current==c->sounds[i]){
         *(void**)((u8*)c->component+0x28)=c->original;break;
     }
+    // The cache is already returned. A reentrant Stop can now start a
+    // different selection without an old restore writing back after it.
+    if(playing&&reload_sound_can_stop(playing))method<VoidMethod>(playing,0x34)(playing);
 }
 // Mirror the verified 1.50 typed lookup/creation chain at 624a43..624ac5,
 // but use the author's COMPLETE template name, never 624880's S_<weapon>_<tag>.
@@ -105,34 +158,51 @@ static int ReloadSoundProfile(void* weapon){
  void* component=weapon?field<void*>(weapon,0x1a4):0;
  return component?WeaponProfileBinding(weapon,field<void*>(component,4)):-1;
 }
+static bool reload_sound_resolve(ReloadSoundCache* c,u32 index,const WeaponProfile::Profile* profile){
+    if(index>=ReloadSoundNative||index%WeaponProfile::SoundCount==WeaponProfile::SoundReloadEmpty||
+       c->sounds[index]||(c->resolving&(1u<<index)))return true;
+    const auto mode=c->modes[index];
+    if(mode!=WeaponProfile::Explicit&&(mode!=WeaponProfile::Base||index>=ReloadSoundAlternateFirst))return true;
+    const u32 incarnation=c->incarnation;
+    void* component=c->component;
+    void* weapon=c->weapon;
+    c->resolving|=1u<<index;
+    void* sound=0;
+    if(mode==WeaponProfile::Explicit)sound=ReloadSoundExplicit(weapon,ReloadSoundReference(*profile,index).name);
+    else {
+        const char* tags[WeaponProfile::SoundCount]={"ACReloadNormal",nullptr,"ACReloadFast"};
+        typedef void (__thiscall* StringCreate)(void*,const char*);
+        typedef void (__thiscall* StringDestroy)(void*);
+        typedef void* (__thiscall* MakeSound)(void*,void*,void*);
+        u32 text[7];(*engine<StringCreate*>(0x87f46c))(text,tags[index]);
+        sound=engine<MakeSound>(0x624a20)(field<void*>(weapon,0x14),text,weapon);
+        (*engine<StringDestroy*>(0x87f228))(text);
+    }
+    if(sound&&c->incarnation==incarnation&&!c->retiring){
+        typedef void (__thiscall* Provider)(void*,void*);
+        method<Provider>(sound,0x3c)(sound,field<void*>(component,0x3c));
+    }
+    if(c->incarnation!=incarnation||c->retiring){
+        if(sound)method<VoidMethod>(sound,4)(sound);
+        return false;
+    }
+    c->resolving&=~(1u<<index);
+    c->sounds[index]=sound;
+    return true;
+}
 static ReloadSoundCache* reload_sound_create(void* component,void* weapon) {
-    ReloadSoundCache* c=reload_sound_find(component);if(c)return c->weapon==weapon?c:0;
+    ReloadSoundCache* c=reload_sound_find(component);if(c)return c->weapon==weapon&&!c->retiring?c:0;
     int profileIndex=ReloadSoundProfile(weapon);
     if(WeaponProfileIndex(weapon)>=0&&profileIndex<0)return 0;
     for(u32 i=0;i<32;i++)if(!reload_sounds[i].component){c=&reload_sounds[i];break;}
-    if(!c)return 0;
-    void* objectTemplate=field<void*>(weapon,0x14);if(!objectTemplate)return 0;
+    if(!c||!field<void*>(weapon,0x14))return 0;
     c->component=component;c->weapon=weapon;c->original=field<void*>(component,0x28);
+    c->incarnation=reload_sound_next_serial();
     c->profileIndex=profileIndex;c->generation=profileIndex>=0?WeaponProfiles[profileIndex].generation:0;
-    const char* tags[WeaponProfile::SoundCount]={"ACReloadNormal",nullptr,"ACReloadFast"};
-    typedef void (__thiscall* StringCreate)(void*,const char*);
-    typedef void (__thiscall* StringDestroy)(void*);
-    typedef void* (__thiscall* MakeSound)(void*,void*,void*);
-    typedef void (__thiscall* Provider)(void*,void*);
     const auto* profile=profileIndex>=0?&WeaponProfiles[profileIndex].profile:0;
-    for(u32 i=0;i<ReloadSoundNative;i++){
-        if(i%WeaponProfile::SoundCount==WeaponProfile::SoundReloadEmpty)continue; // retired slot
-        const bool alternate=i>=ReloadSoundAlternateFirst;
-        const auto* reference=profile?&ReloadSoundReference(*profile,i):0;
-        c->modes[i]=reference?reference->mode:WeaponProfile::Base;
-        if(c->modes[i]==WeaponProfile::Explicit)c->sounds[i]=ReloadSoundExplicit(weapon,reference->name);
-        else if(!alternate&&c->modes[i]==WeaponProfile::Base){
-            u32 text[7];(*engine<StringCreate*>(0x87f46c))(text,tags[i]);
-            c->sounds[i]=engine<MakeSound>(0x624a20)(objectTemplate,text,weapon);
-            (*engine<StringDestroy*>(0x87f228))(text);
-        }
-        if(c->sounds[i])method<Provider>(c->sounds[i],0x3c)(c->sounds[i],field<void*>(component,0x3c));
-    }
+    for(u32 i=0;i<ReloadSoundNative;i++)
+        c->modes[i]=profile?ReloadSoundReference(*profile,i).mode:WeaponProfile::Base;
+    for(u32 i=0;i<ReloadSoundNative;i++)if(!reload_sound_resolve(c,i,profile))return 0;
     return c;
 }
 // Select dedicated sound when present; otherwise reuse the corresponding
@@ -155,15 +225,23 @@ static bool ReloadSoundPrepare(void* weapon,u32 profileSlot,u32 requested,u32 or
  McxReloadAdmissionDebug.capabilityReason=701;
  if(!component||field<void*>(component,0)!=engine<void*>(0x8f5f30)||field<void*>(component,-4)!=weapon||!(seconds>0&&seconds<=60))return false;
  McxReloadAdmissionDebug.capabilityReason=702;
- ReloadSoundCache* c=reload_sound_find(component);if(!c)c=reload_sound_create(component,weapon);
- if(!c||c->weapon!=weapon||c->profileIndex!=profileIndex||c->generation!=WeaponProfiles[profileIndex].generation)return false;
+ ReloadSoundCache* c=reload_sound_find(component);
+ const bool retry=c!=0;
+ if(!c)c=reload_sound_create(component,weapon);
+ if(!c||c->retiring||c->weapon!=weapon||c->profileIndex!=profileIndex||c->generation!=WeaponProfiles[profileIndex].generation)return false;
  if(!alternate&&reference.mode==WeaponProfile::Explicit)requested=profileSlot;
  u32 index=requested;
+ // An earlier lookup may have run before the sound was registered.
+ // Retry only the candidates for this accepted reload, not every cache slot.
+ if(retry&&!reload_sound_resolve(c,index,&profile))return false;
  // Only omitted/Base slots may fall back. A failed explicit binding is an
  // admission failure, never a successful ordinary/native sound selection.
  if(index<ReloadSoundNative&&!c->sounds[index]){
   if(c->modes[index]==WeaponProfile::Explicit){McxReloadAdmissionDebug.capabilityReason=712;return false;}
-  if(index==WeaponProfile::SoundReloadFast)index=ordinaryIndex;
+  if(index==WeaponProfile::SoundReloadFast){
+   index=ordinaryIndex;
+   if(retry&&index!=requested&&!reload_sound_resolve(c,index,&profile))return false;
+  }
  }
  if(index<ReloadSoundNative&&c->modes[index]==WeaponProfile::Off){
   reload_sound_restore(c);selectedIndex=ReloadSoundOff;selectedRate=1;McxReloadAdmissionDebug.capabilityReason=0;return true;
@@ -214,8 +292,7 @@ static bool ReloadSoundPrepare(void* weapon,u32 profileSlot,u32 requested,u32 or
  c->originalEnvelope[index]=originalEnvelope;c->originalTime[index]=originalTime;c->pitchCaptured[index]=1;
  method<SetPitch>(sound,0x4c)(sound,envelope,originalTime);c->activeEnvelope[index]=envelope;c->activeTime[index]=originalTime;
  c->selected=sound;c->selectedRate=rate;selectedIndex=index;selectedRate=rate;
- if(!++reload_sound_serial)++reload_sound_serial;
- c->selectionSerial=reload_sound_serial;
+ c->selectionSerial=reload_sound_next_serial();
  receipt={component,c->selectionSerial};
  McxReloadDebug.soundComponent=(u32)component;McxReloadDebug.fastSoundHandle=(u32)sound;McxReloadAdmissionDebug.capabilityReason=0;return true;
 }
@@ -229,57 +306,88 @@ static void ReloadSoundAbandon(const ReloadSoundReceipt& receipt){
 }
 static void ReloadSoundAbandonCurrent(void* weapon){
  void* component=field<void*>(weapon,0x190);
+ if(component)reload_sound_return_slots(component);
  ReloadSoundCache* c=component?reload_sound_find(component):0;
  if(c&&c->weapon==weapon)reload_sound_restore(c);
 }
 extern "C" void __fastcall ModernReloadSound(void* component,void*,u32 state) {
+    if(state==2||reload_sound_mute_for(component)){
+        engine<EventMethod>(0x608470)(component,state);return;
+    }
     ReloadSoundCache* cache=reload_sound_find(component);
+    if(cache&&cache->retiring){engine<EventMethod>(0x608470)(component,state);return;}
     void* actor=local_actor();void* w=actor?inspect_weapon(actor):0;
     void* a=reload_ammo(w);bool empty=false;
     bool fast=reload_fast_actor==actor&&reload_fast_weapon==w&&clock_ms()-reload_fast_at<350;
     bool owned=RuntimeConfig.modernReload&&a&&field<void*>(w,0x190)==component&&
         field<void*>(component,0)==engine<void*>(0x8f5f30)&&field<void*>(component,-4)==w;
-    if(McxTacticalSoundTicket(component)&&state!=2){
-        if(cache&&cache->selected){
-            *(void**)((u8*)component+0x28)=cache->selected;++McxReloadDebug.soundSelections;
-        }else reload_sound_restore(cache);
+    if(owned&&McxTacticalSoundTicket(component)){
+        if(mcx_reload.soundIndex==ReloadSoundSilent){
+            reload_sound_silent_event(component,state);return;
+        }
+        if(cache&&mcx_reload.audio.serial&&cache->selectionSerial==mcx_reload.audio.serial&&cache->selected){
+            reload_sound_bind(cache,cache->selected);++McxReloadDebug.soundSelections;
+        }else if(cache&&!mcx_reload.audio.serial)reload_sound_restore(cache);
         engine<EventMethod>(0x608470)(component,state);return;
     }
-    // Native pending state 2 is silent. Select only at an accepted magazine reload.
-    if(owned&&state!=2&&field<u32>(a,0x3c)==3&&reload_empty(a,empty)){
+    // Select only at an accepted magazine reload.
+    if(owned&&field<u32>(a,0x3c)==3&&reload_empty(a,empty)){
         ReloadTicketNative& t=ModernReloadState;ReloadPathNative path={0};
         bool ticket=t.actor==actor&&t.weapon==w&&t.ammo==a&&(field<u32>(a,0x20)==t.end || (t.applied&&field<u32>(a,0x20)==t.start+t.ticks));
         if(ticket){empty=t.empty!=0;fast=t.fast!=0;}
         bool supported=!empty&&(ticket||(WeaponProfileIndex(w)<0&&reload_path(w,empty,fast,path)));
         if(supported){
+            const bool retry=cache!=0;
             if(!cache)cache=reload_sound_create(component,w);
             if(cache){
-                reload_sound_restore(cache);
-                void* selected=cache->sounds[ReloadProfileSlot(fast)];
-                if(selected)*(void**)((u8*)component+0x28)=selected;
+                const u32 slot=ReloadProfileSlot(fast);
+                const u32 incarnation=cache->incarnation;
+                const auto* profile=cache->profileIndex>=0?&WeaponProfiles[cache->profileIndex].profile:0;
+                if(!retry||reload_sound_resolve(cache,slot,profile)){
+                    void* selected=cache->sounds[slot];
+                    reload_sound_restore(cache,cache->playing!=selected);
+                    if(selected&&cache->incarnation==incarnation&&!cache->retiring&&!cache->selectionSerial){
+                        cache->selectionSerial=reload_sound_next_serial();
+                        reload_sound_bind(cache,selected);
+                    }
+                }
             }
         }else reload_sound_restore(cache);
-    }else if(state!=2)reload_sound_restore(cache);
+    }else reload_sound_restore(cache);
     engine<EventMethod>(0x608470)(component,state);
 }
+static void reload_sound_retire_ticket(void* component){
+    if(mcx_reload.audio.component==component)mcx_reload.audio={};
+}
 extern "C" void __fastcall ModernReloadSoundStop(void* component,void*) {
-    // The engine stops the selected handle before its original binding is restored.
+    reload_sound_return_slots(component);
+    reload_sound_retire_ticket(component);
+    ReloadSoundCache* c=reload_sound_find(component);
+    const u32 incarnation=c?c->incarnation:0,serial=c?c->selectionSerial:0;
+    // B420 stops the bound slots only when +49 is set. Let this path
+    // handle its own cue, and explicitly stop an unbound old cue instead.
+    if(c&&c->playing&&field<u8>(component,0x49)&&
+       (field<void*>(component,0x28)==c->playing||field<void*>(component,0x2c)==c->playing))c->playing=0;
     engine<VoidMethod>(0x6087d0)(component);
     EquipmentDeploySoundCancel(component);
-    reload_sound_restore(reload_sound_find(component));
+    if(c&&c->incarnation==incarnation&&c->selectionSerial==serial&&!c->retiring)reload_sound_restore(c);
 }
 extern "C" void __fastcall ModernReloadSoundDestroy(void* complete,void*) {
     void* component=(u8*)complete+0x10;
-    EquipmentDeploySoundCancel(component);
+    reload_sound_return_slots(component);
+    reload_sound_retire_ticket(component);
     ReloadSoundCache* c=reload_sound_find(component);
+    if(c)c->retiring=true;
+    EquipmentDeploySoundCancel(component);
     if(c){
+        c->playing=0; // The destruction loop below stops all owned handles.
         reload_sound_restore(c);
         for(u32 i=0;i<ReloadSoundNative;i++)if(c->sounds[i]){
-            method<VoidMethod>(c->sounds[i],0x34)(c->sounds[i]);
-            method<VoidMethod>(c->sounds[i],4)(c->sounds[i]);c->sounds[i]=0;
+            void* sound=c->sounds[i];c->sounds[i]=0;
+            method<VoidMethod>(sound,0x34)(sound);
+            method<VoidMethod>(sound,4)(sound);
         }
-        c->component=0;c->weapon=0;c->original=0;c->selected=0;c->profileIndex=-1;c->generation=0;
-        for(u32 i=0;i<ReloadSoundNative;i++)c->modes[i]=WeaponProfile::Base;
     }
     engine<VoidMethod>(0x608160)(complete);
+    if(c){*c={};c->profileIndex=-1;}
 }

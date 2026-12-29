@@ -238,7 +238,37 @@ static bool enemy_soldier(uintptr_t actor,unsigned localTeam) {
         enemy_controller(actor,*reinterpret_cast<const uintptr_t*>(actor+0x168),localTeam);
 }
 
-static bool world_soldier(uintptr_t parameters,bool* wornKit,const char** wornRejection,unsigned localTeam) {
+// Read only while the current draw owns the actor. Match the same B420
+// Armor component and HP field as SwimRuntime::breathLivingArmor.
+static void soldier_sample(uintptr_t actor,bf2oe_world_heat::SoldierSample* sample) {
+    if(!sample)return;
+    __try {
+        if(*reinterpret_cast<const uintptr_t*>(actor)!=thermalGame_+bf2oe_world_thermal_layout::SoldierInstanceVtable)return;
+        const auto armor=*reinterpret_cast<const uintptr_t*>(actor+0x3c);
+        if(!armor||*reinterpret_cast<const uintptr_t*>(armor)!=thermalGame_+0x50b570||
+           *reinterpret_cast<const uintptr_t*>(armor+0xc)!=actor)return;
+        const float hp=*reinterpret_cast<const float*>(armor+0x10);
+        if(hp>0.f||hp<=0.f)*sample={actor,*reinterpret_cast<const uint32_t*>(actor+0x10),hp<=0.f};
+    } __except ((GetExceptionCode()==EXCEPTION_ACCESS_VIOLATION||GetExceptionCode()==EXCEPTION_IN_PAGE_ERROR)
+                    ?EXCEPTION_EXECUTE_HANDLER:EXCEPTION_CONTINUE_SEARCH) {}
+}
+
+// A downed actor can lose its player proxy before the model leaves the
+// scene. Only the cooling table can authorize this case, from a recent live
+// sample of this same actor/serial and local team. Never admit a new live
+// target this way, or override a conflicting current team.
+static bool soldier_source(uintptr_t actor,unsigned localTeam,bf2oe_world_heat::SoldierSample* sample) {
+    soldier_sample(actor,sample);
+    if(!localTeam||enemy_soldier(actor,localTeam))return true;
+    if(!sample||!sample->down||localTeam>2||(*reinterpret_cast<const uint32_t*>(actor+4)&0x20u))return false;
+    const auto proxy=*reinterpret_cast<const uintptr_t*>(actor+0x168);
+    const auto player=proxy?*reinterpret_cast<const uintptr_t*>(proxy+4):0;
+    return !player||(*reinterpret_cast<const uintptr_t*>(player)==thermalGame_+bf2oe_world_thermal_layout::PlayerVtable&&
+        *reinterpret_cast<const uint32_t*>(player+0xd8)==3u-localTeam);
+}
+
+static bool world_soldier(uintptr_t parameters,bool* wornKit,const char** wornRejection,unsigned localTeam,
+                          bf2oe_world_heat::SoldierSample* sample) {
     __try {
         if (parameters<=0x360) return false;
         const auto mesh=parameters-0x360;
@@ -250,7 +280,9 @@ static bool world_soldier(uintptr_t parameters,bool* wornKit,const char** wornRe
         if (!objectTemplate) return false;
         using namespace bf2oe_world_thermal_layout;
         const auto templateKind=*reinterpret_cast<const uintptr_t*>(objectTemplate);
-        if (templateKind==thermalGame_+SoldierTemplateVtable) return worldView&&(!localTeam||enemy_soldier(owner,localTeam));
+        if (templateKind==thermalGame_+SoldierTemplateVtable) {
+            return worldView&&soldier_source(owner,localTeam,sample);
+        }
         if (!thermalWornKit_ || *reinterpret_cast<const uintptr_t*>(owner)!=thermalGame_+KitInstanceVtable) return false;
         // Stock tests the template's native type getter. Match its executable
         // entry rather than invoking a virtual on the borrowed owner.
@@ -271,7 +303,7 @@ static bool world_soldier(uintptr_t parameters,bool* wornKit,const char** wornRe
             if(wornRejection)*wornRejection="world_worn_kit_not_current";
             return false;
         }
-        if(localTeam&&!enemy_soldier(parent,localTeam))return false;
+        if(!soldier_source(parent,localTeam,sample))return false;
         if (wornKit) *wornKit=true;
         return true;
     } __except ((GetExceptionCode()==EXCEPTION_ACCESS_VIOLATION||GetExceptionCode()==EXCEPTION_IN_PAGE_ERROR)
@@ -323,7 +355,9 @@ static bool world_vehicle(uintptr_t parameters,unsigned localTeam) {
 
 // The scope and parameter address are valid for this synchronous draw only.
 // Read them once, including when the soldier test falls through to vehicles.
-HeatSource ClassifyWorldDraw(const Token& token,unsigned localTeam,bool includeVehicles,const char*& wornRejection) {
+HeatSource ClassifyWorldDraw(const Token& token,unsigned localTeam,bool includeVehicles,const char*& wornRejection,
+                            bf2oe_world_heat::SoldierSample* sample) {
+    if(sample)*sample={};
     wornRejection=nullptr;
     if(!WorldThermalSupported())return HeatSource::None;
     ObserveLifecycle();
@@ -338,8 +372,9 @@ HeatSource ClassifyWorldDraw(const Token& token,unsigned localTeam,bool includeV
         return HeatSource::None;
     }
     bool worn=false;
-    if(world_soldier(parameters,&worn,&wornRejection,localTeam))
+    if(world_soldier(parameters,&worn,&wornRejection,localTeam,sample))
         return worn?HeatSource::WornGear:HeatSource::Soldier;
+    if(sample)*sample={}; // rejected live draws must not establish cooling history
     if(includeVehicles&&world_vehicle(parameters,localTeam))return HeatSource::Vehicle;
     return HeatSource::None;
 }

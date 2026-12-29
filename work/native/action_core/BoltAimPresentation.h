@@ -11,6 +11,7 @@ struct BoltAimPlayback {
  float elapsed,seconds,rate,assetScale,assetOffset,fadeIn,fadeOut;
  u32 thread,cycle;
  bool valid,carrying,scopeOrigin,holdGrip;
+ bool armsChecked,hiddenHands;u32 armsStance;
  BoltAdsReference steady;u32 stance;
  u32 sightProof,sightSerial,sightSince;int sightEntry,sightStatus;bool sightPending;
  PresentationTime::State clock;
@@ -128,7 +129,9 @@ static void BoltPrepareSteady(BoltAimPlayback& s,const PoseMatrix& rest){
  if(!idle||frames<2||frames>10000||!PoseBaseline::sample(idle,0,camera,aim)||
     !PoseBaseline::sample(s.asset,frames-1,camera,tail))return;
  s.stance=field<u32>(s.context,4);
- if(s.steady.bind(aim,rest,tail)&&s.steady.rebase){
+ if(!s.steady.bind(aim,rest,tail))return;
+ s.hiddenHands=AdsArmVisibility::hidden(idle,AdsArmVisibility::fixed(s.definition));
+ if(s.steady.rebase){
   // Only the independent scope needs lateral/rotation compensation.
   // Conflicting mounted endpoints retain native swing and depth-only control.
   void* entry=RootSingleAnimation(DefaultSideRootTransition(root));
@@ -213,10 +216,14 @@ static bool BoltSteadyApply(BoltAimPlayback& s){
  if(!s.steady.correct(PoseMul(PoseMul(mesh,root),PoseInv(camera)),weight,live))return false;
  const PoseMatrix shown=PoseMul(PoseInv(s.rawGun),PoseMul(live,s.rawCamera));
  if(!PoseRigid(shown)||PoseSafety::unsafe(s.rawCamera,s.rawRoot,shown,s.rawGun))return false;
+ // This path changes Root1 only. If it would expose the hands, keep
+ // the original authored zoom_shift rather than replacing the action.
+ if(s.hiddenHands&&!AdsArmVisibility::liveBehind(AdsArmVisibility::fixed(s.definition),
+    (u8*)s.pose,PoseMul(shown,PoseInv(s.rawCamera))))return false;
  return DisplayLocalsPublish(s.skeleton,(u8*)s.pose,s.definition,hash,1,1,&shown);
 }
 static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
-                         bool (*holdScope)(BoltAimPlayback&,float)=nullptr){
+                         bool (*holdScope)(BoltAimPlayback&,float)=nullptr,GunParts::Align alignParts=nullptr){
  auto& s=bolt_aim;
  if(!s.valid||s.thread!=DisplayPoseThread()||!DisplayPoseCanEvaluate()||display_scope.skeleton!=skeleton||
     caller!=(u32)RootHierarchyReturnAddress||actor!=local_actor())return false;
@@ -244,7 +251,7 @@ static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
  float weight=1;
  if(s.fadeIn>0.001f&&s.fadeIn<=s.seconds)weight=RootSmooth(s.elapsed/s.fadeIn);
  if(s.fadeOut>0.001f&&s.fadeOut<=s.seconds){float tail=RootSmooth((s.seconds-s.elapsed)/s.fadeOut);if(tail<weight)weight=tail;}
- if((s.sightProof||s.sightPending)&&holdScope&&holdScope(s,weight)){s.known=false;s.seam.duration=0;fullModel=false;return true;}
+ if(holdScope&&holdScope(s,weight)){s.known=false;s.seam.duration=0;fullModel=false;return true;}
  fullModel=graph&&SideZoomLodHasSeparateScope()&&!(s.scopeOrigin&&s.sightPending&&!default_side.owns);
  // A surviving instance is already present in the native raw locals. Use
  // the active authored reference for these bones instead of adding twice.
@@ -263,6 +270,7 @@ static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
  if(!PoseRigid(camera)||!BoltAimSampleBone(s.asset,0,time,sourceCamera)||!BoltAimSampleBone(s.asset,0,restTime,restCamera))return false;
  baseCamera=camera;if(reference&&(!DefaultSideBasis()||!DefaultSideCachedBone(0,baseCamera)))return false;
  const PoseMatrix actionCamera=RootArmInterpolate(restCamera,sourceCamera,weight);
+ GunParts::Basis parts;
  u32 last=69;
  for(u32 bone=1;bone<=last;bone++){
   if(nativeGrip&&bone!=FirstPersonRig::Root&&bone!=FirstPersonRig::Equipment)continue;
@@ -270,9 +278,27 @@ static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
   if(bone>54&&!DisplayNativeLocalMatrix(raw)){last=54;break;}
   PoseMatrix source,rest,base=raw;auto& shown=bolt_aim_output[bone-1];shown=raw;
   if(!BoltAimSampleBone(s.asset,bone,time,source)||!BoltAimSampleBone(s.asset,bone,restTime,rest)||
-     (reference&&!DefaultSideCachedBone(bone,base))){if(bone==1||bone==54)return false;if(GripSpace::segment(bone))nativeGrip=true;continue;}
+     (reference&&!DefaultSideCachedBone(bone,base))){
+   if(bone==1||bone==54)return false;
+   if(GripSpace::segment(bone))nativeGrip=true;
+   // A sparse shift carries no delta for this part. Preserve the live
+   // relation when moving mesh1, including an in-flight native cartridge.
+   if(bone>54&&PoseRigid(raw))
+    shown=GunParts::follow(raw,field<PoseMatrix>(pose,54*72),bolt_aim_output[53]);
+   continue;
+  }
   if(bone==1)baseRoot=base;
-  if(bone==54)baseGun=base;
+  if(bone==54){
+   baseGun=base;
+   if(!nativeGrip)parts.bind(source,rest,base);
+  }
+  if(bone>54){
+   const auto target=PoseMul(base,parts.targetInv);
+   const auto moved=parts.transfer(parts.local(source),rest,base);
+   shown=PoseMul(weight>=1?moved:RootArmInterpolate(target,moved,weight),bolt_aim_output[53]);
+   if(!PoseRigid(shown)){last=54;break;}
+   continue;
+  }
   if(GripSpace::segment(bone)&&(GripSpace::conflict(rest,base)||GripSpace::conflict(rest,raw))){
    nativeGrip=true;continue;
   }
@@ -312,6 +338,8 @@ static bool BoltAimApply(void* skeleton,void* actor,u32 caller,bool& fullModel,
   }
  }
  if(!GripSpace::guard(pose,camera,bolt_aim_output,last,fullModel||(reference&&default_side.owns)))return false;
+ if(alignParts&&!fullModel&&!default_side.owns&&(field<u32>(s.context,8)&20)==4)
+  alignParts(actor,s.weapon,s.asset,s.cycle,bolt_aim_output,last);
  if(!BoltAimOwner(s)||!DisplayLocalsPublish(skeleton,pose,s.definition,rawHash,1,last,bolt_aim_output,true))return false;
  s.serial=display_scope.serial;s.pending=true;s.holdGrip=last==1;
  return true;

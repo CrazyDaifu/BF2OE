@@ -21,6 +21,16 @@ inline bool contains(const char* text,const char* pattern){
     for(;*text;++text)if(prefix(text,pattern))return true;
     return false;
 }
+// Match the role of the leaf itself. Parent prefixes such as
+// "LaserCrosshair" also occur on battery, range and spread widgets.
+inline bool reticle_leaf(const char* node){
+    const char* end=node;
+    while(*end)++end;
+    const auto ends=[&](const char* word,std::size_t n){
+        return std::size_t(end-node)>=n&&equal(end-n,word);
+    };
+    return ends("crosshair",9)||ends("reticle",7)||ends("reddot",6)||ends("chevron",7);
+}
 inline bool logical_reticle(const char* picture,const char* texture){
     if(!picture||!texture)return false;
     if(prefix(texture,"menu/hud/texture/"))texture+=17;
@@ -40,6 +50,12 @@ inline bool logical_reticle(const char* picture,const char* texture){
     for(const char* at=texture;*at;++at)if(folded(*at)=='/')file=at+1;
     if(contains(file,"hitind")||contains(file,"kill")||contains(file,"lock")||
        contains(picture,"hitind")||contains(picture,"kill")||contains(picture,"heatlock"))return false;
+    // The live ADS GuiIndex is checked by picture_submit. Inside the
+    // crosshair folder an explicit reticle node can name a generic asset.
+    // Keep broad terms like "scope" dependent on the texture semantics.
+    if(optics&&*file&&reticle_leaf(picture)&&!prefix(file,"null.")&&
+       !contains(picture,"indicator")&&!contains(picture,"lock")&&!contains(picture,"spread")&&
+       !contains(file,"indicator")&&!contains(file,"spread"))return true;
     const bool named=contains(picture,"cross")||contains(picture,"scope")||contains(picture,"sight")||
         contains(picture,"aimpoint")||contains(picture,"reticle")||contains(picture,"rds")||
         contains(picture,"chevron")||contains(picture,"reddot");

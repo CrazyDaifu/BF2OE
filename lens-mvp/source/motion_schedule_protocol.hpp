@@ -3,7 +3,13 @@
 
 namespace bf2oe_motion_schedule {
 constexpr int Request=48;
-enum Command : uint32_t { Read=2, End=3, Begin=4, ReadTiming=6 };
+enum Command : uint32_t { Read=2, End=3, Begin=4, ReadTiming=6, ReadParts=7 };
+// Optional Ctrl+F10 side channel. Keep the original Snapshot prefix and size.
+struct PartStage { uint32_t valid;float relative[15][7]; };
+struct PartSample {
+    uint32_t serial,pass,lod,count,borrowed;
+    PartStage before,after,hierarchy;
+};
 struct Pose {
     uint32_t serial, actor, weapon, context, skeleton, palette, epoch, thread, tick;
     uint32_t qpcLow, qpcHigh;

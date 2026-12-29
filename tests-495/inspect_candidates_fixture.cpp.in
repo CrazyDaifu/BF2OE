@@ -17,6 +17,8 @@ static const char* const otherSource="Objects/Weapons/Handheld/Other/BF2OE/MW_HK
 static u32 contextData[32],rootData[20],hipData[16],detachedNormal[16],idleData[16],randomData[16],fireData[16],factoryData[5],compData[4],weaponData[120],ammoData[24],node[4],listHead[4],soundData[4];
 static u32 playNode[4],instance[22],olderInstance[22];
 static u32 still[16],custom[2][16],native[2][16],fireBundle[16],bundleHeads[2][2],records[2][5];
+static u32 otherWeapon[120];
+static void* currentWeapon=weaponData;
 static void* const context=contextData;
 static void* rootChildren[2],*hipChildren[2],*idleChildren[1],*nativeBundles[2],*modeBundles[1];
 static float packetData[74];
@@ -41,11 +43,14 @@ static void* lastTrigger;
 static void* playedTrigger;
 static void* normalAlias;
 static const char* lastCue;
+static void* inspect_sound;
+static bool cueAvailable;
+static u32 stops;
 static int checks;
 static const char* failure;
 static void check(bool okay,const char* why){++checks;if(!okay){failure=why;throw std::runtime_error(why);}}
 static void* local_actor(){return factoryData;}
-static void* inspect_weapon(void*){return weaponData;}
+static void* inspect_weapon(void*){return currentWeapon;}
 namespace LocalInfantryAccess {static bool aliveAndControlled(void* actor){return actor==local_actor();}}
 static void* reload_ammo(void*){return ammoData;}
 static bool ActionOwnerLive(ActionOwnerSession& o,void* a,void* w){return o.active&&a==local_actor()&&w==weaponData;}
@@ -54,9 +59,14 @@ static void ActionOwnerClear(ActionOwnerSession& o){o={};}
 static u32 clock_ms(){return ticks;}
 static bool inspect_safe(void*,void*,void*){return safeNow;}
 static bool InspectKeepStill(void*){return safeNow;}
-static bool InspectPlaying(void*){return false;}
-static void InspectClearPlayback(){inspect_playback={};ActionOwnerClear(inspect_playback_owner);}
-static void InspectStartSound(const WeaponProfile::SoundReference& sound){lastCue=sound.name;}
+static void InspectStopSound(){
+ if(inspect_sound)++stops;
+ inspect_sound=nullptr;
+}
+static void InspectStartSound(const WeaponProfile::SoundReference& sound){
+ lastCue=sound.mode==WeaponProfile::Explicit?sound.name:nullptr;
+ inspect_sound=lastCue&&lastCue[0]&&cueAvailable?&stops:nullptr;
+}
 static bool TrackInspect(void*,void*,void*,void*,void*){return true;}
 static bool WeaponFireAsset(void* asset){return asset!=nullptr;}
 static int WeaponProfileIndex(void*){return firstPersonConfigured?0:-1;}
@@ -163,7 +173,8 @@ static void reset(int added,bool hasIdle,bool hasMode){
  safeNow=playSucceeds=firstPersonConfigured=namedStill=true;rejectOnDraw=rejectOnPlay=false;
  registerPlay=true;playedTrigger=nullptr;
  ticks=10;draws=lastPool=drawIndex=customPlays=nativePlays=modePlays=modeSounds=automaticPlays=lastPriority=0;lastBundle=lastTrigger=nullptr;lastCue=nullptr;
- lastRate=0;
+ lastRate=0;currentWeapon=weaponData;processed_packet=packetData;processed_block=0;
+ inspect_sound=nullptr;cueAvailable=true;stops=0;
  directAvailable=false;directReads=0;
 }
 static float hold(){
@@ -218,9 +229,40 @@ static void checkCandidateFades(){
         "unlisted return or member with a different owner never receives fades");
  }
 }
+static void checkPlaybackCancellation(){
+ for(u32 cue=0;cue<3;++cue)for(bool switchWeapon:{false,true}){
+  reset(1,false,false);
+  if(cue==0)WeaponProfiles[0].profile.inspectSounds[0]={};
+  cueAvailable=cue!=1;
+  check(!hold(),"long R is consumed by a valid inspect");
+  playQueued(false);
+  const bool sounding=cue==2;
+  check(inspect_playback.instance==instance&&inspect_playback_owner.active&&customPlays==1&&
+        (inspect_sound!=nullptr)==sounding,"configured inspect starts regardless of the cue");
+  field<float>(instance,0x10)=.25f;
+  field<float>(instance,0x24)=.75f;
+  field<float>(instance,0x28)=1.f;
+  InspectMaintainPlayback();
+  check(inspect_playback.instance==instance&&stops==0,"a valid playing inspect survives an input poll");
+  if(switchWeapon)currentWeapon=otherWeapon;
+  else processed_block=1;
+  InspectMaintainPlayback();
+  check(!inspect_playback.instance&&!inspect_playback_owner.active&&!inspect_sound,
+        "the first input poll after switching or losing focus retires inspect regardless of the cue");
+  const float expectedTime=switchWeapon?.25f:1.f;
+  const float expectedWeight=switchWeapon?.75f:0.f;
+  check(field<float>(instance,0x10)==expectedTime&&field<float>(instance,0x24)==expectedWeight,
+        "focus loss ends only the current member and switching leaves the former weapon animation native");
+  InspectMaintainPlayback();
+  check(stops==u32(sounding)&&customPlays==1&&!nativePlays&&!modePlays&&!inspect_ticket.ready,
+        "cleanup stops a started cue once and issues no new action");
+ }
+}
+
 static void cases(){
  check(sizeof(void*)==4,"x86 graph layout");
  checkCandidateFades();
+ checkPlaybackCancellation();
  for(bool present:{false,true}){
   reset(1,true,true);directAvailable=present;
   std::strcpy(testProfile.inspect[0].base,"inspect/fidget.baf");

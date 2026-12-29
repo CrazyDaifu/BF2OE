@@ -231,7 +231,7 @@ static GestureStats RadialGestureDebug={};
 struct GestureClip {u32 id;};
 struct GestureParameters {u32 enter,exit;};
 static struct {bool ready;} gesture_motion;
-static GestureParameters GestureReadParameters(u32,void*){return {18,27};}
+static GestureParameters GestureReadParameters(u32,void*){return {20,30};}
 @@SESSION@@
 static GestureSession gesture_session={};
 struct PoseMatrix {float a[16];};
@@ -881,8 +881,8 @@ static void testChaining(){
  check(s.queuedCommand==2&&loads==2&&s.command==1,"coalesce repeats without replacing the playing clip");
  testCommand=3;dispatch();testCommand=11;dispatch();
  check(s.queuedCommand==3&&s.clip==clips,"newest valid command wins; bad file keeps both clips");
- check(!GestureAdvance(s.started+729),"finish the body");
- now=s.started+730;s.lastOutputAt=now-16;
+ check(!GestureAdvance(s.started+1099),"finish the body");
+ now=s.started+1100;s.lastOutputAt=now-16;
  check(GestureAdvance(now)&&s.command==3&&s.bridging&&!s.queued&&s.started==now,"bridge at exit");
  testCommand=4;dispatch();fireBusy=true;
  check(!frame()&&!s.active&&!s.queued,"fire clears both clips");
@@ -895,21 +895,21 @@ static void testChaining(){
  fireBusy=true;testCommand=3;dispatch();
  check(!s.active&&!s.queued,"a conflict observed between displays discards the queue immediately");
  reset();dispatch();ready("A");testCommand=2;dispatch();testCommand=1;dispatch();
- check(!s.queued&&s.command==1&&loads==2&&!GestureAdvance(s.started+730),"A B A keeps the last intent");
+ check(!s.queued&&s.command==1&&loads==2&&!GestureAdvance(s.started+1100),"A B A keeps the last intent");
  field<u32>(zoom,0xc)=1;frame();field<u32>(zoom,0xc)=0;dispatch();
  check(s.active&&!s.playing&&loads==3,"fresh command after interruption");
  reset();dispatch();ready("natural completion");
- now=s.started+1000;dispatch();check(!s.active&&loads==1,"natural tail still deduplicates");
+ now=s.started+1400;dispatch();check(!s.active&&loads==1,"natural tail still deduplicates");
  now+=100;dispatch();check(s.active&&loads==2,"natural tail expires");
  reset();dispatch();ready("zero exit");s.params.exit=0;testCommand=2;dispatch();
- s.hasOutput=true;s.lastOutputAt=s.started+990;now=s.started+1000;
+ s.hasOutput=true;s.lastOutputAt=s.started+1390;now=s.started+1400;
  check(GestureExpired(now)&&!GestureHasStarted()&&!GestureAdvance(now),"one deadline, no expired bridge");
  check(!frame(0)&&s.command==2&&s.playing&&!s.bridging&&!s.hasOutput,"cut starts a fresh clip");
  reset();dispatch();ready("stall");testCommand=2;dispatch();s.hasOutput=true;
- s.lastOutputAt=s.started+650;now=s.started+1020;
+ s.lastOutputAt=s.started+1050;now=s.started+1420;
  check(!frame(0)&&!s.active&&!s.queued,"drop stale exit after a stall");
  reset();dispatch();ready("ordinary start");testCommand=2;dispatch();
- check(!frame(1200)&&!s.active&&!s.queued,"stale queued gesture cannot resume");
+ check(!frame(1600)&&!s.active&&!s.queued,"stale queued gesture cannot resume");
 }
 static void run(std::ostream& output){
     testChaining();

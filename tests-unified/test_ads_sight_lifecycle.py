@@ -37,6 +37,9 @@ namespace bf2oe_sight {
  }
  static int Collect(const Sight&,U){collects++;return answer;}
 }
+namespace bf2oe_sight_mesh {
+@@SPLITS@@
+}
 @@RENDER@@
 namespace br=bf2oe_sight_render;
 struct Action {
@@ -89,6 +92,14 @@ static int test(unsigned& checks){
   return mode;
  };
  u32 n=0;
+ diag::Owner part{};part.size=sizeof(part);part.meshTemplate=42;part.lod=1;
+ auto partsQuery=[&](){part.verifiedParts=diag::PartQuery;return br::lookup(&part,&n);};
+ bf2oe_sight_mesh::splits[0]={42,1,rev,1,128};
+ REQUIRE(partsQuery()==diag::PartReply&&!n&&part.verifiedParts==128&&!submissions);
+ part.lod=0;REQUIRE(partsQuery()==diag::PartReply&&!part.verifiedParts);
+ part.lod=1;rev=2;REQUIRE(partsQuery()==diag::PartReply&&!part.verifiedParts);
+ rev=0;REQUIRE(partsQuery()==diag::NoRevision&&!part.verifiedParts);
+ rev=1;part.meshTemplate=43;REQUIRE(partsQuery()==diag::PartReply&&!part.verifiedParts);
  diag::Owner bad{};bad.size=60;
  REQUIRE(!BF2OEAdsSightRead(&bad,(u32)renderer)&&br::lookup(&bad,&n)==diag::InvalidOwner);
  root_reload=bolt_fallback_receipt={actor,gun,actor,false,true,tick};
@@ -157,7 +168,9 @@ def fixture_source():
     native = native[native.index('static bool RootSightRetryable'):]
     native += scope[scope.index('static void RootBoltSightZoom'):scope.index('namespace ScopedReloadPresentation')]
     native += scope[scope.index('template<class Action> static bool verify'):scope.index('// A missing zoom-shift')]
-    return FIXTURE.replace('@@RENDER@@', render.replace('GetTickCount()', 'clock_ms()')+'}\n').replace('@@NATIVE@@', native)
+    mesh=(LENS/'sight_mesh_acquisition.hpp').read_text(encoding='utf8')
+    splits=mesh[mesh.index('struct SplitRecord'):mesh.index('static void snapshot(')]
+    return FIXTURE.replace('@@SPLITS@@',splits).replace('@@RENDER@@', render.replace('GetTickCount()', 'clock_ms()')+'}\n').replace('@@NATIVE@@', native)
 
 
 def run():

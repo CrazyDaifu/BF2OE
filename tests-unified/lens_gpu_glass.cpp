@@ -390,9 +390,6 @@ int main(){
         CHECK(SUCCEEDED(d->CreateOffscreenPlainSurface(w,h,p.BackBufferFormat,D3DPOOL_SYSTEMMEM,read.out(),nullptr)));
         CHECK(SUCCEEDED(d->CreateTexture(1,1,1,0,D3DFMT_A8R8G8B8,D3DPOOL_MANAGED,heat.out(),nullptr)));
         D3DLOCKED_RECT data{};
-        CHECK(SUCCEEDED(heat.p->LockRect(0,&data,nullptr,0)));
-        *static_cast<DWORD*>(data.pBits)=0xba0000a3u; // Soldier channel covered. Other categories are cold.
-        CHECK(SUCCEEDED(heat.p->UnlockRect(0)));
         CHECK(SUCCEEDED(d->CreateTexture(w,h,1,D3DUSAGE_RENDERTARGET,D3DFMT_A8R8G8B8,D3DPOOL_DEFAULT,mask.out(),nullptr)));
         CHECK(SUCCEEDED(mask.p->GetSurfaceLevel(0,maskSurface.out())));
         RECT box{120,60,200,120};
@@ -404,12 +401,15 @@ int main(){
         masked_zoom::Context compositor;
         std::vector<uint8_t> binary(w*h);
         for(unsigned y=60;y<120;++y)for(unsigned x=120;x<200;++x)binary[y*w+x]=1;
-        for(int kind=0;kind<4;++kind)for(int effect=0;effect<3;++effect){
+        for(int kind=0;kind<4;++kind)for(int effect=0;effect<4;++effect){
+            CHECK(SUCCEEDED(heat.p->LockRect(0,&data,nullptr,0)));
+            *static_cast<DWORD*>(data.pBits)=effect==3?0xba6200a3u:0xba0000a3u;
+            CHECK(SUCCEEDED(heat.p->UnlockRect(0)));
             std::vector<DWORD> reference;
             for(int scale:{0,-40,40})for(unsigned transition:{0u,25u}){
                 masked_zoom::Settings cfg{};
                 cfg.centerX=159.5f;cfg.centerY=89.5f;cfg.spatialPercent=transition;
-                cfg.thermal=effect==0;cfg.enemyHighlight=effect==1;cfg.enemyColor=0xff0000;cfg.heat=heat.p;
+                cfg.thermal=effect==0;cfg.enemyHighlight=effect==1||effect==3;cfg.enemyColor=0xff0000;cfg.heat=heat.p;
                 cfg.liveBounds=(kind==1||kind==2)?seed.bounds:nullptr;cfg.seedRows=kind==2;
                 const float pad=scale*.01f;
                 cfg.transitionBounds[0]=116-40*pad;cfg.transitionBounds[1]=56-30*pad;
@@ -443,6 +443,11 @@ int main(){
                     continue;
                 }
                 CHECK(output[90*w+128]!=0x204060&&output[90*w+114]==0x204060);
+                if(effect==3){
+                    // Half strength red overlay leaves half the original blue.
+                    const DWORD blue=output[90*w+160]&255;
+                    CHECK(blue>=47&&blue<=49);
+                }
                 if(reference.empty())reference=output;
                 CHECK(reference==output);
             }

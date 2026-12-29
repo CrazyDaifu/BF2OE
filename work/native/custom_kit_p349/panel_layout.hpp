@@ -12,7 +12,10 @@ static bool positionPanelNodes(int x,int y){
  for(U i=0;i<sizeof(UiPanelNodes)/sizeof(UiPanelNodes[0]);i++){
   TextBuffer active;active.add("hudBuilder.setActiveObject CKXPPanel ");active.add(UiPanelNodes[i].name);
   if(!uiLine(active.b)){ok=false;continue;}
-  TextBuffer position;position.add("hudBuilder.setNodePos ");position.number((U)((int)UiPanelNodes[i].x+x));position.add(" ");position.number((U)((int)UiPanelNodes[i].y+y));if(!uiLine(position.b))ok=false;
+  int px=UiPanelNodes[i].x,py=UiPanelNodes[i].y;
+  if(equals(UiPanelNodes[i].name,"CKXPStatus"))py=131;
+  if(equals(UiPanelNodes[i].name,"CKXPWheelHint")){px=490;py=131;}
+  TextBuffer position;position.add("hudBuilder.setNodePos ");position.number((U)(px+x));position.add(" ");position.number((U)(py+y));if(!uiLine(position.b))ok=false;
  }
  return ok;
 }

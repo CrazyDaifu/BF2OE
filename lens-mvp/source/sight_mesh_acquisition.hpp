@@ -8,6 +8,7 @@
 #include <cstring>
 #include "sight_probe_service.hpp"
 #include "model_optic_cache.hpp"
+#include "ads_part_binding.hpp"
 
 namespace bf2oe_sight_mesh {
 // BundledMeshTemplate with the checked upload layout. Its loader dispatches
@@ -123,6 +124,20 @@ static void model_candidate(const bf2oe_sight::Borrowed& source,uintptr_t mesh,u
             bf2oe_model::catalog.put(mesh,revision,lod,candidate);
     } __except(EXCEPTION_EXECUTE_HANDLER) {return;}
 }
+struct SplitRecord {uintptr_t key;unsigned generation,revision,lod,mask;};
+static SRWLOCK splitLock=SRWLOCK_INIT;
+static SplitRecord splits[128]={};
+static unsigned nextSplit;
+static bool splitParts(uintptr_t key,unsigned lod,unsigned& result){
+    result=0;
+    const unsigned revision=bf2oe_sight::Revision(key),generation=bf2oe_sight::Generation();
+    if(!revision||!generation||!TryAcquireSRWLockShared(&splitLock))return false;
+    for(const auto& s:splits)if(s.key==key&&s.lod==lod&&s.generation==generation&&s.revision==revision){
+        result=s.mask;break;
+    }
+    ReleaseSRWLockShared(&splitLock);
+    return revision==bf2oe_sight::Revision(key)&&generation==bf2oe_sight::Generation();
+}
 static void snapshot(void* mesh) {
     const auto key=reinterpret_cast<uintptr_t>(mesh);
     const auto revision=bf2oe_sight::BeginMesh(key);
@@ -135,6 +150,13 @@ static void snapshot(void* mesh) {
             if(geometry.lod[i].n){
                 const bool solid=(opaque&(1u<<i))!=0;
                 model_candidate(geometry,key,revision,i,solid,normal);
+                if(i&&!solid){
+                    const unsigned mask=bf2oe_part_binding::split(geometry,i);
+                    if(mask&&TryAcquireSRWLockExclusive(&splitLock)){
+                        splits[nextSplit++%128]={key,bf2oe_sight::Generation(),revision,i,mask};
+                        ReleaseSRWLockExclusive(&splitLock);
+                    }
+                }
                 if(solid)continue;
                 if(geometry.lod[i].n!=1||bf2oe_sight::detail::singleCandidate(geometry.lod[i],i))
                     bf2oe_sight::Offer(geometry,key,i,revision);

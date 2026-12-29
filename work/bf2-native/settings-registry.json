@@ -9900,9 +9900,9 @@
       "currentProperty": "RadialGestureExitPercent",
       "type": "int",
       "valueKind": "int",
-      "unit": "percent",
-      "default": 27,
-      "sourceDefault": 27,
+      "unit": "centiseconds",
+      "default": 30,
+      "sourceDefault": 30,
       "minimum": 0,
       "maximum": 40,
       "step": 1,
@@ -9918,7 +9918,7 @@
         "bytes": 4,
         "member": "radialGestureExitPercent",
         "kind": "u32-le",
-        "sourceInitializer": 27,
+        "sourceInitializer": 30,
         "transform": "identity"
       },
       "legacyRead": {
@@ -9954,7 +9954,7 @@
         "currentLegacyClassification": "source-default",
         "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
         "equalSourceDefault": "preserve; equality does not prove user intent",
-        "missingDefault": 27
+        "missingDefault": 30
       },
       "sourceRefs": [
         {
@@ -10348,9 +10348,9 @@
       "currentProperty": "RadialGestureEnterPercent",
       "type": "int",
       "valueKind": "int",
-      "unit": "percent",
-      "default": 18,
-      "sourceDefault": 18,
+      "unit": "centiseconds",
+      "default": 20,
+      "sourceDefault": 20,
       "minimum": 0,
       "maximum": 40,
       "step": 1,
@@ -10366,7 +10366,7 @@
         "bytes": 4,
         "member": "radialGestureEnterPercent",
         "kind": "u32-le",
-        "sourceInitializer": 18,
+        "sourceInitializer": 20,
         "transform": "identity"
       },
       "legacyRead": {
@@ -10397,7 +10397,7 @@
         "currentLegacyClassification": "source-default",
         "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
         "equalSourceDefault": "preserve; equality does not prove user intent",
-        "missingDefault": 18
+        "missingDefault": 20
       },
       "sourceRefs": [
         {

@@ -51,7 +51,7 @@ float4 lensCompositeColor(float2 uv, float2 sourceUV, float2 dimensions, float w
         float infantryHeat = max(infantry.x, infantry.y);
         [branch] if (Zoom.w > 1.5) {
             // Keep the four-pixel scan pattern stable as magnification changes.
-            float visibleEnemy = step(.25, infantryHeat);
+            float visibleEnemy = saturate(max(infantry.x / SolidCold.x, infantry.y / SolidCold.y));
             float scan = .48 + .52 * step(.75, frac(uv.y * dimensions.y * .25));
             source.rgb = lerp(source.rgb, ThermalStyle.rgb * scan, visibleEnemy);
         } else

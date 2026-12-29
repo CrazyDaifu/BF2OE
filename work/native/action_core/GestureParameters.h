@@ -1,6 +1,6 @@
 #pragma once
 // GSP1 / GSP2: 11 rows in GestureCommandNames order. 12 bytes per row:
-// enabled, enter %, exit %, gait %, fit, reserved, three signed mm values.
+// enabled, enter and exit in 10 ms ticks, gait %, fit, reserved, three signed mm values.
 struct GestureParameters {
  u32 enter,exit,follow,fit;
  int offset[3];
@@ -8,8 +8,8 @@ struct GestureParameters {
 static GestureParameters GestureDefaults(){
  GestureParameters p={RuntimeConfig.radialGestureEnterPercent,RuntimeConfig.radialGestureExitPercent,50,1,
   {(int)RuntimeConfig.radialGestureOffsetXMm,(int)RuntimeConfig.radialGestureOffsetYMm,(int)RuntimeConfig.radialGestureOffsetZMm}};
- if(p.enter>40)p.enter=18;
- if(p.exit>40)p.exit=27;
+ if(p.enter>40)p.enter=20;
+ if(p.exit>40)p.exit=30;
  return p;
 }
 // GSP2 appends 102-byte rows: ASCII template length, 95 name bytes,

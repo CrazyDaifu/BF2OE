@@ -937,6 +937,7 @@ static bool DefaultSideRetarget(void* skeleton,void* actor,u32 caller){
  PoseArc arcs[2];
  if(blendTail){arcs[0]=tail.wrists[0];arcs[1]=tail.wrists[1];}
  PoseMatrix nativeGun={};
+ GunParts::Basis parts;
  u32 lastBone=rootOnly||(blendTail&&tail.coreOnly)?FirstPersonRig::Equipment:69;
  for(u32 bone=1;bone<=lastBone;bone++){
   if(rootOnly&&bone!=1&&bone!=54)continue;
@@ -956,6 +957,26 @@ static bool DefaultSideRetarget(void* skeleton,void* actor,u32 caller){
   PoseMatrix& output=default_side_pose_output[bone-1];
   output=raw;
   if(keepNativeGrip&&bone!=1&&bone!=54)continue;
+  if(bone>54){
+   const auto relative=parts.local(raw);
+   output=relative;
+   if(default_side_basis.hipBone[bone]&&default_side_basis.aimBone[bone]){
+    PoseMatrix base=DefaultSideHipBone(bone);
+    PoseMatrix endpoint;
+    if(!main||mapped>=1)output=parts.transfer(relative,base,default_side_basis.aimPose[bone]);
+    else if(DefaultSideAssetBone(bone,1,endpoint))
+     output=parts.transfer(relative,RootArmInterpolate(endpoint,base,mapped),default_side_basis.aimPose[bone]);
+    if(!main&&mapped<1)output=RootArmInterpolate(relative,output,mapped);
+    if(default_side.presentationOnly)output=RootArmInterpolate(relative,output,previewWeight);
+   }
+   if(blendTail){
+    const auto from=PoseMul(tail.shown[bone-1],PoseInv(tail.shown[53]));
+    output=RootArmInterpolate(from,output,tail.blend);
+   }
+   output=PoseMul(output,default_side_pose_output[53]);
+   if(!PoseRigid(output))return false;
+   continue;
+  }
   if(bone==54)nativeGun=raw;
   if(default_side_basis.hipBone[bone]&&default_side_basis.aimBone[bone]){
    if(bone==1){
@@ -966,6 +987,7 @@ static bool DefaultSideRetarget(void* skeleton,void* actor,u32 caller){
    }else {
     PoseMatrix base=DefaultSideHipBone(bone);
     if(main&&mapped<1){PoseMatrix endpoint;if(!DefaultSideAssetBone(bone,1,endpoint))return false;base=RootArmInterpolate(endpoint,base,mapped);}
+    if(bone==54)parts.bind(raw,base,default_side_basis.aimPose[54]);
     output=DefaultSideChangeBasis(raw,base,default_side_basis.aimPose[bone]);
    }
    // Retire correction with the mapped source during the native reverse blend.
@@ -989,6 +1011,12 @@ static bool DefaultSideRetarget(void* skeleton,void* actor,u32 caller){
   gun=nativeGun;
   if(!rootOnly&&rigidGrip&&blendTail){
    for(u32 i=0;i<lastBone;++i){
+    if(i>53){
+     const auto from=PoseMul(tail.shown[i],PoseInv(tail.shown[53]));
+     const auto to=PoseMul(default_side_pose_output[i],PoseInv(nativeGun));
+     default_side_pose_output[i]=PoseMul(RootArmInterpolate(from,to,tail.blend),gun);
+     continue;
+    }
     PoseMatrix from=i?tail.shown[i]:PoseMul(tail.shown[0],camera);
     default_side_pose_output[i]=DefaultSideTailBlend(from,default_side_pose_output[i],tail.blend,i+1,arcs);
    }

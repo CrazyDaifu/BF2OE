@@ -14,7 +14,7 @@ static bool ReloadSoundPrepare(void*,u32,u32,u32,float,float,float,float,u32&,fl
 static void ReloadSoundAbandon(const ReloadSoundReceipt&);
 static void ReloadSoundAbandonCurrent(void*);
 enum {ReloadSoundAlternateFirst=WeaponProfile::SoundCount,
- ReloadSoundNative=ReloadSoundAlternateFirst+WeaponProfile::SoundCount,ReloadSoundOff=ReloadSoundNative+1};
+ ReloadSoundNative=ReloadSoundAlternateFirst+WeaponProfile::SoundCount,ReloadSoundOff=ReloadSoundNative+1,ReloadSoundSilent=ReloadSoundOff+1};
 static u32 ReloadProfileSlot(bool fast){
  return fast?WeaponProfile::SoundReloadFast:WeaponProfile::SoundReloadNormal;
 }
@@ -27,16 +27,19 @@ struct McxReloadDebugData {volatile u32 captures,accepted,plays,duplicates,denie
 extern "C" McxReloadDebugData McxReloadDebug={0};
 static void McxReloadCancel(){
  McxReloadReceipt& r=mcx_reload;
- ReloadSoundAbandon(r.audio);r.audio={};
+ const auto audio=r.audio;r.audio={};
  r.actor=0;r.accepted=r.applied=r.earlyVisual=r.timingApplied=r.tempoPending=r.fast=0;
  r.retimed=false;
  ActionOwnerClear(mcx_reload_owner);
+ ReloadSoundAbandon(audio);
 }
 static void McxReloadCapture(void* actor,void* weapon,void* ammo,u32 start,bool fast=false){
  // Only a current local Start may replace the local receipt. Foreign AI is inert.
  if(!actor||actor!=local_actor()||!weapon||inspect_weapon(actor)!=weapon||reload_ammo(weapon)!=ammo)return;
  McxReloadCancel();
+ if(mcx_reload.actor||actor!=local_actor()||inspect_weapon(actor)!=weapon)return;
  ReloadSoundAbandonCurrent(weapon);
+ if(mcx_reload.actor||actor!=local_actor()||inspect_weapon(actor)!=weapon||reload_ammo(weapon)!=ammo)return;
  if(!McxOrdinaryReloadMode||WeaponProfileIndex(weapon)<0)return;
  ++McxReloadDebug.attempts;McxReloadDebug.reason=1;
  McxReloadDebug.boundActor=pose_binding.actor;McxReloadDebug.boundWeapon=pose_binding.weapon;
@@ -195,7 +198,13 @@ static void McxReloadAccepted(){
    selected=&candidate;break;
   }
  }
- if(!selected){McxReloadCancel();McxReloadDebug.reason=11;return;}
+ // An unavailable cue must not turn a valid nonempty reload into the empty
+ // animation. Keep the original draw and wait for the same verified Play.
+ if(!selected){
+  selected=&plans[0];soundIndex=ReloadSoundSilent;soundRate=1;
+ }
+ // A silent or native cue still owns an audio event for this component.
+ if(!r.audio.component)r.audio.component=field<void*>(weapon,0x190);
  const auto& plan=selected->timing;
  r.originalCommit=commit;r.originalEnd=end;r.timingApplied=0;r.tempoPending=1;
  r.profileTicks=plan.ticks;r.profileCommit=plan.commit;r.soundIndex=soundIndex;
@@ -216,7 +225,7 @@ static void McxReloadFinalizeAdmission(){
 }
 static bool McxTacticalSoundTicket(void* component){
  McxReloadReceipt& r=mcx_reload;void* actor=local_actor();void* weapon=actor?inspect_weapon(actor):0;
- return McxTacticalTempoMode&&r.actor==actor&&r.weapon==weapon&&r.accepted&&r.applied&&r.timingApplied&&ReloadReceiptGenerationLive()&&McxMechanicalOwnerBound(actor,weapon)&&reload_ammo(weapon)==r.ammo&&field<void*>(weapon,0x190)==component&&field<u32>(r.ammo,0x3c)==3&&field<u32>(r.ammo,0x20)==r.end;
+ return McxTacticalTempoMode&&r.audio.component==component&&r.actor==actor&&r.weapon==weapon&&r.accepted&&r.applied&&r.timingApplied&&ReloadReceiptGenerationLive()&&McxMechanicalOwnerBound(actor,weapon)&&reload_ammo(weapon)==r.ammo&&field<void*>(weapon,0x190)==component&&field<u32>(r.ammo,0x3c)==3&&field<u32>(r.ammo,0x20)==r.end;
 }
 // Root presentation asks for the exact mechanical identity BEFORE its one Play.
 // It then tracks the actual selected bundle and trigger for contribution/exit.

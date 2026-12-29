@@ -324,7 +324,7 @@ extern "C" int __cdecl BF2OELensEffectControl(int request,u32 player,u32 actor,u
     }
     if(request==bf2oe_lens_effect::EnemyTeamRequest){
         void* localPlayer=LocalInfantryAccess::currentLocalPlayer();
-        void* local=local_actor();
+        void* local=LensLocalActor();
         void* held=nullptr;void* zoom=nullptr;
         const bool explicitOwner=player||actor||weapon;
         if(explicitOwner&&((u32)localPlayer!=player||(u32)local!=actor||!weapon))return 0;
@@ -339,7 +339,7 @@ extern "C" int __cdecl BF2OELensEffectControl(int request,u32 player,u32 actor,u
         // separately whether to crop that HUD draw.
         const bool sightRequest=request==bf2oe_lens_effect::AdsReticleSightRequest;
         if(!BF2OELensComponentFlags())return 0;
-        void* localPlayer=LocalInfantryAccess::currentLocalPlayer();void* who=local_actor();
+        void* localPlayer=LocalInfantryAccess::currentLocalPlayer();void* who=LensLocalActor();
         if(sightRequest&&((u32)localPlayer!=player||(u32)who!=actor||!weapon))return 0;
         void* gun=nullptr;void* zoom=nullptr;
         if(!LensSelectedContext(who,localPlayer,gun,zoom,true)||(sightRequest&&(u32)gun!=weapon))return 0;
@@ -365,7 +365,7 @@ extern "C" int __cdecl BF2OELensEffectControl(int request,u32 player,u32 actor,u
     if(request==bf2oe_lens_effect::Mk47MainSightRequest)
         return BF2OELensComponentFlags()?int(Mk47LensSight(player,actor,weapon)):0;
     if(request==bf2oe_lens_effect::Xm4SortScopeRequest){
-        void* localPlayer=LocalInfantryAccess::currentLocalPlayer();void* localActor=local_actor();
+        void* localPlayer=LocalInfantryAccess::currentLocalPlayer();void* localActor=LensLocalActor();
         void* held=nullptr;void* zoom=nullptr;
         if(!player||!actor||!weapon||localPlayer!=(void*)player||localActor!=(void*)actor||
            !LensSelectedContext(localActor,localPlayer,held,zoom,true)||held!=(void*)weapon)return 0;
@@ -374,7 +374,7 @@ extern "C" int __cdecl BF2OELensEffectControl(int request,u32 player,u32 actor,u
         if(!name||(length!=sizeof("bocw_xm4_holoscout")-1&&length!=sizeof(optic)-1))return 0;
         for(u32 i=0;i<length;++i)if(WeaponProfile::Fold(name[i])!=optic[i])return 0;
         return LensReticleSight(held,zoom)==bf2oe_hud_gui::NativeAim&&
-            localActor==local_actor()&&localPlayer==LocalInfantryAccess::currentLocalPlayer()&&
+            localActor==LensLocalActor()&&localPlayer==LocalInfantryAccess::currentLocalPlayer()&&
             inspect_weapon(localActor)==held&&field<void*>(held,0x18c)==zoom&&field<u32>(zoom,0xc)?1:0;
     }
     if(request==bf2oe_lens_effect::WeaponSettingsRequest)

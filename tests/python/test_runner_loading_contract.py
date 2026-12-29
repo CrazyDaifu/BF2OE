@@ -252,7 +252,116 @@ class Installation(unittest.TestCase):
         self.assertEqual(grants[-1][2:],(0,0,''))
         self.assertEqual((runner.total_kills,runner.streak),(2,0))
 
+    def test_round_grant_survives_team_switch_until_reset(self):
+        grants,signals=[],[]
+        self.b.loadout_grant=lambda *args:grants.append(args) or True
+        self.b.grant_time=lambda epoch,seconds:signals.append(seconds) or True
+        script=("\ufeff# bf2oe:scope=round\r\ndef accept_kill(event):\n    return True\ndef unlock_level(p):\n"
+                "    return {'all': p['total_kills']>=2}\n")
+        manager=self.install(self.config(unlock=script))
+        player=base.Player()
+        for _ in range(3):self.kill(manager)
+        runner=manager.runners[0]
+        self.assertEqual([g[2] for g in grants],[0,255])
+        for new_team in (2,1):
+            player.team=new_team
+            manager.onPlayerChangeTeams(player,True)
+            self.assertEqual(grants[-1][1:3],(new_team,255))
+            self.assertEqual(signals[-1],-1)
+        self.assertEqual(runner.total_kills,3)
+        self.assertEqual(runner.streak,0)
+        manager.onReset(None)
+        self.assertFalse(runner.round_unlocked)
+        self.assertEqual(runner.total_kills,0)
+        self.kill(manager)
+        self.assertEqual(grants[-1][2],0)
+
+    def test_timed_grant_pause_and_stale_life_callbacks(self):
+        grants,signals=[],[]
+        now=[0]
+        self.h.timer_getWallTime=lambda:now[0]
+        self.b.loadout_grant=lambda *args:grants.append(args) or True
+        self.b.grant_time=lambda epoch,seconds:signals.append(seconds) or True
+        script=("def accept_kill(event):\n    return True\ndef unlock_level(p):\n"
+                "    return {'slots':[2,3], 'seconds':30, 'reset_on_death':True}\n")
+        manager=self.install(self.config(unlock=script))
+        runner=manager.runners[0]
+        self.kill(manager)
+        old=runner.bonus_timer
+        now[0]=12.5
+        manager.onGameStatusChanged(base.States.Paused)
+        manager.onGameStatusChanged(base.States.Paused)
+        self.assertTrue(old.destroyed)
+        now[0]=1000
+        manager.onGameStatusChanged(base.States.Playing)
+        current=runner.bonus_timer
+        self.assertEqual(current.delay,17.5)
+        self.assertEqual(signals,[30,18,18])
+        old.callback(old.data)
+        self.assertEqual(len(grants),1)
+        manager.onPlayerKilled(base.Player(),None,None,None,None)
+        self.assertEqual(grants[-1][2:],(0,0,''))
+        self.assertTrue(current.destroyed)
+        self.kill(manager)
+        stale=runner.bonus_timer
+        manager.onPlayerDisconnect(base.Player())
+        manager.onPlayerConnect(base.Player())
+        self.assertTrue(stale.destroyed)
+        self.kill(manager)
+        self.assertEqual(runner.total_kills,1)
+        count=len(grants)
+        stale.callback(stale.data)
+        current.callback(current.data)
+        self.assertEqual(len(grants),count)
+        stale=runner.bonus_timer
+        manager.onReset(None)
+        stale.callback(stale.data)
+        self.assertTrue(stale.destroyed)
+        self.assertEqual(len(grants),count)
+        self.assertFalse(runner.failed,self.h.logs)
+
+    def test_access_pause_crossing_banner_deadline_and_reconnect(self):
+        now,states=[0],[]
+        class Timer(base.Timer):
+            def setRecurring(self, interval):self.interval=interval
+        class Game(base.BF2):pass
+        Game.Timer=Timer
+        self.h.timer_getWallTime=lambda:now[0]
+        self.b.loadout_access=states.append
+        cfg=dict(enabled=False,effective_rules=[],access_minutes=1,access_kills=1,
+                 access_duration_ms=3500,script="def allow_loadout(p):\n    return p['kills']>=1\n")
+        manager=self.m.install(cfg,self.b,self.h,Game)
+        self.m._status(base.States.Playing)
+        self.m._killed(base.Player(2,2),base.Player(),None,None,None)
+        old=manager.access.timer
+        now[0]=3.6
+        self.m._status(base.States.Paused)
+        now[0]=200
+        self.m._status(base.States.Playing)
+        self.assertEqual(states,[0,2,1])
+        self.assertIsNone(manager.access.timer)
+        self.m._disconnect(base.Player())
+        self.m._connect(base.Player())
+        self.assertIsNotNone(manager.access.timer)
+        old.callback(old.data)
+        self.assertEqual(states[-1],0)
+        self.assertEqual(manager.access.kills,0)
+
+    def test_failed_grant_reporting_does_not_break_traveler(self):
+        feedback=[]
+        self.b.rule_feedback=lambda *args:feedback.append(args)
+        def broken(*args):raise RuntimeError('error transport failed')
+        self.b.fail=broken
+        manager=self.install(self.config(unlock="def accept_kill(e):\n    return True\ndef unlock_level(p):\n    return -1\n"))
+        self.kill(manager)
+        self.assertTrue(manager.runners[0].failed)
+        self.assertEqual(manager.runners[1].traveler_kills,1)
+        manager.onPlayerChangeTeams(base.Player(team=2),True)
+        self.assertFalse(manager.runners[0].failed)
+        self.assertEqual(feedback[-1][:2],(1,-1))
+
     def test_timed_grant_replacement_keeps_new_ticket(self):
+        self.h.timer_getWallTime=lambda:0
         grants=[]
         self.b.loadout_grant=lambda *args:grants.append(args) or True
         script=("def accept_kill(event):\n    return True\ndef unlock_level(p):\n"
@@ -413,17 +522,24 @@ class LoaderOrdering(Installation):
             if value is None:sys.modules.pop(name,None)
             else:sys.modules[name]=value
         self.temp.cleanup();super().tearDown()
-    def pack(self,enabled=True,traveler=None):
+    def pack(self,enabled=True,traveler=None,runner=None):
         path=Path(self.temp.name)/'owned.zip'
         config="enabled = %r\nkills_per_level = 1\ntraveler_kills_per_level = 1\nrule_mode = 'combined'\neffective_rules = %r\n"%(enabled,[dict(id='unlock',kind='unlock',kills_per_level=1),dict(id='traveler',kind='traveler',kills_per_level=1)] if enabled else [])
         if not enabled:config=config.replace("rule_mode = 'combined'","rule_mode = 'unlock'")
         with zipfile.ZipFile(path,'w',zipfile.ZIP_DEFLATED) as z:
-            for name,data in [('config',config.encode()),('runner',RUNNER.read_bytes()),('custom',self.m.DEFAULT_SCRIPT.encode()),('unlock',self.m.DEFAULT_SCRIPT.encode()),('traveler',(traveler or self.m.DEFAULT_TRAVELER_SCRIPT).encode())]:
+            for name,data in [('config',config.encode()),('runner',runner or RUNNER.read_bytes()),('custom',self.m.DEFAULT_SCRIPT.encode()),('unlock',self.m.DEFAULT_SCRIPT.encode()),('traveler',(traveler or self.m.DEFAULT_TRAVELER_SCRIPT).encode())]:
                 z.writestr('BF2OECKXP/rules/progression_'+name+'.py',data)
             z.comment=b'A'*64
         return path
     def load(self,path):
         ns={'_bf2oe_path':str(path)};exec(compile(LOADER.read_bytes(),str(LOADER),'exec'),ns,ns);return ns
+    def test_runner_size_exception_does_not_expand_rule_limit(self):
+        self.assertLessEqual(len(RUNNER.read_bytes()),131072)
+        with self.assertRaisesRegex(ValueError, 'invalid owned rule entry'):
+            self.load(self.pack(runner=b' '*131073))
+        with self.assertRaisesRegex(ValueError, 'invalid owned rule entry'):
+            self.load(self.pack(traveler=' '*65537))
+        self.assertFalse(any(call[0]=='configure' for call in self.b.calls))
     def test_loader_source_mismatch_rejects_before_configure(self):
         stale=types.ModuleType('bf2oe_progression_runtime');stale._bf2oe_source=b'authored stale source'
         sys.modules['bf2oe_progression_runtime']=stale
@@ -452,7 +568,7 @@ if __name__=='__main__':
                  'test_death_cancels_old_ticket_before_missing_attacker_even_paused','test_ack_reject_no_ticket_and_commit_false_remain_distinct'):
         tests.addTest(EventBoundaries(name))
     tests.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(StaticParity))
-    for name in ('test_loader_source_mismatch_rejects_before_configure','test_loader_activates_when_previous_native_snapshot_is_disabled','test_loader_one_syntax_error_does_not_suppress_healthy_rule'):
+    for name in ('test_runner_size_exception_does_not_expand_rule_limit','test_loader_source_mismatch_rejects_before_configure','test_loader_activates_when_previous_native_snapshot_is_disabled','test_loader_one_syntax_error_does_not_suppress_healthy_rule'):
         tests.addTest(LoaderOrdering(name))
     result=unittest.TextTestRunner(verbosity=2).run(tests)
     report=dict(tests=result.testsRun,failures=len(result.failures),errors=len(result.errors),source_sha256={str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest() for p in (RUNNER,LOADER)},

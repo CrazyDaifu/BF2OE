@@ -500,7 +500,7 @@ static void* WeaponNativeFireRoute(void* trigger,void* context){
 // The SCAR-H ships one native ADS level. A generic SIDE presentation can
 // still be selected while that same ZoomComp level stays nonzero.
 static u32 ScarLensSight(u32 player,u32 actor,u32 weapon){
- void* a=local_actor();void* p=LocalInfantryAccess::currentLocalPlayer();
+ void* a=LensLocalActor();void* p=LocalInfantryAccess::currentLocalPlayer();
  void* w=0;void* z=0;
  if(!player||!actor||!weapon||p!=(void*)player||a!=(void*)actor||
     !LensSelectedContext(a,p,w,z,true)||w!=(void*)weapon)return 0;
@@ -514,7 +514,7 @@ static u32 ScarLensSight(u32 player,u32 actor,u32 weapon){
   if(!DefaultSideLive()||!default_side.motion.side)return 0;
   sight=2;
  }
- return p==LocalInfantryAccess::currentLocalPlayer()&&a==local_actor()&&inspect_weapon(a)==w&&
+ return p==LocalInfantryAccess::currentLocalPlayer()&&a==LensLocalActor()&&inspect_weapon(a)==w&&
         field<void*>(w,0x18c)==z&&field<u32>(z,0xc)?sight:0u;
 }
 static float DefaultSideVisualMovementScale(void* context){

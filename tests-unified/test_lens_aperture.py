@@ -21,11 +21,14 @@ def main():
     parser.add_argument('--dxvk',type=Path)
     parser.add_argument('--captures',type=Path,help='Optional historical NativeLensResolve archive')
     parser.add_argument('--mod',type=Path,help='Optional BF2 mod with model regression assets')
+    parser.add_argument('--conflict',type=Path,help='Conflict mod folder for stacked glass and HUD cases')
     parser.add_argument('--aatw',type=Path,help='Optional AATW weapons_objects.zip for --mod tests')
     parser.add_argument('--feedback',type=Path,help='Optional 20261221 F7 reference directory')
     parser.add_argument('--panes',type=Path,help='AP weapons_client.zip for R179 pane tests with --mod')
     parser.add_argument('--windows',type=Path,help='Iron_will Objects directory for the seven R180 LODs with --mod')
     args=parser.parse_args()
+    if args.conflict and not args.mod:
+        parser.error('--conflict requires --mod')
     if args.windows and not args.mod:
         parser.error('--windows requires --mod')
     if args.panes and not args.mod:
@@ -106,6 +109,9 @@ DepthColor depthPS(float2 uv:TEXCOORD0) {
             if args.feedback:
                 from model_optic_assets import prepare_feedback
                 prepare_feedback(args.feedback,args.mod,d)
+            if args.conflict:
+                from model_optic_assets import prepare_conflict
+                prepare_conflict(args.conflict,d)
             if args.aatw:
                 from model_optic_assets import prepare_aatw
                 prepare_aatw(args.aatw,d)

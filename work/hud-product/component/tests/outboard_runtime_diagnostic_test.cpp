@@ -10,14 +10,22 @@ int main(){
  assert(Trace::eligible(true,true,true,true));assert(!Trace::eligible(false,true,true,true));assert(!Trace::eligible(true,false,true,true));
  assert(!Trace::eligible(true,true,false,true));assert(!Trace::eligible(true,true,true,false));
  // Delay until stable and keep the cheap in-memory prior window bounded.
- assert(!t.collectPrior(999)&&t.collectPrior(1000));assert(!t.due(1499)&&t.due(1500));
+ assert(!t.due(1499)&&t.due(1500));
+ t.startPrior(1500,outer.node,3);assert(!t.wantsExit());
+ t.priorNode=outer.node;
+ t.startPrior(1499,outer.node,3);assert(!t.wantsExit());
+ t.startPrior(1500,inner.node,2);assert(!t.wantsExit());
+ t.startPrior(1500,outer.node,3);assert(t.wantsExit());
+ t.closePrior(2);assert(t.wantsExit());
  t.observe(row(old,99,90,true));t.observe(row(inner,100,200,false));
  assert(!t.begin(1499,300,rect,scopes,2));assert(t.begin(1500,300,rect,scopes,2));assert(t.rowCount==1);
  // Empty descendants do not consume any of the three visible-trace slots.
  assert(t.append(row(outer,101,201,false)));bool visible=true;
  assert(!t.finishIfLast(inner,visible));assert(!t.append(row(inner,102,202,true)));
  assert(t.finishIfLast(outer,visible)&&!visible);t.finish(false);assert(t.traces==0&&t.attempts==1);
- assert(!t.collectPrior(2499)&&t.collectPrior(2500));assert(!t.due(2999)&&t.due(3000));
+ assert(!t.wantsExit()&&!t.due(2999)&&t.due(3000));
+ t.startPrior(2999,outer.node,5);assert(!t.wantsExit());
+ t.startPrior(3000,outer.node,5);assert(t.wantsExit()&&!t.count);
  assert(!t.begin(3000,300,rect,scopes,2)); // same live traversal cannot be sampled again
  const Key nextInner{10,20,4},nextOuter{30,40,5};const Scope nextScopes[]={{nextInner,200,true},{nextOuter,201,true}};
  Row before=row(nextOuter,111,211,true);before.nameValid=1;std::strcpy(before.name,"CPInformationItems");t.observe(before);
@@ -35,6 +43,13 @@ int main(){
  assert(reused.rowCount==1&&reused.rows[0].row.ownShift==5);
  reused.abandon();assert(!reused.active&&!reused.append(duplicate));
  // Attempts and buffered rows have hard caps; empty attempts do not raise traces.
+ Trace idle;idle.priorNode=outer.node;unsigned exits=0;
+ for(unsigned ms=0;ms<30000;ms+=10){
+  idle.startPrior(ms,outer.node,ms+1);
+  exits+=idle.wantsExit();idle.closePrior(ms+1);
+ }
+ assert(exits==19&&!idle.wantsExit());
+ idle.startPrior(30000,outer.node,30001);idle.abandon();assert(!idle.wantsExit()&&!idle.priorNode);
  Trace capped;
  for(unsigned i=0;i<Trace::MaxAttempts;++i){const Key key{10,20,uint64_t(i+1)};const Scope scope[]={{key,200,true}};assert(capped.begin(1500+i*1500,300,rect,scope,1));
   for(unsigned k=0;k<Trace::MaxRows+3;++k)capped.append(row(key,1000+k,201,false));

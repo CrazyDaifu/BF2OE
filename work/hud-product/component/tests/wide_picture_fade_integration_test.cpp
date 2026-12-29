@@ -39,6 +39,17 @@ int main(){
         evidence.effects[0].slots[2]==Memory::exe+0x2020&&evidence.effects[0].slots[3]==Memory::exe+0x2030);
  assert(budget==3&&!diagnostic.addresses.empty()&&diagnostic.addresses.size()<=312);
 
+ // Only a real ShowFade witness asks for a live diagnostic scene.
+ static unsigned queried=0;
+ auto reject=[](){++queried;return false;};
+ TracedRead guarded{m},isolated{m};unsigned available=1;
+ auto blocked=inspectLayout(root,Memory::exe,authoredParent,guarded,nullptr,false,0,nullptr,nullptr,1600,900,true,
+                            &evidence,&available,&isolated,false,reject);
+ assert(queried==1&&available==1&&isolated.addresses.empty()&&guarded.addresses==baseline.addresses);
+ assert(blocked.signature==a.signature&&evidence.status==widefade::Status::NotCaptured);
+ inspectLayout(text,Memory::exe,authoredParent,guarded,nullptr,false,0,nullptr,nullptr,1600,900,true,
+               &evidence,&available,&isolated,false,reject);
+ assert(queried==1&&isolated.addresses.empty());
  // Missing diagnostic data is unknown and cannot poison the placement read.
  TracedRead prodMissing{m},badDiagnostic{m};m.words.erase(predicateV+0x5c);unsigned remaining=1;
  const auto c=inspectLayout(root,Memory::exe,authoredParent,prodMissing,nullptr,false,0,nullptr,nullptr,1600,900,true,

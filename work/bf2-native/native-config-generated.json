@@ -90,11 +90,11 @@
     0,
     0,
     1,
-    27,
+    30,
     0,
     0,
     0,
-    18,
+    20,
     1,
     0,
     420,
@@ -201,7 +201,7 @@
     0,
     0
   ],
-  "RegistryDigest": "15e001ba29c088a8dc47d3900705c4e86abe8bc5f2141bc7f29de23f559dbf6a",
+  "RegistryDigest": "87c721e3d35d658fd26c187939270e410069d798c12d0661c1dba58dec528954",
   "ReservedSlots": [
     {
       "offset": 488,

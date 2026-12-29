@@ -214,20 +214,3 @@ static void ShowRowIcon(U slot,DirectoryRow* row){
  TextBuffer parent;parent.add("hudBuilder.setActiveObject CKXPPanel CKXPIcon");parent.number(slot);
  if(uiLine(parent.b))uiLine("hudBuilder.setNodeShowVariable SpawnShow");
 }
-static void ShowDirectory(U direction){
- if(DirectoryBusy||DirectoryBorrowDepth||DirectoryResetPending)return;
- U old=CustomKitP349DirectoryTrace.generation;BuildDirectory();DirectoryReadBorrow borrow;if(!borrow.live())return;if(old!=CustomKitP349DirectoryTrace.generation||!direction)CustomKitP349DirectoryTrace.page=0;
- U pages=(CustomKitP349DirectoryTrace.count+7)/8;if(!pages)pages=1;
- if(direction==1&&CustomKitP349DirectoryTrace.page+1<pages)++CustomKitP349DirectoryTrace.page;
- if(direction==2&&CustomKitP349DirectoryTrace.page)--CustomKitP349DirectoryTrace.page;
- if(CustomKitP349DirectoryTrace.page>=pages)CustomKitP349DirectoryTrace.page=pages-1;
- for(U i=0;i<8;i++){
-  TextBuffer select;select.add("hudBuilder.setActiveObject CKXPPanel CKXPRow");select.number(i);select.add("TextNode");if(!uiLine(select.b)||!borrow.live())return;
-  TextBuffer text;text.add("hudBuilder.setTextNodeString \"");U index=CustomKitP349DirectoryTrace.page*8+i;
-  if(index<CustomKitP349DirectoryTrace.count){DirectoryRow* row=&CustomKitP349DirectoryTrace.rows[index];text.add("T");text.number(row->team);text.add(" K");text.number(row->kit);text.add(" S");text.number(row->slot);text.add(" / ");text.add(row->name);if(row->status==1)text.add(" [unlock pending]");else if(row->status==2)text.add(" [no icon]");else if(row->status==3)text.add(" [locked]");else if(row->status==4)text.add(" [unlock allowed]");else if(row->level){text.add(" [L");text.number(row->level);text.add("]");}}
-  else text.add("-");text.add("\"");if(!text.ok||!uiLine(text.b)||!borrow.live())return;
-  ShowRowIcon(i,index<CustomKitP349DirectoryTrace.count?&CustomKitP349DirectoryTrace.rows[index]:0);if(!borrow.live())return;
- }
- if(!uiLine("hudBuilder.setActiveObject CKXPPanel CKXPMessageTextNode")||!borrow.live())return;
- TextBuffer heading;heading.add("hudBuilder.setTextNodeString \"P2.2 refs ");heading.number(CustomKitP349DirectoryTrace.count);heading.add(" / page ");heading.number(CustomKitP349DirectoryTrace.page+1);heading.add("/");heading.number(pages);heading.add(" / deployment unchanged\"");uiLine(heading.b);
-}

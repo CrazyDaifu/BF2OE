@@ -56,7 +56,20 @@ namespace BF2Patcher {
   }
  }
  // Policy stays in the host table and owned HUD declarations; native Config is unchanged.
+ internal sealed class CustomKitCatalogOverride {
+  internal string Code="",Alias="";
+  internal int Category;
+  internal static bool ValidCode(string code){return Regex.IsMatch(code??"",@"\A[A-Za-z0-9_-]{1,63}\z");}
+  internal void Validate(){
+   if(!ValidCode(Code)||Category<0||Category>8||Alias==null||Alias.Length>24||
+      Alias.Any(c=>Char.IsControl(c)||c=='"'||c=='\\'||c==';')||(Category==0&&String.IsNullOrWhiteSpace(Alias)))
+    throw new InvalidDataException(UiLanguage.IsEnglish?"Invalid code, category or alias. Use up to 24 characters without quotes, backslashes or semicolons.":"装备代码、分类或别名无效。别名最多 24 个字符，不能含双引号、反斜杠或分号。");
+   try{new UTF8Encoding(false,true).GetByteCount(Alias);}
+   catch(EncoderFallbackException e){throw new InvalidDataException(UiLanguage.IsEnglish?"Invalid Unicode in equipment alias.":"装备别名含无效 Unicode。",e);}
+  }
+ }
  internal sealed class CustomKitUnlockDocument {
+  internal readonly List<CustomKitCatalogOverride> Catalog=new List<CustomKitCatalogOverride>();
   internal const int MaximumLength=262144,MaximumRules=128,AllContexts=16383;
   internal readonly List<CustomKitUnlockRule> Rules=new List<CustomKitUnlockRule>();
   internal readonly List<CustomKitPythonRule> PythonRules=new List<CustomKitPythonRule>();
@@ -80,6 +93,9 @@ namespace BF2Patcher {
    int mask=0;for(int team=0;team<2;team++)if((rule.Teams&(1<<team))!=0)for(int category=0;category<7;category++)if((rule.Classes&(1<<category))!=0)mask|=1<<(team*7+category);return mask&rule.Contexts;
   }
   internal void Validate(){
+   if(Catalog.Count>MaximumRules||Catalog.Select(c=>c.Code).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=Catalog.Count)
+    throw new InvalidDataException(UiLanguage.IsEnglish?"Edit at most 128 distinct equipment codes.":"分类和别名最多可自定义 128 个不同装备代码。");
+   foreach(var entry in Catalog)entry.Validate();
    if(Progression==null)throw new InvalidDataException("Python 游戏规则配置缺失。");Progression.Validate();
    if(PythonRules.Count>MaximumRules)throw new InvalidDataException("Python 规则最多 "+MaximumRules+" 条。");var ids=new HashSet<string>(StringComparer.OrdinalIgnoreCase);foreach(var rule in PythonRules){if(rule==null||!Regex.IsMatch(rule.Id??"",@"\A[A-Za-z][A-Za-z0-9_-]{0,47}\z")||!ids.Add(rule.Id))throw new InvalidDataException("Python 规则 ID 无效或重复。");if(String.IsNullOrWhiteSpace(rule.Name)||rule.Name.Length>48||rule.Name.Any(c=>c<32)||rule.Description==null||rule.Description.Length>512||rule.Description.Any(c=>c<32&&c!='\n'))throw new InvalidDataException("Python 规则名称或简介无效。");try{new UTF8Encoding(false,true).GetBytes(rule.Name+rule.Description);}catch(EncoderFallbackException e){throw new InvalidDataException("Python 规则名称或简介含无效 Unicode。",e);}rule.ToProgression().Validate();}
    if(Rules.Count>MaximumRules)throw new InvalidDataException("解锁规则最多 "+MaximumRules+" 条。");var equipment=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -91,9 +107,14 @@ namespace BF2Patcher {
    }
   }
   internal string Write(){
-   Validate();bool hasMode=ContainsRuleMode||Progression.Mode!="unlock",hasProgression=hasMode||!Progression.IsDefault||ContainsProgression;if(Rules.Count==0&&!hasProgression&&!ContainsPythonRules)return "";var rules=Rules.Select(rule=>(object)new Dictionary<string,object>{{"equipment",rule.Equipment},{"title",rule.Title},{"teams",rule.Teams},{"classes",rule.Classes},{"condition",rule.Condition},{"contexts",rule.Contexts}}).ToArray();
+   Validate();bool hasMode=ContainsRuleMode||Progression.Mode!="unlock",hasProgression=hasMode||!Progression.IsDefault||ContainsProgression;if(Catalog.Count==0&&Rules.Count==0&&!hasProgression&&!ContainsPythonRules)return "";var rules=Rules.Select(rule=>(object)new Dictionary<string,object>{{"equipment",rule.Equipment},{"title",rule.Title},{"teams",rule.Teams},{"classes",rule.Classes},{"condition",rule.Condition},{"contexts",rule.Contexts}}).ToArray();
    var root=new Dictionary<string,object>{{"schema",ContainsPythonRules?(accessPresetOffered?5:4):hasMode?3:hasProgression?2:1},{"rules",rules}};
    if(ContainsPythonRules)root.Add("pyrules",PythonRules.Select(rule=>rule.SavedRule()).ToArray());else if(hasProgression){var progression=new Dictionary<string,object>{{"enabled",Progression.Enabled},{"killsPerLevel",Progression.KillsPerLevel},{"script",Progression.Script}};if(hasMode)progression.Add("mode",Progression.Mode);root.Add("progression",progression);}
+   if(Catalog.Count!=0){
+    // Preserve legacy rule metadata without manufacturing a Python list.
+    root.Add("ruleSchema",root["schema"]);root["schema"]=6;
+    root.Add("catalog",Catalog.Select(c=>(object)new Dictionary<string,object>{{"code",c.Code},{"alias",c.Alias},{"category",c.Category}}).ToArray());
+   }
    string value=Encoding.ASCII.GetString(StrictJson.Canonical(root));if(value.Length>MaximumLength)throw new InvalidDataException("解锁规则超过保存上限。");return value;
   }
   internal CustomKitUnlockDocument Clone(){return Read(Write());}
@@ -102,7 +123,17 @@ namespace BF2Patcher {
   static int Number(Dictionary<string,object> map,string key){object value;if(!map.TryGetValue(key,out value)||!(value is int))throw new InvalidDataException("解锁规则整数字段无效："+key);return (int)value;}
   static string Text(Dictionary<string,object> map,string key){object value;if(!map.TryGetValue(key,out value)||!(value is string))throw new InvalidDataException("解锁规则文字字段无效："+key);return (string)value;}
   internal static CustomKitUnlockDocument Read(string value){
-   var document=new CustomKitUnlockDocument();if(value=="")return document;if(value==null||value.Length>MaximumLength)throw new InvalidDataException("解锁规则长度无效。");var root=Map(StrictJson.Parse(new UTF8Encoding(false,true).GetBytes(value),MaximumLength*3,3,true,MaximumRules,8192),"解锁规则");int schema=Number(root,"schema");if(schema==1)Shape(root,"schema","rules");else if(schema==4||schema==5){document.accessPresetOffered=schema==5;Shape(root,"schema","rules","pyrules");document.ContainsPythonRules=true;var python=root["pyrules"] as object[];if(python==null)throw new InvalidDataException("Python 规则须为数组。");foreach(var item in python){var rule=Map(item,"Python 规则");bool access=Text(rule,"kind")=="access";if(access)Shape(rule,"id","name","description","kind","enabled","killsPerLevel","script","minutes");else Shape(rule,"id","name","description","kind","enabled","killsPerLevel","script");if(!(rule["enabled"] is bool))throw new InvalidDataException("Python 规则开关无效。");document.PythonRules.Add(new CustomKitPythonRule{Id=Text(rule,"id"),Name=Text(rule,"name"),Description=Text(rule,"description"),Kind=Text(rule,"kind"),Minutes=access?Number(rule,"minutes"):3,Enabled=(bool)rule["enabled"],KillsPerLevel=Number(rule,"killsPerLevel"),Script=Text(rule,"script")});}}else if(schema==2||schema==3){document.ContainsProgression=true;document.ContainsRuleMode=schema==3;Shape(root,"schema","rules","progression");var progression=Map(root["progression"],"Python 游戏规则");if(schema==3)Shape(progression,"enabled","killsPerLevel","script","mode");else Shape(progression,"enabled","killsPerLevel","script");if(!(progression["enabled"] is bool))throw new InvalidDataException("Python 规则开关无效。");document.Progression=new CustomKitProgression{Enabled=(bool)progression["enabled"],Mode=schema==3?Text(progression,"mode"):"unlock",KillsPerLevel=Number(progression,"killsPerLevel"),Script=Text(progression,"script")};}else throw new InvalidDataException("不支持的解锁规则版本。");var rules=root["rules"] as object[];if(rules==null)throw new InvalidDataException("解锁规则须为数组。");foreach(object item in rules){var rule=Map(item,"解锁规则项");Shape(rule,"equipment","title","teams","classes","condition","contexts");document.Rules.Add(new CustomKitUnlockRule{Equipment=Text(rule,"equipment"),Title=Text(rule,"title"),Teams=Number(rule,"teams"),Classes=Number(rule,"classes"),Condition=Text(rule,"condition"),Contexts=Number(rule,"contexts")});}if(document.Progression.Mode=="access")throw new InvalidDataException("Python 规则模式无效。");document.UpgradeBuiltinScripts();document.Validate();return document;
+   var document=new CustomKitUnlockDocument();if(value=="")return document;if(value==null||value.Length>MaximumLength)throw new InvalidDataException("解锁规则长度无效。");var root=Map(StrictJson.Parse(new UTF8Encoding(false,true).GetBytes(value),MaximumLength*3,3,true,MaximumRules,8192),"解锁规则");int schema=Number(root,"schema");
+   if(schema==6){
+    schema=Number(root,"ruleSchema");
+    object data;if(!root.TryGetValue("catalog",out data)||!(data is object[]))throw new InvalidDataException(UiLanguage.IsEnglish?"Invalid equipment catalog.":"装备目录格式无效。");
+    foreach(var row in (object[])data){
+     var entry=Map(row,"catalog");Shape(entry,"code","alias","category");
+     document.Catalog.Add(new CustomKitCatalogOverride{Code=Text(entry,"code"),Alias=Text(entry,"alias"),Category=Number(entry,"category")});
+    }
+    root.Remove("catalog");root.Remove("ruleSchema");
+   }
+   if(schema==1)Shape(root,"schema","rules");else if(schema==4||schema==5){document.accessPresetOffered=schema==5;Shape(root,"schema","rules","pyrules");document.ContainsPythonRules=true;var python=root["pyrules"] as object[];if(python==null)throw new InvalidDataException("Python 规则须为数组。");foreach(var item in python){var rule=Map(item,"Python 规则");bool access=Text(rule,"kind")=="access";if(access)Shape(rule,"id","name","description","kind","enabled","killsPerLevel","script","minutes");else Shape(rule,"id","name","description","kind","enabled","killsPerLevel","script");if(!(rule["enabled"] is bool))throw new InvalidDataException("Python 规则开关无效。");document.PythonRules.Add(new CustomKitPythonRule{Id=Text(rule,"id"),Name=Text(rule,"name"),Description=Text(rule,"description"),Kind=Text(rule,"kind"),Minutes=access?Number(rule,"minutes"):3,Enabled=(bool)rule["enabled"],KillsPerLevel=Number(rule,"killsPerLevel"),Script=Text(rule,"script")});}}else if(schema==2||schema==3){document.ContainsProgression=true;document.ContainsRuleMode=schema==3;Shape(root,"schema","rules","progression");var progression=Map(root["progression"],"Python 游戏规则");if(schema==3)Shape(progression,"enabled","killsPerLevel","script","mode");else Shape(progression,"enabled","killsPerLevel","script");if(!(progression["enabled"] is bool))throw new InvalidDataException("Python 规则开关无效。");document.Progression=new CustomKitProgression{Enabled=(bool)progression["enabled"],Mode=schema==3?Text(progression,"mode"):"unlock",KillsPerLevel=Number(progression,"killsPerLevel"),Script=Text(progression,"script")};}else throw new InvalidDataException("不支持的解锁规则版本。");var rules=root["rules"] as object[];if(rules==null)throw new InvalidDataException("解锁规则须为数组。");foreach(object item in rules){var rule=Map(item,"解锁规则项");Shape(rule,"equipment","title","teams","classes","condition","contexts");document.Rules.Add(new CustomKitUnlockRule{Equipment=Text(rule,"equipment"),Title=Text(rule,"title"),Teams=Number(rule,"teams"),Classes=Number(rule,"classes"),Condition=Text(rule,"condition"),Contexts=Number(rule,"contexts")});}if(document.Progression.Mode=="access")throw new InvalidDataException("Python 规则模式无效。");document.UpgradeBuiltinScripts();document.Validate();return document;
   }
   void UpgradeBuiltinScripts(){
    Progression.Script=CustomKitProgression.UpgradeBuiltinScript(Progression.Mode,Progression.Script);

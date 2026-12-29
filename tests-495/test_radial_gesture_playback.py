@@ -42,12 +42,15 @@ static bool GestureStamp(void*,GestureFileStamp& stamp){
     radial = read("RadialGestureP1.h")
     retarget = read("ArmRetarget.h")
     axes = retarget[retarget.index("struct Axis"):retarget.index("// Target is a complete")]
-    chunks = [read("UniversalRigidPose.h").split("static bool PoseCorrect(")[0],
+    deadlines=next(line for line in radial.splitlines() if line.startswith('static constexpr u32 GestureDurationMs='))
+    chunks = [deadlines,read("UniversalRigidPose.h").split("static bool PoseCorrect(")[0],
               extract(root, "static PoseMatrix RootArmInterpolate("),
               extract(radial, "static float GestureEase("),read("GestureResourceBindings.h"), read("GestureInflater.h"), baf, archive,
               read("GesturePlayback.h"),read("GestureParameters.h").split("static GestureParameters GestureReadParameters")[0],
               read("GestureMotion.h").split("static void GestureMotionOffset")[0], read("GestureEdges.h"),
-              "namespace ArmRetarget {" + axes + "}", read("GestureTrajectory.h")]
+              "namespace ArmRetarget {" + axes + "}", read("GestureTrajectory.h"),
+              'struct { GestureParameters params; u32 command,variant; } gesture_session;',
+              extract(radial,'static void GesturePresentationSample(')]
     return source.replace("// PRODUCTION", "\n".join(chunks).replace("#pragma once", ""))
 
 

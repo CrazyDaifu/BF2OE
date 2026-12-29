@@ -24,7 +24,6 @@ __declspec(dllexport) volatile LineStats CustomKitP349UiLineTrace={0x32494c43};
 static bool Busy=false;
 extern "C" __declspec(dllexport) U __cdecl CustomKitP349ApplyLauncherLayout();
 static void BuildDirectory();
-static void ShowDirectory(U direction);
 static void ResetDirectory();
 static void ResetIconResourceCache();
 static void ResetEditor();
@@ -33,6 +32,8 @@ static void BeginUnlockNoticeHud();
 static bool HandleUnlockNoticeCommand(const char*);
 static void SealUnlockNoticeHud();
 static void ResetPanelLayout();
+static void beginCatalog();
+static bool catalogCommand(const char*);
 static bool HandleEditorCommand(const char*);
 static U SavedIconHud(U,U);
 static U field(U p,U n){return *(U*)(p+n);}
@@ -133,7 +134,7 @@ extern "C" __declspec(dllexport) void __cdecl CustomKitP349ObserveMount(void* fs
 }
 static void bootstrap(void* console){
  ResetIconResourceCache();
- AccessRequired=false;AccessDrawn=-1;
+ beginCatalog();AccessRequired=false;AccessDrawn=-1;
  BeginUiRulesHud();
  BeginUnlockPolicyHud();
  BeginProgressionHud();
@@ -191,16 +192,13 @@ extern "C" U __cdecl CustomKitP349PrivateCommand(U cmd){
  char text[192];if(!copyString((Str*)field(cmd,0x24),text,192)){if(UnlockPolicyBuilding)UnlockPolicyFailed=true;return 0;}
  if(equals(text,"__ckxp_ready")){SealUiRulesHud();SealProgressionHud();SealUnlockNoticeHud();SealUnlockPolicyHud();++CustomKitP349ExternalTrace.ready;ResetPanelLayout();}
  else if(equals(text,"__ckxp_access")){if(UnlockPolicyBuilding)AccessRequired=true;}
+ else if(catalogCommand(text)){}
  else if(HandleProgressionCommand(text)){}
  else if(HandleUnlockNoticeCommand(text)){}
  else if(HandleUnlockPolicyCommand(text)){}
  else if(HandleUiRuleCommand(text)){}
  else if(HandleEditorCommand(text)){}
- else if(equals(text,"__ckxp_open")){++CustomKitP349ExternalTrace.opens;ShowDirectory(0);}
- else if(equals(text,"__ckxp_close"))++CustomKitP349ExternalTrace.closed;
  else if(equals(text,"__ckxp_line_ack"))++CustomKitP349UiLineTrace.acks;
- else if(equals(text,"__ckxp_next"))ShowDirectory(1);
- else if(equals(text,"__ckxp_prev"))ShowDirectory(2);
  else return 0;
  typedef void (__thiscall* Assign)(U,const char*);(*(Assign*)0x87f404)(cmd+0xa4,"External pack P1 diagnostic observed.");*(B*)(cmd+0xa0)=1;return cmd+0xa4;
 }
@@ -242,8 +240,8 @@ static U refreshKitName(U team,U position){
 extern "C" void __cdecl CustomKitP349ObserveKit(U cmd){
  if(!CustomKitP349Enabled||!cmd||field(cmd,0)!=0x895020||field(cmd,0x20)!=4||!field(cmd,0x24)||!field(cmd,0x28))return;
  U team=field(field(cmd,0x24),0),slot=field(field(cmd,0x28),0);if(team<1||team>2||slot>6)return;
- if(team==1&&slot==0){ResetProgressionRound();NotifyProgressionUi();++CustomKitP349ExternalTrace.generation;ResetDirectory();ResetEditor();for(U k=0;k<14;k++)CustomKitP349ExternalTrace.kits[k][0]=0;}
- char name[64];if(copyString((Str*)field(cmd,0x2c),name,64)){U k=(team-1)*7+slot;for(U i=0;i<64;i++){CustomKitP349ExternalTrace.kits[k][i]=name[i];if(!name[i])break;}++CustomKitP349ExternalTrace.kitEvents;bool complete=true;for(U n=0;n<14;n++)if(!CustomKitP349ExternalTrace.kits[n][0])complete=false;if(complete)NotifyProgressionUi();}
+ if(team==1&&slot==0){ResetProgressionRound();++CustomKitP349ExternalTrace.generation;ResetDirectory();ResetEditor();for(U k=0;k<14;k++)CustomKitP349ExternalTrace.kits[k][0]=0;}
+ char name[64];if(copyString((Str*)field(cmd,0x2c),name,64)){U k=(team-1)*7+slot;for(U i=0;i<64;i++){CustomKitP349ExternalTrace.kits[k][i]=name[i];if(!name[i])break;}++CustomKitP349ExternalTrace.kitEvents;bool complete=true;for(U n=0;n<14;n++)if(!CustomKitP349ExternalTrace.kits[n][0])complete=false;if(complete||(team==1&&slot==0))NotifyProgressionUi();}
 }
 extern "C" __declspec(dllexport,naked) void CustomKitP349SetKitHook(){__asm{pushfd
  pushad

@@ -99,6 +99,19 @@ static void boundaries(){
   const auto r=check(wide,Memory::root);assert(r.valid==(leaves<=255));
   if(r.valid)assert(r.leaves==leaves);else assert(r.evidence.reason==TopologyFailure::Limit);
  }
+ // No external visit budget: exercise the local cycle check with a
+ // back edge to every earlier node, including the end of the live range.
+ for(unsigned size:{31u,32u,33u,64u,128u,254u}){
+  Memory m;m.branch(m.root,0x20000);
+  for(unsigned i=0;i<size;++i)m.node(0x20000+256*i,m.text,i+1<size?0x20100+256*i:0);
+  auto layout=inspectLayout(m.root,m.exe,parent,m);
+  assert(layout.valid&&layout.leaves==size);++cases;
+  for(unsigned i=0;i<size;++i){
+   m.words[0x20004+256*(size-1)]=0x20000+256*i;
+   layout=inspectLayout(m.root,m.exe,parent,m);
+   assert(layout.evidence.reason==TopologyFailure::Cycle&&layout.evidence.visited==size+1);++cases;
+  }
+ }
  // Deep child chains, a self-cycle and a sibling cycle keep their exact gates.
  for(unsigned depth:{1u,31u,32u,33u}){
   Memory deep;for(unsigned i=0;i<depth;++i)deep.branch(Memory::root+0x100*i,i+1<depth?Memory::root+0x100*(i+1):0);

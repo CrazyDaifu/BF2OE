@@ -179,6 +179,23 @@ inline const char* eligibility(unsigned i,bool side){
     if(side)return i<sizeof(lateral)/sizeof(*lateral)?lateral[i]:"NotChecked";
     return i<sizeof(reload)/sizeof(*reload)?reload[i]:"NotChecked";
 }
+inline void parts_json(std::ostream& out,const PartSample& p){
+    out<<R"({"lod":)"<<p.lod<<R"(,"count":)"<<p.count<<R"(,"splitMask":)"<<p.borrowed;
+    const PartStage* stages[]={&p.before,&p.after,&p.hierarchy};
+    const char* names[]={"before","after","hierarchy"};
+    for(unsigned i=0;i<3;i++){
+        out<<",\""<<names[i]<<"\":[";
+        bool comma=false;
+        for(unsigned k=1;k<16;k++)if(stages[i]->valid&(1u<<k)){
+            if(comma)out<<',';
+            comma=true;out<<'['<<k;
+            for(float v:stages[i]->relative[k-1]){out<<',';action_value(out,v);}
+            out<<']';
+        }
+        out<<']';
+    }
+    out<<'}';
+}
 inline void action_json(std::ostream& out,const ActionSample& a,const ActionSample* prior){
     if(!a.pass){out<<"null";return;}
     out<<"{\"pass\":"<<a.pass<<",\"weaponName\":";

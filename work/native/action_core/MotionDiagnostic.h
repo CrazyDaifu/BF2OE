@@ -24,6 +24,7 @@ struct Scope {
  PoseMatrix camera,root,mesh,relative;
  u32 actionActor,actionWeapon,actionContext,actionEpoch;
  bf2oe_motion_schedule::ActionSample actions;
+ bf2oe_motion_schedule::PartSample parts;
  OwnedMotion::Bridge bridge;
  u32 p1Decision,p1Phase,p1Ammo,p1PriorBorrow,p1ActualActor;
  OwnedMotion::ContextToken contexts[Depth];InvocationCompletion::Stack contextCalls;
@@ -88,6 +89,7 @@ static OwnedMotion::Input Input(u32 tid,void* expectedContext=0,void* expectedSk
 static volatile long scheduleLock=0,scheduleDropped=0;
 static u32 scheduleStart=0;
 static bf2oe_motion_schedule::Snapshot schedule={};
+static bf2oe_motion_schedule::PartSample lastParts={};
 static bf2oe_motion_palette::History paletteHistory={};
 static PoseMatrix Read(void* pose,u32 slot);
 #include "MotionScheduleActions.h"
@@ -125,6 +127,25 @@ static void MarkHierarchy(void* skeleton,u32 tid,Stage stage){
  ScheduleLeave();
 }
 #include "MotionSprint.h"
+// Read only inside an active diagnostic and a validated 70-bone hierarchy.
+static void ScheduleParts(bf2oe_motion_schedule::PartStage& stage,const void* source,u32 stride,u32 count){
+ stage.valid=0;
+ if(!source||count<2||count>16)return;
+ const auto* bytes=static_cast<const u8*>(source)+54*stride;
+ const PoseMatrix& gun=*reinterpret_cast<const PoseMatrix*>(bytes);
+ if(!PoseRigid(gun))return;
+ const auto inv=PoseInv(gun);
+ for(u32 k=1;k<count;k++){
+  const auto& part=*reinterpret_cast<const PoseMatrix*>(bytes+k*stride);
+  if(!PoseRigid(part))continue;
+  const auto m=PoseMul(part,inv);
+  const auto q=PoseFromMatrix(m);
+  auto* out=stage.relative[k-1];
+  out[0]=m.a[12];out[1]=m.a[13];out[2]=m.a[14];
+  out[3]=q.x;out[4]=q.y;out[5]=q.z;out[6]=q.w;
+  stage.valid|=1u<<k;
+ }
+}
 static bool ScheduleMatches(const Scope& s,const OwnedMotion::Input& in){
  return s.actions.pass&&s.actions.pass==s.pass&&s.pose==in.pose&&s.definition==in.definition&&
         s.actionActor==(u32)in.actor&&s.actionWeapon==(u32)in.weapon&&
@@ -164,8 +185,14 @@ static void ScheduleObserve(const Scope& s,const OwnedMotion::Input& in,bool hie
    if(!hierarchy)CompleteMovement(in,s.bridge.epoch,pose.serial);
    if(hierarchy){
     schedule.action.pass=0;
-    if(ScheduleMatches(s,in))
+    lastParts.serial=0;
+    if(ScheduleMatches(s,in)){
         schedule.action=s.actions;
+        if(s.parts.pass==s.actions.pass&&s.parts.count>1){
+         lastParts=s.parts;lastParts.serial=pose.serial;
+         ScheduleParts(lastParts.hierarchy,palette,64,lastParts.count);
+        }
+    }
     PublishMovement(in,s.bridge.epoch,schedule.action.pass);
     schedule.mesh=(u32)field<void*>(in.actor,0x38);
     u32 hash=2166136261u;
@@ -252,6 +279,7 @@ static int MotionScheduleControl(u32 command,u32 address,u32 bytes){
  if(command==bf2oe_motion_schedule::Begin){
   volatile u32* words=(volatile u32*)&schedule;
   for(u32 i=0;i<sizeof(schedule)/4;++i)words[i]=0;
+  lastParts.serial=0;
   _InterlockedExchange(&markLoss,0);
   volatile u32* stageWords=(volatile u32*)&timing;
   for(u32 i=0;i<sizeof(timing)/4;++i)stageWords[i]=0;
@@ -259,6 +287,12 @@ static int MotionScheduleControl(u32 command,u32 address,u32 bytes){
   ResetMovement();
   _InterlockedExchange(&scheduleDropped,0);scheduleStart=clock_ms();
   _InterlockedExchange(&scheduleActive,1);ScheduleLeave();return 1;
+ }
+ if(command==bf2oe_motion_schedule::ReadParts&&scheduleActive&&address&&bytes==sizeof(lastParts)&&lastParts.serial){
+  const auto* words=(const u32*)&lastParts;
+  volatile u32* out=(volatile u32*)address;
+  for(u32 i=0;i<bytes/4;i++)out[i]=words[i];
+  ScheduleLeave();return 1;
  }
  if(command==bf2oe_motion_schedule::ReadTiming&&scheduleActive&&address&&bytes==sizeof(timing)){
   const auto& u=schedule.update;
@@ -376,6 +410,18 @@ extern "C" void __cdecl MotionObserveBoundary(u32 event,void* skeleton,void* act
     a.pass=s->pass;
     a.stages=ScheduleLocalPose(in,a.before)?1u:0u;
     ScheduleActions(a,in);
+    auto& parts=s->parts;
+    parts.pass=0;
+    void *zoom=nullptr,*selected=nullptr,*renderer=nullptr;
+    if(SideZoomLodDisplayedOwner(in.actor,zoom,selected,renderer)&&selected==in.weapon&&renderer&&
+       ads_sight_renderer&&field<void*>(renderer,0)==(const u8*)ads_sight_renderer+0x21b350){
+     parts.count=field<u32>(renderer,0x1dc);
+     parts.lod=field<u32>(renderer,0x290);
+     if(parts.count>1&&parts.count<=16&&parts.lod<8){
+      parts.pass=a.pass;parts.borrowed=parts.after.valid=0;
+      ScheduleParts(parts.before,in.pose,72,parts.count);
+     }
+    }
     a.sightEntry=a.reloadInstance?root_reload.sightEntry:0;
     a.sightStatus=0;
     a.sightBound=ads_sight_lookup!=nullptr;
@@ -396,6 +442,10 @@ extern "C" void __cdecl MotionObserveBoundary(u32 event,void* skeleton,void* act
    }
    if(event==3&&ScheduleMatches(*s,in)){
     if(ScheduleLocalPose(in,a.after))a.stages|=2u;
+    if(s->parts.pass==a.pass){
+     ScheduleParts(s->parts.after,in.pose,72,s->parts.count);
+     if(root_temporary.active&&root_temporary.pose==in.pose)s->parts.borrowed=root_temporary.partMask;
+    }
     if(a.reloadInstance&&a.reloadInstance==(u32)root_reload.instance&&root_reload.actor==in.actor&&
        root_reload.weapon==in.weapon&&root_reload.context==in.context)a.sightStatus=root_reload.sightStatus;
     const auto& bolt=bolt_fallback_receipt;

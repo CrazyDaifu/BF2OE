@@ -442,6 +442,29 @@ inline bool split_axes(const Borrowed& mesh,const Segment& s,U slot,Selection& o
     }
     out.lanes=lanes;out.curved=1;out.sharedSegment=true;return true;
 }
+// Upload only. Curved glass can overlap the next layer in Z even when
+// their optical centers are distinct. Require a compact stack of complete
+// sheets on one part. Never grow the mask by unioning projected outlines.
+inline const Anchor* coaxial_eye(const Anchor* layers,U count){
+    if(count<2||count>4)return nullptr;
+    const Anchor* eye=layers;
+    for(U i=0;i<count;++i){
+        const auto& a=layers[i];
+        if(a.role!=Role::Curved&&!(a.role==Role::Flat&&a.filled))return nullptr;
+        if(a.z<eye->z)eye=&a;
+        for(U j=0;j<i;++j){
+            const auto& b=layers[j];
+            const float rx=(std::min)(a.rx,b.rx),ry=(std::min)(a.ry,b.ry);
+            const float gap=std::fabs(a.z-b.z);
+            if(a.part!=b.part||gap<=.0005f||gap>(std::min)(rx,ry)||
+               std::fabs(a.rx-b.rx)>.15f*rx||std::fabs(a.ry-b.ry)>.15f*ry||
+               std::fabs((a.x+a.axisX)-(b.x+b.axisX))>.10f*rx||
+               std::fabs((a.y+a.axisY)-(b.y+b.axisY))>.10f*ry||
+               std::fabs(a.tiltX-b.tiltX)>.10f||std::fabs(a.tiltY-b.tiltY)>.10f)return nullptr;
+        }
+    }
+    return eye;
+}
 inline Selection select(const Borrowed& mesh,U lod){
     Selection result{};
     if(mesh.count>MaxLods||lod>=mesh.count)return result;
@@ -531,6 +554,13 @@ inline Selection select(const Borrowed& mesh,U lod){
            std::fabs(front.rx-rear.rx)<.25f*front.rx&&std::fabs(front.ry-rear.ry)<.25f*front.ry){
             result.anchor=front;result.anchor.paired=true;result.anchor.matchedFaces=true;
             result.flat=front.role==Role::Flat;result.curved=front.role==Role::Curved;
+            return result;
+        }
+    }
+    if(!result.eyeFaces&&!result.rings&&(result.curved>1||(!result.curved&&count>2))){
+        if(const auto* eye=coaxial_eye(hints,count)){
+            result.anchor=*eye;result.anchor.paired=result.anchor.matchedFaces=true;
+            result.curved=eye->role==Role::Curved;result.flat=eye->role==Role::Flat;
             return result;
         }
     }

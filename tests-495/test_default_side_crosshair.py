@@ -93,7 +93,22 @@ static struct {
  struct {bool side;float lowering;} motion;
  struct {void* context;u32 pose;} contract;
  void *actor,*weapon;
+ bool hudRefresh,needsSync;
+ u32 generation;
 } default_side;
+static bool mainThread=true,restored=false;
+static bool RootAdsSightMainThread(){return mainThread;}
+struct {u32 serial;void *skeleton,*sideLodActor;float sideLodPhase;bool sideLodReady,sideLodCommitted;
+ void* mainHudWeapon;u32 mainHudGeneration;} display_scope;
+namespace DisplayHistory {static struct {bool interrupted;} pending;}
+namespace SwimEntryHolster {static void finishPalette(void*){}}
+static bool DisplayPoseCanEvaluate(){return true;}
+static void DisplayPoseEnd(void*){restored=true;}
+static void BoltFallbackCommit(void*,u32){}
+static void GestureEnd(void*){}
+static void SideZoomLodPresent(void*,float,bool){}
+static void DefaultSideRememberModelPose(void*,void*,bool){}
+static void DefaultSideRememberSource(void*,bool){}
 static bool DefaultSideLive(){return reticleOwner&&liveActor&&currentWeapon&&currentWeapon==default_side.weapon;}
 static bool SideZoomLodHasFullModelPair(void* a){return a==actor&&completeReticleModel;}
 static bool SideZoomLodMechanicalHud(void* a){return a==actor&&boltReticleModel;}
@@ -126,6 +141,7 @@ static void check(bool value,const char* label){++checks;if(!value){std::fprintf
 static void __fastcall notify(void* source,void*,u32 eventClass,u32 eventId,void* complete,void* argument){
  check(source==nativeEventObject&&eventClass==2&&eventId==31&&complete==zoomComplete&&!argument,"native SetZoom event shape");
  check(handoverStage==2,"HUD event follows entry synchronization and FOV handover");
+ if(useLiveReticle)check(restored&&!default_side.hudRefresh,"notify only after pose restore and consume pending refresh");
  ++refreshCalls;cachedGui=AimModeFilterGuiIndex(SideWeaponHudIndex(hud,0,0));
 }
 static void reset(){
@@ -361,19 +377,45 @@ int main(){
  RuntimeConfig.defaultSideCrosshairEnabled=0;genericSide=true;
  AimModeNotifyGuiIndex();check(refreshCalls==2,"disabled fallback cannot trigger a redundant refresh");
 
+ reset();genericAimBinding=useLiveReticle=true;handoverStage=2;refreshCalls=0;
+ authoredAds=nativeGui=6000; // independent of the dedicated 53 -> 52 filter
+ field<void*>(zoomComplete,0xc)=weapon;field<u32>(tpl,0xd8)=authoredAds;
+ hudVtable[0x50/4]=reinterpret_cast<void*>(&getTemplate);
+ default_side.motion.side=false;default_side.hudRefresh=true;default_side.generation=12;
+ display_scope={42,actor,actor,1,false,true,weapon,12};
+ auto finish=[](){restored=false;RootLocalRestore(actor);};
+ completeReticleModel=true;finish();
+ check(!refreshCalls&&default_side.hudRefresh,"held full pose keeps SIDE");
+ completeReticleModel=false;scopeReticleModel=true;
+ DisplayHistory::pending.interrupted=true;finish();DisplayHistory::pending.interrupted=false;
+ mainThread=false;finish();mainThread=true;
+ display_scope.mainHudGeneration=11;finish();display_scope.mainHudGeneration=12;
+ currentWeapon=nullptr;finish();currentWeapon=weapon;
+ pendingReticleLevel=0;finish();pendingReticleLevel=0xffffffffu;
+ default_side.motion.side=true;finish();default_side.motion.side=false;
+ default_side.needsSync=true;finish();default_side.needsSync=false;
+ localZoom=false;finish();localZoom=true;
+ currentEvents=nullptr;finish();currentEvents=nativeEventObject;
+ check(!refreshCalls&&default_side.hudRefresh,"failed, reversed or stale handover preserves input fallback");
+ finish();
+ check(refreshCalls==1&&cachedGui==6000&&!default_side.hudRefresh,"MAIN GUI restored on commit without another input");
+ check(LensReticleSight(weapon,currentZoom)==NativeAim,"same-frame MAIN clipping branch");
+ finish();check(refreshCalls==1,"no duplicate notification");
  std::printf("{\"scope\":\"SOURCE_EXTRACTED_X86_SYNTHETIC_HUD\",\"checks\":%u,\"passed\":true}\n",checks);return 0;
 }
 '''
 
 
-def fixture(source, presentation, runtime, side_input):
+def fixture(source, presentation, runtime, side_input, reload_policy):
     signatures = ('static bool Mk47UsesDirectSideReticle(', 'static u32 LensReticleSight(', 'static u32 LensHudSight(', 'static bool ProfileSideHudIndex(', 'static bool ProfileCrosshairOverride(', 'static u32 SideHipHudIndexFrom(', 'static u32 SideHipHudIndex(', 'extern "C" u32 __fastcall SideWeaponHudIndex(',
-                  'extern "C" u32 __cdecl AimModeFilterGuiIndex(', 'extern "C" void __cdecl AimModeNotifyGuiIndex(')
+                  'extern "C" u32 __cdecl AimModeFilterGuiIndex(', 'static bool AimModeTryNotifyGuiIndex(', 'extern "C" void __cdecl AimModeNotifyGuiIndex(')
     dispatch = function(runtime, 'static void AimModeSwitchInput(void* ring,void* packet,void* actor) {')
     switch_tail = dispatch[dispatch.index('    typedef void (__thiscall* Mask)(void*,u32);'):]
     pending_scope = function(side_input, 'static bool DefaultSidePendingScopeHandoff()')
     reticle = function(side_input, 'static bool DefaultSideReticleHud()').replace('DefaultSideReticleHud', 'ActualDefaultSideReticleHud', 1)
     return (PREFIX + presentation + '\n' + pending_scope + '\n' + reticle + '\n' + '\n'.join(function(source, signature) for signature in signatures)
+            + '\n' + function(reload_policy, 'static void RefreshCommittedMainHud(')
+            + '\n' + function(reload_policy, 'static void __cdecl RootLocalRestore(')
             + '\nstatic void ApplyDedicatedAimSwitchTail(int profileIndex){\n'
             + '    const bool authored=AuthoredAimCurrent(currentWeapon,aimContext);\n' + switch_tail + SUFFIX)
 
@@ -448,7 +490,8 @@ def main():
     runtime = root / 'work/native/runtime.cpp'
     side_input = root / 'work/native/action_core/DefaultSideInput.h'
     cpp.write_text(fixture(source.read_text(encoding='utf-8-sig'), presentation.read_text(encoding='utf-8-sig'),
-                           runtime.read_text(encoding='utf-8-sig'), side_input.read_text(encoding='utf-8-sig')), encoding='utf-8')
+                           runtime.read_text(encoding='utf-8-sig'), side_input.read_text(encoding='utf-8-sig'),
+                           (side_input.parent/'NativeRootReloadPolicy.h').read_text(encoding='utf-8-sig')), encoding='utf-8')
     env, cl = vc_environment()
     subprocess.run([cl, '/nologo', '/EHsc', '/W4', '/O2', '/utf-8', '/I' + str(presentation.parent), '/I' + str(root / 'lens-mvp/source'), str(cpp), '/Fo' + str(out / 'side_crosshair_fixture.obj'), '/Fe' + str(exe), '/link', '/MACHINE:X86'], cwd=out, env=env, check=True)
     result = json.loads(subprocess.check_output([str(exe)], cwd=out, env=env, text=True))

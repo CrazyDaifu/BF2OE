@@ -11,6 +11,7 @@
 #include "weapon_gui_role.hpp"
 #include "wide_picture_guard_native.hpp"
 #include "wide_picture_fade_diagnostic.hpp"
+#include <algorithm>
 #include <cstring>
 namespace hudanchor {
 // Values are also emitted by the existing diagnostic log. Keep their numbering.
@@ -66,10 +67,11 @@ template<class Read> TreeLayout inspectLayout(uint32_t root,uint32_t exe,const f
                                              hudfirstblock::SideProof* proof=nullptr,hudtextedge::Evidence* edgeEvidence=nullptr,
                                              float wideWidth=0,float wideHeight=0,bool captureWideEvidence=true,
                                              widefade::Evidence* fadeEvidence=nullptr,unsigned* fadeBudget=nullptr,
-                                             Read* fadeRead=nullptr,bool allowOffscreenOccupied=false)noexcept {
+                                             Read* fadeRead=nullptr,bool allowOffscreenOccupied=false,
+                                             bool (*fadeScene)()=nullptr)noexcept {
  if(proof){*proof={};proof->observed=true;}
  if(edgeEvidence)*edgeEvidence={};
- if(fadeEvidence)*fadeEvidence={};
+ if(fadeEvidence)fadeEvidence->status=widefade::Status::NotCaptured;
  TreeLayout out;uint64_t hash=1469598103934665603ull;
  using hudnative::Rect;
  struct Work {uint32_t node;unsigned rect,depth;bool weaponGui,nestedSplit;uint32_t nearestSplit;bool knownPosition,effectPosition;};
@@ -111,7 +113,8 @@ template<class Read> TreeLayout inspectLayout(uint32_t root,uint32_t exe,const f
  while(pending){const Work work=todo[--pending];const uint32_t node=work.node;detail.node=node;detail.vptr=detail.draw=0;detail.communication={};failureInChildScope=work.nestedSplit;
   if(!node||node>UINT32_MAX-0x28||count==256||work.depth>32)return fail(TopologyFailure::Limit);
   if(budget&&!budget->visit(node))return fail(budget->failure);
-  for(unsigned i=0;i<count;++i)if(seen[i]==node)return fail(TopologyFailure::Cycle);seen[count++]=node;
+  if(count&&std::find(seen,seen+count,node)!=seen+count)return fail(TopologyFailure::Cycle);
+  seen[count++]=node;
   HudOuterSibling header;
   if(!readHudOuterSibling(node,read,header))return fail(TopologyFailure::HeaderRead);
   const uint32_t v=header.vptr,draw=header.draw;
@@ -393,7 +396,7 @@ template<class Read> TreeLayout inspectLayout(uint32_t root,uint32_t exe,const f
  // The owner supplies a process-lifetime budget; clamp an accidental larger
  // value before the helper's own one-per-attempt decrement.
  if(!stopAtDomains&&fadeEvidence&&fadeBudget&&fadeRead&&fadeRead!=&read&&wide.evidence.reason==widepicture::Reject::ShowFade&&
-    wide.geometryNode&&wide.witness.node){
+    wide.geometryNode&&wide.witness.node&&*fadeBudget&&(!fadeScene||fadeScene())){
   if(*fadeBudget>4)*fadeBudget=4;
   widefade::capture(wide,exe,*fadeBudget,*fadeRead,*fadeEvidence);
  }

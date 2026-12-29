@@ -40,6 +40,14 @@ static volatile long UnlockNoticeWakePending=0;
 struct UnlockNoticeStats {U magic,version,posted,dispatched,shown,hidden,missingIcon,missingName,uiErrors,stale,apiErrors,skipped,lastEpoch,lastLevel;};
 extern "C" {__declspec(dllexport) UnlockNoticeStats CustomKitP349UnlockNoticeTrace={0x344e5543,1};}
 
+static void playLoadoutNotice(){
+ if(!UnlockNoticeSoundEnabled)return;
+ static U last=0;
+ if(ReadUnlockNoticeTicks){
+  U now=ReadUnlockNoticeTicks();if(last&&now-last<300)return;last=now;
+ }
+ if(!uiLine("sound.playSound unlockPress"))++CustomKitP349UnlockNoticeTrace.apiErrors;
+}
 static void NotifyProgressionUi(){
  _InterlockedExchange(&UnlockNoticeWakePending,1);resolveExtraApis();
  U hwnd=GameWindow;if(hwnd&&PostWindow){if(PostWindow(hwnd,UnlockNoticeMessage,Progression.epoch,CustomKitP349ExternalTrace.generation))++CustomKitP349UnlockNoticeTrace.posted;else ++CustomKitP349UnlockNoticeTrace.apiErrors;}
@@ -115,7 +123,15 @@ static bool UnlockNoticeFrame(U alpha,U level,U elapsed){
  if(!UnlockNoticeIconFrame(elapsed,level)){++CustomKitP349UnlockNoticeTrace.uiErrors;return false;}
  return UnlockNoticeLive(level)==1;
 }
+static bool RewardShown=false;
+static U RewardEpoch=0,RewardSerial=0;
+static void hideReward(bool touch){
+ if(RewardShown&&touch&&uiLine("hudBuilder.setActiveObject TopLayerHud CKXPGrantRoot"))
+  uiLine("hudBuilder.setNodePos 1600 1200");
+ RewardShown=false;
+}
 static void HideUnlockNotice(bool touchHud){
+ hideReward(touchHud);
  StopUnlockNoticeTimer();if(touchHud&&UnlockNoticeShown){UnlockNoticeRootPosition(false);++CustomKitP349UnlockNoticeTrace.hidden;}
  UnlockNoticeShown=false;
  UnlockNoticeShownLevel=0;UnlockNoticeAnimationStart=0;UnlockNoticeAlpha=1001;UnlockNoticeLastIcon.width=0;
@@ -190,11 +206,33 @@ static int ShowUnlockNoticeRow(const DirectoryRow& row){
  UnlockNoticeShown=true;UnlockNoticeShownLevel=row.level;
  if(!borrow.live()||UnlockNoticeLive(row.level)!=1||!UnlockPolicyAllows(row.name,UnlockNoticeRange.team,UnlockNoticeRange.position)){HideUnlockNotice(true);return false;}
  // One registered menu sound per accepted notice, never per fade frame.
- if(UnlockNoticeSoundEnabled&&!uiLine("sound.playSound unlockPress"))++CustomKitP349UnlockNoticeTrace.apiErrors;
+ playLoadoutNotice();
  ++CustomKitP349UnlockNoticeTrace.shown;CustomKitP349UnlockNoticeTrace.lastEpoch=UnlockNoticeRange.epoch;CustomKitP349UnlockNoticeTrace.lastLevel=row.level;return true;
 }
+static bool showReward(){
+ if(!GrantNoticePending||!UnlockNoticeHudHeader||!UnlockNoticeWindow||!UnlockPolicyReady()||
+    !CustomKitP349ExternalTrace.ready)return false;
+ if(_InterlockedCompareExchange(&ProgressionLock,1,0))return ArmUnlockNoticeTimer(50);
+ U value=(U)_InterlockedExchange(&GrantNoticePending,0);
+ RewardEpoch=Progression.epoch;RewardSerial=UnlockNoticeHudSerial;
+ _InterlockedExchange(&ProgressionLock,0);
+ if(!value)return false;
+ TextBuffer image;image.add("hudBuilder.setPictureNodeTexture Ingame/BF2OECKXP/editor/grant");image.number(value&7);
+ TextBuffer duration;duration.add("hudBuilder.setTextNodeString \"");
+ if(value>>3){duration.number(value>>3);duration.add(" s");}else duration.add(" ");
+ duration.add("\"");
+ if(!uiLine("hudBuilder.setActiveObject CKXPGrantRoot CKXPGrantTextPictureNode")||!uiLine(image.b)||
+    !uiLine("hudBuilder.setActiveObject CKXPGrantRoot CKXPGrantTimeTextNode")||!uiLine(duration.b)||
+    !ArmUnlockNoticeTimer(UnlockNoticeDuration))return false;
+ if(!uiLine("hudBuilder.setActiveObject TopLayerHud CKXPGrantRoot")||!uiLine("hudBuilder.setNodePos 0 0")){
+  StopUnlockNoticeTimer();return false;
+ }
+ RewardShown=true;
+ playLoadoutNotice();
+ return true;
+}
 static void PumpUnlockNotices(){
- if(UnlockNoticeShown)return;
+ if(UnlockNoticeShown||RewardShown||showReward())return;
  for(U attempt=0;attempt<8;attempt++){
   if(!UnlockNoticeHasRange){
    if(!ProgressionNoticeCount)return;
@@ -221,13 +259,23 @@ static bool DispatchUnlockNoticeWindow(U hwnd,U message,U wp,U lp){
  if(ownWake){_InterlockedExchange(&UnlockNoticeWakePending,0);++CustomKitP349UnlockNoticeTrace.dispatched;if(wp!=Progression.epoch||lp!=CustomKitP349ExternalTrace.generation){UnlockNoticeBusy=false;return true;}}
  // First metadata is needed by Python match() before any kill can publish a
  // notice. Build on the UI thread even when the notification queue is empty.
- if(ownWake&&CustomKitP349Enabled&&CustomKitP349ExternalTrace.ready&&UnlockPolicyReady()&&ProgressionConfiguredEnabled&&CustomKitP349DirectoryTrace.generation!=CustomKitP349ExternalTrace.generation)BuildDirectory();
+ if(ownWake&&CustomKitP349Enabled&&CustomKitP349ExternalTrace.ready&&UnlockPolicyReady()&&CustomKitP349ExternalTrace.generation){
+  static U observedKits=0;
+  if(CustomKitP349DirectoryTrace.generation!=CustomKitP349ExternalTrace.generation||
+     observedKits!=CustomKitP349ExternalTrace.kitEvents){
+   BuildDirectory();observedKits=CustomKitP349ExternalTrace.kitEvents;
+  }
+  DirectoryReadBorrow catalog;if(catalog.live())exportCatalog();
+ }
  if(UnlockNoticeHasRange&&UnlockNoticeLive(UnlockNoticeShown?UnlockNoticeShownLevel:UnlockNoticeRange.previous)==0){HideUnlockNotice(true);ClearUnlockNoticeRange();++CustomKitP349UnlockNoticeTrace.stale;}
+ if(RewardShown&&(RewardEpoch!=Progression.epoch||RewardSerial!=UnlockNoticeHudSerial||
+    GrantNoticePending||(ProgressionRuleErrors&1)))HideUnlockNotice(true);
  if(ownTimer){
   // KillTimer does not remove already queued WM_TIMER messages. A late old
   // message cannot retire a newly armed notification before its own deadline.
   if(ReadUnlockNoticeTicks&&ReadUnlockNoticeTicks()-UnlockNoticeTimerStart<UnlockNoticeTimerDelay){UnlockNoticeBusy=false;return true;}
-  if(UnlockNoticeShown){
+  if(RewardShown)HideUnlockNotice(true);
+  else if(UnlockNoticeShown){
    int live=UnlockNoticeLive(UnlockNoticeShownLevel);
    if(live<0){if(!ArmUnlockNoticeTimer(UnlockNoticeFrameMs))HideUnlockNotice(true);UnlockNoticeBusy=false;return true;}
    U elapsed=ReadUnlockNoticeTicks()-UnlockNoticeAnimationStart;
@@ -235,6 +283,6 @@ static bool DispatchUnlockNoticeWindow(U hwnd,U message,U wp,U lp){
    else if(!UnlockNoticeFrame(UnlockNoticeEnvelope(elapsed,UnlockNoticeDuration),UnlockNoticeShownLevel,elapsed)||!ArmUnlockNoticeTimer(UnlockNoticeNextFrame(elapsed)))HideUnlockNotice(true);
   }else StopUnlockNoticeTimer();
  }
- if(!UnlockNoticeShown&&(ownWake||ownTimer||UnlockNoticeWakePending||ProgressionNoticeCount)){_InterlockedExchange(&UnlockNoticeWakePending,0);PumpUnlockNotices();}
+ if(!RewardShown&&!UnlockNoticeShown&&(ownWake||ownTimer||UnlockNoticeWakePending||ProgressionNoticeCount||GrantNoticePending)){_InterlockedExchange(&UnlockNoticeWakePending,0);PumpUnlockNotices();}
  UnlockNoticeBusy=false;return ownWake||ownTimer;
 }

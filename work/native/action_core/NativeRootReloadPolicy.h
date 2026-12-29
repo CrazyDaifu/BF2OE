@@ -30,7 +30,7 @@ extern "C" volatile u32 NativeRootReloadMode=1;
 extern "C" void* RootHierarchyReturnAddress=0;
 struct RootPolicyDebugData {volatile u32 captures,starts,applied,restored,denied,missing,weapon,ammo,level,alphaBits,context,definition,rootBeforeHash,rootRestoredHash,mechanicalBeforeHash,mechanicalAfterHash,toggles,restoreFailed;};
 extern "C" RootPolicyDebugData NativeRootReloadDebug={0};
-struct RootCacheData {void* sightIdle;u32 sightBranch,sightStance,sightActorEpoch,sightWeaponEpoch;void *actor,*weapon,*ammo,*context,*skeleton,*pose,*definition;u32 valid,stamp,settle,level,levelAt;float from;PoseMatrix relative,lastShown;u32 lastShownAt,hasLastShown;PoseMatrix lastAdsShown;u32 hasLastAdsShown;PoseMatrix lastShownAim;bool hasLastShownAim;PresentationTime::State visualClock;SemanticRig::Layout rig;ActionInertia::Phase reversal;void* parkedIdle;u32 parkedLast,parkedMask;GripSpace::Layout parkedStorage;bool rejectLift;};
+struct RootCacheData {void* sightIdle;u32 sightBranch,sightStance,sightActorEpoch,sightWeaponEpoch;void *actor,*weapon,*ammo,*context,*skeleton,*pose,*definition;u32 valid,stamp,settle,level,levelAt;float from;PoseMatrix relative,lastShown;u32 lastShownAt,hasLastShown;PoseMatrix lastAdsShown;u32 hasLastAdsShown;PoseMatrix lastShownAim;bool hasLastShownAim;PresentationTime::State visualClock;SemanticRig::Layout rig;ActionInertia::Phase reversal;void* parkedIdle;u32 parkedLast,parkedMask;GripSpace::Layout parkedStorage;bool rejectLift,parkedHands;};
 static RootCacheData root_cache={0};
 static u32 root_cache_reference_mode=0xffffffffu;
 static u32 root_cache_reference_stance=0;
@@ -63,6 +63,7 @@ extern "C" RootVisualDebugData NativeRootVisualDebug={0};
 struct RootTemporaryPose {
  volatile long active;u32 thread;void *skeleton,*pose;float original[16];u32 beforeHash,mechanicalHash,traceCall;
  void* definition;u32 bones;u8 gripMask;PoseMatrix originalArm[6];
+ u32 partMask;PoseMatrix originalParts[15];
 };
 static RootTemporaryPose root_temporary={0};
 static u32 RootBytesHash(const u8* p,u32 n){u32 h=2166136261u;for(u32 i=0;i<n;i++)h=(h^p[i])*16777619u;return h;}
@@ -253,9 +254,10 @@ static bool RootPrepare(void* actor,void* weapon,bool acceptedReference=false){
  root_cache.sightIdle=kind==AdsPoseReference::ConfirmedEndpoint?nullptr:idle;
  root_cache.sightBranch=field<u32>(context,8)&16u;root_cache.sightStance=field<u32>(context,4);
  root_cache.sightActorEpoch=ActionCoreFrame.facts.actorEpoch;root_cache.sightWeaponEpoch=ActionCoreFrame.facts.weaponEpoch;
- root_cache.relative=PoseMul(PoseMul(mesh,root),PoseInv(camera));root_cache.parkedIdle=nullptr;root_cache.parkedLast=root_cache.parkedMask=0;root_cache.rejectLift=false;
- if(generic&&!side&&!nativeDual&&kind==AdsPoseReference::Mounted&&(root_cache.relative.a[13]>.65f||!rig.revision)){
-  const auto held=ParkedAds::decide(animation,root_cache.relative,PoseMul(root,PoseInv(camera)),!rig.revision,rig.mesh,[&]()->void*{
+ root_cache.relative=PoseMul(PoseMul(mesh,root),PoseInv(camera));root_cache.parkedIdle=nullptr;root_cache.parkedLast=root_cache.parkedMask=0;root_cache.rejectLift=root_cache.parkedHands=false;
+ if(generic&&!side&&!nativeDual&&kind==AdsPoseReference::Mounted){
+  const auto base=PoseMul(root,PoseInv(camera));
+  const auto held=ParkedAds::decide(animation,root_cache.relative,base,!rig.revision,rig.mesh,[&]()->void*{
    void* bundle=DefaultSideRootTransition(NativeAimRoot(context));
    void* clip=AdsPoseReference::transitionClip(bundle);
    if(!clip||field<u8>(bundle,0x29)||field<float>(field<void*>(field<void*>(bundle,4),0),8)!=0||
@@ -263,7 +265,16 @@ static bool RootPrepare(void* actor,void* weapon,bool acceptedReference=false){
    return clip;
   });
   root_cache.parkedLast=held.last;root_cache.parkedMask=held.mask;root_cache.rejectLift=held.rejectLift;
-  if(held.last){root_cache.parkedIdle=animation;root_cache.parkedStorage=GripSpace::layout(animation);}
+  if(!held.last&&!held.rejectLift){
+   const auto paths=rig.revision?AdsArmVisibility::mapped(animation,rig):AdsArmVisibility::fixed(definition);
+   if(AdsArmVisibility::hidden(animation,paths,rig.mesh,&base,&root_cache.relative)){
+    // Noncanonical layouts allow a root correction only. Decline that
+    // correction rather than moving the entire live grip onto a hidden rig.
+    if(rig.revision)root_cache.rejectLift=true;
+    else {root_cache.parkedHands=true;root_cache.parkedLast=ParkedAds::Last;}
+   }
+  }
+  if(root_cache.parkedLast){root_cache.parkedIdle=animation;root_cache.parkedStorage=GripSpace::layout(animation);}
  }
  MountedAdsMotion::reset(generic&&!rig.revision&&!side&&!nativeDual&&kind==AdsPoseReference::Mounted&&
     !root_cache.parkedIdle&&!root_cache.rejectLift);
@@ -467,6 +478,7 @@ static bool RootKeepZoom(void* zoom){
 struct RootAcceptanceDebugData {volatile u32 calls,reason,actor,weapon,ammo,start,state,tempType,ticks,secondsBits,commit,end;};
 extern "C" RootAcceptanceDebugData NativeRootAcceptanceDebug={0};
 #include "AdsSightRuntime.h"
+#include "ReloadParts.h"
 static void RootNativeAccepted(void* actor,void* weapon,void* ammo,u32 start){
  RootSessionOwnerValidate();
  SegmentedObserve(actor,weapon,ammo,1,start);
@@ -877,7 +889,11 @@ static void __cdecl RootLocalApplyCore(void* skeleton,void* actor,u32 caller,boo
  // The SIDE display bridge owns this exit, while native receipt retirement
  // above remains independent of the native ammo/instance clocks.
  if(DefaultSideTailTakeOver(skeleton,actor,caller)){RootArmContinuityReset(now);return;}
- if(!(alpha>0&&alpha<=1)||!root_cache.valid){
+ // On re-entry the display LOD can switch before the blend clock has
+ // advanced. Do not leak one frame of the full-model reload into that view.
+ const bool hiddenEntry=alpha==0&&root_cache.parkedHands&&level==1&&live&&!root_reload.exiting&&
+    (!DefaultSideMechanicalPresentation(ctx)||DefaultSidePresentationKeepsScope());
+ if((!(alpha>0&&alpha<=1)&&!hiddenEntry)||!root_cache.valid){
   RootArmContinuityReset(now);
   PoseMatrix trial;
   const PoseMatrix* shownRoot=&root;
@@ -925,6 +941,9 @@ static void __cdecl RootLocalApplyCore(void* skeleton,void* actor,u32 caller,boo
      (mechanicalMain||SideZoomLodNativeMainPoseCompatible(actor))&&!GenericHolsterDisplayOwns(actor,weapon)&&
      ScopedReloadPresentation::publish(skeleton,actor,true)){
    AdsReloadGrip::resetHistory();
+   root_cache.hasLastShown=root_cache.hasLastAdsShown=0;
+   root_reload.zoomSeam.duration=0;root_reload.sightSwitch.duration=0;
+   if(!mechanicalMain)root_reload.hasPresented=0;
    if(mechanicalMain&&sidePose)*sidePose=RootReloadSidePose::ParkedMain;
   }
   return;
@@ -1063,6 +1082,9 @@ static void __cdecl RootLocalApplyCore(void* skeleton,void* actor,u32 caller,boo
   }
   corrected=pureAds;
  }
+ const u32 splitParts=accepted&&level==1&&!rig.revision&&!mechanicalMain&&!mechanicalSide&&
+  !default_side.owns&&!root_reload.exiting&&!GestureOwnsPresentation()&&!GenericHolsterDisplayOwns(actor,weapon)?
+  ReloadParts::select(actor,weapon,root_reload.instance,root_reload.start):0;
  // Resource sampling may have rebuilt the reference. Recheck the current
  // local hierarchy tuple and independent identities before borrowing Root1.
  if(accepted&&!RootMechanicalOwnerReady(actor,weapon,ctx)){++NativeRootReloadDebug.denied;RootPosePublish(row,RootPoseFinalOwner);return;}
@@ -1091,6 +1113,7 @@ static void __cdecl RootLocalApplyCore(void* skeleton,void* actor,u32 caller,boo
   float& value=*(float*)(pose+(AdsReloadGrip::First+b)*72+j*4);
   root_temporary.originalArm[b].a[j]=value;value=arm[b].a[j];
  }
+ root_temporary.partMask=splitParts?ReloadParts::apply(pose,mesh,splitParts,root_temporary.originalParts):0;
  for(u32 j=0;j<16;j++)*(float*)(pose+72+j*4)=corrected.a[j];
  const auto result=mechanicalMain?RootReloadSidePose::Main:
   mechanicalSide&&accepted&&!root_reload.exiting?RootReloadSidePose::Full:RootReloadSidePose::None;
@@ -1118,6 +1141,7 @@ static void RootLocalRestoreOwned(void* skeleton){
   for(u32 j=0;j<16;j++)*(float*)(pose+72+j*4)=root_temporary.original[j];
   if(root_temporary.gripMask)for(u32 b=0;b<AdsReloadGrip::Count;++b)if(root_temporary.gripMask&(1u<<b))for(u32 j=0;j<16;++j)
    *(float*)(pose+(AdsReloadGrip::First+b)*72+j*4)=root_temporary.originalArm[b].a[j];
+  if(root_temporary.partMask)ReloadParts::restore(pose,root_temporary.partMask,root_temporary.originalParts);
   ++NativeRootReloadDebug.restored;const u32 values[]={RootBytesHash(pose+72,64),RootBytesHash(pose+144,(root_temporary.bones-2)*72)};
   NativeRootReloadDebug.rootRestoredHash=values[0];NativeRootReloadDebug.mechanicalAfterHash=values[1];
   RootPoseBoundarySnapshot(skeleton,RootPoseRestored,0,0,values);
@@ -1173,7 +1197,7 @@ static void __cdecl RootLocalApply(void* skeleton,void* actor,u32 caller){
  const bool pairedSide=pairContext&&!keepScope;
  const bool fullPair=pairContext&&SideZoomLodHasFullModelPair(actor);
  bool boltFull=false;
- bool boltCarried=BoltAimApply(skeleton,actor,caller,boltFull,ScopedReloadPresentation::applyCarry);
+ bool boltCarried=BoltAimApply(skeleton,actor,caller,boltFull,ScopedReloadPresentation::applyCarry,ReloadParts::align);
  if(boltCarried&&boltFull){
   const bool alreadyFull=SideZoomLodMechanicalHud(actor);
   const bool scopeHandoff=DefaultSidePendingScopeHandoff();
@@ -1186,7 +1210,7 @@ static void __cdecl RootLocalApply(void* skeleton,void* actor,u32 caller){
  }
  bool boltSideSample=false;
  const bool boltPublished=boltCarried||ScopedReloadPresentation::applyBolt(skeleton,actor,caller)||
-  BoltFallbackApply(skeleton,actor,caller,&boltSideSample);
+  BoltFallbackApply(skeleton,actor,caller,&boltSideSample,ReloadParts::align);
  if(boltPublished&&root_reload.sightProof&&actor==root_reload.actor)
   root_reload.sightStatus=bf2oe_ads_sight::PresentationBlocked;
  if(!boltPublished&&ScopedReloadPresentation::apply(skeleton,actor,caller)){
@@ -1275,6 +1299,8 @@ static void __cdecl RootLocalApply(void* skeleton,void* actor,u32 caller){
      (!DefaultSideReloadMechanical(default_side.contract.context)&&DefaultSideNativeMainReady(skeleton));
     if(mainReady&&SideZoomLodCommitNativeMain(actor)){
      default_side.hudRefresh=true;
+     display_scope.mainHudWeapon=default_side.weapon;
+     display_scope.mainHudGeneration=default_side.generation;
      parkedCommitted=parkedMain;
      if(parkedMain)root_reload.hasPresented=0;
      rememberReload=rebaseReloadEntry=mechanicalMain;
@@ -1313,6 +1339,20 @@ static void __cdecl RootLocalApply(void* skeleton,void* actor,u32 caller){
  GesturePostBlend(skeleton,actor,caller);
  SwimEntryHolster::remember(skeleton,actor,caller);
 }
+// Only the verified MAIN commit may advance the normal input notification.
+// Dispatch after restoring the palette, before the HUD traversal. Leave the
+// input fallback intact on a failed handover or unavailable event manager.
+static void RefreshCommittedMainHud(void* actor,void* weapon,u32 generation){
+ if(!default_side.hudRefresh||default_side.needsSync||default_side.motion.side||
+    default_side.presentationOnly||default_side.generation!=generation||
+    default_side.actor!=actor||default_side.weapon!=weapon||!RootAdsSightMainThread()||
+    !DefaultSideLive()||!SideZoomLodHasDisplayedScopeModel(actor))return;
+ void* z=DefaultSideZoomComponent(weapon);
+ if(!z||field<u32>(z,0xc)!=1||DefaultSideConsumerZoom(z)!=1||DefaultSideReticleHud())return;
+ // The native event can synchronously revisit the HUD. Consume before dispatch.
+ default_side.hudRefresh=false;
+ if(!AimModeTryNotifyGuiIndex()&&default_side.generation==generation)default_side.hudRefresh=true;
+}
 // Return the final gesture or vault layer before the earlier pose borrows.
 static void __cdecl RootLocalRestore(void* skeleton){
  u32 serial=display_scope.serial;bool outer=DisplayPoseCanEvaluate();
@@ -1324,7 +1364,12 @@ static void __cdecl RootLocalRestore(void* skeleton){
   DefaultSideRememberSource(display_scope.sideLodActor,display_scope.sideLodReady);
  }
  const bool commitBolt=outer&&skeleton==display_scope.skeleton&&!DisplayHistory::pending.interrupted;
+ void* mainWeapon=commitBolt?display_scope.mainHudWeapon:0;
+ void* mainActor=mainWeapon?display_scope.sideLodActor:0;
+ const u32 generation=mainWeapon?display_scope.mainHudGeneration:0;
  DisplayPoseEnd(skeleton);if(commitBolt)BoltFallbackCommit(skeleton,serial);GestureEnd(skeleton);
+ if(mainWeapon&&mainActor&&display_scope.serial==serial)
+  RefreshCommittedMainHud(mainActor,mainWeapon,generation);
 }
 extern "C" __declspec(naked) void RootHierarchyHook(){
  __asm {

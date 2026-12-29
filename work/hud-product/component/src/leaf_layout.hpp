@@ -42,14 +42,14 @@ public:
     template<class Read>
     TreeLayout inspect(uint32_t root,uint32_t exe,const float* parent,Read& live,
                        uint32_t selector,hudtextedge::Evidence* edge,float width,float height,
-                       widefade::Evidence* fade,unsigned* budget,Read& fadeRead,bool seats)noexcept {
+                       widefade::Evidence* fade,unsigned* budget,Read& fadeRead,bool seats,bool (*fadeScene)()=nullptr)noexcept {
         auto& item=entries[((root>>2)*2654435761u)>>24];
         // Keep the first stable occupant. Dynamic or unsupported slots spend
         // most of their time in the ordinary reader, without tracing.
         if(!root||!parent||(item.root&&item.root!=root)||item.retry){
             if(item.retry)--item.retry;
             return inspectLayout(root,exe,parent,live,nullptr,false,selector,nullptr,edge,width,height,
-                                 true,fade,budget,&fadeRead,seats);
+                                 true,fade,budget,&fadeRead,seats,fadeScene);
         }
         Reader<Read> reader{live,&item},isolated{fadeRead};
         const bool occupied=item.root!=0;
@@ -62,13 +62,13 @@ public:
             }
             if(!reader.prefix){
                 if(edge)*edge={};
-                if(fade)*fade={};
+                if(fade)fade->status=widefade::Status::NotCaptured;
                 return item.result;
             }
         }
         item.root=0;item.retry=63;
         auto result=inspectLayout(root,exe,parent,reader,nullptr,false,selector,nullptr,edge,width,height,
-                                  true,fade,budget,&isolated,seats);
+                                  true,fade,budget,&isolated,seats,fadeScene);
         // Registration captures a Transform followed by exactly one standard
         // Text or Picture. Exclude optional proofs and all conditional nodes.
         if(!occupied&&!reader.failed&&result.valid&&result.leaves==1&&result.evidence.visited==2&&

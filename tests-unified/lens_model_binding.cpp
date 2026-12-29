@@ -11,7 +11,7 @@ static BOOL __cdecl ads(){return TRUE;}
 static int __cdecl read(bf2oe_fov_probe::Sample* p){*p=sample;return 1;}
 template<class T> void put(BYTE* p,size_t offset,T value){memcpy(p+offset,&value,sizeof value);}
 #define VERIFY(x) do{if(!(x))return __LINE__;}while(false)
-static int sight=0;
+static int sight=0,hudReference=3620;
 static bool pairedMode=false,applied=false;
 static int __cdecl controls(int request,unsigned,unsigned,unsigned){
     if(request==5)return pairedMode?1:2;
@@ -19,11 +19,24 @@ static int __cdecl controls(int request,unsigned,unsigned,unsigned){
     if(request==2)return applied;
     if(request==4)return 0x3fc00000;
     if(request==6||request==9||request==bf2oe_lens_effect::EnemyTeamRequest)return 1;
-    if(request==bf2oe_lens_effect::AdsHudReferenceRequest)return 3620;
+    if(request==bf2oe_lens_effect::AdsHudReferenceRequest)return hudReference;
     return request==bf2oe_lens_effect::AdsReticleSightRequest?sight:0;
 }
 static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor& ring,FILE* output){
     auto d=wrapped->real;
+    using bf2oe_hud_reticle::logical_reticle;
+    VERIFY(logical_reticle("EoTech1AltCrosshair","Ingame/CrossHair/EoTech.tga"));
+    VERIFY(logical_reticle("NewReticle","Menu/Hud/Texture/Ingame/Crosshair/brand.dds"));
+    VERIFY(!logical_reticle("NewReticle","Ingame/Crosshair/vsp_HitIndicator.dds"));
+    VERIFY(!logical_reticle("NewReticle","Ingame/Crosshair/vsp_Crosshair_single.dds"));
+    VERIFY(!logical_reticle("NewReticle","Ingame/vehicles/brand.dds"));
+    VERIFY(!logical_reticle("GenericCrosshair","Ingame/Crosshair/brand.dds"));
+    VERIFY(!logical_reticle("LaserCrosshairBattery","Ingame/Crosshair/BatteryIcon.tga"));
+    VERIFY(!logical_reticle("LaserCrosshairMeters","Ingame/Crosshair/MeterIcon.tga"));
+    VERIFY(!logical_reticle("WeaponCrosshairMiddle","Ingame/Crosshair/Point.tga"));
+    VERIFY(!logical_reticle("WeaponRedDot","Ingame/Crosshair/null.dds"));
+    VERIFY(!logical_reticle("ScopeBackground","Ingame/Crosshair/brand.dds"));
+    VERIFY(!logical_reticle("ReferenceCrossPictureNode","Ingame/Crosshair/reticle.dds"));
     static BYTE image[0x240000]{};
     BYTE renderer[0x200]{},table[256]{},view[0x440]{},gun[0x80]{},zoomData[0x40]{};
     BYTE instance[0x300]{},definition[0x200]{},group[32]{},lod[72]{},materials[16]{};
@@ -544,6 +557,8 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
     memset(instance+0x84,0,64);
     put(record,0x114,0u);
     std::vector<const char*> cases={"m24_pro.bin","bocw_xm4_holoscout.bin","bf4_g18_delta.bin","bf4_m16a4_m145.bin"};
+    if(GetFileAttributesA("rif_m1aebr.bin")!=INVALID_FILE_ATTRIBUTES)
+        cases.insert(cases.end(),{"rif_m4a1sop.bin","rif_m1aebr.bin","rif_m1aebrs.bin"});
     if(GetFileAttributesA("usrif_m4eotech.bin")!=INVALID_FILE_ATTRIBUTES)
         cases.insert(cases.end(),{"usrif_m4eotech.bin","insrg_sig552_okp.bin","insrg_nagantzf.bin"});
     cases.insert(cases.end(),{"mw_scare.bin","mw_scare.bin"});
@@ -566,6 +581,11 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
             b.vcount+=m[2];b.icount+=3*m[3];
         }
         fclose(f);b.vb=vtx.data();b.ib=idx.data();
+        const bool checkHud=!strcmp(name,"rif_m4a1sop.bin");
+        if(checkHud){
+            reticleScopeInstalled=true;
+            configuredEffects|=bf2oe_lens_effect::AdsReticleClip;
+        }
         const bool hollow=!strcmp(name,"compm2.bin");
         auto chosen=bf2oe_model::tube::for_lod(b,level,hollow,true);
         if(hollow){
@@ -610,6 +630,22 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
         auto& lens=chosen.anchor;
         fprintf(output,"surface %s role=%u v=%u faces=%u eye=%u\n",name,U(lens.role),lens.vertices,lens.faces,chosen.eyeFaces);
         VERIFY(chosen.unique()&&lens.vertices==nv&&lens.faces==nf);
+        if(!strncmp(name,"rif_m1aebr",10)){
+            VERIFY(lens.slot==7&&lens.paired&&lens.matchedFaces&&chosen.curved==1);
+            std::swap(layer.segments[7],layer.segments[8]);
+            const auto reverse=bf2oe_model::select(b,level);
+            VERIFY(reverse.anchor.slot==8&&reverse.anchor.base==lens.base);
+            std::swap(layer.segments[7],layer.segments[8]);
+            auto rear=classify(b,layer.segments[8],8);
+            Anchor stack[]={lens,rear,rear};stack[2].z+=.006f;
+            VERIFY(coaxial_eye(stack,3)==stack);
+            stack[1]=lens;VERIFY(!coaxial_eye(stack,3));
+            stack[1]=rear;stack[1].part++;VERIFY(!coaxial_eye(stack,3));
+            stack[1]=rear;stack[1].x+=lens.rx;VERIFY(!coaxial_eye(stack,3));
+            stack[1]=rear;stack[1].tiltY+=.3f;VERIFY(!coaxial_eye(stack,3));
+            stack[1]=rear;stack[1].rx*=2;VERIFY(!coaxial_eye(stack,3));
+            stack[1]=rear;stack[1].z+=.15f;VERIFY(!coaxial_eye(stack,3));
+        }
         if(!strcmp(name,"insrg_nagantzf.bin"))VERIFY(lens.slot==4&&lens.paired);
         if(!strcmp(name,"usrif_m4eotech.bin"))VERIFY(lens.slot==8&&lens.paired);
         auto seg=layer.segments[lens.slot];lens.base=base;
@@ -722,6 +758,8 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
                 put(rail2,0x28,gun);put(rail,0x28,rail2);
                 VERIFY(!still_displayed(linked,sample));
             }
+            // MAIN geometry can precede its GUI change in this very frame.
+            if(checkHud&&cap==80)hudReference=0;
             if(!hollow)VERIFY(wrapped->try_lens(draw,nullptr,material,&token,false)==S_OK);
             if(ap){
                 bf2oe_manual_capture::SelectedMask actual;size_t bytes=0;
@@ -757,6 +795,21 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
                 VERIFY(d->SetRenderState(D3DRS_CULLMODE,D3DCULL_NONE)==S_OK);
             }
             scopes_.End(scope,false);
+            if(checkHud&&cap==80){
+                auto& diag=wrapped->performance.frame().diagnostic;
+                const auto before=diag.hudSubmitted;
+                VERIFY(wrapped->reticleClip.valid&&wrapped->reticleClip.frame==wrapped->frameSerial);
+                VERIFY(d->SetRenderState(D3DRS_COLORWRITEENABLE,0)==S_OK);
+                hudReference=6000;
+                if(logical_reticle("EoTech1AltCrosshair","Ingame/CrossHair/EoTech.tga"))
+                    bf2oe_hud_reticle::insideReticleFlush=hudReference;
+                VERIFY(wrapped->DrawPrimitive(D3DPT_TRIANGLELIST,0,1)==S_OK);
+                bf2oe_hud_reticle::insideReticleFlush=0;
+                VERIFY(d->SetRenderState(D3DRS_COLORWRITEENABLE,15)==S_OK);
+                VERIFY(diag.hudSubmitted==before+1);
+                hudReference=3620;
+                fprintf(output,"binding same-frame MAIN HUD submission PASS\n");
+            }
             if(shared&&post){
                 // Transfer only the published mask to the real HUD target.
                 VERIFY(wrapped->reticleClip.valid&&wrapped->clipModel.mesh==key);
@@ -785,6 +838,10 @@ static int check(Device* wrapped,const Anchor& a,const Anchor& tube,const Anchor
             fprintf(output,"surface cap=%u changed=%d\n",cap,changes);
             if(shared)fprintf(output,"surface shared-axis depth=%f post=%d changed=%d\n",lens.z,post,changes);
             VERIFY((cap==80)==(changes>0));
+        }
+        if(checkHud){
+            reticleScopeInstalled=false;
+            configuredEffects&=~bf2oe_lens_effect::AdsReticleClip;
         }
         if(ap)fprintf(output,"surface exact motion %s normal=5 cap=1\n",name);
         if(attached){put(gun,0x38,instance);put(instance,0x2ac,gun);}

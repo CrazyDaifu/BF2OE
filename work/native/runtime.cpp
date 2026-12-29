@@ -1379,7 +1379,7 @@ static void reconcile(void* z, bool notify) {
 }
 
 static void ReloadKeyInput(void* ring,void* packet,void* actor);
-static void InspectMaintainSound();
+static void InspectMaintainPlayback();
 static void* inspect_weapon(void* actor);
 static void AimModeSwitchInput(void* ring,void* packet,void* actor);
 #include "action_core/EngineAdapter.h"
@@ -1691,7 +1691,7 @@ extern "C" void* __fastcall HoldInput(void* input_ring, void*) {
     if(swimControls&SwimVerticalPolicy::Rise)VaultSuspendForSwim();
     else VaultInput(packet,actor,movementConflict,diagnosticReasons);
     if(diagnosticCall)InputFocusSample(InputFocusDiag::Exit,input_ring,packet,diagnosticReasons,diagnosticCall);
-    InspectMaintainSound();
+    InspectMaintainPlayback();
     return packet;
 }
 
@@ -2139,11 +2139,42 @@ static void* inspect_weapon(void* actor) {
     typedef void* (__thiscall* Current)(void*,u32);
     return actor?method<Current>((u8*)actor+0x154,0x74)((u8*)actor+0x154,0):0;
 }
+// Lens-only ownership. B420 Player::+44 is the current control, while
+// +A0 reads the soldier weak reference (+CC). The native split at 4FEF90
+// tests isOpenVehicle (52CDC3) on the control template when these differ.
+// Read the weak holder without invoking the getter that retires stale refs.
+static void* LensActorFor(void* player,void*& control){
+    if(!PlayerFovAccess::validPlayerFovPath(player)||!field<void*>(field<void*>(player,0),0x68)||
+       !method<BoolMethod>(player,0x184)(player)||!method<BoolMethod>(player,0x68)(player))return 0;
+    control=method<PtrMethod>(player,0x44)(player);
+    void* type=control?field<void*>(control,0x14):0;
+    if(!type)return 0;
+    const u32 kind=method<IntMethod>(type,0x10)(type);
+    if(!kind)return 0;
+    if(kind==*engine<u32*>(0x91c240))return control;
+    // Only a live, local open PCO. Reject alternate camera/control paths
+    // (4FDDE0) before considering any retained personal weapon.
+    if(kind!=*engine<u32*>(0x91c404)||field<void*>(player,0)!=engine<void*>(0x8ac530)||
+       field<u8>(player,0x8c)||field<u8>(player,0x8d)||!field<u8>(type,0x3ff))return 0;
+    void* holder=field<void*>(player,0xcc);
+    void* soldier=holder?field<void*>(holder,4):0;
+    if(!soldier||((field<u8>(soldier,4)|field<u8>(control,4))&0x20))return 0;
+    void* tpl=field<void*>(soldier,0x14);
+    if(!tpl||method<IntMethod>(tpl,0x10)(tpl)!=*engine<u32*>(0x91c240))return 0;
+    typedef void* (__thiscall* Query)(void*,u32);
+    void* seat=method<Query>(control,0xc)(control,*engine<u32*>(0x91c410));
+    return seat&&method<PtrMethod>(seat,0x10)(seat)==player?soldier:0;
+}
+static void* LensLocalActor(){
+    void* control=0;
+    return LensActorFor(LocalInfantryAccess::currentLocalPlayer(),control);
+}
+
 // Stateless renderer query. Only native committed ZoomComp level is ADS proof;
 // no request, FOV value, retained owner/session, proxy creation or engine write.
 static int LensSelectedContext(void* actor,void* player,void*& weapon,void*& zoom,bool requireAds) {
-    if(!actor||!LocalInfantryAccess::aliveAndControlled(actor))return 0;
-    if(!PlayerFovAccess::validPlayerFovPath(player)||method<PtrMethod>(player,0x44)(player)!=actor)return 0;
+    void* control=0;
+    if(!actor||LensActorFor(player,control)!=actor)return 0;
     void* pvt=field<void*>(player,0);
     if(!field<void*>(pvt,0x17c)||!method<PtrMethod>(player,0x17c)(player))return 0;
     weapon=inspect_weapon(actor);
@@ -2162,14 +2193,15 @@ static int LensSelectedContext(void* actor,void* player,void*& weapon,void*& zoo
     if(requireAds&&field<u32>(zoom,0xc)==0)return 0; // EXE:X130, current committed level.
     // Recheck the current owner/selection after native query calls. Never use a
     // prior frame's selected item, identity cell or cached ADS state.
-    return local_actor()==actor&&LocalInfantryAccess::aliveAndControlled(actor)&&
-           LocalInfantryAccess::currentLocalPlayer()==player&&inspect_weapon(actor)==weapon&&
+    void* current=0;
+    return LocalInfantryAccess::currentLocalPlayer()==player&&LensActorFor(player,current)==actor&&
+           control==current&&inspect_weapon(actor)==weapon&&field<u8>(weapon,0x1cc)&&
            field<void*>(weapon,0x18c)==zoom&&(!requireAds||field<u32>(zoom,0xc)!=0) ? 1 : 0;
 }
 
 extern "C" int __cdecl BF2OELensMVPAdsActive() {
     void* weapon=0;void* zoom=0;
-    return LensSelectedContext(local_actor(),LocalInfantryAccess::currentLocalPlayer(),weapon,zoom,true);
+    return LensSelectedContext(LensLocalActor(),LocalInfantryAccess::currentLocalPlayer(),weapon,zoom,true);
 }
 
 #include "action_core/WeaponTemplateName.h"
@@ -2182,7 +2214,7 @@ static u32 LensWeaponEffectFlags(void* weapon) {
 static unsigned LensWeaponSettings(u32 expectedPlayer,u32 expectedActor,u32 expectedWeapon) {
     const bool currentOwner=!(expectedPlayer||expectedActor||expectedWeapon);
     if(!currentOwner&&(!expectedPlayer||!expectedActor||!expectedWeapon))return 0;
-    void* actor=local_actor();void* player=LocalInfantryAccess::currentLocalPlayer();
+    void* actor=LensLocalActor();void* player=LocalInfantryAccess::currentLocalPlayer();
     if(!currentOwner&&((u32)actor!=expectedActor||(u32)player!=expectedPlayer))return 0;
     void* weapon=0;void* zoom=0;
     if(!LensSelectedContext(actor,player,weapon,zoom,currentOwner)||
@@ -2192,7 +2224,7 @@ static unsigned LensWeaponSettings(u32 expectedPlayer,u32 expectedActor,u32 expe
     if((effects&bf2oe_lens_effect::PostProcessing)&&WeaponProfileIndex(weapon)==WeaponProfileIdMk47&&
        Mk47LensSight((u32)player,(u32)actor,(u32)weapon)!=1)
         effects&=~bf2oe_lens_effect::PostProcessing;
-    if(local_actor()!=actor||LocalInfantryAccess::currentLocalPlayer()!=player||inspect_weapon(actor)!=weapon)return 0;
+    if(LensLocalActor()!=actor||LocalInfantryAccess::currentLocalPlayer()!=player||inspect_weapon(actor)!=weapon)return 0;
     return bf2oe_lens_effect::WeaponSettingsTag|effects;
 }
 
@@ -2246,9 +2278,7 @@ static int query(int request,u32 index){
 
 extern "C" int __cdecl BF2OELensFovProbeRead(bf2oe_fov_probe::Sample* sample) {
     if(!sample||sample->size!=sizeof(*sample)||!BF2OELensComponentFlags())return 0;
-    void* actor=local_actor();void* player=LocalInfantryAccess::currentLocalPlayer();
-    if(!actor||!LocalInfantryAccess::aliveAndControlled(actor)||!PlayerFovAccess::validPlayerFovPath(player)||
-       method<PtrMethod>(player,0x44)(player)!=actor)return 0;
+    void* actor=LensLocalActor();void* player=LocalInfantryAccess::currentLocalPlayer();
     // Retain the same freshly proved selected firearm through its native FOV
     // exit tail. This is context identity, never ADS proof at committed level0.
     void* weapon=0;void* zoom=0;
@@ -2257,8 +2287,7 @@ extern "C" int __cdecl BF2OELensFovProbeRead(bf2oe_fov_probe::Sample* sample) {
     const bool ads=level!=0;
     const float hip=PlayerFovAccess::resolveNativeFov(player,0),target=field<float>(player,0xc0),
         current=field<float>(player,0xc4),rate=field<float>(player,0xc8);
-    if(local_actor()!=actor||LocalInfantryAccess::currentLocalPlayer()!=player||
-       !LocalInfantryAccess::aliveAndControlled(actor)||method<PtrMethod>(player,0x44)(player)!=actor||
+    if(LensLocalActor()!=actor||LocalInfantryAccess::currentLocalPlayer()!=player||
        inspect_weapon(actor)!=weapon||!field<u8>(weapon,0x1cc)||field<void*>(weapon,0x18c)!=zoom||
        field<u32>(zoom,0xc)!=level)return 0;
     u32* words=(u32*)sample;for(u32 i=0;i<sizeof(*sample)/4;++i)words[i]=0;
@@ -2304,7 +2333,7 @@ extern "C" int __cdecl BF2OELensFovProbeRead(bf2oe_fov_probe::Sample* sample) {
 
 // Fresh current-context serial bridge; no retained pointer is dereferenced.
 static bool LensEpisodeIdentity(u32 expectedPlayer,u32 expectedActor,u32 expectedWeapon,u32 expectedZoom,LensFovEpisode::Identity& id){
-    void* actor=local_actor();void* player=LocalInfantryAccess::currentLocalPlayer();void* weapon=0;void* zoom=0;
+    void* actor=LensLocalActor();void* player=LocalInfantryAccess::currentLocalPlayer();void* weapon=0;void* zoom=0;
     if(!LensSelectedContext(actor,player,weapon,zoom,false)||(u32)player!=expectedPlayer||(u32)actor!=expectedActor||
        (u32)weapon!=expectedWeapon||(u32)zoom!=expectedZoom)return false;
     const u32 as=field<u32>(actor,0x10),ws=field<u32>(weapon,0x10),level=field<u32>(zoom,0xc),templ=field<u32>(zoom,0x20);
@@ -2653,8 +2682,8 @@ static bool InspectPlaying(void* context) {
     InspectClearPlayback();
     return false;
 }
-static void InspectMaintainSound() {
-    if(inspect_sound)InspectPlaying(inspect_playback.context);
+static void InspectMaintainPlayback() {
+    if(inspect_playback.instance)InspectPlaying(inspect_playback.context);
 }
 static bool InspectKeepStill(void* context) {
     if(InspectPlaying(context))return true;
@@ -3036,7 +3065,7 @@ static void LensPreparationInput(void* ring,void* packet){
     lastRing=ring;lastPacket=packet;lastSerial=serial;lastBlock=block;
     AdsReferenceRead::tick(clock_ms());
     // Copy the template vector only on the native input/simulation thread.
-    void* actor=local_actor();void* player=LocalInfantryAccess::currentLocalPlayer();void* weapon=0;void* zoom=0;
+    void* actor=LensLocalActor();void* player=LocalInfantryAccess::currentLocalPlayer();void* weapon=0;void* zoom=0;
     if(!LensSelectedContext(actor,player,weapon,zoom,false)){LensWeaponPreparation::clear();if(LensFovCoupling::enter()){const u32 m=LensFovCoupling::episode.mode;LensFovCoupling::episode.reset();LensFovCoupling::episode.mode=m;LensFovCoupling::learningReceipt=0;LensFovCoupling::leave();}return;}
     LensFovEpisode::Identity episodeId{};
     const bool identityOkay=LensEpisodeIdentity((u32)player,(u32)actor,(u32)weapon,(u32)zoom,episodeId);

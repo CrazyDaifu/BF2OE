@@ -1,4 +1,24 @@
 #pragma once
+// The spot clips own their pointing cadence. Static signals reach their
+// readable pose earlier, while loops keep the full interval to articulate.
+static float GestureBodyPhase(u32 command,u32 variant,float t){
+ if(command==4)return t;
+ u32 slot=variant?(variant-1)%9+1:0;
+ float hold=0,advance=0;
+ if(slot==1||slot==2)switch(command){
+  case 2:hold=1.12f;advance=.11f;break; // OK
+  case 3:hold=.62f;advance=.10f;break; // thanks
+  case 5:hold=.32f;advance=.44f;break; // finish the forward sweep
+  case 6:hold=slot==1?1.25f:0;break; // keep the wag moving
+  case 7:hold=slot==2?.38f:0;break; // two beckons need both beats
+  case 8:hold=slot==1?.52f:.28f;advance=.19f;break;
+  case 9:hold=slot==1?.35f:.55f;advance=.22f;break;
+  case 10:hold=slot==1?1.14f:.67f;break;
+  case 11:hold=.28f;advance=slot==1?.17f:.38f;break;
+ }
+ float phase=t+t*(1-t)*(hold*(1-2*t)+advance);
+ return GestureEase(phase);
+}
 // Normalized time is chronological on both edges. Alpha still means gesture
 // weight, so the return runs from one to zero. No fixed per-frame damping.
 struct GestureEdge {
@@ -8,7 +28,7 @@ struct GestureEdge {
 };
 static GestureEdge GestureEdgeAt(float elapsed,u32 enter,u32 exit){
  if(enter&&elapsed<enter)return {elapsed/enter,false,0};
- if(exit&&elapsed>1000-exit)return {(elapsed-(1000-exit))/exit,true,0};
+ if(exit&&elapsed>GestureDurationMs-exit)return {(elapsed-(GestureDurationMs-exit))/exit,true,0};
  return {1.f,false,0};
 }
 static float GestureProgress(GestureEdge edge,float lead){

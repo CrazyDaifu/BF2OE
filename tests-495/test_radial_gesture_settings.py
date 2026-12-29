@@ -23,8 +23,11 @@ class GestureSettings(unittest.TestCase):
   def ms(field):
    return 10*native['Defaults'][native['Offsets']['RadialGesture'+field+'Percent']//4]
   enter,exit_ms=ms('Enter'),ms('Exit')
-  self.assertEqual((enter,1000-enter-exit_ms,exit_ms),(180,550,270))
-  self.assertIn('enter.Value=18;duration.Value=27;', (H/'GestureParameterDialog.cs').read_text())
+  self.assertEqual((enter,1400-enter-exit_ms,exit_ms),(200,900,300))
+  self.assertIn('enter.Value=200;duration.Value=300;', (H/'GestureParameterDialog.cs').read_text())
+  lock=json.loads((R/'build-tools/resource_pack_r24.json').read_text())
+  self.assertEqual(lock['manifest']['gestureDurationMs'],1400)
+  self.assertEqual(lock['manifest']['defaultGestureCount'],23)
  def test_per_command_layout_and_language(self):
   import re
   dialog=(H/'GestureCommandDialog.cs').read_text(encoding='utf-8-sig')

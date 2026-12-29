@@ -33,6 +33,10 @@ def run():
         if os.getenv("BF2OE_TEST_PARKED_SAMPLES"):
             import shutil
             shutil.copyfile(os.environ["BF2OE_TEST_PARKED_SAMPLES"], Path(td) / "samples.dat")
+        arms = os.getenv("BF2OE_TEST_HIDDEN_ARMS")
+        if arms:
+            import shutil
+            shutil.copyfile(arms, Path(td) / "arms.dat")
         subprocess.run([compiler, "/nologo", "/LD", "/MT", "/O2", "/EHsc", "/utf-8",
                         "/std:c++14", "/I"+td, "/I"+str(ROOT / "work/native/action_core"),
                         str(HERE / "parked_ads.cpp"), "/link", "/machine:x86",
@@ -45,6 +49,10 @@ def run():
             print("total / corrected", (Path(td) / "coverage.txt").read_text())
         if os.getenv("BF2OE_TEST_BASELINES"):
             print((Path(td) / "detail.txt").read_text(), end="")
+        if arms:
+            rows = [tuple(map(int, row.split())) for row in (Path(td)/"arms.txt").read_text().splitlines()]
+            assert len(rows) * 3 * 59 * 64 == Path(arms).stat().st_size and rows
+            print("hidden", [i for i,hit,_ in rows if hit], "total", len(rows), "reads", sum(n for _,_,n in rows))
         print(f"PARKED_ADS_PASS checks={checks}")
 
 

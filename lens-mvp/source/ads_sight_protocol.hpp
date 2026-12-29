@@ -16,6 +16,9 @@ static_assert(sizeof(Owner)==120,"ADS sight owner ABI");
 
 // Both modes attest the displayed model and projection. Only IdleDraw
 // may read live matrices. CheckProjection never learns an action pose.
+// Explicit optional request. No view token is issued or consumed.
+constexpr unsigned PartQuery=0x41525054u;
+constexpr int PartReply=0x41525052;
 constexpr int IdleDraw=1;
 using Read= int (__cdecl*)(Owner*,unsigned drawnRenderer);
 // A zoom edge during a live reload may request a new token for the same

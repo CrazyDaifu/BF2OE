@@ -27,6 +27,8 @@ struct Runtime {
  enum SidePermission : uint32_t { AllowLeft=1, AllowRight=2 };
  struct Record {uint32_t node=0;uint64_t signature=0;Group group{};uint32_t drawn=0;unsigned stable=0,parentStable=0;float parent[5]{};} records[32]{};
  struct Frame {
+  Frame()=default;
+  explicit Frame(const TreeLayout& value)noexcept:layout(value){}
   uint32_t node=0,frame=0;FrameKind kind=FrameKind::Split;RestoreMode restoreMode=RestoreMode::None;
   TopologyFailure barrierReason=TopologyFailure::None;
   hudfirstblock::Source diagnosticBlockSource=hudfirstblock::Source::Other;
@@ -122,7 +124,7 @@ public:
   const bool scopeRoot=outerCanvas||partition;
   // Reinitialize the actual slot; assigning Frame{} first materializes and
   // copies a whole temporary in the x86 build. All defaults still run.
-  Frame& f=frames[depth++];::new(static_cast<void*>(&f)) Frame{};f.node=node;f.frame=frame;f.kind=kind;f.layout=layout;
+  Frame& f=frames[depth++];::new(static_cast<void*>(&f)) Frame(layout);f.node=node;f.frame=frame;f.kind=kind;
   f.domain=scopeRoot;f.inGame=scopeRoot||(ancestor&&ancestor->inGame);f.owner=ancestor&&ancestor->owner;f.shift=ancestor?ancestor->shift:0;
   f.sidePartition=ancestor&&ancestor->sidePartition;
   f.passiveAllowed=ancestor&&ancestor->inGame?ancestor->passiveAllowed:passiveAllowed;

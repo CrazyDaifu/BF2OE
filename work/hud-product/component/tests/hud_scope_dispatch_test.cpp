@@ -45,6 +45,8 @@ struct ApplyManagerStub {
  bool nativeFallbackSafe()const{return fallbackSafe;}
 } ownedApplyManager;
 static ApplyManagerStub* applyManager=&ownedApplyManager;
+static bool plainExit=false;
+static bool TryPlainTransformExit(const HudSavedFrame*){return plainExit;}
 static void EdgeLayout(const HudSavedFrame*,bool entering,bool enabled,hudanchor::Runtime::FrameKind) {
  ++edgeCalls;if(entering)++edgeEntries;else ++edgeExits;lastEdgeEnabled=enabled;
 }
@@ -73,7 +75,7 @@ static void reset() {
  for(auto& value:scopeSerials)value=0;
  reads=edgeCalls=edgeEntries=edgeExits=recordCalls=published=drainCalls=groupEnds=0;
  for(auto& value:genericCalls)value=0;for(auto& value:recordEvents)value=0;
- lastEdgeEnabled=false;drainResult=true;logData={};runtimeMonitor={};groupCapture={};ownedApplyManager={};
+ plainExit=false;lastEdgeEnabled=false;drainResult=true;logData={};runtimeMonitor={};groupCapture={};ownedApplyManager={};
  words={{Exe+0x610890,Manager},{Manager,Exe+0x526130},{Manager+0x12c,Controller},
   {Controller,Exe+0x534078},{Node,Exe+0x535ec8},{Node+0x34,0},
   {Node+0x38,Controller+0x10c},{Node+8,Picture},{Picture,Exe+0x535128},{Picture+4,0}};
@@ -91,6 +93,11 @@ static void healthyScopes() {
  assert(edgeCalls==2&&edgeEntries==1&&edgeExits==1&&lastEdgeEnabled);
  assert(!allGeneric()&&!faults()&&!reads&&!gate&&cacheLive==3);
  assert(runtimeMonitor.sampleCalls==2&&!recordCalls);
+ reset();plainExit=true;observe(0);observe(1);
+ assert(edgeEntries==1&&edgeExits==0&&!state.depth&&state.stats.exits==1&&!gate);
+ assert(!allGeneric()&&!faults()&&runtimeMonitor.sampleCalls==2);
+ reset();plainExit=true;observe(0);stopRequested=true;observe(1);
+ assert(edgeExits==1&&!lastEdgeEnabled&&drainCalls==1&&!gate);
 }
 static void otherEventsStillDispatch() {
  reset();observe(0);

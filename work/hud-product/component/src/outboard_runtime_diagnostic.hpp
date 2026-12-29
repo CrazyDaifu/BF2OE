@@ -14,12 +14,23 @@ struct Row {
 };
 struct SavedRow {Row row{};bool prior=false;};
 struct Trace {
- enum {RingSize=256,Scopes=4,MaxRows=256,MaxAttempts=16,MaxTraces=3,StartMs=1500,IntervalMs=1500,PreWindowMs=500};
+ enum {RingSize=256,Scopes=4,MaxRows=256,MaxAttempts=16,MaxTraces=3,StartMs=1500,IntervalMs=1500};
  Row ring[RingSize]{};SavedRow rows[MaxRows]{};unsigned next=0,count=0,overwrites=0,rowCount=0,rowOverflow=0,scopeCount=0;
  unsigned attempts=0,traces=0;uint32_t nextAttemptMs=StartMs,attemptElapsed=0,miniNode=0;uint64_t lastOuterSerial=0;float miniRect[4]{};Scope scopes[Scopes]{};bool active=false;
  static bool eligible(bool open,bool armed,bool passive,bool sameMap)noexcept{return open&&armed&&passive&&sameMap;}
  bool exhausted()const noexcept{return traces>=MaxTraces||attempts>=MaxAttempts;}
- bool collectPrior(uint32_t elapsed)const noexcept{return !active&&!exhausted()&&elapsed>=StartMs-PreWindowMs&&uint64_t(elapsed)+PreWindowMs>=nextAttemptMs;}
+ // Schedule at most one precursor traversal per interval, and only for
+ // an outer domain where an outboard map was actually observed. A node
+ // address is only a sampling hint; begin() still requires live serials.
+ uint32_t priorNode=0,priorAfter=0;
+ uint64_t priorSerial=0;
+ bool wantsExit()const noexcept{return active||priorSerial!=0;}
+ void startPrior(uint32_t elapsed,uint32_t node,uint64_t serial)noexcept {
+  if(!node||priorNode!=node||!serial||wantsExit()||!due(elapsed)||elapsed<priorAfter)return;
+  priorSerial=serial;priorAfter=elapsed+IntervalMs;
+  next=count=overwrites=0;
+ }
+ void closePrior(uint64_t serial)noexcept {if(serial==priorSerial)priorSerial=0;}
  bool due(uint32_t elapsed)const noexcept{return !active&&!exhausted()&&elapsed>=nextAttemptMs;}
  void observe(const Row& row)noexcept {
   if(!row.domain.node||!row.domain.serial||!row.node)return;
@@ -38,6 +49,7 @@ struct Trace {
   if(!due(elapsed)||!mini||!rect||!input||!n||n>Scopes)return false;
   for(unsigned i=0;i<n;++i){const auto& key=input[i].key;if(!key.node||!key.frame||!key.serial||!input[i].mapBranch)return false;for(unsigned j=0;j<i;++j)if(key.same(input[j].key))return false;}
   if(input[n-1].key.serial==lastOuterSerial)return false; // a new live traversal, not the same stack after a delay
+  priorNode=input[n-1].key.node;priorSerial=0;
   miniNode=mini;std::memcpy(miniRect,rect,sizeof miniRect);std::memcpy(scopes,input,n*sizeof(Scope));scopeCount=n;for(unsigned i=0;i<n;++i)scopes[i].open=true;active=true;
   rowCount=rowOverflow=0;attemptElapsed=elapsed;lastOuterSerial=input[n-1].key.serial;++attempts;nextAttemptMs=elapsed+IntervalMs;
   const unsigned first=(next+RingSize-count)%RingSize;
@@ -61,6 +73,6 @@ struct Trace {
   hasVisible=visible();return true;
  }
  void finish(bool emitted)noexcept {if(emitted&&traces<MaxTraces)++traces;active=false;scopeCount=0;}
- void abandon()noexcept {active=false;scopeCount=0;}
+ void abandon()noexcept {active=false;scopeCount=0;priorSerial=0;priorNode=0;}
 };
 }

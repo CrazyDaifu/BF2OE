@@ -11,7 +11,7 @@ static bool UnifiedSideHud(){
 // Geometry routing reads the live selected weapon and authored mode, without
 // depending on the HUD choice or on an earlier successful lens observation.
 static u32 Mk47LensSight(u32 player,u32 actor,u32 weapon){
- void* a=local_actor();void* p=LocalInfantryAccess::currentLocalPlayer();
+ void* a=LensLocalActor();void* p=LocalInfantryAccess::currentLocalPlayer();
  void* w=nullptr;void* z=nullptr;
  if(!player||!actor||!weapon||p!=(void*)player||a!=(void*)actor||
     !LensSelectedContext(a,p,w,z,true)||w!=(void*)weapon||WeaponProfileIndex(w)!=WeaponProfileIdMk47)return 0;
@@ -47,7 +47,7 @@ static u32 Mk47LensSight(u32 player,u32 actor,u32 weapon){
  if(!begin||end-begin!=4)return 0;
  const bool side=(field<u32>(c,8)&16u)!=0;
  if(*(void**)begin!=(side?sideEntry:mainEntry)||field<void*>(ac,4)!=c||
-    field<void*>(w,0x18c)!=z||!field<u32>(z,0xc)||inspect_weapon(a)!=w||local_actor()!=a||
+    field<void*>(w,0x18c)!=z||!field<u32>(z,0xc)||inspect_weapon(a)!=w||LensLocalActor()!=a||
     LocalInfantryAccess::currentLocalPlayer()!=p)return 0;
  return side?2u:1u;
 }
@@ -220,32 +220,36 @@ extern "C" __declspec(naked) void AimModeGuiIndexHook(){
 
 // Mirror the native SetZoom notification only after a real mode handover.
 // Query live ownership and HUD template afresh; do not retain a HUD pointer.
-extern "C" void __cdecl AimModeNotifyGuiIndex(){
+static bool AimModeTryNotifyGuiIndex(){
  void *p,*a,*w,*c,*z;
  const bool generic=DefaultSideFovBinding(p,a,w,c,z);
- if(!generic&&!AimFovBinding(p,a,w,c,z))return;
- if(!z||!field<u32>(z,0xc))return;
- void* complete=(u8*)z-0x10;if(field<void*>(complete,0xc)!=w)return;
+ if(!generic&&!AimFovBinding(p,a,w,c,z))return false;
+ if(!z||!field<u32>(z,0xc))return false;
+ void* complete=(u8*)z-0x10;if(field<void*>(complete,0xc)!=w)return false;
  typedef bool (__thiscall* NativeLocalZoom)(void*);
- if(!engine<NativeLocalZoom>(0x606830)(complete))return;
- void* hud=field<void*>(w,0x5c);if(!hud)return;
- void* hvt=field<void*>(hud,0);if(!hvt||!field<void*>(hvt,0x50))return;
- void* tpl=method<PtrMethod>(hud,0x50)(hud);if(!tpl)return;
+ if(!engine<NativeLocalZoom>(0x606830)(complete))return false;
+ void* hud=field<void*>(w,0x5c);if(!hud)return false;
+ void* hvt=field<void*>(hud,0);if(!hvt||!field<void*>(hvt,0x50))return false;
+ void* tpl=method<PtrMethod>(hud,0x50)(hud);if(!tpl)return false;
  if(field<u32>(tpl,0x90)==0xffffffffu){
   // A configured SIDE index or the generic fallback can differ from the
   // native index even without altGuiIndex. Refresh on entry and exit.
   void* whole=field<void*>(hud,8);void* vt=whole?field<void*>(whole,0):0;
   if(hvt!=engine<void*>(0x90ba20)||!vt||tpl!=(u8*)whole+0x48||
-     field<void*>(vt,0x30)!=engine<void*>(0x615960)||field<void*>(vt,0x38)!=engine<void*>(0x504ac0))return;
+     field<void*>(vt,0x30)!=engine<void*>(0x615960)||field<void*>(vt,0x38)!=engine<void*>(0x504ac0))return false;
   const bool fallback=generic&&field<u32>(z,0xc)==1&&RuntimeConfig.defaultSideCrosshairEnabled&&
                       !method<u32 (__thiscall*)(void*)>(whole,0x30)(whole);
   if(!fallback){
    u32 length=0,index=0;const char* name=WeaponProfileTemplateName(w,length);
-   if(!name||!AmmoProfile::LookupSideHud(name,length,index))return;
+   if(!name||!AmmoProfile::LookupSideHud(name,length,index))return false;
   }
  }
- void* events=*engine<void**>(0x9ff964);if(!events)return;
- void* evt=field<void*>(events,0);if(!evt||!field<void*>(evt,0x10))return;
+ void* events=*engine<void**>(0x9ff964);if(!events)return false;
+ void* evt=field<void*>(events,0);if(!evt||!field<void*>(evt,0x10))return false;
  typedef void (__thiscall* Notify)(void*,u32,u32,void*,void*);
  method<Notify>(events,0x10)(events,2,31,complete,0);
+ return true;
+}
+extern "C" void __cdecl AimModeNotifyGuiIndex(){
+ AimModeTryNotifyGuiIndex();
 }

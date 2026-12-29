@@ -1,5 +1,6 @@
 #pragma once
 #include "FirstPersonRig.h"
+#include "GunParts.h"
 #include "PoseSafety.h"
 // Negative evidence only. Matching lengths do not prove ownership.
 namespace GripSpace {

@@ -7,6 +7,7 @@ using System.Windows.Forms;
 namespace BF2Patcher {
     internal sealed class CustomKitUnlockDialog : Form {
         CustomKitUnlockDocument document;
+        internal string GameExecutablePath;
         readonly DataGridView rules = new DataGridView { Dock=DockStyle.Fill, ReadOnly=true, AllowUserToAddRows=false, AllowUserToDeleteRows=false, MultiSelect=false, SelectionMode=DataGridViewSelectionMode.FullRowSelect, RowHeadersVisible=false, AutoGenerateColumns=false, ColumnHeadersHeightSizeMode=DataGridViewColumnHeadersHeightSizeMode.AutoSize };
         readonly TextBox search = new TextBox { Dock=DockStyle.Fill }, equipment = new TextBox { Width=326, MaxLength=63 }, title = new TextBox { Width=326, MaxLength=48 };
         readonly CheckedListBox teams = new CheckedListBox { Width=326, Height=57, CheckOnClick=true, IntegralHeight=false }, classes = new CheckedListBox { Width=326, Height=170, CheckOnClick=true, IntegralHeight=false };
@@ -34,10 +35,12 @@ namespace BF2Patcher {
             left.Controls.Add(BuildPreview(),0,3);
             foreach(var column in new[]{new DataGridViewTextBoxColumn{Name="Equipment",HeaderText=UiLanguage.IsEnglish?"Equipment code":"装备调用代码",DataPropertyName="Equipment",AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill,FillWeight=42},new DataGridViewTextBoxColumn{Name="Title",HeaderText=UiLanguage.IsEnglish?"Description":"说明",AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill,FillWeight=30},new DataGridViewTextBoxColumn{Name="Policy",HeaderText=UiLanguage.IsEnglish?"Allowed":"开放组合",Width=100}})rules.Columns.Add(column);
             var actions=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=true,AutoScroll=true};var add=new Button{Text="新增规则",AutoSize=true};var remove=new Button{Text="删除规则",AutoSize=true};var import=new Button{Text="导入条件结果…",AutoSize=true};var export=new Button{Text="导出规则…",AutoSize=true};var batch=new Button{Name="batchEquipment",Text=L("批量设置…","Batch edit…"),AutoSize=true};
+            var catalog=new Button{Name="catalogEquipment",Text=L("装备目录与分类…","Equipment catalog…"),AutoSize=true};
+            catalog.Click+=(s,e)=>OpenCatalog();
             batch.Click+=(s,e)=>BatchEdit();
-            actions.Controls.AddRange(new Control[]{add,batch,remove,import,export,progression});left.Controls.Add(actions,0,2);
+            actions.Controls.AddRange(new Control[]{catalog,add,batch,remove,import,export,progression});left.Controls.Add(actions,0,2);
             var editor=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(12,0,0,0)};body.Controls.Add(editor,1,0);
-            editor.Controls.Add(Caption("装备调用代码"));editor.Controls.Add(equipment);editor.Controls.Add(Caption("在游戏配装设置中将名称来源切到“调用代码”后填写，例如 usrif_m16a2。相同代码的各装备来源共用规则。"));editor.Controls.Add(Caption("规则说明"));editor.Controls.Add(title);
+            editor.Controls.Add(Caption("装备调用代码"));editor.Controls.Add(equipment);editor.Controls.Add(Caption(L("在“装备目录与分类”中勾选，或输入代码（如 usrif_m16a2）。同名代码共用规则。","Select from the catalog or enter a code such as usrif_m16a2. Sources with the same code share one rule.")));editor.Controls.Add(Caption("规则说明"));editor.Controls.Add(title);
             teams.Items.AddRange(UiLanguage.IsEnglish?new object[]{"Team 1","Team 2"}:new object[]{"阵营 1","阵营 2"});classes.Items.AddRange((UiLanguage.IsEnglish?new[]{"Special Forces","Sniper","Assault","Support","Engineer","Medic","Anti-Tank"}:ClassNames).Cast<object>().ToArray());
             AddOptions(editor,teams,L("允许阵营","Teams"));
             AddOptions(editor,classes,L("允许兵种","Kits"));
@@ -118,12 +121,27 @@ namespace BF2Patcher {
                 L("矩阵中的“条件”表示被导入结果排除，数据改变后需重新导入。","Filter marks combinations blocked by the imported result. Reimport after data changes.");
             custom.UseMnemonic=false;clearCustom.Visible=condition.Length>0;
         }
+        void OpenCatalog(){
+            if(!TrySave())return;
+            using(var picker=new CustomKitCatalogDialog(document,GameExecutablePath,Bits(teams),Bits(classes),
+                    CheckedNames(teams)+" · "+CheckedNames(classes))){
+                if(UiLanguage.ShowDialog(picker,this)!=DialogResult.OK)return;
+                document=picker.Result;
+                if(picker.Codes.Length>0)ShowApplied(picker.Codes[0]);
+                else RebuildList(selectedEquipment);
+            }
+        }
         internal void ApplyScope(string[] codes,int teamMask,int classMask){
+            var next=document.Clone();
+            string first=SetScope(next,codes,teamMask,classMask);
+            next.Write();document=next;
+            ShowApplied(first);
+        }
+        internal static string SetScope(CustomKitUnlockDocument next,string[] codes,int teamMask,int classMask){
             var targets=codes.Where(c=>!String.IsNullOrWhiteSpace(c)).Select(c=>c.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             if(targets.Length==0)throw new InvalidDataException(L("请勾选装备或输入调用代码。","Select equipment or enter at least one code."));
             if(targets.Length>CustomKitUnlockDocument.MaximumRules)
                 throw new InvalidDataException(L("解锁规则最多 ","At most ")+CustomKitUnlockDocument.MaximumRules+L(" 条。"," equipment codes are allowed."));
-            var next=document.Clone();
             foreach(var code in targets){
                 var rule=next.Rules.FirstOrDefault(r=>String.Equals(r.Equipment,code,StringComparison.OrdinalIgnoreCase));
                 if(rule==null){
@@ -133,11 +151,11 @@ namespace BF2Patcher {
                 rule.Teams=teamMask;
                 rule.Classes=classMask;
             }
-            // Validate the complete batch before replacing any live editor data.
-            next.Write();
-            document=next;
+            return targets[0];
+        }
+        void ShowApplied(string code){
             updating=true;search.Clear();updating=false;
-            var first=next.Rules.First(r=>String.Equals(r.Equipment,targets[0],StringComparison.OrdinalIgnoreCase));
+            var first=document.Rules.First(r=>String.Equals(r.Equipment,code,StringComparison.OrdinalIgnoreCase));
             LoadEditor(first);RebuildList(first.Equipment);
         }
         static string CheckedNames(CheckedListBox list){
@@ -199,7 +217,7 @@ namespace BF2Patcher {
         internal void SaveCurrent(){if(!dirty)return;if(equipment.Text.Length==0&&title.Text.Length==0&&selectedEquipment.Length==0){dirty=false;return;}var next=document.Clone();var rule=new CustomKitUnlockRule{Equipment=equipment.Text.Trim(),Title=title.Text,Teams=Bits(teams),Classes=Bits(classes),Condition=condition,Contexts=contexts};int existing=next.Rules.FindIndex(r=>String.Equals(r.Equipment,selectedEquipment,StringComparison.OrdinalIgnoreCase));if(existing>=0)next.Rules[existing]=rule;else next.Rules.Add(rule);next.Write();document=next;selectedEquipment=rule.Equipment;dirty=false;RebuildList(selectedEquipment);UpdateSummary();}
         void RebuildList(string select){updating=true;rules.Rows.Clear();string filter=search.Text;int target=-1;foreach(var rule in document.Rules.Where(r=>r.Equipment.IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0||r.Title.IndexOf(filter,StringComparison.OrdinalIgnoreCase)>=0)){int mask=CustomKitUnlockDocument.EffectiveMask(rule),row=rules.Rows.Add(rule.Equipment,rule.Title,Enumerable.Range(0,14).Count(i=>(mask&(1<<i))!=0)+" / 14");if(String.Equals(rule.Equipment,select,StringComparison.OrdinalIgnoreCase))target=row;}rules.ClearSelection();rules.CurrentCell=target<0?null:rules.Rows[target].Cells[0];if(target>=0)rules.Rows[target].Selected=true;updating=false;}
         void DeleteCurrent(){if(selectedEquipment.Length==0)return;document.Rules.RemoveAll(r=>String.Equals(r.Equipment,selectedEquipment,StringComparison.OrdinalIgnoreCase));RebuildList("");LoadEditor(null);}
-        internal void ImportDocument(string value){var incoming=CustomKitUnlockDocument.Read(value);SaveCurrent();var next=document.Clone();foreach(var rule in incoming.Rules){next.Rules.RemoveAll(r=>String.Equals(r.Equipment,rule.Equipment,StringComparison.OrdinalIgnoreCase));next.Rules.Add(rule.Clone());}if(incoming.ContainsPythonRules||incoming.ContainsProgression){next.EnsurePythonRules();next.PythonRules.Clear();next.PythonRules.AddRange(incoming.GetPythonRules().Select(r=>r.Clone()));}next.Write();document=next;RebuildList("");LoadEditor(null);UpdateProgression();}
+        internal void ImportDocument(string value){var incoming=CustomKitUnlockDocument.Read(value);SaveCurrent();var next=document.Clone();foreach(var rule in incoming.Rules){next.Rules.RemoveAll(r=>String.Equals(r.Equipment,rule.Equipment,StringComparison.OrdinalIgnoreCase));next.Rules.Add(rule.Clone());}foreach(var entry in incoming.Catalog){next.Catalog.RemoveAll(r=>String.Equals(r.Code,entry.Code,StringComparison.OrdinalIgnoreCase));next.Catalog.Add(entry);}if(incoming.ContainsPythonRules||incoming.ContainsProgression){next.EnsurePythonRules();next.PythonRules.Clear();next.PythonRules.AddRange(incoming.GetPythonRules().Select(r=>r.Clone()));}next.Write();document=next;RebuildList("");LoadEditor(null);UpdateProgression();}
         void ImportFile(){using(var dialog=new OpenFileDialog{Title=UiLanguage.IsEnglish?"Import Python-generated equipment rules":"导入 Python 生成的装备规则",Filter=UiLanguage.IsEnglish?"Rules JSON (*.json)|*.json":"规则 JSON (*.json)|*.json",CheckFileExists=true}){if(UiLanguage.ShowDialog(dialog,this)!=DialogResult.OK)return;try{var info=new FileInfo(dialog.FileName);if(info.Length>CustomKitUnlockDocument.MaximumLength*3)throw new InvalidDataException("规则文件过大。");ImportDocument(File.ReadAllText(dialog.FileName,new UTF8Encoding(false,true)));}catch(Exception ex){if(!(ex is InvalidDataException||ex is IOException||ex is UnauthorizedAccessException||ex is DecoderFallbackException))throw;UiLanguage.MessageBox(this,ex.Message,"无法导入规则",MessageBoxButtons.OK,MessageBoxIcon.Information);}}}
         void ExportFile(){if(!TrySave())return;using(var dialog=new SaveFileDialog{Title=UiLanguage.IsEnglish?"Export equipment rules":"导出当前装备规则",Filter=UiLanguage.IsEnglish?"Rules JSON (*.json)|*.json":"规则 JSON (*.json)|*.json",FileName="bf2oe-unlock-rules.json"}){if(UiLanguage.ShowDialog(dialog,this)!=DialogResult.OK)return;try{string value=document.Write();File.WriteAllText(dialog.FileName,value.Length==0?"{\"schema\":1,\"rules\":[]}":value,new UTF8Encoding(false));}catch(Exception ex){if(!(ex is IOException||ex is UnauthorizedAccessException))throw;UiLanguage.MessageBox(this,ex.Message,"无法导出规则",MessageBoxButtons.OK,MessageBoxIcon.Information);}}}
         public void CopyTo(Settings settings){SaveCurrent();settings.CustomKitUnlockRules=document.Write();}

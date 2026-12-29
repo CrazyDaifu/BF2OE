@@ -1,6 +1,6 @@
 {
-  "archiveSha256": "d9e1a807f1f5d6989c2e2ab7d3881d0cd0cce340a93d021245e5c9d9e04f74bd",
-  "archiveBytes": 335984,
+  "archiveSha256": "a35defea24c6cf80b42e4401e71b1d1248c9f5178d1071cbdb1c2a1f8b7c47af",
+  "archiveBytes": 327984,
   "stockCollisionPath": "Weapons/Handheld/USRIF_M4/Meshes/usrif_m4.collisionmesh",
   "stockCollisionFNV1a": 489921197,
   "members": {
@@ -197,17 +197,17 @@
     "gestures/spotted1.baf": {
       "kind": "gesture",
       "bytes": 10057,
-      "sha256": "f700b0b2abd3930a216f346f6c75cef04d6d57172cae10689938c5b2c0473fc4"
+      "sha256": "e9124482cad9b2ff8a579f8b582105b0cf1f2081f71e06c33ecfbcbdea9e7ee1"
     },
     "gestures/spotted2.baf": {
       "kind": "gesture",
       "bytes": 10057,
-      "sha256": "644acf9dc0dba77628ae28088621e78bbcdb1671ff02968ac8f5df7a42ef8ddb"
+      "sha256": "eb3b14f1661f371d3ae68c4d1c489c3a9acaf52a2639ff3adb23c6b81d76af59"
     },
     "gestures/spotted3.baf": {
       "kind": "gesture",
       "bytes": 9939,
-      "sha256": "8bdc3e99bce0909817deef2711a4b43e4859cc0299eff5f51d8df00d8f746c22"
+      "sha256": "6656017189dbdef7e72f466685f05ca62ba9a80d3f98ff839a46a5d3e4be79fe"
     },
     "objects/weapons/handheld/bf2nm_shared_m4/meshes/bf2nm_shared_m4_col_a1.collisionmesh": {
       "kind": "collision",
@@ -552,7 +552,7 @@
     "buildState": "GENERIC_STANDARD70_SLOT_CANDIDATE",
     "candidateId": "p17-slot-policy-arm-only",
     "defaultGestureCount": 23,
-    "defaultGestureRevision": "m16a2-inertia-20261227",
+    "defaultGestureRevision": "gesture-1400-spotted-20261229",
     "editableDirectories": [
       "gestures/"
     ],
@@ -687,7 +687,7 @@
         "resourceContractVersion": 1
       }
     },
-    "gestureDurationMs": 1000,
+    "gestureDurationMs": 1400,
     "gestureFormat": "BAFv4-left26",
     "gestureFrames": 60,
     "layoutVersion": 1,

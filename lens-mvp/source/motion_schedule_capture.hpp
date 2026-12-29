@@ -36,6 +36,8 @@ struct Row {
     bool nativeRead, drawOwnerKnown;
     Snapshot native;
     Timing timing;
+    PartSample parts;
+    bool partsKnown;
     bool timingKnown;
 };
 struct Job {
@@ -139,6 +141,8 @@ inline std::string json_lines(const Job& job) {
             }
             s<<",\"wristJumpMask\":"<<jump<<",\"action\":";
             action_json(s,n.action,adjacent?&prior->native.action:nullptr);
+            s<<R"(,"gunParts":)";
+            if(r.partsKnown)parts_json(s,r.parts);else s<<"null";
             s<<R"(,"lastSightSwitch":)";
             switch_json(s,n);
             s<<R"(,"movement":)";
@@ -325,6 +329,10 @@ public:
         present_.timingKnown=present_.nativeRead&&control(Request,ReadTiming,reinterpret_cast<unsigned>(&t),sizeof(t))==1&&
                              t.update==n.update.serial&&t.hierarchy==n.hierarchy.serial&&t.dropped==n.dropped;
         present_.drawOwnerKnown=present_.nativeRead&&sameOwner(n);
+        auto& parts=present_.parts;
+        present_.partsKnown=present_.drawOwnerKnown&&n.action.pass&&
+            control(Request,ReadParts,reinterpret_cast<unsigned>(&parts),sizeof(parts))==1&&
+            parts.serial==n.hierarchy.serial&&parts.pass==n.action.pass;
         clearFrame();inPresent_=true;return true;
     }
     void after(HRESULT hr,Control control){

@@ -155,6 +155,10 @@ static int resolve(const Owner& owner,unsigned& proof) {
 
 static int __cdecl lookup(Owner* owner,unsigned* proof) {
     if(!owner||owner->size!=sizeof(*owner)||!proof)return bf2oe_ads_sight::InvalidOwner;
+    if(owner->verifiedParts==bf2oe_ads_sight::PartQuery&&!*proof){
+        return bf2oe_sight_mesh::splitParts(owner->meshTemplate,owner->lod,owner->verifiedParts)
+            ?bf2oe_ads_sight::PartReply:bf2oe_ads_sight::NoRevision;
+    }
     if(!TryAcquireSRWLockExclusive(&lock))return bf2oe_ads_sight::Busy;
     owner->verifiedParts=0;
     const int status=resolve(*owner,*proof);

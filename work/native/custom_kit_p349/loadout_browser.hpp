@@ -8,7 +8,6 @@ struct SlotBrowse {
 static SlotBrowse BrowseSlots[14][9]={};
 static U BrowseGeneration=0,FavoriteCount=0;
 static char FavoriteCodes[128][64]={};
-static bool SearchEditing=false;
 static SlotBrowse& browsing(){return BrowseSlots[editorContext()][CustomKitP349EditorTrace.view];}
 static void openSlot(U slot){
  if(BrowseGeneration!=SavedContextGeneration){
@@ -52,9 +51,11 @@ static void refineList(U slot){
  U starts[4]={};DirectoryRow* rows=CustomKitP349DirectoryTrace.rows;
  for(U i=0;i<count;++i){
   U index=Filtered[i];DirectoryRow& row=rows[index];rank[i]=4;
-  if((!allowed[index]&&b.available)||(b.category&&category(row.name)!=b.category))continue;
+  if(!allowed[index]&&b.available)continue;
+  const CatalogEntry* entry=(b.category||b.query[0])?catalogEntry(row.name):0;
+  if(b.category&&(entry&&entry->category?entry->category:category(row.name))!=b.category)continue;
   bool star=favoriteIndex(row.name)<FavoriteCount;if(b.favorites&&!star)continue;
-  if(!matchesCode(row.name,b.query)){
+  if(!matchesCode(row.name,b.query)&&!(entry&&matchesCode(entry->key,b.query))){
    if(!RuntimeConfig.customKitNameMode)continue;
    TextBuffer hud;equipmentDisplayName(&hud,&row,63);if(!matchesCode(hud.b,b.query))continue;
   }

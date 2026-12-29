@@ -16,6 +16,7 @@ struct BoltFallbackShown {
 struct BoltFallbackReceipt {
  ActionOwnerSession owner;void *actor,*weapon,*context,*skeleton,*pose,*defs,*trigger,*bundle,*instance;
  u32 sightProof,sightSerial,sightSince;int sightEntry,sightStatus;bool sightPending,holdGrip,routeKnown,lastSide;
+ bool armsChecked,hiddenHands;u32 armsStance;
  ActionInertia::Tangent tangent;
  u32 valid,hasEntry,entryLast;float elapsed,aimPhase,aimFrom,aimTarget;PoseMatrix entry[69];PresentationTime::State entryClock,aimClock;BoltFallbackLift entryLift;
 };
@@ -168,7 +169,7 @@ static void BoltFallbackObservePlayback(void* context,void* trigger,void* bundle
  // Native may keep the same still-running member without restarting it.
  // Do not turn that into a second visual entrance or invent a new event epoch.
  if(r.valid&&r.instance==instance&&r.context==context&&r.trigger==trigger&&r.bundle==bundle&&r.skeleton==c.skeleton&&r.pose==c.pose&&r.defs==c.defs&&elapsed>=r.elapsed&&ActionOwnerLive(r.owner,c.actor,c.weapon))return;
- r.valid=0;r.holdGrip=false;r.routeKnown=false;if(!ActionOwnerCapture(r.owner,c.actor,c.weapon))return;
+ r.valid=0;r.holdGrip=false;r.routeKnown=false;r.armsChecked=r.hiddenHands=false;if(!ActionOwnerCapture(r.owner,c.actor,c.weapon))return;
  r.actor=c.actor;r.weapon=c.weapon;r.context=context;r.skeleton=c.skeleton;r.pose=c.pose;r.defs=c.defs;
  r.trigger=trigger;r.bundle=bundle;r.instance=instance;r.elapsed=elapsed;r.hasEntry=1;
  r.sightProof=r.sightSerial=0;r.sightEntry=r.sightStatus=0;r.sightPending=true;r.sightSince=clock_ms();
@@ -177,7 +178,7 @@ static void BoltFallbackObservePlayback(void* context,void* trigger,void* bundle
 }
 #include "BoltFallbackRoute.h"
 static bool BoltFallbackMechanical(void* context){return BoltFallbackContributes(context);}
-static bool BoltFallbackApply(void* skeleton,void* actor,u32 caller,bool* sideSample=0){
+static bool BoltFallbackApply(void* skeleton,void* actor,u32 caller,bool* sideSample=0,GunParts::Align alignParts=nullptr){
  if(sideSample)*sideSample=false;
  BoltFallbackCache& c=bolt_fallback_cache;BoltFallbackReceipt& r=bolt_fallback_receipt;float weight=0;
  if(!DisplayPoseCanEvaluate()||display_scope.skeleton!=skeleton||caller!=(u32)RootHierarchyReturnAddress||actor!=r.actor||skeleton!=r.skeleton||
@@ -228,15 +229,34 @@ static bool BoltFallbackApply(void* skeleton,void* actor,u32 caller,bool* sideSa
  bolt_fallback_next_lift=r.entryLift;
  const float age=PresentationTime::Elapsed(r.entryClock,clock_ms(),display_scope.serial,true);
  const float entry=ActionInertia::ease(age/(float)RootReloadBlendMs());
+ GunParts::Basis parts;
  for(u32 bone=1;bone<=last;bone++){
   if(rootOnly&&bone!=1&&bone!=54)continue;
   PoseMatrix raw;for(u32 j=0;j<16;j++)raw.a[j]=field<float>(pose,bone*72+j*4);if(!PoseRigid(raw)){if(bone<=54)return false;last=54;break;}
   PoseMatrix shown=bone==1?PoseMul(PoseMul(PoseMul(raw,PoseInv(camera)),correction),camera):raw;
+  if(bone==54&&!rootOnly)parts.bind(raw,c.hip[54],bolt_fallback_output[53]);
+  const bool bridge=entry<1&&r.hasEntry&&bone<=r.entryLast;
+  if(bone>54&&(side||(entry<1&&r.hasEntry&&r.entryLast>=54))){
+   const auto relative=parts.local(raw);
+   shown=relative;
+   if(side&&c.bones[bone]){
+    const auto adapted=parts.transfer(relative,c.hip[bone],bolt_fallback_output[bone-1]);
+    shown=RootArmInterpolate(adapted,relative,weight);
+   }
+   if(bridge){
+    const auto from=PoseMul(r.entry[bone-1],PoseInv(r.entry[53]));
+    if(!BoltFallbackBridge(from,shown,entry,bone-1,bolt_fallback_next_lift,shown)){last=54;break;}
+   }
+   shown=PoseMul(shown,bolt_fallback_output[53]);
+   if(!PoseRigid(shown)){last=54;break;}
+   bolt_fallback_output[bone-1]=shown;
+   continue;
+  }
   if(side&&c.bones[bone]){
    PoseMatrix adapted=bone==1?PoseMul(DefaultSideChangeBasis(PoseMul(raw,PoseInv(camera)),PoseMul(c.hip[1],PoseInv(c.hip[0])),aimRoot),camera):DefaultSideChangeBasis(raw,c.hip[bone],bolt_fallback_output[bone-1]);
    shown=RootArmInterpolate(adapted,shown,weight);
   }
-  if(entry<1&&r.hasEntry&&bone<=r.entryLast){
+  if(bridge){
    PoseMatrix from=bone==1?PoseMul(r.entry[0],camera):r.entry[bone-1];
    if(!BoltFallbackBridge(from,shown,entry,bone-1,bolt_fallback_next_lift,shown)){
     if(bone<=54)return false;
@@ -258,6 +278,8 @@ static bool BoltFallbackApply(void* skeleton,void* actor,u32 caller,bool* sideSa
  const float depthGain=(side?1.f:r.aimPhase)*(r.hasEntry?entry:1.f);
  if(depthGain>0)AdsActionDepth::constrain(bolt_fallback_output[0],last==1?field<PoseMatrix>(pose,54*72):bolt_fallback_output[53],camera,targetGun.a[14],depthGain);
  if(!GripSpace::guard(pose,camera,bolt_fallback_output,last,side))return false;
+ if(alignParts&&aimed&&!side&&!default_side.owns)
+  alignParts(actor,c.weapon,r.instance,r.sightSince,bolt_fallback_output,last);
  bool published=BoltFallbackCacheLive()&&BoltFallbackContributes(r.context)&&
   (last==69?DisplaySidePublish(skeleton,pose,c.defs,hash,bolt_fallback_output):
             DisplayLocalsPublish(skeleton,pose,c.defs,hash,1,last,bolt_fallback_output));

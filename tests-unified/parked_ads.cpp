@@ -16,7 +16,8 @@ static void RootLocalRestoreOwned(void*){}
 #include "UnifiedDisplayScope.h"
 #include "GripSpace.h"
 static u8 sk[64],defs[70*36],pose[70*72],clip[96]={1},weapon[512],zoom[64],bundle[64],instance[80];
-static PoseMatrix idle[59];
+static PoseMatrix idle[59],recorded[3][59];
+static bool realIdle;
 static u8 hipClip[96],aimClip[96];
 static PoseMatrix entry[3],hipSample[3],mid[2][3];
 static PoseMatrix arm[6],endpoint[3];
@@ -24,8 +25,10 @@ static bool replay;
 static u32 reads,endpointReads;
 static PoseMatrix later[2][4];
 static int missing=-1;
+static PoseMatrix* idleEnd;
 static bool RootReadAssetFrame(void* asset,u32 i,u32 frame,PoseMatrix* out){
  ++reads;
+ if(realIdle&&asset==clip&&i<59&&frame<3){*out=recorded[frame][i];return PoseRigid(*out);}
  if(asset==hipClip||asset==aimClip){
   if(replay&&asset==hipClip&&i>=28&&i<=33){*out=arm[i-28];return PoseRigid(*out);}
   if(i>1&&i!=54)return false;
@@ -36,6 +39,7 @@ static bool RootReadAssetFrame(void* asset,u32 i,u32 frame,PoseMatrix* out){
  }
  if(asset!=clip||i>=59||i==(u32)missing)return false;
  if(frame){
+  if(idleEnd&&frame==1){*out=idleEnd[i];return PoseRigid(*out);}
   if(i<55||frame>=field<unsigned short>(clip,0x3c))return false;
   *out=later[frame+1==field<unsigned short>(clip,0x3c)][i-55];return PoseRigid(*out);
  }
@@ -70,10 +74,10 @@ static PoseMatrix RootArmInterpolate(const PoseMatrix& a,const PoseMatrix& b,flo
 using OriginFixture::SideOrigin;
 
 namespace MovementMath {static float clamp01(float x){return x<0?0:x>1?1:x;}}
-namespace bf2oe_ads_sight {enum {MissingIdle,InvalidPose,Published,PublishFailed};}
+namespace bf2oe_ads_sight {enum {MissingIdle,InvalidPose,Published,PublishFailed,Ordinary};}
 struct Action {void *weapon,*context,*instance,*bundle;u32 start,sightProof,sightStatus,segmented;struct{float begin,end;}cycle;};
 static Action root_reload={weapon,defs,instance,bundle};
-static struct {void *weapon,*actor,*context,*skeleton,*pose,*definition,*sightIdle,*parkedIdle;bool valid;u32 parkedLast,parkedMask;GripSpace::Layout parkedStorage;}
+static struct {void *weapon,*actor,*context,*skeleton,*pose,*definition,*sightIdle,*parkedIdle;bool valid;u32 parkedLast,parkedMask;GripSpace::Layout parkedStorage;bool parkedHands;PoseMatrix relative;}
  root_cache={weapon,sk,defs,sk,pose,defs,clip,clip,true,58,15};
 static int root_cache_owner;
 static bool RootMechanicalOwnerReady(void*,void*,void*){return true;}
@@ -82,6 +86,13 @@ static bool ActionOwnerLive(int,void*,void*){return true;}
 static bool RootSkeletonProfile(void*){return true;}
 static bool BoltAimNeedsNativeGrip(void*){return true;}
 static void* mainIdle(void*){return clip;}
+static void* DefaultSideZoomComponent(void*){return zoom;}
+static bool modelReady=true;
+static bool SideZoomLodNativeMainPoseCompatible(void*){return modelReady;}
+struct BoltTest {
+ void *actor,*weapon,*skeleton,*pose,*context,*instance;
+ bool armsChecked,hiddenHands;u32 armsStance;int owner,sightStatus;
+};
 static bool verify(Action&,u32&){return false;}
 namespace Scope {
 #include "scope.inc"
@@ -131,6 +142,95 @@ static int test(unsigned& checks){
  field<void*>(weapon,0x18c)=zoom;field<u32>(zoom,12)=1;
  field<float>(bundle,0x1c)=1;field<float>(instance,0x28)=1;
  for(u32 j=0;j<70;j++)field<PoseMatrix>(pose,j*72)=PoseIdentity();
+ {
+  PoseMatrix saved[59];memcpy(saved,idle,sizeof(idle));
+  for(auto& m:idle)m=PoseIdentity();
+  idle[54].a[14]=.736f;idle[33].a[14]=-.285f;idle[7].a[14]=-.058f;
+  idle[57].a[13]=-2.8f;
+  field<unsigned short>(clip,0x3c)=2;
+  PoseMatrix end[59];memcpy(end,idle,sizeof(end));idleEnd=end;
+  missing=56;
+  for(u32 k=0;k<70;k++)field<unsigned short>(defs,k*36+6)=(unsigned short)ArmChainPolicy::Parents[k];
+  auto hidden=[](){return AdsArmVisibility::hidden(clip,AdsArmVisibility::fixed(defs));};
+  CHECK(hidden());end[33].a[14]=.1f;CHECK(!hidden());end[33]=idle[33];
+  end[54].a[14]=.1f;CHECK(!hidden());end[54]=idle[54];
+  CHECK(hidden());idle[7].a[14]=.05f;CHECK(!hidden());idle[7].a[14]=-.058f;
+  idle[33].a[14]=.15f;CHECK(!hidden());idle[33].a[14]=-.285f;
+  missing=31;CHECK(!hidden());missing=56;
+  root_cache.parkedStorage=GripSpace::layout(clip);root_cache.parkedHands=true;
+  field<PoseMatrix>(pose,56*72).a[12]=.123f;
+  u8 raw[sizeof(pose)];memcpy(raw,pose,sizeof(pose));
+  DisplayPoseBegin(sk);root_reload.start++;CHECK(Scope::publish(sk,sk,true));
+  CHECK(!memcmp(pose+56*72,raw+56*72,72));
+  const u32 held[]={7,33,54,57};for(u32 k:held)CHECK(!memcmp(&idle[k],pose+k*72,64));
+  DisplayPoseEnd(sk);CHECK(!memcmp(raw,pose,sizeof(pose)));
+  // Both a short forearm and a mapped chain can prove the same view.
+  field<unsigned short>(defs,33*36+6)=30;missing=31;CHECK(hidden());
+  field<unsigned short>(defs,33*36+6)=32;missing=56;
+  struct Layout {u32 count;AdsArmVisibility::Path arms[2];} rig={70};
+  rig.arms[0]=AdsArmVisibility::fixed(defs).arm[0];rig.arms[1]=AdsArmVisibility::fixed(defs).arm[1];
+  unsigned short ids[59],map[59];for(u32 j=0;j<59;j++)ids[j]=map[j]=(unsigned short)j;
+  field<unsigned short*>(clip,0x2c)=ids;field<unsigned short*>(clip,0x30)=map;
+  field<u32>(clip,0x28)=59;field<u32>(clip,0x34)=58;
+  CHECK(AdsArmVisibility::hidden(clip,AdsArmVisibility::mapped(clip,rig)));
+  ids[33]=7;CHECK(!AdsArmVisibility::hidden(clip,AdsArmVisibility::mapped(clip,rig)));
+  field<unsigned short*>(clip,0x2c)=field<unsigned short*>(clip,0x30)=nullptr;
+  field<u32>(clip,0x28)=field<u32>(clip,0x34)=0;
+  // A closer weapon origin no longer vetoes a hidden view.
+  idle[54].a[14]=end[54].a[14]=.197f;CHECK(hidden());
+  root_cache.relative=idle[54];root_reload.start++;
+  u8 context[16]={};field<u32>(context,8)=4;
+  BoltTest bolt={sk,weapon,sk,pose,context,instance};
+  for(u32 j=0;j<5;j++){
+   field<u32>(zoom,12)=j==1?0:1;modelReady=j!=2;
+   field<u32>(context,8)=j==3?20:4;
+   DisplayPoseBegin(sk);
+   CHECK(Scope::hiddenBolt(bolt,defs,instance,77,.5f,1.f)==(j==0||j==4));
+   if(j==0||j==4)CHECK(field<PoseMatrix>(pose,33*72).a[14]<-.28f);
+   DisplayPoseEnd(sk);CHECK(!memcmp(raw,pose,sizeof(pose)));
+  }
+  for(u32 k=1;k<=54;k++)field<PoseMatrix>(pose,k*72)=idle[k];
+  DisplayPoseBegin(sk);
+  CHECK(Scope::hiddenBolt(bolt,defs,instance,77,.5f,1.f)&&!side_temporary.active);
+  CHECK(!Scope::publish(sk,sk,true)&&!side_temporary.active);
+  DisplayPoseEnd(sk);
+  bolt.instance=nullptr;DisplayPoseBegin(sk);
+  CHECK(Scope::hiddenBolt(bolt,defs,instance,77,.5f,1.f)&&side_temporary.active);
+  DisplayPoseEnd(sk);memcpy(pose,raw,sizeof(pose));
+  Scope::output[0].a[14]=.40f;CHECK(!AdsArmVisibility::safe(Scope::reference.paths,Scope::output,PoseIdentity()));
+  CHECK(Scope::protectedOutput(PoseIdentity()));
+  field<unsigned short>(defs,33*36+6)=30;missing=31;root_reload.start++;
+  DisplayPoseBegin(sk);CHECK(Scope::publish(sk,sk,true));DisplayPoseEnd(sk);
+  field<unsigned short>(defs,33*36+6)=32;
+  missing=7;root_reload.start++;DisplayPoseBegin(sk);CHECK(!Scope::publish(sk,sk,true));DisplayPoseEnd(sk);
+  idleEnd=nullptr;missing=-1;root_cache.parkedHands=false;field<unsigned short>(clip,0x3c)=0;
+  root_cache.parkedStorage=GripSpace::layout(clip);memcpy(idle,saved,sizeof(idle));
+ }
+ FILE* corpus=nullptr;fopen_s(&corpus,"arms.dat","rb");
+ if(corpus){
+  FILE* hits=nullptr;fopen_s(&hits,"arms.txt","w");CHECK(hits);
+  realIdle=true;field<unsigned short>(clip,0x3c)=3;
+  unsigned row=0;
+  while(fread(recorded,sizeof(recorded),1,corpus)==1){
+   ++row;const u32 first=reads;
+   const bool match=AdsArmVisibility::hidden(clip,AdsArmVisibility::fixed(defs));
+   fprintf(hits,"%u %u %u\n",row,match?1:0,reads-first);
+   if(!match)continue;
+   root_cache.relative=PoseMul(PoseMul(recorded[0][54],recorded[0][1]),PoseInv(recorded[0][0]));
+   root_cache.parkedStorage=GripSpace::layout(clip);root_cache.parkedHands=true;root_reload.start++;
+   u8 raw[sizeof(pose)];memcpy(raw,pose,sizeof(pose));
+   for(u32 j=0;j<=40;j++){
+    field<float>(instance,0x10)=j/40.f;
+    DisplayPoseBegin(sk);CHECK(Scope::publish(sk,sk,true));
+    CHECK(AdsArmVisibility::safe(Scope::reference.paths,Scope::output,PoseIdentity()));
+    for(u32 k=55;k<=58;k++)if(!PoseRigid(recorded[0][k]))CHECK(!memcmp(raw+k*72,pose+k*72,72));
+    DisplayPoseEnd(sk);CHECK(!memcmp(raw,pose,sizeof(pose)));
+   }
+  }
+  fclose(hits);fclose(corpus);realIdle=false;
+  root_cache.parkedHands=false;field<unsigned short>(clip,0x3c)=0;
+  root_cache.parkedStorage=GripSpace::layout(clip);
+ }
  FILE* f=nullptr;fopen_s(&f,"samples.dat","rb");
  int passes=0;
  do{

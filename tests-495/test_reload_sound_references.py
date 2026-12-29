@@ -6,13 +6,14 @@ Passive BF2 1.50 evidence:
 * 624a78..624ac5: Sound interface +60/+78 -> definition +0c resource
   -> audio manager +1c(definition, weapon). Explicit mirrors only this tail.
 * 93c9d8+10 points to 7e3af0, returning Sound type ID 985fd1.
+* 608470 skips state 2; an empty reload slot still advances +45/+40.
+* 6087d0 stops the +28/+2c handles while +49 admits native Stop.
 No child-template layout assumptions; exact author name is sent to native lookup.
 """
 from pathlib import Path
 import ctypes
 import gzip
 import os
-import runpy
 import shlex
 import shutil
 import struct
@@ -54,16 +55,21 @@ class ReloadSoundReferences(unittest.TestCase):
             0x624a92:'ff520c',0x624ac5:'ff571c',
             0x7e3af0:'b8d15f9800c3',0x93c9e8:'f03a7e00',
             0x6248a8:'6a5f',
+            0x60847e:'83fd02568bf10f84d6000000',
+            0x6084bb:'837cbe10000f848e000000',
+            0x608554:'c6464501c7464000000000',
+            0x6087d3:'807e4900746b',
+            0x6087e4:'8b4e2885c974058b11ff52348b4e2c85c974058b01ff5034',
         }.items():self.assertEqual(at(va,len(bytes.fromhex(expected))),bytes.fromhex(expected),hex(va))
 
     def test_actual_sound_and_transaction_functions(self):
-        source=(CORE/'McxReloadOrdinary.h').read_text()
-        fixture=(HERE/'reload_sound_reference_fixture.cpp.in').read_text()
+        source=(CORE/'McxReloadOrdinary.h').read_text(encoding='utf-8-sig')
+        fixture=(HERE/'reload_sound_reference_fixture.cpp.in').read_text(encoding='utf-8-sig')
         receipt=source[source.index('struct McxReloadReceipt {'):source.index('static ActionOwnerSession')]
         selectors=source[source.index('struct ReloadSoundReceipt {'):source.index('static bool ReloadSoundPrepare(')] + source[source.index('enum {ReloadSoundAlternateFirst'):source.index('struct McxReloadReceipt {')]
         candidate=source[source.index('struct ReloadProfileCandidate {'):source.index('static bool ReloadReadCandidate(')]
         fixture=fixture.replace('@@RECEIPT@@',receipt).replace('@@SELECTORS@@',selectors)
-        fades=(CORE/'WeaponActionFades.h').read_text()
+        fades=(CORE/'WeaponActionFades.h').read_text(encoding='utf-8-sig')
         fixture=fixture.replace('@@ACTION_FADES@@',fades[fades.index('struct WeaponActionInstanceFades'):fades.index('extern "C"')])
         plan=source[source.index('struct ReloadPlannedCandidate {'):source.index('static u32 ReloadProfilePlans(')]
         actual=candidate+plan+'\n'.join(function(source,s) for s in [
@@ -83,7 +89,7 @@ class ReloadSoundReferences(unittest.TestCase):
         ])
         reference=function(source,'static const WeaponProfile::SoundReference& ReloadSoundReference(const WeaponProfile::Profile& profile,u32 index){')
         fixture=fixture.replace('@@TRANSACTIONS@@',actual).replace('@@SOUND_REFERENCE@@',reference)
-        scratch=ROOT/'temp'
+        scratch=(ROOT.parents[3] if ROOT.parent.name=='BF2OE-5.2.0' else ROOT)/'temp'
         scratch.mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(prefix='bf2oe-sound-reference-',dir=scratch) as tmp:
             cpp=Path(tmp)/'fixture.cpp'
@@ -102,18 +108,15 @@ class ReloadSoundReferences(unittest.TestCase):
             print(f'Reload sound production checks={checks}; synthetic engine, not Windows ABI/game QA.')
 
     def run_windows_fixture(self,cpp):
-        tools=ROOT/'build-tools'
-        sys.path.insert(0,str(tools))
-        try:
-            build=runpy.run_path(str(tools/'build.py'))
-            build['find_tools']()
-        finally:
-            sys.path.pop(0)
+        from test_default_side_crosshair import vc_environment
+
+        env,compiler=vc_environment()
+        env.update(TEMP=str(cpp.parent),TMP=str(cpp.parent))
         dll=cpp.with_suffix('.dll')
-        command=['cl.exe','/nologo','/LD','/O2','/EHsc','/utf-8','/MT','/std:c++14',
+        command=[compiler,'/nologo','/LD','/O2','/EHsc','/utf-8','/MT','/std:c++14',
                  '/DSOUND_REFERENCE_DLL','/I'+str(CORE),'/Fe'+str(dll),str(cpp),
                  '/link','/machine:x86','/NOIMPLIB','/EXPORT:Run=_Run@16']
-        result=subprocess.run(command,cwd=cpp.parent,capture_output=True,text=True,errors='replace',timeout=60)
+        result=subprocess.run(command,cwd=cpp.parent,env=env,capture_output=True,text=True,errors='replace',timeout=60)
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
         windows=Path(os.environ['WINDIR'])
         runner=windows/'SysWOW64/rundll32.exe'
