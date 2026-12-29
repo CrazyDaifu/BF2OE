@@ -49,14 +49,14 @@ class F00Events(unittest.TestCase):
         self.assertEqual(len(fixed), 11)
         self.assertEqual(self.registry['featurePredicates']['coop-bot-cap'], {'key': FIELD, 'eq': True})
         self.assertEqual(self.registry['counts'], {
-            'inventoryRows': 94, 'extraDerivedRows': 4, 'allRows': 213,
-            'persistedCanonicalKeys': 209, 'nativeConfigFields': 197,
+            'inventoryRows': 94, 'extraDerivedRows': 4, 'allRows': 220,
+            'persistedCanonicalKeys': 216, 'nativeConfigFields': 204,
             'nativeConfigMappedInventoryFields': 92, 'staticInventoryFields': 6,
             'hostOnlyPersistentFields': 11,
         })
-        self.assertEqual(len(self.registry['fields']), 213)
-        self.assertEqual(self.registry['runtimeAbi'], {'configVersion': 146, 'configBytes': 788, 'configWords': 197})
-        self.assertEqual(self.project['SettingsKeys'], 209)
+        self.assertEqual(len(self.registry['fields']), 220)
+        self.assertEqual(self.registry['runtimeAbi'], {'configVersion': 147, 'configBytes': 816, 'configWords': 204})
+        self.assertEqual(self.project['SettingsKeys'], 216)
 
     def test_catalog_module_and_ui_row(self):
         modules = {m['Id']: m for m in self.catalog['Modules']}
@@ -134,7 +134,7 @@ class F00Events(unittest.TestCase):
         self.assertEqual(result['status'], 'PASS')
         self.assertEqual(result['fixedAvailability']['fields'], 11)
         self.assertEqual(result['reviewedHostOnlySettings'], 9)
-        self.assertEqual(result['reviewedLayoutAppend'], 32)
+        self.assertEqual(result['reviewedLayoutAppend'], 39)
         reduced = f.reviewed_smoke_host_additions(registry)
         self.assertNotIn(FIELD, {row['stableKey'] for row in reduced['fields']})
         self.assertEqual(f.layout_digest(reduced), f.read(ROOT / 'build-tools/feature-relations.json')['preservedLayoutSHA256'])

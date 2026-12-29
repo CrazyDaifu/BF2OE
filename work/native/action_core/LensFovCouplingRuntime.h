@@ -303,14 +303,39 @@ extern "C" void __cdecl BF2OELensFovRendererAttach(void* renderer,u32 accepted) 
 }
 #include "../../../lens-mvp/source/motion_schedule_protocol.hpp"
 static int MotionScheduleControl(u32 command,u32 address,u32 bytes);
+// Packet palette index (0 white hot, 1 black hot, 2 iron bow) selects its own
+// modifier-owned tuning triple; any other value stays invalid for encode().
+static bf2oe_lens_thermal::Style LensThermalStyle(unsigned palette) {
+    if(palette==0u)return {0u,RuntimeConfig.LensThermalWhiteHotContrastPercent,
+        RuntimeConfig.LensThermalWhiteHotStrengthPercent,RuntimeConfig.LensThermalWhiteHotDetailPercent};
+    if(palette==1u)return {1u,RuntimeConfig.LensThermalBlackHotContrastPercent,
+        RuntimeConfig.LensThermalBlackHotStrengthPercent,RuntimeConfig.LensThermalBlackHotDetailPercent};
+    return {palette,RuntimeConfig.LensThermalContrastPercent,RuntimeConfig.LensThermalStrengthPercent,
+        RuntimeConfig.LensThermalDetailPercent};
+}
 extern "C" int __cdecl BF2OELensEffectControl(int request,u32 player,u32 actor,u32 weapon) {
     using namespace LensFovCoupling;
     if(request==bf2oe_motion_schedule::Request)return MotionScheduleControl(player,actor,weapon);
     if(request==bf2oe_lens_thermal::Request){
         if(RuntimeConfig.magic!=0x32434642u||RuntimeConfig.version!=RuntimeConfigVersion)return 0;
-        return int(bf2oe_lens_thermal::encode({RuntimeConfig.LensThermalPalette,
-            RuntimeConfig.LensThermalContrastPercent,RuntimeConfig.LensThermalStrengthPercent,
-            RuntimeConfig.LensThermalDetailPercent}));
+        unsigned palette=RuntimeConfig.LensThermalPalette;
+        // Only a complete, live player/actor/weapon owner can select a per-weapon
+        // Lens.ThermalPalette override. Missing owners, missing/conflicting
+        // declarations or any owner mismatch keep the modifier default palette.
+        if(player&&actor&&weapon){
+            void* localPlayer=LocalInfantryAccess::currentLocalPlayer();
+            void* local=LensLocalActor();
+            void* held=nullptr;void* zoom=nullptr;
+            if(localPlayer==(void*)player&&local==(void*)actor&&
+               LensSelectedContext(local,localPlayer,held,zoom,false)&&(u32)held==weapon){
+                u32 length=0;const char* name=WeaponProfileTemplateName(held,length);
+                const unsigned authored=LensProfile::LookupThermalPalette(name,length);
+                if(authored>=WeaponProfile::LensThermalPaletteWhiteHot&&
+                   authored<=WeaponProfile::LensThermalPaletteIronBow)
+                    palette=authored-WeaponProfile::LensThermalPaletteWhiteHot;
+            }
+        }
+        return int(bf2oe_lens_thermal::encode(LensThermalStyle(palette)));
     }
     if(request==bf2oe_lens_effect::ThermalEnemyOnlyRequest){
         if(RuntimeConfig.magic!=0x32434642u||RuntimeConfig.version!=RuntimeConfigVersion)return 0;
@@ -379,6 +404,24 @@ extern "C" int __cdecl BF2OELensEffectControl(int request,u32 player,u32 actor,u
     }
     if(request==bf2oe_lens_effect::WeaponSettingsRequest)
         return BF2OELensComponentFlags()?int(LensWeaponSettings(player,actor,weapon)):0;
+    if(request==bf2oe_lens_effect::FullScreenThermalRequest){
+        if(RuntimeConfig.magic!=0x32434642u||RuntimeConfig.version!=RuntimeConfigVersion)return 0;
+        // Only a complete, live player/actor/weapon owner can enable the
+        // per-weapon full-screen thermal fallback. ADS and Lens.PostProcess
+        // admission stay with the component that issues this request.
+        if(!player||!actor||!weapon)return 0;
+        void* localPlayer=LocalInfantryAccess::currentLocalPlayer();
+        void* local=LensLocalActor();
+        void* held=nullptr;void* zoom=nullptr;
+        if(localPlayer!=(void*)player||local!=(void*)actor||
+           !LensSelectedContext(local,localPlayer,held,zoom,false)||(u32)held!=weapon)return 0;
+        u32 length=0;const char* name=WeaponProfileTemplateName(held,length);
+        return int(LensProfile::LookupFullScreenThermal(name,length)!=0);
+    }
+    if(request==bf2oe_lens_effect::AdsTransitionWaitRequest){
+        if(RuntimeConfig.magic!=0x32434642u||RuntimeConfig.version!=RuntimeConfigVersion)return 0;
+        return AdsTransitionWaitFor(request,player,actor,weapon);
+    }
     if(request==bf2oe_mcx_optic::Request){
         if(!BF2OELensComponentFlags())return 0;
         return int(bf2oe_mcx_optic::encode(McxLensOpticSelection(player,actor,weapon)));

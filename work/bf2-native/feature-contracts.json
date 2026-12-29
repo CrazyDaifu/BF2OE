@@ -1,7 +1,7 @@
 {
   "Schema": 1,
-  "ConfigVersion": 146,
-  "ConfigBytes": 788,
+  "ConfigVersion": 147,
+  "ConfigBytes": 816,
   "FeatureIds": [
     "slide",
     "prone-dive",
@@ -2152,6 +2152,62 @@
       "Bytes": 4,
       "Owners": [
         "debug-hotkeys"
+      ]
+    },
+    {
+      "Name": "LensThermalWhiteHotContrastPercent",
+      "Offset": 788,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensThermalWhiteHotStrengthPercent",
+      "Offset": 792,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensThermalWhiteHotDetailPercent",
+      "Offset": 796,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensThermalBlackHotContrastPercent",
+      "Offset": 800,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensThermalBlackHotStrengthPercent",
+      "Offset": 804,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensThermalBlackHotDetailPercent",
+      "Offset": 808,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensThermalToggleKey",
+      "Offset": 812,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
       ]
     },
     {

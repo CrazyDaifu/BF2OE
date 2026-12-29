@@ -14,9 +14,9 @@
   "counts": {
     "inventoryRows": 94,
     "extraDerivedRows": 4,
-    "allRows": 213,
-    "persistedCanonicalKeys": 209,
-    "nativeConfigFields": 197,
+    "allRows": 220,
+    "persistedCanonicalKeys": 216,
+    "nativeConfigFields": 204,
     "nativeConfigMappedInventoryFields": 92,
     "staticInventoryFields": 6,
     "hostOnlyPersistentFields": 11
@@ -16301,6 +16301,356 @@
           "symbol": "MenuOverlayStartupMount"
         }
       ]
+    },
+    {
+      "stableKey": "lens.thermal-whitehot-contrast-percent",
+      "featureId": "lens-magnification-prototype",
+      "featureIds": [
+        "lens-magnification-prototype"
+      ],
+      "currentProperty": "LensThermalWhiteHotContrastPercent",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "percent",
+      "default": 100,
+      "sourceDefault": 100,
+      "minimum": 50,
+      "maximum": 150,
+      "step": 1,
+      "allowZero": false,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "N01-source-build-pending",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 147,
+        "offset": 788,
+        "bytes": 4,
+        "member": "LensThermalWhiteHotContrastPercent",
+        "kind": "u32-le",
+        "sourceInitializer": 100,
+        "transform": "identity",
+        "group": "lens-magnification-prototype"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 147,
+        "candidateSourceCvs": [
+          147
+        ],
+        "offset": 788,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 100
+      },
+      "notes": "White-hot cold-background contrast percent, 50..150, default 100. Missing/invalid fields use current default. Applies next game start."
+    },
+    {
+      "stableKey": "lens.thermal-whitehot-strength-percent",
+      "featureId": "lens-magnification-prototype",
+      "featureIds": [
+        "lens-magnification-prototype"
+      ],
+      "currentProperty": "LensThermalWhiteHotStrengthPercent",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "percent",
+      "default": 100,
+      "sourceDefault": 100,
+      "minimum": 50,
+      "maximum": 150,
+      "step": 1,
+      "allowZero": false,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "N01-source-build-pending",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 147,
+        "offset": 792,
+        "bytes": 4,
+        "member": "LensThermalWhiteHotStrengthPercent",
+        "kind": "u32-le",
+        "sourceInitializer": 100,
+        "transform": "identity",
+        "group": "lens-magnification-prototype"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 147,
+        "candidateSourceCvs": [
+          147
+        ],
+        "offset": 792,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 100
+      },
+      "notes": "White-hot heat-source strength percent, 50..150, default 100. Missing/invalid fields use current default. Applies next game start."
+    },
+    {
+      "stableKey": "lens.thermal-whitehot-detail-percent",
+      "featureId": "lens-magnification-prototype",
+      "featureIds": [
+        "lens-magnification-prototype"
+      ],
+      "currentProperty": "LensThermalWhiteHotDetailPercent",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "percent",
+      "default": 35,
+      "sourceDefault": 35,
+      "minimum": 0,
+      "maximum": 100,
+      "step": 1,
+      "allowZero": true,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "N01-source-build-pending",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 147,
+        "offset": 796,
+        "bytes": 4,
+        "member": "LensThermalWhiteHotDetailPercent",
+        "kind": "u32-le",
+        "sourceInitializer": 35,
+        "transform": "identity",
+        "group": "lens-magnification-prototype"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 147,
+        "candidateSourceCvs": [
+          147
+        ],
+        "offset": 796,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 35
+      },
+      "notes": "White-hot image-detail strength percent, 0..100, default 35. Missing/invalid fields use current default. Applies next game start."
+    },
+    {
+      "stableKey": "lens.thermal-blackhot-contrast-percent",
+      "featureId": "lens-magnification-prototype",
+      "featureIds": [
+        "lens-magnification-prototype"
+      ],
+      "currentProperty": "LensThermalBlackHotContrastPercent",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "percent",
+      "default": 100,
+      "sourceDefault": 100,
+      "minimum": 50,
+      "maximum": 150,
+      "step": 1,
+      "allowZero": false,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "N01-source-build-pending",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 147,
+        "offset": 800,
+        "bytes": 4,
+        "member": "LensThermalBlackHotContrastPercent",
+        "kind": "u32-le",
+        "sourceInitializer": 100,
+        "transform": "identity",
+        "group": "lens-magnification-prototype"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 147,
+        "candidateSourceCvs": [
+          147
+        ],
+        "offset": 800,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 100
+      },
+      "notes": "Black-hot cold-background contrast percent, 50..150, default 100. Missing/invalid fields use current default. Applies next game start."
+    },
+    {
+      "stableKey": "lens.thermal-blackhot-strength-percent",
+      "featureId": "lens-magnification-prototype",
+      "featureIds": [
+        "lens-magnification-prototype"
+      ],
+      "currentProperty": "LensThermalBlackHotStrengthPercent",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "percent",
+      "default": 100,
+      "sourceDefault": 100,
+      "minimum": 50,
+      "maximum": 150,
+      "step": 1,
+      "allowZero": false,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "N01-source-build-pending",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 147,
+        "offset": 804,
+        "bytes": 4,
+        "member": "LensThermalBlackHotStrengthPercent",
+        "kind": "u32-le",
+        "sourceInitializer": 100,
+        "transform": "identity",
+        "group": "lens-magnification-prototype"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 147,
+        "candidateSourceCvs": [
+          147
+        ],
+        "offset": 804,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 100
+      },
+      "notes": "Black-hot heat-source strength percent, 50..150, default 100. Missing/invalid fields use current default. Applies next game start."
+    },
+    {
+      "stableKey": "lens.thermal-blackhot-detail-percent",
+      "featureId": "lens-magnification-prototype",
+      "featureIds": [
+        "lens-magnification-prototype"
+      ],
+      "currentProperty": "LensThermalBlackHotDetailPercent",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "percent",
+      "default": 35,
+      "sourceDefault": 35,
+      "minimum": 0,
+      "maximum": 100,
+      "step": 1,
+      "allowZero": true,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "N01-source-build-pending",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 147,
+        "offset": 808,
+        "bytes": 4,
+        "member": "LensThermalBlackHotDetailPercent",
+        "kind": "u32-le",
+        "sourceInitializer": 35,
+        "transform": "identity",
+        "group": "lens-magnification-prototype"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 147,
+        "candidateSourceCvs": [
+          147
+        ],
+        "offset": 808,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 35
+      },
+      "notes": "Black-hot image-detail strength percent, 0..100, default 35. Missing/invalid fields use current default. Applies next game start."
+    },
+    {
+      "stableKey": "lens.thermal-toggle-key",
+      "featureId": "lens-magnification-prototype",
+      "featureIds": [
+        "lens-magnification-prototype"
+      ],
+      "currentProperty": "LensThermalToggleKey",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "virtual-key-code",
+      "default": 84,
+      "sourceDefault": 84,
+      "minimum": 8,
+      "maximum": 255,
+      "step": 1,
+      "allowZero": false,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "N01-source-build-pending",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 147,
+        "offset": 812,
+        "bytes": 4,
+        "member": "LensThermalToggleKey",
+        "kind": "u32-le",
+        "sourceInitializer": 84,
+        "transform": "identity",
+        "group": "lens-magnification-prototype"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 147,
+        "candidateSourceCvs": [
+          147
+        ],
+        "offset": 812,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 84
+      },
+      "notes": "Thermal post-processing toggle virtual-key code, 8..255, default 84 (VK_T); zero is not allowed. Missing/invalid fields use current default. Applies next game start."
     }
   ],
   "featurePredicates": {
@@ -18139,9 +18489,9 @@
     ]
   },
   "runtimeAbi": {
-    "configVersion": 146,
-    "configBytes": 788,
-    "configWords": 197
+    "configVersion": 147,
+    "configBytes": 816,
+    "configWords": 204
   },
   "reservedNativeSlots": [
     {

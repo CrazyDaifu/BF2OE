@@ -2,7 +2,7 @@
 
 从 [技术路线](feature-routes.md) 选功能，再用稳定键或 C# 属性搜索本页。生成源为 [设置注册表](../../work/bf2-native/settings-registry.json) 和 [功能合同](../../work/bf2-native/feature-contracts.json)。
 
-共 59 个启用条件，56 个目录模块，209 个持久键，11 个固定键。原生配置 CV146，偏移单位为字节。
+共 59 个启用条件，56 个目录模块，216 个持久键，11 个固定键。原生配置 CV147，偏移单位为字节。
 
 ## 功能如何启用
 
@@ -223,11 +223,18 @@
 | `lens.region-recognition-enabled` | `LensRegionRecognitionEnabled` | `true` | `LensRegionRecognitionEnabled` @ 696 | lens-magnification-prototype |
 | `lens.region-scale-percent` | `LensRegionScalePercent` | `0` | `lensRegionScalePercent` @ 504 | lens-magnification-prototype |
 | `lens.spatial-edge-transition-percent` | `LensSpatialEdgeTransitionPercent` | `25` | `LensSpatialEdgeTransitionPercent` @ 540 | lens-magnification-prototype |
+| `lens.thermal-blackhot-contrast-percent` | `LensThermalBlackHotContrastPercent` | `100` | `LensThermalBlackHotContrastPercent` @ 800 | lens-magnification-prototype |
+| `lens.thermal-blackhot-detail-percent` | `LensThermalBlackHotDetailPercent` | `35` | `LensThermalBlackHotDetailPercent` @ 808 | lens-magnification-prototype |
+| `lens.thermal-blackhot-strength-percent` | `LensThermalBlackHotStrengthPercent` | `100` | `LensThermalBlackHotStrengthPercent` @ 804 | lens-magnification-prototype |
 | `lens.thermal-contrast-percent` | `LensThermalContrastPercent` | `100` | `LensThermalContrastPercent` @ 684 | lens-magnification-prototype |
 | `lens.thermal-detail-percent` | `LensThermalDetailPercent` | `35` | `LensThermalDetailPercent` @ 692 | lens-magnification-prototype |
 | `lens.thermal-enemy-only` | `LensThermalEnemyOnly` | `true` | `LensThermalEnemyOnly` @ 768 | lens-magnification-prototype |
 | `lens.thermal-palette` | `LensThermalPalette` | `2` | `LensThermalPalette` @ 680 | lens-magnification-prototype |
 | `lens.thermal-strength-percent` | `LensThermalStrengthPercent` | `100` | `LensThermalStrengthPercent` @ 688 | lens-magnification-prototype |
+| `lens.thermal-toggle-key` | `LensThermalToggleKey` | `84` | `LensThermalToggleKey` @ 812 | lens-magnification-prototype |
+| `lens.thermal-whitehot-contrast-percent` | `LensThermalWhiteHotContrastPercent` | `100` | `LensThermalWhiteHotContrastPercent` @ 788 | lens-magnification-prototype |
+| `lens.thermal-whitehot-detail-percent` | `LensThermalWhiteHotDetailPercent` | `35` | `LensThermalWhiteHotDetailPercent` @ 796 | lens-magnification-prototype |
+| `lens.thermal-whitehot-strength-percent` | `LensThermalWhiteHotStrengthPercent` | `100` | `LensThermalWhiteHotStrengthPercent` @ 792 | lens-magnification-prototype |
 | `mcx-chamber.enabled` | `McxChamberEnabled` | `true` | `mcxChamberEnabled` @ 556 | mcx-chamber |
 | `melee-fast.draw-percent` | `MeleeDrawPercent` | `0` | `meleeDrawPercent` @ 120 | melee-fast |
 | `melee-fast.enabled` | `MeleeFast` | `false` | `meleeFast` @ 112 | melee-fast |

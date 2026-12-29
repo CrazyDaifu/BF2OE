@@ -68,6 +68,8 @@ enum ChamberMode {ChamberDefault,ChamberOff,ChamberOn};
 enum Toggle {ToggleDefault,ToggleOff,ToggleOn};
 enum LensMagnificationMode {LensMagnificationOff,LensMagnificationInherit,LensMagnificationBypass};
 enum LensPostProcessMode {LensPostProcessOff,LensPostProcessThermal,LensPostProcessEnemyHighlight};
+// Internal palette code: zero means "not declared" (inherit the modifier default).
+enum LensThermalPaletteMode {LensThermalPaletteInherit,LensThermalPaletteWhiteHot,LensThermalPaletteBlackHot,LensThermalPaletteIronBow};
 static constexpr Word HudNoOverride=0xffffffffu;
 static constexpr Word HudMaximumIndex=0x7fffffffu;
 static constexpr Word SideZoomFovInherit=0xffffffffu;
@@ -82,7 +84,7 @@ struct Profile {
  SoundReference inspectSounds[InspectCount],alternateReloadSounds[SoundCount];
  SoundReference deploySounds[2],firstDeploySound;
  SoundReference opticSounds[2]; // toAlt, toBase
- Word lensMagnification,lensPostProcess,lensDeclarations;
+ Word lensMagnification,lensPostProcess,lensDeclarations,lensThermalPalette,lensFullScreenThermal;
  Word crawlMode,adsReload,sideZoomFovMilli,sprintFire,jumpFire;
  ActionFades fades[DeclarationCount];
  float actionLengths[DeclarationCount]; // Playback seconds for each action declaration; zero inherits.
@@ -326,7 +328,7 @@ struct Parser {
   seconds=length;return true;
  }
  bool Read(const char* bytes,Word length,Profile& out){
-  Clear(&out,sizeof(out));out.lensMagnification=LensMagnificationInherit;out.sideZoomFovMilli=SideZoomFovInherit;out.sideHudIndex=HudNoOverride;
+  Clear(&out,sizeof(out));out.lensMagnification=LensMagnificationInherit;out.lensThermalPalette=LensThermalPaletteInherit;out.lensFullScreenThermal=0;out.sideZoomFovMilli=SideZoomFovInherit;out.sideHudIndex=HudNoOverride;
   data=bytes;size=length;at=error=errorAt=commandAt=valueAt=0;errorLine=errorColumn=1;command[0]=0;
   if(!bytes||!length||length>MaxBytes){error=TooLarge;return false;}if(!Encoding())return false;
   if(size>=3&&(unsigned char)data[0]==0xef&&(unsigned char)data[1]==0xbb&&(unsigned char)data[2]==0xbf)at=3;
@@ -379,6 +381,8 @@ struct Parser {
    const bool ammo=EqualCommand(command,"Ammo.chamber");
    const bool magnification=EqualCommand(command,"Lens.Magnification");
    const bool postProcess=EqualCommand(command,"Lens.PostProcess");
+   const bool thermalPalette=EqualCommand(command,"Lens.ThermalPalette");
+   const bool fullScreenThermal=EqualCommand(command,"Lens.FullScreenThermal");
    const bool crawl=EqualCommand(command,"Crawl.mode");
    const bool hud=EqualCommand(command,"Hud.crosshair.side");
    const bool adsReload=EqualCommand(command,"Reload.ads");
@@ -386,7 +390,7 @@ struct Parser {
    const bool sprintFire=EqualCommand(command,"Fire.sprint");
    const bool jumpFire=EqualCommand(command,"Fire.jump");
    SoundReference* sound=Prefix(command,"Sound.")?SoundFor(command+6,out):0;
-   if(!ammo&&!magnification&&!postProcess&&!crawl&&!hud&&!adsReload&&!sideZoomFov&&!sprintFire&&!jumpFire&&!sound){FailAt(UnknownField,commandAt);return false;}
+   if(!ammo&&!magnification&&!postProcess&&!thermalPalette&&!fullScreenThermal&&!crawl&&!hud&&!adsReload&&!sideZoomFov&&!sprintFire&&!jumpFire&&!sound){FailAt(UnknownField,commandAt);return false;}
    // An explicit blank HUD line hides SIDE. Omitting the command keeps the native choice.
    if(p==lineEnd){
     if(hud){
@@ -400,7 +404,7 @@ struct Parser {
    if(p!=lineEnd){FailAt(Syntax,p);return false;}
    if(sound){if(!SetSound(*sound,token,quoted))return false;out.actionDeclarations=1;continue;}
    if(quoted){Fail(UnsupportedValue);return false;}
-   const Word bit=ammo?1u:magnification?2u:postProcess?4u:hud?8u:crawl?16u:adsReload?32u:sideZoomFov?64u:sprintFire?128u:256u;
+   const Word bit=ammo?1u:magnification?2u:postProcess?4u:hud?8u:crawl?16u:adsReload?32u:sideZoomFov?64u:sprintFire?128u:jumpFire?256u:thermalPalette?512u:1024u;
    if(fields&bit){FailAt(Duplicate,commandAt);return false;}fields|=bit;
    if(sideZoomFov){if(!ReadSideZoomFov(token,out.sideZoomFovMilli)){Fail(UnsupportedValue);return false;}continue;}
    if(crawl){
@@ -413,6 +417,18 @@ struct Parser {
     if(token.length!=1||data[token.start]<'0'||data[token.start]>maximum){Fail(UnsupportedValue);return false;}
     if(magnification)out.lensMagnification=data[token.start]=='1'?LensMagnificationBypass:LensMagnificationOff;
     else out.lensPostProcess=Word(data[token.start]-'0');
+    out.lensDeclarations=1;
+    continue;
+   }
+   if(thermalPalette){
+    if(token.length!=1||data[token.start]<'0'||data[token.start]>'2'){Fail(UnsupportedValue);return false;}
+    out.lensThermalPalette=Word(data[token.start]-'0')+LensThermalPaletteWhiteHot;
+    out.lensDeclarations=1;
+    continue;
+   }
+   if(fullScreenThermal){
+    if(token.length!=1||(data[token.start]!='0'&&data[token.start]!='1')){Fail(UnsupportedValue);return false;}
+    out.lensFullScreenThermal=Word(data[token.start]-'0');
     out.lensDeclarations=1;
     continue;
    }
