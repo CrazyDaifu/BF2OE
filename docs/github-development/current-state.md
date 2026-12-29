@@ -12,8 +12,8 @@
 | 本地导出文件 | BF2OE_R180_Source.zip |
 | 内部 ProgramVersion | 5.2.0 |
 | 设置语义版本 | 31 |
-| 持久键 | 208 |
-| 原生配置 | CV146，197 DWORD，788 字节 |
+| 持久键 | 215 |
+| 原生配置 | CV147，204 DWORD，816 字节 |
 | Lens 着色器 | 40 份 HLSL 输入，44 个生成头（含 4 个原始区域变体） |
 
 [更新内容](../../CHANGELOG.md) · [功能索引](feature-overview.md) · [设置对照](settings-map.md) · [发版流程](package-checklist.md)

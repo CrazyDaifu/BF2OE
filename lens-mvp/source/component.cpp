@@ -50,6 +50,7 @@ static std::atomic<bf2oe_fov_probe::Read> fovReadCallback{nullptr};
 static std::atomic<bf2oe_lens_mvp::EffectControl> effectControlCallback{nullptr};
 static std::atomic<bf2oe_swim_scene::Read> swimSceneCallback{nullptr};
 static std::atomic<bool> shaderReduxSwimRegistered{false};
+static std::atomic<bool> preHudPostprocessRegistered{false};
 static std::atomic<bool> shaderReduxWorldRegistered{false};
 static std::atomic<bf2oe_swim_entry::Read> swimEntryCallback{nullptr};
 static std::atomic<bool> swimEntryDrawReported{false},swimEntryRejectReported{false};
@@ -577,7 +578,7 @@ HRESULT Device::BeginScene() {
         if(configuredDebugHotkeys&&(mode!=LensMode::Off||performance.recording()))
             bf2oe_sight_pose::interval={uintptr_t(this),resetTrace.device,resetTrace.generation,frameSerial,{}};
         const bool worldV1=shaderReduxWorldRegistered.load();
-        if(swimSceneCallback.load()||worldV1)primarySceneDevice=this;
+        if(preHudPostprocessRegistered.load()||swimSceneCallback.load()||worldV1)primarySceneDevice=this;
         if(worldV1&&world_mask_available()&&shaderReduxClear.owned()&&shaderReduxVerifiedFrame!=frameSerial&&
            !r6bridge::WorldThermalSupported()&&bf2oe_world_thermal_layout::matches(attachedRenderer,mainModule)){
             r6bridge::ConfigureWorldThermal(reinterpret_cast<uintptr_t>(attachedRenderer),
@@ -692,6 +693,113 @@ void Device::draw_swim_postprocess() {
     }
 }
 
+// N-01 fallback for weapons without a physical lens model: grade the whole main
+// scene at the verified pre-HUD stage. It is intentionally admitted only when no
+// lens composite succeeded this frame, so an entity lens keeps priority. HUD/UI
+// drawn after this callback is never part of the snapshot or the composite.
+void Device::draw_fullscreen_thermal() {
+    std::lock_guard<std::recursive_mutex> lock(mutex);
+    using namespace bf2oe_lens_effect;
+    if(mode!=LensMode::Normal||!gameSceneBegun||resetPending||replacing||captureDisabled||
+       extentResetPending||frameComposited||fullScreenThermalFrame==frameSerial)return;
+    if(!thermal_available())return;
+    bf2oe_fov_probe::Sample current{};
+    if(!fov_query(current)||!current.ads||!current.level||
+       !current.player||!current.actor||!current.weapon||!current.zoom)return;
+    // Respects Lens.PostProcess=1, the per-slot T toggle and global component
+    // permission. Enemy-highlight weapons and non-ADS owners never reach here.
+    if((weapon_effects(&current)&Thermal)==0)return;
+    if(effect_scalar(FullScreenThermalRequest,current.player,current.actor,current.weapon)!=1u)return;
+    // One attempt per Present interval: a failure is not retried in this frame,
+    // and a success blocks the later HUD-reticle aperture from compositing again.
+    fullScreenThermalFrame=frameSerial;
+    auto& frame=performance.frame();
+    auto& diag=frame.diagnostic;
+    auto& receipt=frame.sceneReceipt;
+    diag.thermal.requested=true;
+
+    coverage::Ref<IDirect3DSurface9> target,depth;
+    D3DSURFACE_DESC desc{};
+    D3DVIEWPORT9 viewport{};
+    if(FAILED(auxiliary->GetRenderTarget(0,target.out()))||!target.p||
+       FAILED(auxiliary->GetDepthStencilSurface(depth.out()))||!depth.p||
+       FAILED(auxiliary->GetViewport(&viewport))||FAILED(target.p->GetDesc(&desc))){
+        gate("fullscreen_thermal_target_unavailable",E_FAIL);return;
+    }
+    if(desc.Format!=D3DFMT_A8R8G8B8&&desc.Format!=D3DFMT_X8R8G8B8){
+        gate("fullscreen_thermal_target_format",D3DERR_NOTAVAILABLE);return;
+    }
+    masked_zoom::Settings settings{};
+    settings.thermal=true;settings.enemyHighlight=false;
+    // worldHeat.texture() only authorizes the target that published the heat map;
+    // a different pre-HUD target uses the same neutral fallback as consume_aperture.
+    const char* why=nullptr;
+    const bool enemyOnly=configuredThermalEnemyOnly;
+    if(worldMaskEffect!=Thermal)why="world_heat_view_effect_unavailable";
+    else if(enemyOnly&&!worldEnemyTeam)why="world_heat_local_team_unverified";
+    else if(!world_heat_mask_ready())why="world_heat_no_confirmed_boundary";
+    else if(enemyOnly&&!worldEnemyDrawn)why="world_heat_no_enemy_draw";
+    else if(enemyOnly&&worldEnemyTeam!=
+            effect_scalar(EnemyTeamRequest,current.player,current.actor,current.weapon))
+        why="world_heat_team_changed";
+    else settings.heat=worldHeat.texture(target.p,viewport,why);
+    bool neutral=false;
+    if(!settings.heat){
+        diag.thermal.note_consumer_denial(why);
+        settings.heat=worldHeat.neutral_texture(auxiliary);
+        neutral=settings.heat!=nullptr;
+    }
+    if(!settings.heat){gate("fullscreen_thermal_heat_unavailable",E_FAIL);return;}
+    // Same per-weapon palette/admission rule as consume_aperture; the modifier
+    // default remains the fallback when the packet tag or re-encode is invalid.
+    settings.thermalStyle=configuredThermalStyle;
+    const unsigned stylePacket=effect_scalar(bf2oe_lens_thermal::Request,
+        current.player,current.actor,current.weapon);
+    if((stylePacket&bf2oe_lens_thermal::PacketMask)==bf2oe_lens_thermal::PacketTag){
+        const auto style=bf2oe_lens_thermal::decode(stylePacket);
+        if(bf2oe_lens_thermal::encode(style)==stylePacket)settings.thermalStyle=style;
+    }
+    // Full coverage, no magnification, no spatial transition and no detail replay.
+    settings.centerX=float(desc.Width)*.5f-.5f;settings.centerY=float(desc.Height)*.5f-.5f;
+    settings.ratio=1.f;settings.opacity=1.f;settings.featherPixels=0.f;
+    settings.spatialPercent=0u;settings.maximumExtentPercent=maximumExtentPercent;
+    settings.liveBounds=nullptr;settings.seedRows=false;
+    settings.recoveryMask=nullptr;settings.recoveryBounds=nullptr;settings.fallbackScale=0;
+    settings.worldScene=nullptr;
+    const masked_zoom::Domain domain{target.p,depth.p,viewport,false};
+    masked_zoom::Result result{};
+    try{
+        struct Replacing {
+            bool& value;
+            explicit Replacing(bool& flag):value(flag){value=true;}
+            ~Replacing(){value=false;}
+        } replacingScope(replacing);
+        bf2oe_perf::Timer timing(frame,bf2oe_perf::Composite);
+        result=masked_zoom::render_fullscreen_thermal(auxiliary,zoom,domain,settings);
+    }catch(...){
+        captureDisabled=true;mode=LensMode::Off;clear_effect();clear_gpu();
+        gate("fullscreen_thermal_exception",E_FAIL);return;
+    }
+    if(!result.restored){
+        // The kernel could not prove the original D3D state/targets back. Follow
+        // the existing consume_aperture policy: stop further private GPU work.
+        captureDisabled=true;mode=LensMode::Off;clear_effect();clear_gpu();
+        gate("fullscreen_thermal_restore_failed",result.hr);return;
+    }
+    if(!result.drawn||FAILED(result.hr)){gate(result.stage,result.hr);return;}
+    diag.thermal.note_submission(true,false,neutral);
+    receipt.maskStage="before_hud";
+    receipt.mask="fullscreen_thermal";
+    ++receipt.submitted;
+    frameEligible=true;acceptedEver=true;frameComposited=true;
+    ++replacements;++totals.replacementDraws;
+    const char* stage=neutral?"fullscreen_thermal_neutral_before_hud":"fullscreen_thermal_before_hud";
+    if(neutral&&why){
+        char detail[192];_snprintf_s(detail,sizeof(detail),_TRUNCATE,"%s reason=%s",stage,why);
+        if(++gates[stage]==1)report_mode(detail);
+    }else if(++gates[stage]==1)report_mode(stage);
+}
+
 void __cdecl bf2oe_swim_entry_boundary::submit(void* renderer) {
     const auto read=swimEntryCallback.load();
     auto* active=primarySceneDevice;
@@ -718,11 +826,18 @@ void __cdecl bf2oe_swim_entry_boundary::submit(void* renderer) {
 void __cdecl bf2oe_swim_boundary::submit(void* renderer) {
     bf2oe_swim_entry_boundary::finish();
     auto* active=primarySceneDevice;
-    if(!active||!swimSceneCallback.load())return;
+    const bool preHud=preHudPostprocessRegistered.load();
+    if(!active||(!preHud&&!swimSceneCallback.load()))return;
     auto* data=static_cast<const BYTE*>(renderer);
     if(!data||data[NearViewFlag]!=1||
        *reinterpret_cast<IDirect3DDevice9* const*>(data+DeviceSlot)!=
            static_cast<IDirect3DDevice9*>(active))return;
+    // N-01 full-screen thermal fallback first; the stock swim effect stays last.
+    if(preHud){
+        try{active->draw_fullscreen_thermal();}
+        catch(...){report("fullscreen_thermal_dispatch_failed",E_FAIL);}
+    }
+    // Safe no-op without a swim reader: no sample and no retained transition.
     try{active->draw_swim_postprocess();}
     catch(...){report("swim_postprocess_dispatch_failed",E_FAIL);}
 }
@@ -732,6 +847,9 @@ void Device::draw_shaderredux_swim(IDirect3DDevice9* device,std::uint64_t frame)
     if(!gameSceneBegun||resetPending||frame<=shaderReduxSwimFrame||
        (device!=real&&device!=auxiliary&&device!=static_cast<IDirect3DDevice9*>(this)))return;
     bf2oe_swim_entry_boundary::finish();
+    // Same order as the native pre-HUD seam: thermal fallback, then swim.
+    try{draw_fullscreen_thermal();}
+    catch(...){report("fullscreen_thermal_shaderredux_dispatch_failed",E_FAIL);}
     draw_swim_postprocess();
     if(underwater.frame==frameSerial){
         if(!shaderReduxSwimFrame)report("swim_postprocess_shaderredux_prehud_observed");
@@ -1419,6 +1537,13 @@ bool Device::consume_aperture(const bf2oe_model::Aperture& mask,const bf2oe_scen
         settings.thermal=thermal&&settings.heat;
         settings.enemyHighlight=highlight&&settings.heat;
         settings.thermalStyle=configuredThermalStyle;
+        if(thermal){
+            const unsigned packet=effect_scalar(bf2oe_lens_thermal::Request,
+                current.player,current.actor,current.weapon);
+            const bf2oe_lens_thermal::Style style=bf2oe_lens_thermal::decode(packet);
+            if((packet&bf2oe_lens_thermal::PacketMask)==bf2oe_lens_thermal::PacketTag&&
+               bf2oe_lens_thermal::encode(style)==packet)settings.thermalStyle=style;
+        }
         if(settings.enemyHighlight){
             const unsigned packed=effect_scalar(bf2oe_lens_effect::EnemyColorRequest);
             settings.enemyColor=(packed>>24)==(bf2oe_lens_effect::EnemyColorTag>>24)?
@@ -2096,7 +2221,10 @@ extern "C" BOOL __cdecl BF2OELensMVPInitialize(HMODULE rendererModule,HMODULE ma
             report(reticleScopeInstalled?"ads_reticle_scope_installed":"ads_reticle_scope_unavailable");
         }
         using namespace bf2oe_shaderredux_stage;
-        const unsigned requested=(swimRead?BeforeHud:0u)|
+        // N-01: the verified pre-HUD seam also carries the full-screen thermal
+        // fallback, so thermal capability requests it even without a swim reader.
+        const bool fullScreenThermal=(effects&bf2oe_lens_effect::Thermal)!=0;
+        const unsigned requested=((swimRead||fullScreenThermal)?BeforeHud:0u)|
             (((effects&bf2oe_lens_effect::ComponentFlags)||debugHotkeys)&&
              !r6bridge::WorldDepthClearSupported()?WorldPair:0u);
         const unsigned accepted=okay&&requested?install(reinterpret_cast<const void*>(originalCreate9),
@@ -2105,14 +2233,22 @@ extern "C" BOOL __cdecl BF2OELensMVPInitialize(HMODULE rendererModule,HMODULE ma
             shaderReduxWorldRegistered.store(true);
             report("shaderredux_world_stages_registered");
         }
-        // Stock swim installation follows the original material/clear site checks.
-        if(okay&&swimRead){
+        // Prefer ShaderRedux V1 BeforeHud; otherwise patch the native RendDX9
+        // HUD-pre site. swimSceneCallback and the stock swim report stay gated on
+        // swimRead, while the thermal fallback only needs the pre-HUD callback.
+        if(okay&&(swimRead||fullScreenThermal)){
             const bool shaderReduxStage=(accepted&BeforeHud)!=0;
-            const bool swimInstalled=shaderReduxStage||bf2oe_swim_boundary::install(rendererModule);
-            if(swimInstalled)swimSceneCallback.store(swimRead);
+            const bool preHudInstalled=shaderReduxStage||bf2oe_swim_boundary::install(rendererModule);
+            if(swimRead&&preHudInstalled)swimSceneCallback.store(swimRead);
             shaderReduxSwimRegistered.store(shaderReduxStage);
-            report(shaderReduxStage?"swim_postprocess_shaderredux_prehud_registered":
-                swimInstalled?"swim_postprocess_prehud_installed":"swim_postprocess_prehud_unavailable");
+            preHudPostprocessRegistered.store(preHudInstalled);
+            if(swimRead)report(shaderReduxStage?"swim_postprocess_shaderredux_prehud_registered":
+                preHudInstalled?"swim_postprocess_prehud_installed":"swim_postprocess_prehud_unavailable");
+            if(fullScreenThermal)report(preHudInstalled?(shaderReduxStage?
+                "lens_fullscreen_shaderredux_prehud_registered":"lens_fullscreen_prehud_installed"):
+                "lens_fullscreen_prehud_unavailable",preHudInstalled?S_OK:E_FAIL);
+        }else if(fullScreenThermal){
+            report("lens_fullscreen_prehud_unavailable",E_FAIL);
         }
         installationComplete=okay;report(okay?"renderer_imports_attached":"renderer_import_install_incomplete_module_must_remain_loaded",okay?S_OK:HRESULT_FROM_WIN32(installationError));SetLastError(okay?ERROR_SUCCESS:installationError);return okay;
     }catch(...){report("initialize_exception_module_must_remain_loaded",E_FAIL);SetLastError(ERROR_GEN_FAILURE);return FALSE;}

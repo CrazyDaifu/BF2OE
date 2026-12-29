@@ -28,6 +28,7 @@ constexpr int EnemyColorRequest = 44;
 constexpr int FirstGlassRequest = 46; // Current authored zoom entry, before any successful draw.
 constexpr int WaitingGlassRequest = 45; // Confirmed level, fresh unmodified camera, before zoom LOD.
 constexpr int ThermalEnemyOnlyRequest = 47;
+constexpr int FullScreenThermalRequest = 49; // Per-weapon Lens.FullScreenThermal (0/1), owner-checked.
 constexpr unsigned EnemyColorTag = 0x01000000u;
 constexpr unsigned DefaultEnemyColor = 0xff640eu;
 constexpr unsigned WeaponSettingsTag = 0x4c020000u;

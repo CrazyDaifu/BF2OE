@@ -9,6 +9,9 @@ namespace BF2Patcher {
         internal const string WeaponProfileLocation="将配置文件放在武器文件夹的 BF2OE 子目录里，文件名与 .tweak 同名，扩展名为 .ini。例如 xxx.tweak 对应 BF2OE/xxx.ini。";
         static readonly Settings FactoryDefaults=new Settings();
         static readonly string[] ThermalPaletteNames={"白热","黑热","铁红"};
+        const int WhiteHotPalette=0,BlackHotPalette=1,IronRedPalette=2;
+        static readonly int[] ThermalToggleKeyCodes=CreateToggleKeyCodes();
+        static readonly string[] ThermalToggleKeyNames=CreateToggleKeyNames();
 
         enum Section { Recognition, Magnification, PostProcess }
         readonly Section section;
@@ -47,6 +50,13 @@ namespace BF2Patcher {
         readonly NumericUpDown contrast=Number("lensThermalContrast",50,150,0,5);
         readonly NumericUpDown thermalStrength=Number("lensThermalStrength",50,150,0,5);
         readonly NumericUpDown detail=Number("lensThermalDetail",0,100,0,5);
+        readonly NumericUpDown whiteHotContrast=Number("LensThermalWhiteHotContrastPercent",50,150,0,5);
+        readonly NumericUpDown whiteHotStrength=Number("LensThermalWhiteHotStrengthPercent",50,150,0,5);
+        readonly NumericUpDown whiteHotDetail=Number("LensThermalWhiteHotDetailPercent",0,100,0,5);
+        readonly NumericUpDown blackHotContrast=Number("LensThermalBlackHotContrastPercent",50,150,0,5);
+        readonly NumericUpDown blackHotStrength=Number("LensThermalBlackHotStrengthPercent",50,150,0,5);
+        readonly NumericUpDown blackHotDetail=Number("LensThermalBlackHotDetailPercent",0,100,0,5);
+        readonly ComboBox thermalToggleKey=Choice("LensThermalToggleKey",ThermalToggleKeyNames);
         readonly CheckBox thermalEnemyOnly=new CheckBox{Name="lensThermalEnemyOnly",Text="只显示敌方",AutoSize=true};
         readonly TextBox enemyColor=new TextBox{Name="lensEnemyHighlightColor",MaxLength=7,Width=82,CharacterCasing=CharacterCasing.Upper};
         readonly Panel swatch=new Panel{Name="lensEnemyHighlightSwatch",Width=24,Height=24,BorderStyle=BorderStyle.FixedSingle};
@@ -157,16 +167,31 @@ namespace BF2Patcher {
         }
 
         void BuildPostProcessPage(TableLayoutPanel page) {
-            Note(page,WeaponProfileLocation+" Lens.PostProcess 留空或填 0 关闭，填 1 使用热成像，填 2 使用敌人高亮。","lensPostProcessHelp");
+            Note(page,WeaponProfileLocation);
+            Note(page,"Lens.PostProcess 原有语义不变：留空或填 0 关闭，填 1 使用热成像，填 2 使用敌人高亮。","lensPostProcessHelp");
             var thermal=Group(page,"热成像");
             AddSpanning(thermal,thermalEnemyOnly);
             tooltips.SetToolTip(thermalEnemyOnly,UiLanguage.Translate("默认开启。勾选后，热成像只高亮识别到的敌方热源。"));
-            Row(thermal,"色板",palette);Row(thermal,"背景对比度（%）",contrast);
-            Row(thermal,"热源强度（%）",thermalStrength);Row(thermal,"细节强度（%）",detail);
+            Row(thermal,"默认色板（INI 未指定时）",palette);
+            Note(thermal,"「默认色板」仅在武器 INI 未指定 Lens.ThermalPalette 时使用。Lens.ThermalPalette 0/1/2 对应白热/黑热/铁红；省略该行时使用这里的默认色板。仅 Lens.PostProcess=1 的热成像使用色板，=2 仍使用下方敌人高亮颜色。");
+            Note(thermal,"无实体镜片建模的武器可在 INI 写 Lens.FullScreenThermal 1：需先开启镜片区域识别等全局镜片功能，该武器在 ADS 下会跳过镜片检测、直接全屏热成像。仅 Lens.PostProcess=1 生效，不影响 HUD/UI；留空或填 0 关闭。此选项只作兜底，实体镜片正常时仍走镜内热成像。");
             var defaults=new Settings();
-            Note(thermal,String.Format("默认{0}，背景对比度 {1}%，热源强度 {2}%，细节强度 {3}%。",
-                ThermalPaletteName(defaults.LensThermalPalette),defaults.LensThermalContrastPercent,
-                defaults.LensThermalStrengthPercent,defaults.LensThermalDetailPercent));
+            var iron=Group(page,"铁红参数");
+            Row(iron,"背景对比度（%）",contrast);Row(iron,"热源强度（%）",thermalStrength);Row(iron,"细节强度（%）",detail);
+            Note(iron,DefaultThermalSummary(defaults,IronRedPalette));
+            var whiteHot=Group(page,"白热参数");
+            Row(whiteHot,"背景对比度（%）",whiteHotContrast);Row(whiteHot,"热源强度（%）",whiteHotStrength);Row(whiteHot,"细节强度（%）",whiteHotDetail);
+            Note(whiteHot,DefaultThermalSummary(defaults,WhiteHotPalette));
+            var blackHot=Group(page,"黑热参数");
+            Row(blackHot,"背景对比度（%）",blackHotContrast);Row(blackHot,"热源强度（%）",blackHotStrength);Row(blackHot,"细节强度（%）",blackHotDetail);
+            Note(blackHot,DefaultThermalSummary(defaults,BlackHotPalette));
+            var toggle=Group(page,"热成像开关按键");
+            thermalToggleKey.Width=100;
+            Row(toggle,"切换按键",thermalToggleKey);
+            Note(toggle,"可选按键：A–Z、0–9、F1–F12，保存为 Windows 虚拟键码；默认 T（84）。修改在应用并重新启动游戏后生效。");
+            Note(toggle,"游戏中仅在当前武器处于 ADS 时，短时间双击 T 切换开关；改用其他按键后，双击所选按键生效。");
+            Note(toggle,"开关状态按槽位记忆：切换武器或退出 ADS 后保持；复活、换图时清空并恢复默认开启。");
+            Note(toggle,"长按该键约 0.35 秒仍会触发原工具提示/战术通信；短按单击不触发。同一开关同时影响热成像和敌人高亮，请避免选用移动、开火、换弹等常用键。");
             var highlight=Group(page,"敌人高亮");
             var picker=new Button{Text="选择颜色",AutoSize=true};
             picker.Click+=(s,e)=>{
@@ -276,6 +301,51 @@ namespace BF2Patcher {
             return control;
         }
 
+        static int[] CreateToggleKeyCodes() {
+            var codes=new List<int>();
+            for(int code=(int)Keys.A;code<=(int)Keys.Z;code++)codes.Add(code);
+            for(int code=(int)Keys.D0;code<=(int)Keys.D9;code++)codes.Add(code);
+            for(int code=(int)Keys.F1;code<=(int)Keys.F12;code++)codes.Add(code);
+            return codes.ToArray();
+        }
+
+        static string[] CreateToggleKeyNames() {
+            var names=new List<string>();
+            for(char name='A';name<='Z';name++)names.Add(name.ToString());
+            for(char name='0';name<='9';name++)names.Add(name.ToString());
+            for(int number=1;number<=12;number++)names.Add("F"+number.ToString(CultureInfo.InvariantCulture));
+            return names.ToArray();
+        }
+
+        static int ToggleKeyIndex(int virtualKey) {
+            int index=Array.IndexOf(ThermalToggleKeyCodes,virtualKey);
+            return index>=0?index:Array.IndexOf(ThermalToggleKeyCodes,(int)Keys.T);
+        }
+
+        static string DefaultThermalSummary(Settings defaults,int paletteIndex) {
+            int contrastPercent,strengthPercent,detailPercent;
+            if(paletteIndex==WhiteHotPalette) {
+                contrastPercent=defaults.LensThermalWhiteHotContrastPercent;
+                strengthPercent=defaults.LensThermalWhiteHotStrengthPercent;
+                detailPercent=defaults.LensThermalWhiteHotDetailPercent;
+            } else if(paletteIndex==BlackHotPalette) {
+                contrastPercent=defaults.LensThermalBlackHotContrastPercent;
+                strengthPercent=defaults.LensThermalBlackHotStrengthPercent;
+                detailPercent=defaults.LensThermalBlackHotDetailPercent;
+            } else {
+                contrastPercent=defaults.LensThermalContrastPercent;
+                strengthPercent=defaults.LensThermalStrengthPercent;
+                detailPercent=defaults.LensThermalDetailPercent;
+            }
+            return String.Format(CultureInfo.CurrentCulture,UiLanguage.Translate("默认{0}，背景对比度 {1}%，热源强度 {2}%，细节强度 {3}%。"),
+                UiLanguage.Translate(ThermalPaletteName(paletteIndex)),contrastPercent,strengthPercent,detailPercent);
+        }
+
+        int SelectedToggleKey() {
+            return thermalToggleKey.SelectedIndex>=0&&thermalToggleKey.SelectedIndex<ThermalToggleKeyCodes.Length
+                ?ThermalToggleKeyCodes[thermalToggleKey.SelectedIndex]:(int)Keys.T;
+        }
+
         internal static string ThermalPaletteName(int index) {
             return index>=0&&index<ThermalPaletteNames.Length?ThermalPaletteNames[index]:index.ToString();
         }
@@ -362,6 +432,13 @@ namespace BF2Patcher {
             } else {
                 palette.SelectedIndex=draft.LensThermalPalette;contrast.Value=draft.LensThermalContrastPercent;
                 thermalStrength.Value=draft.LensThermalStrengthPercent;detail.Value=draft.LensThermalDetailPercent;
+                whiteHotContrast.Value=draft.LensThermalWhiteHotContrastPercent;
+                whiteHotStrength.Value=draft.LensThermalWhiteHotStrengthPercent;
+                whiteHotDetail.Value=draft.LensThermalWhiteHotDetailPercent;
+                blackHotContrast.Value=draft.LensThermalBlackHotContrastPercent;
+                blackHotStrength.Value=draft.LensThermalBlackHotStrengthPercent;
+                blackHotDetail.Value=draft.LensThermalBlackHotDetailPercent;
+                thermalToggleKey.SelectedIndex=ToggleKeyIndex(draft.LensThermalToggleKey);
                 thermalEnemyOnly.Checked=draft.LensThermalEnemyOnly;
                 enemyColor.Text=FormatColor(draft.LensEnemyHighlightColor);
             }
@@ -385,6 +462,13 @@ namespace BF2Patcher {
             } else {
                 draft.LensThermalPalette=palette.SelectedIndex;draft.LensThermalContrastPercent=(int)contrast.Value;
                 draft.LensThermalStrengthPercent=(int)thermalStrength.Value;draft.LensThermalDetailPercent=(int)detail.Value;
+                draft.LensThermalWhiteHotContrastPercent=(int)whiteHotContrast.Value;
+                draft.LensThermalWhiteHotStrengthPercent=(int)whiteHotStrength.Value;
+                draft.LensThermalWhiteHotDetailPercent=(int)whiteHotDetail.Value;
+                draft.LensThermalBlackHotContrastPercent=(int)blackHotContrast.Value;
+                draft.LensThermalBlackHotStrengthPercent=(int)blackHotStrength.Value;
+                draft.LensThermalBlackHotDetailPercent=(int)blackHotDetail.Value;
+                draft.LensThermalToggleKey=SelectedToggleKey();
                 draft.LensThermalEnemyOnly=thermalEnemyOnly.Checked;
                 draft.LensEnemyHighlightColor=highlightColor;
             }

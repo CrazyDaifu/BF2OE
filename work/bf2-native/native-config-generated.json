@@ -1,10 +1,10 @@
 {
-  "ConfigVersion": 146,
-  "ConfigBytes": 788,
-  "ConfigWords": 197,
+  "ConfigVersion": 147,
+  "ConfigBytes": 816,
+  "ConfigWords": 204,
   "Defaults": [
     843269698,
-    146,
+    147,
     2,
     180,
     1,
@@ -199,9 +199,16 @@
     75,
     1,
     0,
-    0
+    0,
+    100,
+    100,
+    35,
+    100,
+    100,
+    35,
+    84
   ],
-  "RegistryDigest": "30224ad0da5489a5eeb8062d9faacb17552967a48708a14fd3a8355187b4da36",
+  "RegistryDigest": "3606046f3b32d35c4a2a620e627135a7090fc182cc76b96534542076bc1fc004",
   "ReservedSlots": [
     {
       "offset": 488,
@@ -417,6 +424,13 @@
     "ChamberCapacityMaximum": 772,
     "InfiniteSprintStamina": 776,
     "AiTrajectoryEnabled": 780,
-    "DebugHotkeysEnabled": 784
+    "DebugHotkeysEnabled": 784,
+    "LensThermalWhiteHotContrastPercent": 788,
+    "LensThermalWhiteHotStrengthPercent": 792,
+    "LensThermalWhiteHotDetailPercent": 796,
+    "LensThermalBlackHotContrastPercent": 800,
+    "LensThermalBlackHotStrengthPercent": 804,
+    "LensThermalBlackHotDetailPercent": 808,
+    "LensThermalToggleKey": 812
   }
 }
