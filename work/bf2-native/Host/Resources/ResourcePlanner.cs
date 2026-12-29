@@ -7,10 +7,10 @@ namespace BF2Patcher {
   internal static byte[] Read(string name,string hash,int length){using(var stream=typeof(EmbeddedExternalPack).Assembly.GetManifestResourceStream(name)){if(stream==null||stream.Length!=length)throw new InvalidDataException("内置资源包长度无效："+name);using(var m=new MemoryStream()){stream.CopyTo(m);var bytes=m.ToArray();if(!String.Equals(PatchEngine.Hash(bytes),hash,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("内置资源包身份不符："+name);return bytes;}}}
  }
  internal static class ResourcePlanner {
-  internal const string ResourcePack="BF2OE/resources/BF2OE.resources.zip",CustomKitPack="BF2OE/resources/BF2OE.CustomKit.Experimental.zip",LensMvpDll="BF2OE/bin/BF2OE.LensMVP.dll",AiEnhancementDll="BF2OE/bin/AIDLL.dll",AiAsyncDll="BF2OE/bin/ai-async/AIDLL.dll";
-  const string EmbeddedLensMvp="BF2OE.LensMVP.dll",EmbeddedCustomKit="BF2OE.CustomKit.Experimental.zip";
+  internal const string ResourcePack="BF2OE/resources/BF2OE.resources.zip",MenuPack="BF2OE/resources/BF2OEMenu.zip",CustomKitPack="BF2OE/resources/BF2OE.CustomKit.Experimental.zip",LensMvpDll="BF2OE/bin/BF2OE.LensMVP.dll",AiEnhancementDll="BF2OE/bin/AIDLL.dll",AiAsyncDll="BF2OE/bin/ai-async/AIDLL.dll";
+  const string EmbeddedLensMvp="BF2OE.LensMVP.dll",EmbeddedCustomKit="BF2OE.CustomKit.Experimental.zip",EmbeddedMenuPack="BF2OEMenu.zip";
   internal const string CustomKitPackSHA256="272e8b2f943e3cea38c4851bd9fced961a06e2e0700e142c8381868a011d266f";
-  internal static readonly string[] TrackedResourcePaths=new[]{HudBackendResources.Dll,HudBackendResources.Loader,ResourcePack,CustomKitPack,LensMvpDll,AiEnhancementDll,AiAsyncDll}.Concat(AudioEnhancementComponents.Paths).Concat(new[]{AudioEnhancementComponents.ReceiptPath}).ToArray();
+  internal static readonly string[] TrackedResourcePaths=new[]{HudBackendResources.Dll,HudBackendResources.Loader,ResourcePack,MenuPack,CustomKitPack,LensMvpDll,AiEnhancementDll,AiAsyncDll}.Concat(AudioEnhancementComponents.Paths).Concat(new[]{AudioEnhancementComponents.ReceiptPath}).ToArray();
   internal static IEnumerable<string> TrackedPaths(TargetSnapshot snapshot){return TrackedResourcePaths.Concat(AiServiceResources.ObservePaths(snapshot));}
   internal static bool IsManagedResourcePath(string path){return TrackedResourcePaths.Contains(path,StringComparer.OrdinalIgnoreCase)||AiServiceResources.IsManagedPath(path);}
   sealed class PreparedCustomKit {
@@ -39,6 +39,8 @@ namespace BF2Patcher {
    PlanManagedFile(result,binding,LensMvpDll,after.LensComponentRequired?EmbeddedExternalPack.Read(EmbeddedLensMvp,LensMvpComponentInfo.SHA256,LensMvpComponentInfo.Length):null);
    bool pack=ResourceRequirements.PackRequired(after),kit=after.CustomKitEnabled;
    GestureResourcePack.Plan(binding,result,pack,overwrite);
+   // F-00 fixed behavior: always deploy the reviewed mainMenu.swf overlay.
+   PlanManagedFile(result,binding,MenuPack,EmbeddedExternalPack.Read(EmbeddedMenuPack,MenuPackInfo.SHA256,MenuPackInfo.Length));
    PlanManagedFile(result,binding,CustomKitPack,kit?DesiredCustomKitPack(after):null);
    result.AddRange(HudBackendResources.Plan(binding,after.HudWidescreenMode));
    return result;
@@ -73,6 +75,8 @@ namespace BF2Patcher {
       packRequired&&!(pack.SHA256==ResourcePackInfo.SHA256||snapshot.GesturePackCurrent))return true;
    FileSnapshot customKit;
    if(!snapshot.Companions.TryGetValue(CustomKitPack,out customKit)||customKit.Exists!=settings.CustomKitEnabled)return true;
+   FileSnapshot menuPack;
+   if(!snapshot.Companions.TryGetValue(MenuPack,out menuPack)||!Matches(menuPack,MenuPackInfo.Length,MenuPackInfo.SHA256))return true;
    return settings.CustomKitEnabled&&!String.Equals(customKit.SHA256,PrepareCustomKit(settings).SHA256,StringComparison.OrdinalIgnoreCase);
   }
   static byte[] ReadCustomKitBase(){return EmbeddedExternalPack.Read(EmbeddedCustomKit,CustomKitPackSHA256,9643314);}

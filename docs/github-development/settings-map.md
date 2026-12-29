@@ -2,7 +2,7 @@
 
 从 [技术路线](feature-routes.md) 选功能，再用稳定键或 C# 属性搜索本页。生成源为 [设置注册表](../../work/bf2-native/settings-registry.json) 和 [功能合同](../../work/bf2-native/feature-contracts.json)。
 
-共 58 个启用条件，55 个目录模块，208 个持久键，10 个固定键。原生配置 CV146，偏移单位为字节。
+共 59 个启用条件，56 个目录模块，209 个持久键，11 个固定键。原生配置 CV146，偏移单位为字节。
 
 ## 功能如何启用
 
@@ -19,6 +19,7 @@
 | `aim-mode-switch` | `aim-mode-switch.enabled == true` | 固定开 | aim-mode-hud, zoom-lod-shared, slide-dive-fov, input-binding, grenade, ads, resource-startup, equipment-receive-shared |
 | `audio-enhancement` | `audio-enhancement.enabled == true` | 关 | native-startup, audio-enhancement |
 | `bot-affinity` | `bot-affinity.enabled == true` | 关 | bot-affinity |
+| `coop-bot-cap` | `coop-bot-cap.enabled == true` | 固定开 | resource-startup |
 | `crawl` | `crawl.enabled == true` | 开 | crawl, resource-startup |
 | `custom-kit` | `custom-kit.enabled == true` | 关 | resource-startup, custom-kit, kit-receive-shared, custom-kit-progression, custom-kit-lifecycle-bootstrap, kit-destruct-shared |
 | `debug-hotkeys` | `game-observation.debug-hotkeys.enabled == true` | 关 | native-startup |
@@ -113,6 +114,7 @@
 | `bot-affinity.enabled` | `BotAffinity` | `false` | — | bot-affinity |
 | `chamber.capacity-maximum` | `ChamberCapacityMaximum` | `75` | `chamberCapacityMaximum` @ 772 | mcx-chamber |
 | `chamber.capacity-threshold` | `ChamberCapacityThreshold` | `6` | `chamberCapacityThreshold` @ 580 | mcx-chamber |
+| `coop-bot-cap.enabled` | `CoopBotCapEnabled` | `true` | — | coop-bot-cap |
 | `crawl.enabled` | `CrawlEnabled` | `true` | `crawlEnabled` @ 304 | crawl |
 | `crawl.mode` | `CrawlMode` | `1` | `crawlMode` @ 308 | crawl |
 | `crawl.slot-1-mode` | `CrawlSlot1Mode` | `1` | `crawlSlot1Mode` @ 312 | crawl |

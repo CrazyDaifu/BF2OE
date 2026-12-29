@@ -14,12 +14,12 @@
   "counts": {
     "inventoryRows": 94,
     "extraDerivedRows": 4,
-    "allRows": 212,
-    "persistedCanonicalKeys": 208,
+    "allRows": 213,
+    "persistedCanonicalKeys": 209,
     "nativeConfigFields": 197,
     "nativeConfigMappedInventoryFields": 92,
     "staticInventoryFields": 6,
-    "hostOnlyPersistentFields": 10
+    "hostOnlyPersistentFields": 11
   },
   "generationPolicy": "This registry is the proposed single settings authority. CSV and JSON schema are projections. nativeEncoding is the R18 implementation adapter, never an on-disk table address contract; future ABI may replace this adapter without renaming stable keys.",
   "wireValuePolicy": {
@@ -16258,6 +16258,49 @@
           "symbol": "BF2OEDebugHotkeysEnabled"
         }
       ]
+    },
+    {
+      "stableKey": "coop-bot-cap.enabled",
+      "featureId": "coop-bot-cap",
+      "featureIds": [
+        "coop-bot-cap"
+      ],
+      "currentProperty": "CoopBotCapEnabled",
+      "type": "bool",
+      "valueKind": "bool",
+      "unit": "boolean",
+      "default": true,
+      "sourceDefault": true,
+      "minimum": 0,
+      "maximum": 1,
+      "step": 1,
+      "allowZero": false,
+      "disabledRetention": true,
+      "canonicalRole": "stored-host-only",
+      "persist": true,
+      "status": "fixed-feature-v1",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "kind": "host-only",
+        "offset": null,
+        "bytes": 0,
+        "member": null
+      },
+      "legacyRead": {
+        "kind": "not-present"
+      },
+      "notes": "固定开启；应用时写入三处 BF2 引擎 COOP BOT clamp，并挂载 BF2OEMenu.zip 覆盖 mainMenu.swf。",
+      "sourceRefs": [
+        {
+          "path": "work/native/assemble.py",
+          "line": 71,
+          "symbol": "F-00 COOP 255 BOT engine clamps"
+        },
+        {
+          "path": "work/crawl/startup_mount.hpp",
+          "symbol": "MenuOverlayStartupMount"
+        }
+      ]
     }
   ],
   "featurePredicates": {
@@ -16492,6 +16535,10 @@
     "debug-hotkeys": {
       "key": "game-observation.debug-hotkeys.enabled",
       "eq": true
+    },
+    "coop-bot-cap": {
+      "key": "coop-bot-cap.enabled",
+      "eq": true
     }
   },
   "exclusiveModes": [
@@ -16663,6 +16710,22 @@
   ],
   "sharedDispatchExpressions": [
     {
+      "group": "coop-bot-cap",
+      "sourceExpression": "true",
+      "currentCv90Expression": "true",
+      "mandatoryInfrastructure": true,
+      "declaredFeatureOwners": [
+        "core"
+      ],
+      "sourceRefs": [
+        {
+          "path": "work/native/assemble.py",
+          "line": 71,
+          "symbol": "F-00 COOP 255 BOT engine clamps"
+        }
+      ]
+    },
+    {
       "group": "radial-gestures",
       "sourceExpression": "s.RadialGesturesEnabled",
       "currentCv90Expression": "s.RadialGesturesEnabled",
@@ -16711,7 +16774,7 @@
     },
     {
       "group": "resource-startup",
-      "sourceExpression": "s.CrawlEnabled||s.RealEquipmentDropEnabled||s.CustomKitEnabled||s.EquipmentLifecycleEnabled||s.AimModeSwitch||s.ModernReload||s.AdsReloadEnabled||s.McxChamberEnabled||s.SlideEnabled",
+      "sourceExpression": "s.CrawlEnabled||s.RealEquipmentDropEnabled||s.CustomKitEnabled||s.EquipmentLifecycleEnabled||s.AimModeSwitch||s.ModernReload||s.AdsReloadEnabled||s.McxChamberEnabled||s.SlideEnabled||s.CoopBotCapEnabled",
       "currentCv90Expression": "true",
       "declaredFeatureOwners": [
         "crawl",
@@ -16722,16 +16785,21 @@
         "modern-reload",
         "ads-reload",
         "mcx-chamber",
-        "slide"
+        "slide",
+        "coop-bot-cap"
       ],
       "sourceRefs": [
         {
           "path": "source/r18/bf2-native/FeatureDispatch.cs",
           "line": 7,
           "symbol": "ConditionalEnabled resource-startup"
+        },
+        {
+          "path": "work/crawl/startup_mount.hpp",
+          "symbol": "SharedStartupMount F-00 Menu overlay"
         }
       ],
-      "fixedFeatureSourceExpression": "s.CrawlEnabled||s.RealEquipmentDropEnabled||s.CustomKitEnabled||s.EquipmentLifecycleEnabled||s.AimModeSwitch||s.ModernReload||s.AdsReloadEnabled||s.McxChamberEnabled||s.SlideEnabled",
+      "fixedFeatureSourceExpression": "s.CrawlEnabled||s.RealEquipmentDropEnabled||s.CustomKitEnabled||s.EquipmentLifecycleEnabled||s.AimModeSwitch||s.ModernReload||s.AdsReloadEnabled||s.McxChamberEnabled||s.SlideEnabled||s.CoopBotCapEnabled",
       "fixedFeaturePolicyReason": "mandatory feature operand; runtime eligibility and unrelated consumer switches remain independent"
     },
     {
@@ -18143,7 +18211,7 @@
   },
   "fixedFeaturePolicy": {
     "scope": "user-approved mandatory feature availability; eligibility, compatibility and action-state guards remain required",
-    "legacyKeysAndAbi": "retain existing stable keys, value types and native slots; normalize valid saved off values on every read and write; large-address remains a host-side PE flag",
+    "legacyKeysAndAbi": "retain existing stable keys, value types and native slots; normalize valid saved off values on every read and write; large-address remains a host-side PE flag; coop-bot-cap is a fixed host-only marker with no native config slot",
     "readDecision": "FORCED_REQUIRED_FEATURE",
     "fields": [
       {
@@ -18189,6 +18257,10 @@
         "key": "equipment-lifecycle.enabled",
         "value": true,
         "introducedSettingsSemanticsVersion": 25
+      },
+      {
+        "key": "coop-bot-cap.enabled",
+        "value": true
       }
     ],
     "introducedSettingsSemanticsVersion": 20

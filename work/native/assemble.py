@@ -68,6 +68,17 @@ assert data[offset:offset+5]==bytes.fromhex('558bec85c9')
 data[offset:offset+5]=b'\xe9'+struct.pack('<i',symbols['OmniSprintRequest']-site-5)
 # Record optional hooks: disabled features retain the original instructions.
 conditional=[]
+# F-00 COOP 255 BOT: relax three BF2 1.5 B420 engine clamps. Mandatory
+# infrastructure (group coop-bot-cap); no settings key or optional consumer.
+for coop_offset,coop_before,coop_after in [
+    (0x2ceae,'83f8307e036a3058','83f830eb036a3058'),
+    (0xc68ea,'83f8207e1a','83f8407e1a'),
+    (0xc6924,'83fe405e7e1e','83fe405eeb1e'),
+]:
+    coop_before_bytes=bytes.fromhex(coop_before)
+    assert bytes(data[coop_offset:coop_offset+len(coop_before_bytes)])==coop_before_bytes,'F-00 original bytes mismatch at 0x%x'%coop_offset
+    data[coop_offset:coop_offset+len(coop_before_bytes)]=bytes.fromhex(coop_after)
+    conditional.append(dict(Group='coop-bot-cap',Offset=coop_offset,Before=coop_before,After=coop_after))
 # Avoid scanning the rest of the ranked-player list after membership is known.
 # This is a same-size local branch rewrite, with no new hook or cached state.
 conditional.extend(apply_player_rank_membership_patch(data,pe))

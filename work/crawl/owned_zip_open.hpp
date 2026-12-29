@@ -22,6 +22,7 @@ inline const char* archiveName(const char* path){
     if(!unicode)return nullptr;
     if(equal(name,"BF2OE.resources.zip"))return "BF2OE.resources.zip";
     if(equal(name,"BF2OE.CustomKit.Experimental.zip"))return "BF2OE.CustomKit.Experimental.zip";
+    if(equal(name,"BF2OEMenu.zip"))return "BF2OEMenu.zip";
     if(equal(name,"Smoke.zip"))return "Smoke.zip";
     return nullptr;
 }

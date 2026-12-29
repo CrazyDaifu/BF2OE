@@ -57,7 +57,8 @@
     "hud-widescreen",
     "infantry-vault",
     "infantry-swim",
-    "infinite-sprint-stamina"
+    "infinite-sprint-stamina",
+    "coop-bot-cap"
   ],
   "Groups": {
     "*": {
@@ -325,9 +326,10 @@
         "modern-reload",
         "ads-reload",
         "mcx-chamber",
-        "slide"
+        "slide",
+        "coop-bot-cap"
       ],
-      "SharedReason": "One engine-allowed archive registration window for crawl/drop/Kit, lifecycle and independently enabled slide presentation references."
+      "SharedReason": "One engine-allowed archive registration window for crawl/drop/Kit, lifecycle, independently enabled slide presentation references, and the fixed coop-bot-cap menu overlay."
     },
     "custom-kit": {
       "Owners": [
@@ -518,6 +520,15 @@
       ],
       "SharedReason": "Concrete Kit destructor releases custom inventory provenance independently of optional drop bookkeeping.",
       "Installation": "RealEquipmentDropEnabled || CustomKitEnabled; only 597690"
+    },
+    "coop-bot-cap": {
+      "Owners": [
+        "core"
+      ],
+      "SharedReason": "",
+      "MandatoryInfrastructure": true,
+      "StateSource": "BF2 1.5 B420 engine clamp sites; independent of any optional setting",
+      "Installation": "always; optional consumer settings still gate behavior"
     }
   },
   "Fields": [

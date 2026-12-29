@@ -99,6 +99,7 @@ python -X utf8 -B build-tools/test_feature_relations.py
 | 功能与 ID | 实现路径 | 验证重点 |
 | --- | --- | --- |
 | 大内存声明 `large-address` | [SettingsRegistry.cs](../../work/bf2-native/Host/Settings/SettingsRegistry.cs) 归一化为固定开启，[CurrentPeBuilder.cs](../../work/bf2-native/Host/Build/CurrentPeBuilder.cs) 的 `RuntimeProjection` 设置 PE 特征位 0x20。此设置无原生配置槽。 | 核对固定项归一化，成品另核对 PE 标志。Windows 下 [test_fixed_native_policy.py](../../tests-495/test_fixed_native_policy.py) 的 POSIX 夹具跳过。 |
+| COOP BOT 数量上限 `coop-bot-cap` | [assemble.py](../../work/native/assemble.py) 固定写入三处 BF2 1.5 B420 引擎 clamp；[menu_overlay_mount.hpp](../../work/crawl/menu_overlay_mount.hpp) 在 FileManager 启动可用挂钩中先挂载 `BF2OE/resources/BF2OEMenu.zip` 到 `Menu` 前缀，并读回 `mainMenu.swf` 哈希确认生效；宿主 [ResourcePlanner.cs](../../work/bf2-native/Host/Resources/ResourcePlanner.cs) 固定部署该资源。 | 三处原字、`BF2OEMenu.zip` 资产与绑定常量、读回哈希校验和失败状态；完整构建与实机 COOP 255 BOT 待验收。 [test_f00_features.py](../../tests-495/test_f00_features.py) · [test_f00_menu_overlay.py](../../tests-495/test_f00_menu_overlay.py) |
 | 共用机制 | [设置注册表](../../work/bf2-native/settings-registry.json) 的 `prerequisiteMechanisms` 生成 `PrerequisiteInfo.Mechanisms`。[主窗](../../work/bf2-native/MainForm.WorkspaceCatalog.cs) 的 `ChooseWorkspaceTask` 插入只读说明行。 | 切到前置特性核对五项说明，包括 ShaderRedux Vulkan 后处理通信。接入由 [V1 渲染阶段](../../lens-mvp/source/shaderredux_render_stage.hpp) 在游戏中验证。 |
 
 ## 游戏实时观测
