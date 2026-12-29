@@ -12,6 +12,7 @@ static bool StartupReadFile(void* f,u32 at,void* dst,u32 n){
 }
 #include "smoke_owned_mount.hpp"
 #include "../native/smoke_occlusion/mount.hpp"
+#include "menu_overlay_mount.hpp"
 static void __cdecl StartupMount(void* fs,u32 mode){
  ++StartupMountTelemetry.calls;StartupMountTelemetry.lastFs=(u32)fs;StartupMountTelemetry.lastMode=mode;
  if(!(mode&255)){++StartupMountTelemetry.closed;return;}++StartupMountTelemetry.opened;
@@ -39,7 +40,7 @@ static void __cdecl StartupMount(void* fs,u32 mode){
  (*(Close*)0x87f15c)(f);StartupBusy=0;
 }
 extern "C" __declspec(dllexport) u32 CustomKitMountObserver=0;
-static void __cdecl SharedStartupMount(void* fs,u32 mode){StartupMount(fs,mode);(void)&SmokeStartupMount;SmokeZipPermit(fs,mode);if(CustomKitMountObserver)((void (__cdecl*)(void*,u32))CustomKitMountObserver)(fs,mode);}
+static void __cdecl SharedStartupMount(void* fs,u32 mode){MenuOverlayStartupMount(fs,mode);StartupMount(fs,mode);(void)&SmokeStartupMount;SmokeZipPermit(fs,mode);if(CustomKitMountObserver)((void (__cdecl*)(void*,u32))CustomKitMountObserver)(fs,mode);}
 extern "C" __declspec(dllexport,naked) void StartupMountHook(){__asm{
  push ebp
  mov ebp,esp

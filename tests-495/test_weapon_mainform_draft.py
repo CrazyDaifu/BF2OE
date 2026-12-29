@@ -100,7 +100,7 @@ class WeaponMainformDraft(unittest.TestCase):
     def test_complete_append_only_read_write_mapping(self):
         keys=validate_rows(self.rows,self.main,self.module)
         self.assertEqual(keys[49:],["smoke","generic-holster","infantry-vault","infantry-swim","handheld-ammo-counting",
-                                    "infinite-sprint-stamina"])
+                                    "infinite-sprint-stamina","coop-bot-cap"])
     def test_catalog_module_coverage(self):
         modules=set()
         for line in self.rows.splitlines():

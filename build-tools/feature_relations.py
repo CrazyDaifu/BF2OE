@@ -62,7 +62,8 @@ def layout_digest(registry):
 
 def reviewed_smoke_host_additions(registry):
     # These UI-only fields do not consume native config words. Keep the exact
-    # previously reviewed native-layout digest and append chain intact.
+    # previously reviewed native-layout digest and append chain intact. F-00's
+    # coop-bot-cap marker is another reviewed host-only addition stripped here.
     expected = {
         'smoke.enabled': ('bool', False, 'SmokeEnabled'),
         'smoke.target-mod': ('string', 'bf2', 'SmokeTargetMod'),
@@ -72,6 +73,7 @@ def reviewed_smoke_host_additions(registry):
         'smoke.end-lead-ms': ('int', 1000, 'SmokeEndLeadMs'),
         'smoke.min-lifetime-ms': ('int', 4000, 'SmokeMinLifetimeMs'),
         'smoke.min-axis-mm': ('int', 3000, 'SmokeMinAxisMm'),
+        'coop-bot-cap.enabled': ('bool', True, 'CoopBotCapEnabled'),
     }
     rows = [x for x in registry['fields'] if x['stableKey'] in expected]
     require(len(rows) == len(expected) and len({x['stableKey'] for x in rows}) == len(expected),
@@ -251,7 +253,7 @@ def fixed_guard_value(expression, fixed):
 def fixed_contracts(registry, contracts):
     policy = registry['fixedFeaturePolicy']; rows = policy['fields']
     fields = {f['stableKey']: f for f in registry['fields']}
-    approved = {'mouse-fix.mode','prone-reload.enabled','fire-ads.enabled','fine-rpm.enabled','aim-mode-switch.enabled','large-address.enabled','mcx-chamber.enabled','modern-reload.enabled','hold-reload-idle.enabled','equipment-lifecycle.enabled'}
+    approved = {'mouse-fix.mode','prone-reload.enabled','fire-ads.enabled','fine-rpm.enabled','aim-mode-switch.enabled','large-address.enabled','mcx-chamber.enabled','modern-reload.enabled','hold-reload-idle.enabled','equipment-lifecycle.enabled','coop-bot-cap.enabled'}
     require(len(rows) == len(approved) and {r['key'] for r in rows} == approved, 'approved fixed feature keys required')
     fixed = {}
     for row in rows:
@@ -261,6 +263,8 @@ def fixed_contracts(registry, contracts):
         encoding = field['nativeEncoding']
         if row['key'] == 'large-address.enabled':
             require(encoding.get('offset') is None and encoding['kind'] == 'pe-coff-characteristics-flag' and encoding.get('mask') == 32 and field['persist'], 'large-address lost its persisted PE flag')
+        elif row['key'] == 'coop-bot-cap.enabled':
+            require(encoding.get('offset') is None and encoding['kind'] == 'host-only' and field['persist'], 'coop-bot-cap lost its persisted host-only marker')
         else:
             require(encoding.get('offset') is not None and field['persist'], 'fixed feature lost existing ABI/key')
         fixed[field['currentProperty']] = row['value']

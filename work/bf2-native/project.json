@@ -24,7 +24,7 @@
   "SettingsRegistry": "settings-registry.json",
   "CompatibilityPolicy": "confirmed-bf2-15-current-record-or-default-rebuild",
   "DefaultStage": "candidate",
-  "SettingsKeys": 208,
+  "SettingsKeys": 209,
   "NativeBuildPending": false,
   "Candidate": "CONTRACTS_MOVEMENT_UI",
   "SettingsSemanticsVersion": 31,

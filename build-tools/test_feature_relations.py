@@ -155,7 +155,7 @@ class Relations(unittest.TestCase):
         source=f.ROOT/'work/bf2-native'
         registry=f.read(source/'settings-registry.json');contracts=f.read(source/'feature-contracts.json')
         result=f.fixed_contracts(registry,contracts)
-        self.assertEqual(result['fields'],10)
+        self.assertEqual(result['fields'],11)
         self.assertTrue({'modern-reload','weapon-visual','inspect','quick-fast','mcx-chamber'} <= set(result['groups']))
         self.assertIn('zoom-lod-shared',result['groups'])
         self.assertNotIn('radial-gestures',result['groups'])

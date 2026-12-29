@@ -1,6 +1,6 @@
 """Current-only architecture candidate build. Never deploys or publishes game files."""
 from pathlib import Path
-import json,hashlib,subprocess,sys,gzip,struct,shutil,re,os,pefile
+import json,hashlib,subprocess,sys,gzip,struct,shutil,re,os,pefile,zipfile
 from generate_settings import generate
 from catalog_codec import read_catalog
 from catalog_pack import Builder
@@ -19,9 +19,14 @@ GENERATED_SOURCES=(
  'AiDiagnosticInfo.g.cs', 'AiEnhancementComponentInfo.g.cs', 'AiServiceInfo.g.cs',
  'AmmoDiagnosticInfo.g.cs', 'BuildInfo.g.cs', 'CollisionCandidateDiagnosticInfo.g.cs',
  'CollisionDiagnosticInfo.g.cs', 'CurrentDispatch.g.cs', 'HudProductComponentInfo.g.cs',
- 'InputFocusDiagnosticInfo.g.cs', 'LensMvpComponentInfo.g.cs', 'NativeErrorWrapperInfo.g.cs',
+ 'InputFocusDiagnosticInfo.g.cs', 'LensMvpComponentInfo.g.cs', 'MenuPackInfo.g.cs', 'NativeErrorWrapperInfo.g.cs',
  'PrerequisiteInfo.g.cs', 'SettingsRegistry.g.cs',
 )
+
+def fnv1a(data):
+ value=2166136261
+ for byte in data:value=((value^byte)*16777619)&0xffffffff
+ return value
 
 
 def assembly_version_attributes(version):
@@ -222,6 +227,17 @@ def prepare():
  assert sha(pack.read_bytes())==packMeta['sha256'].lower()
  assert (W/'drop/resource_bindings.hpp').read_bytes()==(W/'resource-pack/artifacts/0.4.0/resource_bindings.hpp').read_bytes()
  (O/'BF2OE.resources.zip').write_bytes(pack.read_bytes())
+ menu=S/'Assets/BF2OEMenu.zip';menuBytes=menu.read_bytes();menuHash=sha(menuBytes)
+ with zipfile.ZipFile(menu) as archive:
+  assert archive.namelist()==['External/FlashMenu/mainMenu.swf'], 'BF2OEMenu.zip must contain only the reviewed mainMenu.swf'
+  menuSwf=archive.read('External/FlashMenu/mainMenu.swf')
+ assert len(menuSwf)==2065741 and hashlib.md5(menuSwf).hexdigest()=='80637fdbe273953edda63fd9a3d74694' and sha(menuSwf)=='98bd2c263a70b1645d70c90f844f4470f1e5bf5c1a802ab9fe7f7ab8a06d4c76', 'BF2OEMenu.zip mainMenu.swf identity mismatch'
+ bindings=(W/'crawl/menu_overlay_bindings.hpp').read_text(encoding='utf-8')
+ for name,value in [('MenuOverlayPackBytes',len(menuBytes)),('MenuOverlayPackFNV',fnv1a(menuBytes)),('MenuOverlaySwfBytes',len(menuSwf)),('MenuOverlaySwfFNV',fnv1a(menuSwf))]:
+  assert re.search(r'\b'+name+r'='+str(value)+r'u;',bindings), 'menu overlay native binding drift: '+name
+ (O/'BF2OEMenu.zip').write_bytes(menuBytes)
+ menuInfo='namespace BF2Patcher { internal static class MenuPackInfo { internal const int Length='+str(len(menuBytes))+'; internal const string SHA256="'+menuHash+'"; } }'
+ (O/'MenuPackInfo.g.cs').write_text(menuInfo,encoding='utf-8-sig')
  stock=W/'inputs/stock-bf2-150.gz'
  shutil.copy2(stock,O/'stock-bf2-150.gz')
  shutil.copy2(W/'artifacts/bf2-native-v440/AiDiagnosticInfo.g.cs',O/'AiDiagnosticInfo.g.cs')
@@ -278,7 +294,7 @@ def build():
  files += [p.name for p in S.glob('*Dialog.cs')]
  args=[compiler_path(),'/nologo','/optimize+','/codepage:65001','/target:winexe','/out:'+str(O/PRODUCT_FILENAME),'/win32manifest:'+str(S/'app.manifest'),'/win32icon:'+str(S/'Assets/app.ico')]
  args+=['/r:'+r for r in ['System.Core.dll','System.Xml.dll','System.Windows.Forms.dll','System.Drawing.dll','System.Web.Extensions.dll','System.IO.Compression.dll','System.IO.Compression.FileSystem.dll']]
- for path,name in [(O/'catalog.bfc','catalog.bfc'),(O/'stock-bf2-150.gz','stock-bf2-150-gzip'),(O/'BF2OE.resources.zip','BF2OE.resources.zip'),(O/'AIService.runtime.zip','AIService.runtime.zip'),(W/'custom-kit/BF2OE.CustomKit.Experimental.zip','BF2OE.CustomKit.Experimental.zip'),(W/'custom-kit/bf2oe_progression_runner.py','bf2oe-progression-runner'),(S/'Assets/app.ico','app.ico'),(S/'Assets/BF2OE.CPython27.Runtime.Bundle.zip','bf2oe-cpython27-runtime-bundle')]:args+=['/resource:'+str(path)+','+name]
+ for path,name in [(O/'catalog.bfc','catalog.bfc'),(O/'stock-bf2-150.gz','stock-bf2-150-gzip'),(O/'BF2OE.resources.zip','BF2OE.resources.zip'),(O/'BF2OEMenu.zip','BF2OEMenu.zip'),(O/'AIService.runtime.zip','AIService.runtime.zip'),(W/'custom-kit/BF2OE.CustomKit.Experimental.zip','BF2OE.CustomKit.Experimental.zip'),(W/'custom-kit/bf2oe_progression_runner.py','bf2oe-progression-runner'),(S/'Assets/app.ico','app.ico'),(S/'Assets/BF2OE.CPython27.Runtime.Bundle.zip','bf2oe-cpython27-runtime-bundle')]:args+=['/resource:'+str(path)+','+name]
  args+=['/resource:'+str(S/'Assets'/n)+','+n for n in ['BF2OE.HudCorrective.dll','BF2OE.HudCorrectiveLoader.exe']]
  args+=['/resource:'+str(S/'Assets/BF2AudioRedux-1.3.0.zip')+',BF2OE.AudioRedux.1.3.0.zip']
  args+=['/resource:'+str(S/'Assets/SmokeSupport.zip')+',SmokeSupport.zip']
