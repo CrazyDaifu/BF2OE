@@ -153,6 +153,34 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Reused'):
             gate.check_report(self.report, self.revision, self.commit)
 
+    def test_feature_build_report_label(self):
+        report = dict(self.report, buildRound='R900S1', outputSubdirectory='BF2OE_R900S1')
+        gate.check_report(report, self.revision, self.commit, 'R900S1')
+        with self.assertRaisesRegex(ValueError, 'differs'):
+            gate.check_report(report, self.revision, self.commit)
+
+    def test_feature_build_identity_and_player(self):
+        project = {'BuildOutputSubdirectory': 'BF2OE_R900S1'}
+        changelog = '## R900\n\n- Example\n'
+        with patch.object(repo, 'require_checkout'), patch.object(repo, 'git', side_effect=[
+                self.commit.encode(), json.dumps(project).encode(), self.commit.encode(), changelog.encode()]):
+            revision, label, commit, notes = gate.identity('R900')
+        self.assertEqual(('R900', 'R900S1', self.commit), (revision, label, commit))
+        self.assertTrue(notes.startswith('# BF2OE R900S1\n'))
+        report = dict(self.report, buildRound='R900S1', outputSubdirectory='BF2OE_R900S1')
+        data = {name: body for name, body in self.data.items() if name != 'BF2OE_R900.exe'}
+        data['BF2OE_R900S1.exe'] = b'fixture'
+        data['BUILD-INFO.json'] = json.dumps(dict(round='R900S1', sourceCommit=self.commit))
+        data['使用说明.txt'] = 'BF2OE R900S1'
+        path = self.root / 'BF2OE_R900S1_Full.zip'
+        with ZipFile(path, 'w') as z:
+            for name, body in data.items():
+                z.writestr('BF2OE_R900S1/' + name, body)
+        report['zipSha256'] = gate.digest(path)
+        gate.check_player(path, report, self.revision, self.commit, self.notes, self.inputs, 'R900S1')
+        with self.assertRaises(ValueError):
+            gate.check_player(path, report, self.revision, self.commit, self.notes, self.inputs)
+
     def test_unexpected_player_files_and_identity(self):
         for name, body in [('build.log', 'local'), ('../escape', 'bad'), ('debug.exe', 'other'),
                            ('diagnostics/private-session.json', 'private'), ('diagnostics/helper.dll', 'old'),

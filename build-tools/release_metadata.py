@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STATE = 'docs/github-development/current-state.md'
 PROJECT = 'work/bf2-native/project.json'
 RAW_SHADERS = {'GPUMaskZoomPS', 'GPUMaskZoomLivePS', 'GPUMaskZoomSeedPS', 'GPUMaskZoomTransitionPS'}
+BUILD_TARGET = re.compile(r'BF2OE_(R[1-9][0-9]*)(S[1-9][0-9]*)?')
 
 
 COMPONENT_BUILD_STEPS = {
@@ -19,14 +20,29 @@ COMPONENT_BUILD_STEPS = {
 }
 
 
-def round_name(project):
-    match = re.fullmatch(r'BF2OE_(R[1-9][0-9]*)', project.get('BuildOutputSubdirectory') or '')
+def build_target(project):
+    """Return (release round, full build label) from the output directory name."""
+    match = BUILD_TARGET.fullmatch(project.get('BuildOutputSubdirectory') or '')
     if not match:
-        raise ValueError('Expected BF2OE_R<number> in project.json')
-    return match[1]
+        raise ValueError('Expected BF2OE_R<number> or BF2OE_R<number>S<number> in project.json')
+    round_name = match[1]
+    return round_name, round_name + (match[2] or '')
 
 
-def player_notes(changelog, revision):
+def round_name(project):
+    """Release round used by CHANGELOG.md sections and Git tags."""
+    return build_target(project)[0]
+
+
+def build_label(project):
+    """Visible build identity: R180 for original builds, R180S1 for feature builds."""
+    return build_target(project)[1]
+
+
+def player_notes(changelog, revision, label=None):
+    label = revision if label is None else label
+    if not re.fullmatch(re.escape(revision) + r'(?:S[1-9][0-9]*)?', label):
+        raise ValueError('Build label does not match release round ' + revision)
     sections = re.split(r'^## ', changelog.replace('\r\n', '\n'), flags=re.M)[1:]
     if not sections or sections[0].partition('\n')[0].strip() != revision:
         raise ValueError(f'CHANGELOG.md must start with ## {revision}')
@@ -38,9 +54,9 @@ def player_notes(changelog, revision):
     if not current:
         raise ValueError('Empty release notes for ' + revision)
     previous = '\n\n'.join('### ' + part.strip() for part in sections[1:])
-    return (f'# BF2OE {revision}\n\n## 本版改动\n\n{current}\n\n'
+    return (f'# BF2OE {label}\n\n## 本版改动\n\n{current}\n\n'
             f'## 此前版本\n\n{previous}\n\n'
-            f'本包对应 BF2OE_{revision}。实际构建检查、复用组件和产物身份见构建结果及校验报告。\n')
+            f'本包对应 BF2OE_{label}。实际构建检查、复用组件和产物身份见构建结果及校验报告。\n')
 
 
 def shaders(read):
@@ -55,7 +71,8 @@ def shaders(read):
 def render(read):
     project = json.loads(read(PROJECT))
     revision = round_name(project)
-    player_notes(read('CHANGELOG.md').decode('utf-8-sig'), revision)
+    label = build_label(project)
+    player_notes(read('CHANGELOG.md').decode('utf-8-sig'), revision, label)
     registry = json.loads(read('work/bf2-native/settings-registry.json'))
     abi = json.loads(read('work/bf2-native/native-config-generated.json'))
     for key in ('ConfigVersion', 'ConfigWords', 'ConfigBytes'):
@@ -67,13 +84,14 @@ def render(read):
     base = project['BuildOutputSubdirectory']
     title = 'R168 · 中英双语版 / English & Chinese' if revision == 'R168' else revision
     kit = base + ('_Standalone_Hotfix.zip' if revision == 'R168' else '_Source.zip')
-    return f"""# BF2OE {revision} 开发基线
+    return f"""# BF2OE {label} 开发基线
 
 本页由 [release_metadata.py](../../build-tools/release_metadata.py) 生成。修改配置后运行 `python -X utf8 -B build-tools/source_package.py sync`。
 
 | 项目 | 当前值 |
 | --- | --- |
-| 窗口版本、测试回执及 Git 标签 | {revision} |
+| 构建标识（窗口、测试回执及构建报告） | {label} |
+| CHANGELOG 轮次及 Git 标签 | {revision} |
 | Release 标题 | {title} |
 | Release 附件 | {base}.exe、{kit} |
 | 玩家包（仅本地构建） | dist/{base}/{base}_Full.zip |

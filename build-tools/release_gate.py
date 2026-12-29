@@ -79,10 +79,11 @@ def digest(path):
         return hashlib.file_digest(f, 'sha256').hexdigest()
 
 
-def check_report(report, revision, commit):
-    prefix = 'BF2OE_' + revision
+def check_report(report, revision, commit, label=None):
+    label = revision if label is None else label
+    prefix = 'BF2OE_' + label
     if not commit or (report.get('buildRound'), report.get('outputSubdirectory'),
-                      report.get('sourceCommit')) != (revision, prefix, commit):
+                      report.get('sourceCommit')) != (label, prefix, commit):
         raise ValueError('Build revision or clean source commit differs from the release')
     check_components(report)
 
@@ -134,8 +135,9 @@ def player_inputs(source):
     return files
 
 
-def check_player(path, report, revision, commit, notes, inputs):
-    prefix = 'BF2OE_' + revision
+def check_player(path, report, revision, commit, notes, inputs, label=None):
+    label = revision if label is None else label
+    prefix = 'BF2OE_' + label
     if path.name != prefix + '_Full.zip' or digest(path) != report['zipSha256']:
         raise ValueError('Full ZIP name or checksum mismatch')
     with ZipFile(path) as z:
@@ -157,7 +159,7 @@ def check_player(path, report, revision, commit, notes, inputs):
             raise ValueError(f'Player files differ: missing {sorted(expected-actual)}, extra {sorted(actual-expected)}')
         def read(name):
             return z.read(prefix + '/' + name)
-        if json.loads(read('BUILD-INFO.json')) != dict(round=revision, sourceCommit=commit):
+        if json.loads(read('BUILD-INFO.json')) != dict(round=label, sourceCommit=commit):
             raise ValueError('Player build identity mismatch')
         if hashlib.sha256(read(prefix + '.exe')).hexdigest() != report['hostSha256']:
             raise ValueError('Player EXE mismatch')
@@ -167,7 +169,7 @@ def check_player(path, report, revision, commit, notes, inputs):
             raise ValueError('Profile checker mismatch')
         if json.loads(read(LAYOUT))['nativeSHA256'] != report['nativeSha256']:
             raise ValueError('Diagnostic layout does not match native template')
-        if read('使用说明.txt').decode('utf-8-sig').partition('\n')[0].strip() != 'BF2OE ' + revision:
+        if read('使用说明.txt').decode('utf-8-sig').partition('\n')[0].strip() != 'BF2OE ' + label:
             raise ValueError('Player instructions revision mismatch')
         for name, body in inputs.items():
             content = read(name)
@@ -184,12 +186,13 @@ def identity(tag):
     commit = repo.git('rev-parse', 'HEAD').decode().strip()
     project = json.loads(repo.git('show', commit + ':' + meta.PROJECT))
     revision = meta.round_name(project)
+    label = meta.build_label(project)
     if tag and int(revision[1:]) <= 166:
         raise ValueError('R166 and earlier were already delivered before release provenance was introduced')
     if tag and (tag != revision or repo.git('rev-parse', '--verify', 'refs/tags/' + tag + '^{commit}').decode().strip() != commit):
         raise ValueError('Tag must match both the R number and HEAD')
-    notes = meta.player_notes(repo.git('show', commit + ':CHANGELOG.md').decode('utf-8-sig'), revision)
-    return revision, commit, notes
+    notes = meta.player_notes(repo.git('show', commit + ':CHANGELOG.md').decode('utf-8-sig'), revision, label)
+    return revision, label, commit, notes
 
 
 def check_embedded_build(exe, report, revision, project):
@@ -197,7 +200,7 @@ def check_embedded_build(exe, report, revision, project):
     from verify_embedded import embedded
     resources = embedded(exe)
     identity = json.loads(resources['build-identity'])
-    if (identity['CandidateRevision'] != revision or identity['RuntimeSHA256'] != report['nativeSha256']
+    if (identity['CandidateRevision'] != meta.build_label(project) or identity['RuntimeSHA256'] != report['nativeSha256']
             or identity['ConfigVersion'] != project['NativeConfigVersion']
             or identity['ConfigBytes'] != project['NativeConfigBytes']):
         raise ValueError('Embedded native identity mismatch')
@@ -210,7 +213,8 @@ def check_embedded_build(exe, report, revision, project):
             raise ValueError('Embedded component mismatch: ' + member)
 
 
-def prepare(args, revision, commit, notes):
+def prepare(args, revision, commit, notes, label=None):
+    label = revision if label is None else label
     public_checkout = 'PUBLIC_BUILD.md' in repo.tree(commit)
     exe = getattr(args, 'exe', None)
     rehearsal = getattr(args, 'source_check_only', False)
@@ -222,14 +226,14 @@ def prepare(args, revision, commit, notes):
                 raise ValueError('Public release requires --exe and --report')
             report = json.loads(args.report.read_bytes().decode('utf-8-sig'))
             if report.get('sourceCommit') or args.player:
-                check_report(report, revision, commit)
+                check_report(report, revision, commit, label)
                 if not args.player:
                     raise ValueError('Clean release requires --player for local verification')
             else:
                 check_components(report)
-            prefix = 'BF2OE_' + revision
+            prefix = 'BF2OE_' + label
             project = json.loads(repo.git('show', commit + ':' + meta.PROJECT))
-            if (report['buildRound'] != revision or report['outputSubdirectory'] != prefix
+            if (report['buildRound'] != label or report['outputSubdirectory'] != prefix
                     or (not args.player and report['nativeSha256'] != project['NativeSHA256'])
                     or exe.name != prefix + '.exe' or digest(exe) != report['hostSha256']):
                 raise ValueError('Executable or build identity mismatch')
@@ -239,11 +243,11 @@ def prepare(args, revision, commit, notes):
         if not args.player or not args.report:
             raise ValueError('Use the public source-only checkout for source releases')
         report = json.loads(args.report.read_bytes())
-        check_report(report, revision, commit)
-    if args.source.name != 'BF2OE_' + revision + '_Source.zip':
+        check_report(report, revision, commit, label)
+    if args.source.name != 'BF2OE_' + label + '_Source.zip':
         raise ValueError('Source ZIP name mismatch')
     with ZipFile(args.source) as z:
-        if z.comment != commit.encode() or not all(n.startswith('BF2OE_' + revision + '/') for n in z.namelist()):
+        if z.comment != commit.encode() or not all(n.startswith('BF2OE_' + label + '/') for n in z.namelist()):
             raise ValueError('Source ZIP commit or root mismatch')
     repo.verify(args.source, commit)
     if public_checkout:
@@ -251,7 +255,7 @@ def prepare(args, revision, commit, notes):
             # The clean compiler regenerates project.json and the layout after HEAD is captured.
             # Match the installed bytes to the build receipt, EXE and local Full ZIP.
             with ZipFile(args.source) as source:
-                check_player(args.player, report, revision, commit, notes, player_inputs(source))
+                check_player(args.player, report, revision, commit, notes, player_inputs(source), label)
             check_embedded_build(exe, report, revision, project)
         assets = (args.source,) if rehearsal else (exe, args.source)
         body = notes.split('## 此前版本', 1)[0].partition('## 本版改动')[2].strip() + '\n'
@@ -269,7 +273,7 @@ def prepare(args, revision, commit, notes):
                     'No game or Python installation is needed to build.\n\n' + body)
     else:
         with ZipFile(args.source) as source:
-            check_player(args.player, report, revision, commit, notes, player_inputs(source))
+            check_player(args.player, report, revision, commit, notes, player_inputs(source), label)
         assets = (args.player, args.source)
         skipped = '、'.join(report['skippedChecks']) or '无'
         body = notes.split('## 此前版本', 1)[0].rstrip()
@@ -304,10 +308,10 @@ def main():
     assets = (args.source, args.player, args.report, args.out, args.exe, args.source_check_only)
     if any(assets) and not (args.source and args.out and args.tag):
         parser.error('Preparing attachments requires --tag --source --out')
-    revision, commit, notes = identity(args.tag)
-    print('Source identity:', revision, commit, 'tag checked' if args.tag else 'tag not checked')
+    revision, label, commit, notes = identity(args.tag)
+    print('Source identity:', revision, label, commit, 'tag checked' if args.tag else 'tag not checked')
     if args.out:
-        prepare(args, revision, commit, notes)
+        prepare(args, revision, commit, notes, label)
     else:
         print('No player package or build result checked.')
 

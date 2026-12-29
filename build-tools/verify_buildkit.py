@@ -6,7 +6,7 @@ import sys
 def main():
     if sys.flags.optimize:
         raise RuntimeError('Use normal Python, not -O/-OO.')
-    from build import ART, SRC, BUILD_ROUND, PROGRAM_VERSION, check_current_sources
+    from build import ART, SRC, BUILD_ROUND, BUILD_LABEL, PROGRAM_VERSION, check_current_sources
     from build import read_bundled_baseline, read_json, require_baseline_identity
 
     from verify_resource_pack import check as check_resources
@@ -25,6 +25,7 @@ def main():
         'status': 'CURRENT_SOURCE_INPUTS_VERIFIED',
         'version': PROGRAM_VERSION,
         'round': BUILD_ROUND,
+        'buildLabel': BUILD_LABEL,
         'resourceRevision': pack_revision,
         'aiRuntimeHelpers': len(ai['RUNTIME_REQUIRED_SOURCES']),
         'sourceChecks': len(checks['checks']),

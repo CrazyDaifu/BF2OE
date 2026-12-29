@@ -28,14 +28,15 @@ def function_body(text, name):
 def read_build_target(project_path, requested=None):
     project = json.loads(Path(project_path).read_text(encoding='utf-8-sig'))
     name = project.get('BuildOutputSubdirectory')
-    from release_metadata import round_name
+    from release_metadata import build_label
     try:
-        revision = round_name(project)
+        label = build_label(project)
     except (TypeError, ValueError) as error:
-        raise RuntimeError('BuildOutputSubdirectory must be a round directory such as BF2OE_R161.') from error
+        raise RuntimeError('BuildOutputSubdirectory must be a round directory such as BF2OE_R161, '
+                           'optionally with a feature-build suffix such as BF2OE_R180S1.') from error
     if requested and requested != name:
         raise RuntimeError('Requested BF2OE_DIST_SUBDIR does not match the configured dist/' + name + '.')
-    return name, revision
+    return name, label
 
 
 def windows_version_parts(version):
