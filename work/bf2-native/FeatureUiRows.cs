@@ -63,6 +63,7 @@ new FeatureUiRow("infantry-swim","步兵游泳",new[]{"关闭","开启"},new[]{"
 new FeatureUiRow("handheld-ammo-counting","手持武器弹药计数方式",new[]{"原版弹匣计数","子弹总数计数"},new[]{"modern-reload","modern-reload"},v=>v.HandheldAmmoCountingMode),
 new FeatureUiRow("infinite-sprint-stamina","无限奔跑耐力",new[]{"关闭","开启"},new[]{"infinite-sprint-stamina","infinite-sprint-stamina"},v=>v.InfiniteSprintStamina?1:0),
 new FeatureUiRow("coop-bot-cap","COOP模式BOT数量可调最大255个",new[]{"关闭","开启"},new[]{"coop-bot-cap","coop-bot-cap"},v=>v.CoopBotCapEnabled?1:0),
+new FeatureUiRow("weapon-multi-zoom","多级变焦（默认 V + 滚轮）",new[]{"关闭","开启"},new[]{"weapon-multi-zoom","weapon-multi-zoom"},v=>v.WeaponMultiZoomEnabled?1:0),
 };
 internal static int Index(string key){int found=Array.FindIndex(All,x=>x.Key==key);if(found<0)throw new InvalidDataException("Unknown UI row: "+key);return found;}
 internal static bool IsAudio(int row){return All[row].Key=="audio-enhancement";}

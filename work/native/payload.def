@@ -115,6 +115,7 @@ ActionCoreTrace DATA
  VehicleAiSpawnPcoInit=@VehicleAiSpawnPcoInit@8
 
 AimModeHudSelect=@AimModeHudSelect@12
+WeaponMultiZoomHudAction=@WeaponMultiZoomHudAction@12
 DefaultSideInstanceApply=@DefaultSideInstanceApply@12
 DefaultSideDebug
 

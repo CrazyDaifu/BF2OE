@@ -65,6 +65,46 @@ class Verify495Layout {
    foreach(string property in independentProperties)Check(Object.Equals(settingsType.GetProperty(property,F).GetValue(result,null),rawSnapshot[property]),"dialog defaults preserve separate "+property);
    Check(Object.Equals(settingsType.GetProperty("InspectMs",F).GetValue(result,null),settingsType.GetProperty("InspectMs",F).GetValue(defaults,null)),"dialog defaults reset a retained parameter");
   }
+  Func<object,Form> openDialog=settings=>(Form)Activator.CreateInstance(a.GetType("BF2Patcher.WeaponActionsDialog",true),F,null,new[]{settings},null);
+  var aimMode=settingsType.GetProperty("AimMode",F);var thermalKey=settingsType.GetProperty("LensThermalToggleKey",F);
+  var zoomKey=settingsType.GetProperty("WeaponMultiZoomKey",F);
+  using(var dialog=openDialog(raw)){
+   var controls=Descendants(dialog).ToArray();
+   var check=(CheckBox)controls.Single(c=>c.Name=="weapon-multi-zoom");
+   var keyChoice=(ComboBox)controls.Single(c=>c.Name=="weaponMultiZoomKey");
+   var warning=(Label)controls.Single(c=>c.Name=="weaponMultiZoomKeyWarning");
+   Check(!check.Enabled&&check.Checked,"hybrid aim disables multi-level zoom but retains the stored selection");
+   Check(!keyChoice.Enabled&&keyChoice.SelectedItem!=null&&keyChoice.SelectedItem.ToString()=="V","hybrid aim disables the zoom key selector and shows default V");
+   Check(warning.Text.Contains("混合瞄准")||warning.Text.Contains("Hybrid aim"),"hybrid aim explains why multi-level zoom is unavailable");
+  }
+  var toggle=settingsType.GetMethod("Clone",F).Invoke(raw,null);aimMode.SetValue(toggle,0,null);
+  using(var dialog=openDialog(toggle)){
+   var controls=Descendants(dialog).ToArray();
+   var check=(CheckBox)controls.Single(c=>c.Name=="weapon-multi-zoom");
+   var keyChoice=(ComboBox)controls.Single(c=>c.Name=="weaponMultiZoomKey");
+   var warning=(Label)controls.Single(c=>c.Name=="weaponMultiZoomKeyWarning");
+   Check(check.Enabled&&keyChoice.Enabled&&warning.Text.Length==0,"toggle aim enables the multi-level zoom controls");
+   keyChoice.SelectedItem="G";
+   Check(warning.Text.Length==0,"a valid zoom key clears the warning");
+   var result=settingsType.GetMethod("Clone",F).Invoke(toggle,null);dialog.GetType().GetMethod("CopyTo",F).Invoke(dialog,new[]{result});
+   Check((int)zoomKey.GetValue(result,null)==(int)Keys.G,"dialog copies the chosen zoom key");
+   Check((int)zoomKey.GetValue(toggle,null)==(int)Keys.V&&warning.Text.Length==0,"editing the zoom key does not mutate the source settings");
+  }
+  var collision=settingsType.GetMethod("Clone",F).Invoke(raw,null);aimMode.SetValue(collision,0,null);thermalKey.SetValue(collision,86,null);
+  using(var dialog=openDialog(collision)){
+   var warning=(Label)Descendants(dialog).Single(c=>c.Name=="weaponMultiZoomKeyWarning");
+   Check(warning.Text.Contains("热成像开关按键")||warning.Text.Contains("thermal toggle"),"a zoom key equal to the thermal toggle key fails open with a visible warning");
+  }
+  var keyEdit=settingsType.GetMethod("Clone",F).Invoke(raw,null);aimMode.SetValue(keyEdit,0,null);
+  using(var dialog=openDialog(keyEdit)){
+   var controls=Descendants(dialog).ToArray();
+   var keyChoice=(ComboBox)controls.Single(c=>c.Name=="weaponMultiZoomKey");
+   keyChoice.SelectedItem="G";
+   var defaultsButton=(Button)controls.Single(c=>c.Name=="weaponActionDefaults");
+   typeof(Control).GetMethod("OnClick",F).Invoke(defaultsButton,new object[]{EventArgs.Empty});
+   var result=settingsType.GetMethod("Clone",F).Invoke(keyEdit,null);dialog.GetType().GetMethod("CopyTo",F).Invoke(dialog,new[]{result});
+   Check((int)zoomKey.GetValue(result,null)==86&&keyChoice.SelectedItem.ToString()=="V","dialog defaults restore the default V zoom key");
+  }
   var normalized=settingsType.GetMethod("Clone",F).Invoke(raw,null);
   foreach(string property in fixedProperties)settingsType.GetProperty(property,F).SetValue(normalized,true,null);
   settingsType.GetProperty("MouseFix",F).SetValue(normalized,1,null);
@@ -73,6 +113,7 @@ class Verify495Layout {
   var summary=moduleType.GetMethod("Summary",F,null,new[]{settingsType},null);
   string summaryText=(string)summary.Invoke(null,new[]{normalized});
   Check(summaryText.StartsWith("基础功能固定开启；",StringComparison.Ordinal)||summaryText.StartsWith("Core actions are always enabled;",StringComparison.Ordinal),"current settings report fixed capabilities without an upgrade marker");
+  Check(summaryText.Contains("多级变焦不可用")||summaryText.Contains("Multi-level zoom is unavailable"),"hybrid summary explains that multi-level zoom is unavailable");
   for(int repeat=0;repeat<2;repeat++)using(var dialog=(Form)Activator.CreateInstance(a.GetType("BF2Patcher.WeaponActionsDialog",true),F,null,new[]{normalized},null)) {
    var controls=Descendants(dialog).ToArray();
    foreach(string key in fixedKeys){var label=controls.Single(c=>c.Name==key);Check(label is Label&&label.Text.EndsWith(" · 内置"),"dialog presents fixed capability as built-in "+key);}

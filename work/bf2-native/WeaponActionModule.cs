@@ -19,6 +19,7 @@ internal static class WeaponActionModule {
   new WeaponActionCapability("aim-mode-switch","主/侧瞄与组合镜","已有双瞄动画图的武器可通过 INI 接入侧瞄；符合条件的普通武器使用进瞄半程作为通用侧瞄。无有效武器 INI 时，通用侧瞄倍率按主瞄计算并受下方上限约束；有效 INI 中 Aim.side.zoomFov 留空则跟随当前主瞄。下移仅用于通用动作。通用侧瞄可为原本没有腰射准星的武器补充十字准星。"),
   new WeaponActionCapability("fine-rpm","精确射速匹配","沿用原精确射速实现，使受支持武器的实际射速匹配设定 RPM；不增加射速参数或改动武器模板。"),
   new WeaponActionCapability("fire-ads","开火中自由进出瞄准","持续开火时可进入或退出瞄准，保留原有射速、弹药与换弹限制。"),
+  new WeaponActionCapability("weapon-multi-zoom","多级变焦（默认 V + 滚轮）","默认开启。仅在“瞄准”为单击切换（原版）或按住瞄准时可用；启用混合瞄准时不可用。开启后，在 ADS 下按住变焦键（默认 V）并滚动鼠标滚轮，按武器原生档位放大／缩小；按住期间滚轮不会切换武器，变焦键原有绑定暂不生效。单击切换瞄准时，ADS 中再次点击右键直接退出 ADS。可在下方更换按键。通用侧瞄保持单档；退出 ADS 后按当前武器保留主瞄档位，复活、换图或切换兵种后清空。"),
   new WeaponActionCapability("modern-reload","换弹分支","有弹时短按换弹，首次松开后 180 ms 内再次按下，再短按松开可请求快换。空仓使用 BF2 原生换弹的动作、声音和时长。"+FastReloadReuseHint),
   new WeaponActionCapability("ads-reload","ADS 换弹","默认开启。受支持的第一人称武器换弹时可保持、进入或退出瞄准。武器 INI 可填 Reload.ads off 单独关闭，留空跟随全局。"),
   new WeaponActionCapability("prone-reload","姿态切换保留换弹","趴下或起身时保留正在进行的换弹动作。"),
@@ -42,16 +43,29 @@ internal static class WeaponActionModule {
   s.ChamberCapacityThreshold=d.ChamberCapacityThreshold;
   s.ChamberCapacityMaximum=d.ChamberCapacityMaximum;
   s.FastReloadReusePercent=d.FastReloadReusePercent;
+  s.WeaponMultiZoomKey=d.WeaponMultiZoomKey;
  }
+ internal static bool Available(Settings settings,string key){
+  return key!="weapon-multi-zoom"||settings.AimMode!=2;
+ }
+ internal const string MultiZoomHybridWarning="当前“瞄准”为混合瞄准：多级变焦不可用。请先在主界面将“瞄准”改为“单击切换（原版）”或“按住瞄准”。";
+ internal const string MultiZoomKeyConflictWarning="此按键与热成像开关按键相同：多级变焦不可用。请更换变焦按键，或先修改热成像开关按键。";
  internal static string Summary(Settings settings){
   var optional=Keys.Where(key=>!SettingsRegistry.IsFixedFeature(key)).ToArray();
   int count=optional.Count(key=>Enabled(settings,key));
+  string zoomNote="";
+  if(Enabled(settings,"weapon-multi-zoom")){
+   if(!Available(settings,"weapon-multi-zoom"))
+    zoomNote=UiLanguage.IsEnglish?" Multi-level zoom is unavailable while Hybrid aim is active.":" 混合瞄准启用时，多级变焦不可用。";
+   else if(settings.WeaponMultiZoomKey==settings.LensThermalToggleKey)
+    zoomNote=UiLanguage.IsEnglish?" Multi-level zoom is unavailable because its zoom key matches the thermal toggle key.":" 变焦按键与热成像开关按键相同，多级变焦不可用。";
+  }
   if(UiLanguage.IsEnglish){
    string shown=count==0?"all optional actions off":count==optional.Length?"all optional actions on":"some optional actions on";
-   return "Core actions are always enabled; "+shown+(count==0?"":" ("+count+" / "+optional.Length+")");
+   return "Core actions are always enabled; "+shown+(count==0?"":" ("+count+" / "+optional.Length+")")+zoomNote;
   }
   string summary=count==0?"可选动作全关":(count==optional.Length?"可选动作全开":"可选动作部分开启")+"（"+count+" / "+optional.Length+"）";
-  return "基础功能固定开启；"+summary;
+  return "基础功能固定开启；"+summary+zoomNote;
  }
  internal static bool Contains(string key){return Keys.Contains(key);}
  internal const string Description="武器动作系统管理拿出、瞄准、开火、换弹、检视和收枪。\r\n\r\n拿出 → 持枪 ⇄ 瞄准／开火 ⇄ 换弹 → 持枪 → 收枪 → 切换装备。\r\n\r\n收枪进行时先完成当前动作再切换装备；开火、真实换弹与切枪优先于检视。换弹按弹匣状态、短按／双击和瞄准状态选择已有分支，支持时允许换弹中进出瞄准。\r\n\r\n点击「配置武器动作」按用途选择能力。标为内置的能力保持开启，相关参数仍可调。动态准星和 HUD 准星持续显示在「HUD 与镜片」调整。ADS 换弹和手持装备通用收起动作默认开启，可独立关闭。配置后点击主窗口「确认并应用」保存。";
