@@ -134,6 +134,9 @@ static bool WeaponMultiZoomHipEntry(void* z) {
 
 static bool WeaponMultiZoomStepCurrent(int direction) {
     if(!WeaponMultiZoomActive())return false;
+    // FB-03: never step the main level while a temporary side-aim main level
+    // is saved (entry, side stay, or return-restore pending).
+    if(DefaultSideTemporaryMainActive())return false;
     void* actor=LensLocalActor();void* player=LocalInfantryAccess::currentLocalPlayer();
     void* weapon=0;void* zoom=0;
     if(!LensSelectedContext(actor,player,weapon,zoom,true)||!zoom)return false;
@@ -199,14 +202,18 @@ static void WeaponMultiZoomPostUpdate(void* z) {
     const u32 level=field<u32>(zoom,0xc);
     const bool side=WeaponMultiZoomCurrentSide(weapon);
     WeaponMultiZoomMemoryEntry* entry=WeaponMultiZoomMemoryFind(weapon,true);
+    u32 savedSideMain=0;
+    const bool temporarySideMain=DefaultSideSavedMainLevel(weapon,savedSideMain)&&savedSideMain>0&&savedSideMain<count;
     auto& t=weapon_multi_zoom_track;
     const bool same=t.known&&t.actor==actor&&t.weapon==weapon&&t.zoom==zoom;
     if(!same) {
         t.actor=actor;t.weapon=weapon;t.zoom=zoom;t.level=level;t.side=side?1u:0u;t.known=true;
-        if(level&&count>=3&&!side&&entry&&entry->mainLevel>1&&entry->mainLevel<count)
-            WeaponMultiZoomSetLevel(weapon,zoom,entry->mainLevel);
+        const u32 preferredMain=temporarySideMain?savedSideMain:(entry?entry->mainLevel:0);
+        if(!temporarySideMain&&level&&count>=3&&!side&&entry&&preferredMain>1&&preferredMain<count)
+            WeaponMultiZoomSetLevel(weapon,zoom,preferredMain);
         t.level=field<u32>(zoom,0xc);
         if(entry&&!side&&t.level&&t.level<count)entry->mainLevel=t.level;
+        if(temporarySideMain&&entry)entry->mainLevel=savedSideMain;
         return;
     }
     if((side?1u:0u)!=t.side) {
@@ -214,14 +221,17 @@ static void WeaponMultiZoomPostUpdate(void* z) {
             if(t.side)entry->sideLevel=t.level;else entry->mainLevel=t.level;
         }
         t.side=side?1u:0u;
+        if(temporarySideMain&&entry)entry->mainLevel=savedSideMain;
         t.level=level;
         return;
     }
     if(!t.level&&level) {
         if(side) {
             if(entry&&level<count)entry->sideLevel=level;
-        } else if(entry&&count>=3&&entry->mainLevel>1&&entry->mainLevel<count) {
-            WeaponMultiZoomSetLevel(weapon,zoom,entry->mainLevel);
+        } else if(entry&&count>=3) {
+            const u32 remembered=temporarySideMain?savedSideMain:entry->mainLevel;
+            if(!temporarySideMain&&remembered>1&&remembered<count)WeaponMultiZoomSetLevel(weapon,zoom,remembered);
+            else if(level<count)entry->mainLevel=level;
         } else if(entry&&level<count) {
             entry->mainLevel=level;
         }
@@ -235,35 +245,114 @@ static void WeaponMultiZoomPostUpdate(void* z) {
         }
     }
     t.level=field<u32>(zoom,0xc);
+    if(temporarySideMain&&entry)entry->mainLevel=savedSideMain;
+}
+
+// R188S3 FB-05: raw DInput wheel travel. 0x6d86c4 enqueues each mouse event
+// after custom-kit's resident hook has already zeroed events it captured, so
+// this wrapper at the first enqueue call sees exactly the travel the engine
+// will consume. It only observes; the native enqueue always runs once with
+// the original arguments. msvc x86: ECX=queue, [ESP+4]=event, ret 4.
+// The conditional 0x6d86c4 -> WeaponMultiZoomWheelEvent patch must be installed
+// by assemble.py/payload.def; without it the travel stays zero (no step).
+static int  weapon_multi_zoom_wheel_travel=0;
+static u32  weapon_multi_zoom_wheel_last_ms=0;
+static bool weapon_multi_zoom_wheel_swallow[2]={false,false};
+static bool weapon_multi_zoom_wheel_stepped=false;
+extern "C" void __fastcall WeaponMultiZoomWheelEvent(void* queue,void*,void* event) {
+    typedef void (__thiscall* Enqueue)(void*,void*);
+    const u32 type=event?field<u32>(event,0):0xffffffffu;
+    const int delta=event?field<int>(event,4):0;
+    engine<Enqueue>(0x6ae4c0)(queue,event);
+    if(type!=8u)return;
+    if(!delta) {
+        // The event was captured/zeroed by another input owner (custom-kit).
+        weapon_multi_zoom_wheel_travel=0;
+        weapon_multi_zoom_wheel_stepped=false;
+        return;
+    }
+    if(!WeaponMultiZoomActive()||!WeaponMultiZoomKeyDown()) {
+        weapon_multi_zoom_wheel_travel=0;
+        weapon_multi_zoom_wheel_stepped=false;
+        return;
+    }
+    const u32 now=clock_ms();
+    // A gap longer than the gesture window starts a new gesture even if the
+    // HUD never ran while the wheel was idle; check expiry BEFORE refreshing
+    // the timestamp, otherwise a continuous stream after a pause would keep
+    // the old stepped latch forever.
+    if(bf2oe_weapon_zoom::wheel_gesture_expired(now,weapon_multi_zoom_wheel_last_ms)) {
+        weapon_multi_zoom_wheel_travel=0;
+        weapon_multi_zoom_wheel_stepped=false;
+    }
+    weapon_multi_zoom_wheel_last_ms=now;
+    if(weapon_multi_zoom_wheel_stepped) {
+        // One gesture may produce one step. Keep refreshing the gesture time
+        // while the wheel is still moving, but discard additional travel.
+        weapon_multi_zoom_wheel_travel=0;
+        return;
+    }
+    const unsigned threshold=bf2oe_weapon_zoom::wheel_threshold(RuntimeConfig.WeaponMultiZoomWheelThreshold);
+    weapon_multi_zoom_wheel_travel=bf2oe_weapon_zoom::wheel_travel_accumulate(
+        weapon_multi_zoom_wheel_travel,delta,threshold);
 }
 
 // ABI-compatible replacement for the six native c_PINextItem/c_PIPrevItem
 // tests in the HUD action handler. Returning false suppresses only the HUD
-// wheel consumption; the input packet is not rewritten. The native test is
-// still evaluated so V is a pure modifier: holding it always eats the wheel,
-// and a rising edge queues exactly one main-sight step for the next update.
-// A consumed pulse stays latched until the native test returns false, so
-// releasing V mid-pulse cannot let the same wheel event switch weapons.
-static bool weapon_multi_zoom_wheel[2]={false,false};
+// wheel consumption; the input packet is not rewritten. Holding V always
+// eats the wheel. A step is queued only when the native action for that
+// direction is active, the player is in main-sight ADS, and the accumulated
+// DInput travel reaches the configured threshold. One continuous gesture
+// (<=300 ms gaps) produces at most one step; the remainder is discarded.
 extern "C" bool __fastcall WeaponMultiZoomHudAction(void* packet,void*,u32 action) {
     typedef bool (__thiscall* Test)(void*,u32);
     const bool raw=engine<Test>(0x4dc880)(packet,action);
     const int direction=bf2oe_weapon_zoom::wheel_direction(action);
     if(!direction)return raw;
     const u32 index=direction>0?0u:1u;
-    bool& latch=weapon_multi_zoom_wheel[index];
-    if(!WeaponMultiZoomActive()){latch=false;return raw;}
-    if(!raw){latch=false;return false;}
-    if(latch)return false;
-    if(!WeaponMultiZoomKeyDown())return raw;
-    latch=true;
+    bool& swallow=weapon_multi_zoom_wheel_swallow[index];
+    if(!WeaponMultiZoomActive()) {
+        weapon_multi_zoom_wheel_swallow[0]=false;
+        weapon_multi_zoom_wheel_swallow[1]=false;
+        weapon_multi_zoom_wheel_travel=0;
+        weapon_multi_zoom_wheel_stepped=false;
+        return raw;
+    }
+    if(!WeaponMultiZoomKeyDown()) {
+        if(!raw)swallow=false;
+        weapon_multi_zoom_wheel_travel=0;
+        weapon_multi_zoom_wheel_stepped=false;
+        return swallow?false:raw;
+    }
+    if(raw)swallow=true; else swallow=false;
+    if(!weapon_multi_zoom_wheel_travel&&!weapon_multi_zoom_wheel_stepped)return false;
+    const u32 now=clock_ms();
     void* actor=LensLocalActor();
     void* weapon=actor?inspect_weapon(actor):0;
     void* zoom=weapon?field<void*>(weapon,0x18c):0;
-    if(zoom) {
-        weapon_multi_zoom_pending.direction=direction;
-        weapon_multi_zoom_pending.weapon=weapon;
-        weapon_multi_zoom_pending.zoom=zoom;
+    if(!zoom||!field<u32>(zoom,0xc)||WeaponMultiZoomCurrentSide(weapon)) {
+        weapon_multi_zoom_wheel_travel=0;
+        weapon_multi_zoom_wheel_stepped=false;
+        return false;
+    }
+    if(bf2oe_weapon_zoom::wheel_gesture_expired(now,weapon_multi_zoom_wheel_last_ms)) {
+        weapon_multi_zoom_wheel_travel=0;
+        weapon_multi_zoom_wheel_stepped=false;
+    }
+    if(weapon_multi_zoom_wheel_stepped) {
+        weapon_multi_zoom_wheel_travel=0;
+        return false;
+    }
+    if(!weapon_multi_zoom_wheel_travel) return false;
+    const unsigned threshold=bf2oe_weapon_zoom::wheel_threshold(RuntimeConfig.WeaponMultiZoomWheelThreshold);
+    if(raw&&bf2oe_weapon_zoom::wheel_ready(weapon_multi_zoom_wheel_travel,threshold,direction)) {
+        if(weapon_multi_zoom_pending.direction==0) {
+            weapon_multi_zoom_pending.direction=direction;
+            weapon_multi_zoom_pending.weapon=weapon;
+            weapon_multi_zoom_pending.zoom=zoom;
+            weapon_multi_zoom_wheel_travel=0;
+            weapon_multi_zoom_wheel_stepped=true;
+        }
     }
     return false;
 }

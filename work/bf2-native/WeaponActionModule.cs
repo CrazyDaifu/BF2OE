@@ -9,6 +9,8 @@ internal static class WeaponActionModule {
  internal const string Key="weapon-actions";
  internal const string FastReloadReuseLabel="快换复用速度倍率（倍）";
  internal const string FastReloadReuseHint="默认 1.50 倍。仅快换借用非空仓动作时按此倍率播放，时长随倍率缩短；专用快换动作按配置时长或动作自身时长播放。";
+ internal const string MultiZoomWheelThresholdLabel="滚轮切档阈值（格，默认 2）";
+ internal const string MultiZoomWheelThresholdNote="每格按标准滚轮 120 增量计；累计滚动达到此距离才切换一档，超出部分在切档后丢弃。一次连续手势最多切换一档；继续切下一档需停止约 0.3 秒、松开再按变焦键或重新进入 ADS。默认 2 比旧的 1 格更稳；范围 1–5。只影响按住变焦键时的滚轮切档，不影响普通滚轮切枪。修改在应用并重新启动游戏后生效。";
  internal static readonly WeaponActionCapability[] Capabilities={
   new WeaponActionCapability("force-recoil-return","强制原生后座回中","默认开启；对正常原生后座曲线固定回中标志为1，使用原有反向曲线补偿，不保证绝对像素回中。关闭遵循模组原配置，不强制为0。"),
   new WeaponActionCapability("sprint-fire","允许奔跑开火","默认开启；放开原生奔跑开火消息门并协调切换／混合奔跑输入。保留方向、姿态及换弹／无弹限制；关闭恢复原生门和开火取消奔跑规则。武器 INI 可填 Fire.sprint on 或 off，留空跟随全局。"),
@@ -16,10 +18,10 @@ internal static class WeaponActionModule {
   new WeaponActionCapability("mcx-chamber","膛内留弹","支持的本地弹匣武器非空仓换弹保留一发。Ammo.chamber 留空按下方两项容量设置判断，默认 7–75 发，含两端。填 off 关闭。填 on 可跳过容量范围，仍需满足原生弹匣和装填条件。"),
   new WeaponActionCapability("equipment-lifecycle","手持装备首次部署动作","优先使用武器的首次部署动作。可选择仅出生部署触发，或出生部署和捡起兵种装备都触发。普通切枪只走普通拿出动作。"),
   new WeaponActionCapability("generic-holster","手持装备通用收起动作","默认开启。受支持的第一人称手持装备切换前按可调轨迹收起。显示帧不可用或正在执行其它机械动作时沿用原生切换。"),
-  new WeaponActionCapability("aim-mode-switch","主/侧瞄与组合镜","已有双瞄动画图的武器可通过 INI 接入侧瞄；符合条件的普通武器使用进瞄半程作为通用侧瞄。无有效武器 INI 时，通用侧瞄倍率按主瞄计算并受下方上限约束；有效 INI 中 Aim.side.zoomFov 留空则跟随当前主瞄。下移仅用于通用动作。通用侧瞄可为原本没有腰射准星的武器补充十字准星。"),
+  new WeaponActionCapability("aim-mode-switch","主/侧瞄与组合镜","已有双瞄动画图的武器可通过 INI 接入侧瞄；符合条件的普通武器使用进瞄半程作为通用侧瞄。通用侧瞄在填写了 Aim.side.zoomFov（含 0）时按该值；留空或省略时，单档主瞄按当前主瞄计算并受下方上限约束，多档主瞄（至少 2 个 ADS 档）统一用 1× 腰射视野。下移仅用于通用动作。通用侧瞄可为原本没有腰射准星的武器补充十字准星。"),
   new WeaponActionCapability("fine-rpm","精确射速匹配","沿用原精确射速实现，使受支持武器的实际射速匹配设定 RPM；不增加射速参数或改动武器模板。"),
   new WeaponActionCapability("fire-ads","开火中自由进出瞄准","持续开火时可进入或退出瞄准，保留原有射速、弹药与换弹限制。"),
-  new WeaponActionCapability("weapon-multi-zoom","多级变焦（默认 V + 滚轮）","默认开启。仅在“瞄准”为单击切换（原版）或按住瞄准时可用；启用混合瞄准时不可用。开启后，在 ADS 下按住变焦键（默认 V）并滚动鼠标滚轮，按武器原生档位放大／缩小；按住期间滚轮不会切换武器，变焦键原有绑定暂不生效。单击切换瞄准时，ADS 中再次点击右键直接退出 ADS。可在下方更换按键。通用侧瞄保持单档；退出 ADS 后按当前武器保留主瞄档位，复活、换图或切换兵种后清空。"),
+  new WeaponActionCapability("weapon-multi-zoom","多级变焦（默认 V + 滚轮）","默认开启。仅在“瞄准”为单击切换（原版）或按住瞄准时可用；启用混合瞄准时不可用。开启后，在 ADS 下按住变焦键（默认 V）并滚动鼠标滚轮，按武器原生档位放大／缩小；按住期间滚轮不会切换武器，变焦键原有绑定暂不生效。滚轮需累计达到设置的阈值（默认 2 格，范围 1–5）才切一档；一次连续手势最多切一档，继续切档需停顿约 0.3 秒或松开再按变焦键。单击切换瞄准时，ADS 中再次点击右键直接退出 ADS。可在下方更换按键和阈值。侧瞄可从任意主瞄档位进入，返回主瞄时恢复原主档；退出 ADS 后按当前武器保留主瞄档位，复活、换图或切换兵种后清空。"),
   new WeaponActionCapability("modern-reload","换弹分支","有弹时短按换弹，首次松开后 180 ms 内再次按下，再短按松开可请求快换。空仓使用 BF2 原生换弹的动作、声音和时长。"+FastReloadReuseHint),
   new WeaponActionCapability("ads-reload","ADS 换弹","默认开启。受支持的第一人称武器换弹时可保持、进入或退出瞄准。武器 INI 可填 Reload.ads off 单独关闭，留空跟随全局。"),
   new WeaponActionCapability("prone-reload","姿态切换保留换弹","趴下或起身时保留正在进行的换弹动作。"),
@@ -44,6 +46,7 @@ internal static class WeaponActionModule {
   s.ChamberCapacityMaximum=d.ChamberCapacityMaximum;
   s.FastReloadReusePercent=d.FastReloadReusePercent;
   s.WeaponMultiZoomKey=d.WeaponMultiZoomKey;
+  s.WeaponMultiZoomWheelThreshold=d.WeaponMultiZoomWheelThreshold;
  }
  internal static bool Available(Settings settings,string key){
   return key!="weapon-multi-zoom"||settings.AimMode!=2;

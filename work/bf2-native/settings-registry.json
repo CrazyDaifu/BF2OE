@@ -14,9 +14,9 @@
   "counts": {
     "inventoryRows": 94,
     "extraDerivedRows": 4,
-    "allRows": 222,
-    "persistedCanonicalKeys": 218,
-    "nativeConfigFields": 206,
+    "allRows": 223,
+    "persistedCanonicalKeys": 219,
+    "nativeConfigFields": 207,
     "nativeConfigMappedInventoryFields": 92,
     "staticInventoryFields": 6,
     "hostOnlyPersistentFields": 11
@@ -16771,6 +16771,66 @@
           "symbol": "WeaponMultiZoomKey"
         }
       ]
+    },
+    {
+      "stableKey": "weapon-multi-zoom.wheel-threshold",
+      "featureId": "weapon-multi-zoom",
+      "featureIds": [
+        "weapon-multi-zoom"
+      ],
+      "currentProperty": "WeaponMultiZoomWheelThreshold",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "wheel-notch",
+      "default": 2,
+      "sourceDefault": 2,
+      "minimum": 1,
+      "maximum": 5,
+      "step": 1,
+      "allowZero": false,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "SOURCE_INTEGRATED_PENDING_WINDOWS_AND_GAME_VALIDATION",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 149,
+        "offset": 824,
+        "bytes": 4,
+        "member": "WeaponMultiZoomWheelThreshold",
+        "kind": "u32-le",
+        "sourceInitializer": 2,
+        "transform": "identity",
+        "group": "weapon-multi-zoom"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 149,
+        "candidateSourceCvs": [
+          149
+        ],
+        "offset": 824,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 2
+      },
+      "notes": "Multi-level zoom wheel step threshold in standard wheel notches (1..5, default 2; one notch = DInput dwData 120). The wheel must accumulate this travel before one zoom level changes; excess travel is discarded after each step. Only affects wheel zoom while the modifier key is held; normal wheel weapon switching is unchanged. Invalid values fall back to 2. Applies next game start.",
+      "sourceRefs": [
+        {
+          "path": "native/runtime.cpp",
+          "symbol": "WeaponMultiZoomHudAction"
+        },
+        {
+          "path": "bf2-native/WeaponActionsDialog.cs",
+          "symbol": "WeaponMultiZoomWheelThreshold"
+        }
+      ]
     }
   ],
   "featurePredicates": {
@@ -18631,9 +18691,9 @@
     ]
   },
   "runtimeAbi": {
-    "configVersion": 148,
-    "configBytes": 824,
-    "configWords": 206
+    "configVersion": 149,
+    "configBytes": 828,
+    "configWords": 207
   },
   "reservedNativeSlots": [
     {

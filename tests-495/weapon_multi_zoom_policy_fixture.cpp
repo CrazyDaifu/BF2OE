@@ -34,6 +34,20 @@ extern "C" void CALLBACK Run(HWND,HINSTANCE,LPSTR,int){
  checks.Verify(target_level(1,2,1)==0&&target_level(1,2,-1)==0,"single ADS level is a no-op");
  checks.Verify(target_level(1,1,1)==0&&target_level(1,0,1)==0,"missing or empty zoom vector is rejected");
  checks.Verify(target_level(2,4,0)==2,"zero direction keeps the current level");
+ checks.Verify(WheelNotchUnits==120&&WheelThresholdMinimum==1&&WheelThresholdMaximum==5&&DefaultWheelThreshold==2&&WheelGestureWindowMs==300,"wheel threshold constants");
+ checks.Verify(wheel_threshold(0)==2&&wheel_threshold(6)==2&&wheel_threshold(0xffffffffu)==2,"invalid wheel threshold falls back to default");
+ checks.Verify(wheel_threshold(1)==1&&wheel_threshold(2)==2&&wheel_threshold(5)==5,"valid wheel thresholds are preserved");
+ checks.Verify(wheel_ready(119,2,1)==false&&wheel_ready(240,2,1)==true,"two standard notches reach the default threshold");
+ checks.Verify(wheel_ready(-239,2,-1)==false&&wheel_ready(-240,2,-1)==true,"negative travel reaches the downward direction");
+ checks.Verify(wheel_ready(240,2,-1)==false&&wheel_ready(-240,2,1)==false,"direction sign must match travel");
+ checks.Verify(wheel_ready(120,1,1)==true&&wheel_ready(120,2,1)==false,"threshold one restores one-notch steps while default two waits");
+ checks.Verify(wheel_ready(600,5,1)==true&&wheel_ready(599,5,1)==false,"maximum threshold requires five notches");
+ checks.Verify(wheel_travel_accumulate(120,120,2)==240&&wheel_travel_accumulate(240,-120,2)==120,"same-direction travel adds and reverse travel cancels");
+ checks.Verify(wheel_travel_accumulate(120,-120,2)==0,"opposite equal travel cancels to zero");
+ checks.Verify(wheel_travel_accumulate(240,480,2)==480&&wheel_travel_accumulate(240,480,1)==240,"travel is capped at twice the threshold");
+ checks.Verify(wheel_travel_accumulate(-240,-1200,5)==-1200,"negative travel is capped symmetrically");
+ checks.Verify(wheel_gesture_expired(299,0)==false&&wheel_gesture_expired(300,0)==false&&wheel_gesture_expired(301,0)==true,"300 ms gesture window boundary");
+ checks.Verify(!wheel_gesture_expired(0x40u,0xffffff80u)&&wheel_gesture_expired(0x100u,0xffffff80u),"gesture window survives tick wrap");
  for(unsigned count=3;count<=8;++count){
   for(unsigned current=1;current<count;++current){
    for(int direction : {1,-1}){

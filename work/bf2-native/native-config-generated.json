@@ -1,10 +1,10 @@
 {
-  "ConfigVersion": 148,
-  "ConfigBytes": 824,
-  "ConfigWords": 206,
+  "ConfigVersion": 149,
+  "ConfigBytes": 828,
+  "ConfigWords": 207,
   "Defaults": [
     843269698,
-    148,
+    149,
     2,
     180,
     1,
@@ -208,9 +208,10 @@
     35,
     84,
     1,
-    86
+    86,
+    2
   ],
-  "RegistryDigest": "9dbf4dfb84a25565ad515595101e772dd7e0e69a3cc71ad03a7ed82da895abf2",
+  "RegistryDigest": "c15cd4154cf7d861fd7796ee5be396cdbe0158d76d5051a0762b5ff1ca046660",
   "ReservedSlots": [
     {
       "offset": 488,
@@ -435,6 +436,7 @@
     "LensThermalBlackHotDetailPercent": 808,
     "LensThermalToggleKey": 812,
     "WeaponMultiZoomEnabled": 816,
-    "WeaponMultiZoomKey": 820
+    "WeaponMultiZoomKey": 820,
+    "WeaponMultiZoomWheelThreshold": 824
   }
 }

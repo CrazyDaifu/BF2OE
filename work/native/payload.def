@@ -106,7 +106,8 @@ ActionCoreTrace DATA
 
  ModernZoomTrace DATA
  ModernZoomTraceEntry=@ModernZoomTraceEntry@16
- AdsFovUpdateHook
+ SoldierSpringZoomClampHook
+AdsFovUpdateHook
  AdsFovTimingTick
  AdsFovTimingDebug DATA
  NativeErrorWrapperReserve
@@ -116,6 +117,7 @@ ActionCoreTrace DATA
 
 AimModeHudSelect=@AimModeHudSelect@12
 WeaponMultiZoomHudAction=@WeaponMultiZoomHudAction@12
+WeaponMultiZoomWheelEvent=@WeaponMultiZoomWheelEvent@12
 DefaultSideInstanceApply=@DefaultSideInstanceApply@12
 DefaultSideDebug
 

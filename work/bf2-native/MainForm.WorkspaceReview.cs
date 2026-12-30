@@ -281,6 +281,7 @@ namespace BF2Patcher {
             if(key=="modern-reload.fast-reuse-percent")return (number/100m).ToString("0.00",CultureInfo.CurrentCulture)+UiLanguage.Translate(" 倍");
             if(key=="lens.thermal-palette")return UiLanguage.Translate(LensEffectsDialog.ThermalPaletteName(number));
             if(key=="weapon-multi-zoom.key")return WeaponActionsDialog.ZoomKeyLabel(number);
+            if(key=="weapon-multi-zoom.wheel-threshold")return number.ToString(CultureInfo.CurrentCulture)+UiLanguage.Translate(" 格");
             if(nativeRow!=null&&(key.EndsWith(".mode",StringComparison.Ordinal)||key=="movement.sprint-direction-mode")&&
                 key!="crawl.mode"&&number>=0&&number<nativeRow.Choices.Length)
                 return UiLanguage.Translate(nativeRow.Choices[number]);
@@ -308,6 +309,7 @@ namespace BF2Patcher {
             if(field.Key=="lens.ads-reticle-clip-enabled")return UiLanguage.Translate(WorkspaceLensRegionName)+UiLanguage.Translate(" · 瞄准时 HUD 准星仅在镜片内显示");
             if(field.Key=="handheld-ammo.counting-mode")return UiLanguage.Translate(row.Name);
             if(field.Key=="weapon-multi-zoom.key")return UiLanguage.Translate(row.Name)+UiLanguage.Translate(" · 变焦按键");
+            if(field.Key=="weapon-multi-zoom.wheel-threshold")return UiLanguage.Translate(row.Name)+UiLanguage.Translate(" · 滚轮阈值");
             if(field.Key=="movement.infinite-sprint-stamina")return UiLanguage.Translate(row.Name);
             if(field.Key=="ads-fov-timing.delay-percent")return UiLanguage.Translate(row.Name)+UiLanguage.Translate(" · 入瞄延后比例");
             if(Settings.IsLensEnemyHighlightParameter(field))return UiLanguage.Translate(WorkspaceLensPostProcessName)+UiLanguage.Translate(" · 敌人高亮颜色");
