@@ -65,7 +65,7 @@
         },
         {
           "type": "p",
-          "text": "Aim.side.zoomFov 填 0–3 弧度，最多三位小数。留空同主瞄，0 用腰射视野。Hud.crosshair.side 填原版准星编号，留空或填 off 隐藏。省略此行沿用侧瞄默认准星。"
+          "text": "Aim.side.zoomFov 填 0–3 弧度，最多三位小数。0 用腰射视野；单档主瞄留空用当前主瞄，多档主瞄（至少 2 个 ADS 档）留空统一用 1× 腰射视野。Hud.crosshair.side 填原版准星编号，留空或填 off 隐藏。省略此行沿用侧瞄默认准星。"
         },
         {
           "type": "p",
@@ -345,7 +345,7 @@
     },
     {
       "Key": "Aim.side.zoomFov",
-      "Text": "侧瞄视野 0–3 弧度，留空同主瞄",
+      "Text": "侧瞄视野 0–3 弧度，单档留空同主瞄，多档留空 1×",
       "Required": false
     },
     {

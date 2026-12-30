@@ -786,7 +786,7 @@ namespace BF2Patcher {
                 case "equipment-lifecycle":return settingsDraft.FirstDeployTriggerMode!=disk.FirstDeployTriggerMode;
                 case "generic-holster":return !settingsDraft.GenericHolsterParametersEqual(disk);
                 case "aim-mode-switch":return !settingsDraft.DefaultSideParametersEqual(disk);
-                case "weapon-multi-zoom":return settingsDraft.WeaponMultiZoomKey!=disk.WeaponMultiZoomKey;
+                case "weapon-multi-zoom":return settingsDraft.WeaponMultiZoomKey!=disk.WeaponMultiZoomKey||settingsDraft.WeaponMultiZoomWheelThreshold!=disk.WeaponMultiZoomWheelThreshold;
                 case "ads-fov-timing":return settingsDraft.AdsFovDelayPercent!=disk.AdsFovDelayPercent;
                 case "mcx-chamber":return settingsDraft.ChamberCapacityThreshold!=disk.ChamberCapacityThreshold||
                     settingsDraft.ChamberCapacityMaximum!=disk.ChamberCapacityMaximum;

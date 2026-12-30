@@ -408,7 +408,8 @@ extern "C" int __cdecl BF2OELensEffectControl(int request,u32 player,u32 actor,u
         if(RuntimeConfig.magic!=0x32434642u||RuntimeConfig.version!=RuntimeConfigVersion)return 0;
         // Only a complete, live player/actor/weapon owner can enable the
         // per-weapon full-screen thermal fallback. ADS and Lens.PostProcess
-        // admission stay with the component that issues this request.
+        // admission stay with the component that issues this request; SIDE
+        // views suppress the fallback here so the native scene renders.
         if(!player||!actor||!weapon)return 0;
         void* localPlayer=LocalInfantryAccess::currentLocalPlayer();
         void* local=LensLocalActor();
@@ -416,7 +417,12 @@ extern "C" int __cdecl BF2OELensEffectControl(int request,u32 player,u32 actor,u
         if(localPlayer!=(void*)player||local!=(void*)actor||
            !LensSelectedContext(local,localPlayer,held,zoom,false)||(u32)held!=weapon)return 0;
         u32 length=0;const char* name=WeaponProfileTemplateName(held,length);
-        return int(LensProfile::LookupFullScreenThermal(name,length)!=0);
+        if(LensProfile::LookupFullScreenThermal(name,length)==0)return 0;
+        // FB-04: a SIDE view is never main ADS. Suppress the fallback so the
+        // native scene renders; returning to main ADS resumes the existing T
+        // state through the unchanged request 50 / slot-memory path.
+        if(LensSideAimActive(local,held,zoom))return 0;
+        return 1;
     }
     if(request==bf2oe_lens_effect::AdsTransitionWaitRequest){
         if(RuntimeConfig.magic!=0x32434642u||RuntimeConfig.version!=RuntimeConfigVersion)return 0;

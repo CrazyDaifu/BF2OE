@@ -67,7 +67,7 @@ class Verify495Layout {
   }
   Func<object,Form> openDialog=settings=>(Form)Activator.CreateInstance(a.GetType("BF2Patcher.WeaponActionsDialog",true),F,null,new[]{settings},null);
   var aimMode=settingsType.GetProperty("AimMode",F);var thermalKey=settingsType.GetProperty("LensThermalToggleKey",F);
-  var zoomKey=settingsType.GetProperty("WeaponMultiZoomKey",F);
+  var zoomKey=settingsType.GetProperty("WeaponMultiZoomKey",F);var wheelThreshold=settingsType.GetProperty("WeaponMultiZoomWheelThreshold",F);
   using(var dialog=openDialog(raw)){
    var controls=Descendants(dialog).ToArray();
    var check=(CheckBox)controls.Single(c=>c.Name=="weapon-multi-zoom");
@@ -77,18 +77,28 @@ class Verify495Layout {
    Check(!keyChoice.Enabled&&keyChoice.SelectedItem!=null&&keyChoice.SelectedItem.ToString()=="V","hybrid aim disables the zoom key selector and shows default V");
    Check(warning.Text.Contains("混合瞄准")||warning.Text.Contains("Hybrid aim"),"hybrid aim explains why multi-level zoom is unavailable");
   }
+  var hybridWheel=settingsType.GetMethod("Clone",F).Invoke(raw,null);wheelThreshold.SetValue(hybridWheel,4,null);
+  using(var dialog=openDialog(hybridWheel)){
+   var threshold=(NumericUpDown)Descendants(dialog).Single(c=>c.Name=="weaponMultiZoomWheelThreshold");
+   Check(!threshold.Enabled&&threshold.Value==4,"hybrid aim disables the wheel threshold but retains the stored value");
+  }
   var toggle=settingsType.GetMethod("Clone",F).Invoke(raw,null);aimMode.SetValue(toggle,0,null);
   using(var dialog=openDialog(toggle)){
    var controls=Descendants(dialog).ToArray();
    var check=(CheckBox)controls.Single(c=>c.Name=="weapon-multi-zoom");
    var keyChoice=(ComboBox)controls.Single(c=>c.Name=="weaponMultiZoomKey");
    var warning=(Label)controls.Single(c=>c.Name=="weaponMultiZoomKeyWarning");
+   var threshold=(NumericUpDown)controls.Single(c=>c.Name=="weaponMultiZoomWheelThreshold");
    Check(check.Enabled&&keyChoice.Enabled&&warning.Text.Length==0,"toggle aim enables the multi-level zoom controls");
+   Check(threshold.Enabled&&threshold.Minimum==1&&threshold.Maximum==5&&threshold.Value==2,"wheel threshold is bounded to 1..5 with default 2");
    keyChoice.SelectedItem="G";
    Check(warning.Text.Length==0,"a valid zoom key clears the warning");
+   threshold.Value=3;
    var result=settingsType.GetMethod("Clone",F).Invoke(toggle,null);dialog.GetType().GetMethod("CopyTo",F).Invoke(dialog,new[]{result});
    Check((int)zoomKey.GetValue(result,null)==(int)Keys.G,"dialog copies the chosen zoom key");
    Check((int)zoomKey.GetValue(toggle,null)==(int)Keys.V&&warning.Text.Length==0,"editing the zoom key does not mutate the source settings");
+   Check((int)wheelThreshold.GetValue(result,null)==3,"dialog copies the chosen wheel threshold");
+   Check((int)wheelThreshold.GetValue(toggle,null)==2,"editing the wheel threshold does not mutate the source settings");
   }
   var collision=settingsType.GetMethod("Clone",F).Invoke(raw,null);aimMode.SetValue(collision,0,null);thermalKey.SetValue(collision,86,null);
   using(var dialog=openDialog(collision)){
@@ -99,11 +109,14 @@ class Verify495Layout {
   using(var dialog=openDialog(keyEdit)){
    var controls=Descendants(dialog).ToArray();
    var keyChoice=(ComboBox)controls.Single(c=>c.Name=="weaponMultiZoomKey");
+   var threshold=(NumericUpDown)controls.Single(c=>c.Name=="weaponMultiZoomWheelThreshold");
    keyChoice.SelectedItem="G";
+   threshold.Value=4;
    var defaultsButton=(Button)controls.Single(c=>c.Name=="weaponActionDefaults");
    typeof(Control).GetMethod("OnClick",F).Invoke(defaultsButton,new object[]{EventArgs.Empty});
    var result=settingsType.GetMethod("Clone",F).Invoke(keyEdit,null);dialog.GetType().GetMethod("CopyTo",F).Invoke(dialog,new[]{result});
    Check((int)zoomKey.GetValue(result,null)==86&&keyChoice.SelectedItem.ToString()=="V","dialog defaults restore the default V zoom key");
+   Check((int)wheelThreshold.GetValue(result,null)==2&&threshold.Value==2,"dialog defaults restore the default wheel threshold");
   }
   var normalized=settingsType.GetMethod("Clone",F).Invoke(raw,null);
   foreach(string property in fixedProperties)settingsType.GetProperty(property,F).SetValue(normalized,true,null);

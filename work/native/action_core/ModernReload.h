@@ -517,7 +517,10 @@ static bool ReloadReentryEvent(void* zoom,u32 event){
     reload_reentry_event_zoom=0;
     // Only the native event paired with this packet's manually served click.
     // The next distinct input packet clears this receipt before any new edge.
-    return !RuntimeConfig.aimMode&&have_input&&raw_aim&&field<u32>(zoom,0xc)==1&&
+    // FB-01: after a hip reload re-entry, N-03a PostUpdate may promote level 1 to
+    // the remembered main level before the native event7 arrives; the receipt is
+    // still this packet's paired click, so any committed ADS level must consume it.
+    return !RuntimeConfig.aimMode&&have_input&&raw_aim&&field<u32>(zoom,0xc)!=0&&
         local_actor()==reload_reentry_actor&&inspect_weapon(reload_reentry_actor)==reload_reentry_weapon&&
         zoom==field<void*>(reload_reentry_weapon,0x18c)&&ReloadReentrySession(reload_reentry_actor,reload_reentry_weapon);
 }

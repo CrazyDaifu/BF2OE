@@ -2609,6 +2609,7 @@ static bool LensEpisodeIdentity(u32 expectedPlayer,u32 expectedActor,u32 expecte
     id={expectedPlayer,expectedActor,expectedWeapon,expectedZoom,as,ws,templ,level};return true;
 }
 static int AdsTransitionWaitFor(int,u32 player,u32 actor,u32 weapon);
+static bool LensSideAimActive(void* actor,void* weapon,void* zoom);
 #include "action_core/LensFovCouplingRuntime.h"
 
 // Names resolve only within the live animation factory.
@@ -2787,6 +2788,33 @@ static void StartLocalActionSound(const WeaponProfile::SoundReference& reference
 #include "action_core/McxM3.h"
 #include "action_core/DefaultSideInput.h"
 #include "action_core/WeaponMultiZoom.h"
+#include "action_core/PlayerSpringAmplitude.h"
+
+// FB-04: full-screen thermal is a main-ADS fallback. Generic SIDE is a
+// presentation lease at native level 1 (the native context bit stays main),
+// while authored/MCX/MK47 side aim keeps the same ZoomComp and switches the
+// context bit. Suppress the fallback during either side view, including the
+// return tail; the T slot memory itself is not touched. This is read-only and
+// mode-agnostic so hybrid aim keeps its native side-aim behavior.
+static bool LensSideAimActive(void* actor,void* weapon,void* zoom){
+    if(!actor||!weapon||!zoom||field<u32>(zoom,0xc)==0)return false;
+    // FB-03 high-main -> temporary level-1 entry: the setter runs one packet
+    // before motion.side is latched, so suppress the fallback through the
+    // side-entry transition as well (does not depend on nativeOnly/Live).
+    if(zoom==field<void*>(weapon,0x18c)&&DefaultSideEntryPending(actor,weapon))return true;
+    if(!default_side.presentationOnly&&default_side.valid&&
+       default_side.actor==actor&&default_side.weapon==weapon&&
+       DefaultSideLive()&&!default_side.nativeOnly&&
+       field<u32>(zoom,0xc)==1&&
+       (default_side.motion.side||default_side.motion.lowering>0.0f))
+        return true;
+    void* component=field<void*>(weapon,0x1a4);
+    if(!component||field<void*>(component,0)!=engine<void*>(0x8f6ca0))return false;
+    void* context=field<void*>(component,4);
+    if(!context)return false;
+    const bool side=(field<u32>(context,8)&16u)!=0;
+    return side||McxM3PresentationSide(context,side);
+}
 #include "action_core/SlideSidePresentation.h"
 #include "action_core/SideZoomLod.h"
 #include "action_core/SideMovementGait.h"

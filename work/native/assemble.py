@@ -222,6 +222,16 @@ for site in (0x753088,0x753095,0x75317b,0x753190,0x753658,0x7536a7):
     after=bytes([0xe8])+struct.pack('<i',symbols['WeaponMultiZoomHudAction']-site-5)
     data[offset:offset+5]=after
     conditional.append(dict(Group='weapon-multi-zoom',Offset=offset,Before=before.hex(),After=after.hex()))
+# R188S3 FB-05: observe the first mouse-poll enqueue call (0x6d86c4). It runs
+# after custom-kit's resident 0x6d8688 hook, so captured wheel events are already
+# zeroed and cannot accumulate here. The original 0x6ae4c0 enqueue always runs.
+site=0x6d86c4
+offset=pe.get_offset_from_rva(site-0x400000)
+before=bytes.fromhex('e8f75dfdff')
+assert data[offset:offset+5]==before,('N-03a wheel enqueue site changed',hex(site))
+after=bytes([0xe8])+struct.pack('<i',symbols['WeaponMultiZoomWheelEvent']-site-5)
+data[offset:offset+5]=after
+conditional.append(dict(Group='weapon-multi-zoom',Offset=offset,Before=before.hex(),After=after.hex()))
 
 # U2: one existing context-list dispatch seam. No second Play or time updater.
 for site in (0x78b409,0x78b41c,0x78b45f,0x78b46f):
@@ -370,6 +380,14 @@ conditional.append(dict(Group='weapon-visual',Offset=slot,Before=old.hex(),After
 va=0x606c20;slot=pe.get_offset_from_rva(va-0x400000)
 assert data[slot:slot+6]==bytes.fromhex('568bf18b460c')
 data[slot:slot+6]=b'\xe9'+struct.pack('<i',symbols['ModernZoomTraceEntry']-va-5)+b'\x90'
+
+# FB-02: clamp the 1p camera-spring zoom progress to the first ADS level.
+# 0x61dcec: fld [ebp-0x34] ; fcomp [ebp-0x14] (6 bytes). Unconditional shared
+# fix: hip/first ADS/single-ADS/zoom-out frames are no-ops; higher ADS levels
+# keep the level-1 sway/recoil amplitude while optical zoom stays unchanged.
+va=0x61dcec;slot=pe.get_offset_from_rva(va-0x400000)
+assert data[slot:slot+6]==bytes.fromhex('d945ccd85dec')
+data[slot:slot+6]=b'\xe9'+struct.pack('<i',symbols['SoldierSpringZoomClampHook']-va-5)+b'\x90'
 
 va=0x7ff318;slot=pe.get_offset_from_rva(va-0x400000)
 assert data[slot:slot+5]==b'\xe8'+struct.pack('<i',0x7f7a20-va-5)

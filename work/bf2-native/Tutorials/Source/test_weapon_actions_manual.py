@@ -213,7 +213,8 @@ class Manual(unittest.TestCase):
                 self.assertEqual(keys[start:start + len(between) + 1], [*between, sound])
             self.assertRegex(code, r'(?m)^rem 空仓.*原版.*动画.*时长.*声音')
             self.assertIn('Aim.side.zoomFov', keys)
-            self.assertIn('留空同当前主瞄', code)
+            self.assertIn('单档主瞄留空用当前主瞄', code)
+            self.assertIn('多档主瞄（至少 2 个 ADS 档）留空统一用 1× 腰射视野', code)
 
 
 if __name__ == '__main__':

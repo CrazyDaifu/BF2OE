@@ -47,6 +47,7 @@ internal sealed class WeaponActionsDialog:Form {
  static readonly string[] ZoomKeyNames=CreateZoomKeyNames();
  readonly ComboBox zoomKey=new ComboBox{Name="weaponMultiZoomKey",DropDownStyle=ComboBoxStyle.DropDownList,Width=100};
  readonly Label zoomKeyWarning=new Label{Name="weaponMultiZoomKeyWarning",AutoSize=true,MaximumSize=new Size(630,0),Margin=new Padding(22,0,0,8),ForeColor=Color.DarkRed,Visible=false};
+ readonly NumericUpDown wheelThreshold=new ClickToEditNumericUpDown{Name="weaponMultiZoomWheelThreshold",Minimum=1,Maximum=5,Increment=1,DecimalPlaces=0,Width=100};
  static int[] CreateZoomKeyCodes(){
   var codes=new List<int>();
   for(int code=(int)Keys.A;code<=(int)Keys.Z;code++)codes.Add(code);
@@ -98,9 +99,13 @@ internal sealed class WeaponActionsDialog:Form {
   fastReloadReuseRow.Controls.Add(fastReloadReuse);
   zoomKey.Items.AddRange(ZoomKeyNames);
   zoomKey.SelectedIndex=ZoomKeyIndex(draft.WeaponMultiZoomKey);
+  wheelThreshold.Value=WheelThresholdValue(draft.WeaponMultiZoomWheelThreshold);
   var zoomKeyRow=new FlowLayoutPanel{AutoSize=true,Margin=new Padding(22,0,0,8)};
   zoomKeyRow.Controls.Add(new Label{Text="变焦按键",AutoSize=true,Padding=new Padding(0,5,0,0)});zoomKeyRow.Controls.Add(zoomKey);
   var zoomKeyNote=new Label{Text="可选按键：A–Z、0–9、F1–F12；默认 V。修改在应用并重新启动游戏后生效。避免选择移动、开火、瞄准等常用键。",AutoSize=true,MaximumSize=new Size(630,0),Margin=new Padding(22,0,0,8),ForeColor=Color.DimGray};
+  var wheelThresholdRow=new FlowLayoutPanel{AutoSize=true,Margin=new Padding(22,0,0,8)};
+  wheelThresholdRow.Controls.Add(new Label{Text=WeaponActionModule.MultiZoomWheelThresholdLabel,AutoSize=true,Padding=new Padding(0,5,0,0)});wheelThresholdRow.Controls.Add(wheelThreshold);
+  var wheelThresholdNote=new Label{Text=WeaponActionModule.MultiZoomWheelThresholdNote,AutoSize=true,MaximumSize=new Size(630,0),Margin=new Padding(22,0,0,8),ForeColor=Color.DimGray};
   var ads=new Button{Text="ADS 换弹参数…",AutoSize=true,Height=32,Margin=new Padding(22,0,0,8)};
   ads.Click+=(s,e)=>{using(var dialog=new AdsReloadParameterDialog(draft)){if(UiLanguage.ShowDialog(dialog,this)==DialogResult.OK)dialog.CopyTo(draft);}};
   var sideDefaults=new Settings();
@@ -156,7 +161,7 @@ internal sealed class WeaponActionsDialog:Form {
     block.Controls.Add(new Label{Text="受支持的手持装备共用这些参数。默认：时长 600 ms，上仰 20°，ADS 轴滚转 20°，屏幕滚转 13°，下移 650 mm，后收 280 mm，旋转领先 22%，下移和后收曲线指数分别为 3 和 2。旋转领先越大，旋转越早；曲线指数越大，位移越集中在后段，均不增加总时长。新参数从下次收枪开始生效。",AutoSize=true,MaximumSize=new Size(600,0),Margin=new Padding(44,0,0,8),ForeColor=Color.DimGray},0,11);
    }
    if(capability.Key=="mcx-chamber")block.Controls.Add(chamberRows,0,2);
-   if(capability.Key=="weapon-multi-zoom"){zoomKey.Enabled=WeaponActionModule.Available(draft,capability.Key);block.Controls.Add(zoomKeyRow,0,2);block.Controls.Add(zoomKeyNote,0,3);block.Controls.Add(zoomKeyWarning,0,4);}
+   if(capability.Key=="weapon-multi-zoom"){zoomKey.Enabled=WeaponActionModule.Available(draft,capability.Key);wheelThreshold.Enabled=WeaponActionModule.Available(draft,capability.Key);block.Controls.Add(zoomKeyRow,0,2);block.Controls.Add(zoomKeyNote,0,3);block.Controls.Add(zoomKeyWarning,0,4);block.Controls.Add(wheelThresholdRow,0,5);block.Controls.Add(wheelThresholdNote,0,6);}
    if(capability.Key=="hold-reload-idle")block.Controls.Add(inspectRow,0,2);
    if(capability.Key=="modern-reload")block.Controls.Add(fastReloadReuseRow,0,2);
    if(capability.Key=="ads-reload")block.Controls.Add(ads,0,2);
@@ -175,7 +180,7 @@ internal sealed class WeaponActionsDialog:Form {
   };
   var footer=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,FlowDirection=FlowDirection.RightToLeft,WrapContents=true};layout.Controls.Add(footer,0,2);
   var ok=new Button{Text="确定",DialogResult=DialogResult.OK,Width=90,Height=32};var cancel=new Button{Text="取消",DialogResult=DialogResult.Cancel,Width=90,Height=32};
-   var defaults=new Button{Text="恢复默认",Name="weaponActionDefaults",Width=130,Height=32};defaults.Click+=(s,e)=>{WeaponActionModule.ResetDefaults(draft);firstDeployTriggerMode.SelectedIndex=draft.FirstDeployTriggerMode;FillGenericHolsterParameters();FillChamberCapacityParameters();foreach(string key in checks.Keys)checks[key].Checked=WeaponActionModule.Enabled(draft,key);defaultSideRoll.Value=(decimal)new Settings().DefaultSideRollMilliDegrees/1000;defaultSideHorizontal.Value=draft.DefaultSideHorizontalMm;defaultSideLowering.Value=new Settings().DefaultSideLoweringMm;defaultSideCap.Value=(decimal)new Settings().DefaultSideMaxMagnificationPermille/1000;defaultSideDirectionLimitEnabled.Checked=draft.DefaultSideDirectionLimitEnabled;defaultSideDirectionLimit.Value=(decimal)draft.DefaultSideDirectionLimitMilliDegrees/1000;defaultSideCrosshairEnabled.Checked=draft.DefaultSideCrosshairEnabled;inspect.Value=Settings.DefaultInspectMs;fastReloadReuse.Value=draft.FastReloadReusePercent/100m;zoomKey.SelectedIndex=ZoomKeyIndex(draft.WeaponMultiZoomKey);UpdateWeaponMultiZoomWarning();};
+   var defaults=new Button{Text="恢复默认",Name="weaponActionDefaults",Width=130,Height=32};defaults.Click+=(s,e)=>{WeaponActionModule.ResetDefaults(draft);firstDeployTriggerMode.SelectedIndex=draft.FirstDeployTriggerMode;FillGenericHolsterParameters();FillChamberCapacityParameters();foreach(string key in checks.Keys)checks[key].Checked=WeaponActionModule.Enabled(draft,key);defaultSideRoll.Value=(decimal)new Settings().DefaultSideRollMilliDegrees/1000;defaultSideHorizontal.Value=draft.DefaultSideHorizontalMm;defaultSideLowering.Value=new Settings().DefaultSideLoweringMm;defaultSideCap.Value=(decimal)new Settings().DefaultSideMaxMagnificationPermille/1000;defaultSideDirectionLimitEnabled.Checked=draft.DefaultSideDirectionLimitEnabled;defaultSideDirectionLimit.Value=(decimal)draft.DefaultSideDirectionLimitMilliDegrees/1000;defaultSideCrosshairEnabled.Checked=draft.DefaultSideCrosshairEnabled;inspect.Value=Settings.DefaultInspectMs;fastReloadReuse.Value=draft.FastReloadReusePercent/100m;zoomKey.SelectedIndex=ZoomKeyIndex(draft.WeaponMultiZoomKey);wheelThreshold.Value=WheelThresholdValue(draft.WeaponMultiZoomWheelThreshold);UpdateWeaponMultiZoomWarning();};
   footer.Controls.Add(cancel);footer.Controls.Add(ok);footer.Controls.Add(defaults);AcceptButton=ok;CancelButton=cancel;
  }
  internal void LocateCapability(string key){
@@ -188,14 +193,16 @@ internal sealed class WeaponActionsDialog:Form {
   zoomKeyWarning.Text=warning.Length>0?UiLanguage.Translate(warning):"";
   zoomKeyWarning.Visible=warning.Length>0;
  }
- int SelectedZoomKey(){
-  return zoomKey.SelectedIndex>=0&&zoomKey.SelectedIndex<ZoomKeyCodes.Length?ZoomKeyCodes[zoomKey.SelectedIndex]:(int)Keys.V;
- }
+  int SelectedZoomKey(){
+   return zoomKey.SelectedIndex>=0&&zoomKey.SelectedIndex<ZoomKeyCodes.Length?ZoomKeyCodes[zoomKey.SelectedIndex]:(int)Keys.V;
+  }
+  static int WheelThresholdValue(int value){return value>=1&&value<=5?value:2;}
  public void CopyTo(Settings value){
   foreach(var binding in genericHolsterParameters)
    binding.Write(value,(int)(binding.Input.Value*binding.Units));
   value.FastReloadReusePercent=(int)(fastReloadReuse.Value*100);
   value.WeaponMultiZoomKey=SelectedZoomKey();
+  value.WeaponMultiZoomWheelThreshold=(int)wheelThreshold.Value;
   foreach(string key in WeaponActionModule.Keys){
    CheckBox check;
    value.Set(key,checks.TryGetValue(key,out check)?check.Checked:WeaponActionModule.Enabled(draft,key));

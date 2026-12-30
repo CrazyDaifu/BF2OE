@@ -1,7 +1,7 @@
 {
   "Schema": 1,
-  "ConfigVersion": 148,
-  "ConfigBytes": 824,
+  "ConfigVersion": 149,
+  "ConfigBytes": 828,
   "FeatureIds": [
     "slide",
     "prone-dive",
@@ -537,7 +537,7 @@
       ],
       "SharedReason": "",
       "StateSource": "RuntimeConfig.WeaponMultiZoomEnabled; hybrid aim fails open",
-      "Installation": "six HUD c_PINextItem/c_PIPrevItem action-test sites; optional feature gate"
+      "Installation": "six HUD c_PINextItem/c_PIPrevItem action-test sites plus the first mouse-poll wheel enqueue site (0x6d86c4); optional feature gate"
     }
   },
   "Fields": [
@@ -2230,6 +2230,14 @@
     {
       "Name": "WeaponMultiZoomKey",
       "Offset": 820,
+      "Bytes": 4,
+      "Owners": [
+        "weapon-multi-zoom"
+      ]
+    },
+    {
+      "Name": "WeaponMultiZoomWheelThreshold",
+      "Offset": 824,
       "Bytes": 4,
       "Owners": [
         "weapon-multi-zoom"
