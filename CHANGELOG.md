@@ -2,6 +2,9 @@
 
 ## R188
 
+- 多级变焦的滚轮切档新增两项可调选项：是否丢弃切档超出部分（默认开启）与每次切档等待时间（默认 0.30 秒，范围 0.00–5.00，步进 0.05）。开启丢弃时，切一档后丢弃全部累计量并开始等待，等待期间滚轮量丢弃，等待结束后即使持续滚动也可重新累计；关闭丢弃时，切档后扣减阈值并保留余量，累计达到阈值即可继续切档，等待时间完全不生效。只影响按住变焦键时的滚轮切档，不影响普通滚轮切枪；恢复默认会重置两项；修改在应用并重新启动游戏后生效。
+  The multi-level zoom wheel now has two adjustable options: whether excess travel is discarded after a step (on by default) and the wait time after each step (0.30 seconds by default, range 0.00–5.00 in 0.05 steps). With discard on, a step discards all accumulated travel and starts the wait; wheel travel during the wait is discarded, and once the wait ends travel can accumulate again even while scrolling continuously. With discard off, a step subtracts the threshold and keeps the remainder, so reaching the threshold again changes another level, and the wait time has no effect. Only affects wheel zoom while the zoom key is held, not normal wheel weapon switching; restoring defaults resets both options; changes take effect after applying and restarting the game.
+
 - 修正多级变焦与其他武器动作的联动：任意 ADS 档位下换弹保持当前档位与瞄准状态；可从任意主瞄档位进入侧瞄，返回时恢复原主档；多档主瞄的通用侧瞄未填 Aim.side.zoomFov 时统一使用 1× 腰射视野。高倍率下的第一人称动作、晃动与后坐幅度与第一档 ADS 一致；进入侧瞄时关闭全屏热成像，回到主瞄后恢复。
   Fixed multi-level zoom interactions: ADS reloads at every level keep the current level and aim state; side aim can be entered from any main sight level and returns to the previous main level; generic side aim uses the 1x hip-fire FOV when Aim.side.zoomFov is blank on a multi-level main sight. First-person weapon motion, sway and recoil keep the first-ADS amplitude at higher levels, and full-screen thermal turns off in side aim and returns on main aim.
 

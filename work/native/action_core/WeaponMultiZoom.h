@@ -248,9 +248,9 @@ static void WeaponMultiZoomPostUpdate(void* z) {
     if(temporarySideMain&&entry)entry->mainLevel=savedSideMain;
 }
 
-// R188S3 FB-05: raw DInput wheel travel. 0x6d86c4 enqueues each mouse event
-// after custom-kit's resident hook has already zeroed events it captured, so
-// this wrapper at the first enqueue call sees exactly the travel the engine
+// R188S3 FB-05 / R188S4: raw DInput wheel travel. 0x6d86c4 enqueues each mouse
+// event after custom-kit's resident hook has already zeroed events it captured,
+// so this wrapper at the first enqueue call sees exactly the travel the engine
 // will consume. It only observes; the native enqueue always runs once with
 // the original arguments. msvc x86: ECX=queue, [ESP+4]=event, ret 4.
 // The conditional 0x6d86c4 -> WeaponMultiZoomWheelEvent patch must be installed
@@ -259,6 +259,7 @@ static int  weapon_multi_zoom_wheel_travel=0;
 static u32  weapon_multi_zoom_wheel_last_ms=0;
 static bool weapon_multi_zoom_wheel_swallow[2]={false,false};
 static bool weapon_multi_zoom_wheel_stepped=false;
+static u32  weapon_multi_zoom_wheel_step_ms=0;
 extern "C" void __fastcall WeaponMultiZoomWheelEvent(void* queue,void*,void* event) {
     typedef void (__thiscall* Enqueue)(void*,void*);
     const u32 type=event?field<u32>(event,0):0xffffffffu;
@@ -269,32 +270,46 @@ extern "C" void __fastcall WeaponMultiZoomWheelEvent(void* queue,void*,void* eve
         // The event was captured/zeroed by another input owner (custom-kit).
         weapon_multi_zoom_wheel_travel=0;
         weapon_multi_zoom_wheel_stepped=false;
+        weapon_multi_zoom_wheel_step_ms=0;
         return;
     }
     if(!WeaponMultiZoomActive()||!WeaponMultiZoomKeyDown()) {
         weapon_multi_zoom_wheel_travel=0;
         weapon_multi_zoom_wheel_stepped=false;
+        weapon_multi_zoom_wheel_step_ms=0;
         return;
     }
     const u32 now=clock_ms();
-    // A gap longer than the gesture window starts a new gesture even if the
-    // HUD never ran while the wheel was idle; check expiry BEFORE refreshing
-    // the timestamp, otherwise a continuous stream after a pause would keep
-    // the old stepped latch forever.
-    if(bf2oe_weapon_zoom::wheel_gesture_expired(now,weapon_multi_zoom_wheel_last_ms)) {
-        weapon_multi_zoom_wheel_travel=0;
+    const bool discard=RuntimeConfig.WeaponMultiZoomWheelDiscardExcess!=0;
+    const unsigned wait=bf2oe_weapon_zoom::wheel_step_wait_ms(RuntimeConfig.WeaponMultiZoomWheelStepWaitMs);
+    if(discard) {
+        // R188S4: discard-excess mode steps once and then drops every wheel
+        // event for the configured cooldown. Drop BEFORE refreshing either
+        // timestamp: a continuous stream must not extend the cooldown, and its
+        // first event after the cooldown starts a fresh accumulation.
+        if(weapon_multi_zoom_wheel_stepped&&
+           bf2oe_weapon_zoom::wheel_cooldown_active(now,weapon_multi_zoom_wheel_step_ms,wait)) {
+            weapon_multi_zoom_wheel_travel=0;
+            return;
+        }
+        if(weapon_multi_zoom_wheel_stepped) {
+            weapon_multi_zoom_wheel_stepped=false;
+            weapon_multi_zoom_wheel_step_ms=0;
+        }
+        // The 300 ms window only clears sub-threshold residual travel in this
+        // mode, so a gap starts a new gesture even if the HUD never ran.
+        if(bf2oe_weapon_zoom::wheel_gesture_expired(now,weapon_multi_zoom_wheel_last_ms))
+            weapon_multi_zoom_wheel_travel=0;
+    } else {
+        // Carry-excess mode never waits: the remainder is kept across steps and
+        // partial travel is not expired by the gesture window.
         weapon_multi_zoom_wheel_stepped=false;
+        weapon_multi_zoom_wheel_step_ms=0;
     }
     weapon_multi_zoom_wheel_last_ms=now;
-    if(weapon_multi_zoom_wheel_stepped) {
-        // One gesture may produce one step. Keep refreshing the gesture time
-        // while the wheel is still moving, but discard additional travel.
-        weapon_multi_zoom_wheel_travel=0;
-        return;
-    }
     const unsigned threshold=bf2oe_weapon_zoom::wheel_threshold(RuntimeConfig.WeaponMultiZoomWheelThreshold);
     weapon_multi_zoom_wheel_travel=bf2oe_weapon_zoom::wheel_travel_accumulate(
-        weapon_multi_zoom_wheel_travel,delta,threshold);
+        weapon_multi_zoom_wheel_travel,delta,threshold,discard);
 }
 
 // ABI-compatible replacement for the six native c_PINextItem/c_PIPrevItem
@@ -302,8 +317,10 @@ extern "C" void __fastcall WeaponMultiZoomWheelEvent(void* queue,void*,void* eve
 // wheel consumption; the input packet is not rewritten. Holding V always
 // eats the wheel. A step is queued only when the native action for that
 // direction is active, the player is in main-sight ADS, and the accumulated
-// DInput travel reaches the configured threshold. One continuous gesture
-// (<=300 ms gaps) produces at most one step; the remainder is discarded.
+// DInput travel reaches the configured threshold. R188S4: discard-excess mode
+// clears the travel and starts the fixed cooldown when the HUD actually
+// registers the step; carry-excess mode keeps the remainder and never arms
+// the cooldown, so the next HUD call may step again.
 extern "C" bool __fastcall WeaponMultiZoomHudAction(void* packet,void*,u32 action) {
     typedef bool (__thiscall* Test)(void*,u32);
     const bool raw=engine<Test>(0x4dc880)(packet,action);
@@ -316,12 +333,14 @@ extern "C" bool __fastcall WeaponMultiZoomHudAction(void* packet,void*,u32 actio
         weapon_multi_zoom_wheel_swallow[1]=false;
         weapon_multi_zoom_wheel_travel=0;
         weapon_multi_zoom_wheel_stepped=false;
+        weapon_multi_zoom_wheel_step_ms=0;
         return raw;
     }
     if(!WeaponMultiZoomKeyDown()) {
         if(!raw)swallow=false;
         weapon_multi_zoom_wheel_travel=0;
         weapon_multi_zoom_wheel_stepped=false;
+        weapon_multi_zoom_wheel_step_ms=0;
         return swallow?false:raw;
     }
     if(raw)swallow=true; else swallow=false;
@@ -333,11 +352,23 @@ extern "C" bool __fastcall WeaponMultiZoomHudAction(void* packet,void*,u32 actio
     if(!zoom||!field<u32>(zoom,0xc)||WeaponMultiZoomCurrentSide(weapon)) {
         weapon_multi_zoom_wheel_travel=0;
         weapon_multi_zoom_wheel_stepped=false;
+        weapon_multi_zoom_wheel_step_ms=0;
         return false;
     }
-    if(bf2oe_weapon_zoom::wheel_gesture_expired(now,weapon_multi_zoom_wheel_last_ms)) {
-        weapon_multi_zoom_wheel_travel=0;
+    const bool discard=RuntimeConfig.WeaponMultiZoomWheelDiscardExcess!=0;
+    const unsigned wait=bf2oe_weapon_zoom::wheel_step_wait_ms(RuntimeConfig.WeaponMultiZoomWheelStepWaitMs);
+    if(discard) {
+        if(weapon_multi_zoom_wheel_stepped&&
+           !bf2oe_weapon_zoom::wheel_cooldown_active(now,weapon_multi_zoom_wheel_step_ms,wait)) {
+            weapon_multi_zoom_wheel_stepped=false;
+            weapon_multi_zoom_wheel_step_ms=0;
+        }
+        if(!weapon_multi_zoom_wheel_stepped&&
+           bf2oe_weapon_zoom::wheel_gesture_expired(now,weapon_multi_zoom_wheel_last_ms))
+            weapon_multi_zoom_wheel_travel=0;
+    } else {
         weapon_multi_zoom_wheel_stepped=false;
+        weapon_multi_zoom_wheel_step_ms=0;
     }
     if(weapon_multi_zoom_wheel_stepped) {
         weapon_multi_zoom_wheel_travel=0;
@@ -350,8 +381,12 @@ extern "C" bool __fastcall WeaponMultiZoomHudAction(void* packet,void*,u32 actio
             weapon_multi_zoom_pending.direction=direction;
             weapon_multi_zoom_pending.weapon=weapon;
             weapon_multi_zoom_pending.zoom=zoom;
-            weapon_multi_zoom_wheel_travel=0;
-            weapon_multi_zoom_wheel_stepped=true;
+            weapon_multi_zoom_wheel_travel=bf2oe_weapon_zoom::wheel_step_consume(
+                weapon_multi_zoom_wheel_travel,threshold,discard);
+            if(discard) {
+                weapon_multi_zoom_wheel_stepped=true;
+                weapon_multi_zoom_wheel_step_ms=now;
+            }
         }
     }
     return false;

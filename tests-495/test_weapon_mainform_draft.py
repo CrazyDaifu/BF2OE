@@ -78,7 +78,7 @@ def validate_workspace_projection(keys, main, catalog, module, quick=None):
         'int Choice(int row){return uiRows[row].Read(settingsDraft);}',
         'return settingsDraft.Clone();',
         'WeaponActionModule.SetAll(settingsDraft,choice==2)',
-        'settingsDraft.WeaponMultiZoomKey!=disk.WeaponMultiZoomKey||settingsDraft.WeaponMultiZoomWheelThreshold!=disk.WeaponMultiZoomWheelThreshold;',
+        'settingsDraft.WeaponMultiZoomKey!=disk.WeaponMultiZoomKey||settingsDraft.WeaponMultiZoomWheelThreshold!=disk.WeaponMultiZoomWheelThreshold||settingsDraft.WeaponMultiZoomWheelDiscardExcess!=disk.WeaponMultiZoomWheelDiscardExcess||settingsDraft.WeaponMultiZoomWheelStepWaitMs!=disk.WeaponMultiZoomWheelStepWaitMs;',
     ):
         if marker not in main:
             raise ValueError('missing workspace connection to canonical settings: '+marker)

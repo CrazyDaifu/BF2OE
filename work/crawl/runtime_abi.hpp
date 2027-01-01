@@ -1,4 +1,4 @@
-static const unsigned int CrawlExpectedConfigVersion=149u;
+static const unsigned int CrawlExpectedConfigVersion=150u;
 static const unsigned int CrawlLifecycleConfigRelativeWord=36u;
 static const int CrawlAimModeSwitchRelativeWord=-44;
 static const int CrawlSlideEnabledRelativeWord=-41;

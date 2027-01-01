@@ -2,7 +2,7 @@
 
 从 [技术路线](feature-routes.md) 选功能，再用稳定键或 C# 属性搜索本页。生成源为 [设置注册表](../../work/bf2-native/settings-registry.json) 和 [功能合同](../../work/bf2-native/feature-contracts.json)。
 
-共 60 个启用条件，57 个目录模块，219 个持久键，11 个固定键。原生配置 CV149，偏移单位为字节。
+共 60 个启用条件，57 个目录模块，221 个持久键，11 个固定键。原生配置 CV150，偏移单位为字节。
 
 ## 功能如何启用
 
@@ -296,6 +296,8 @@
 | `vehicle-ai-spawn.enabled` | `VehicleAiSpawn` | `true` | `vehicleAiSpawn` @ 108 | vehicle-ai-spawn |
 | `weapon-multi-zoom.enabled` | `WeaponMultiZoomEnabled` | `true` | `WeaponMultiZoomEnabled` @ 816 | weapon-multi-zoom |
 | `weapon-multi-zoom.key` | `WeaponMultiZoomKey` | `86` | `WeaponMultiZoomKey` @ 820 | weapon-multi-zoom |
+| `weapon-multi-zoom.wheel-discard-excess` | `WeaponMultiZoomWheelDiscardExcess` | `true` | `WeaponMultiZoomWheelDiscardExcess` @ 828 | weapon-multi-zoom |
+| `weapon-multi-zoom.wheel-step-wait-ms` | `WeaponMultiZoomWheelStepWaitMs` | `300` | `WeaponMultiZoomWheelStepWaitMs` @ 832 | weapon-multi-zoom |
 | `weapon-multi-zoom.wheel-threshold` | `WeaponMultiZoomWheelThreshold` | `2` | `WeaponMultiZoomWheelThreshold` @ 824 | weapon-multi-zoom |
 | `weapon-unlock.enabled` | `WeaponUnlock` | `true` | — | weapon-unlock |
 
