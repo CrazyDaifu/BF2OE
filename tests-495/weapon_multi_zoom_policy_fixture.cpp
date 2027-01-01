@@ -42,10 +42,53 @@ extern "C" void CALLBACK Run(HWND,HINSTANCE,LPSTR,int){
  checks.Verify(wheel_ready(240,2,-1)==false&&wheel_ready(-240,2,1)==false,"direction sign must match travel");
  checks.Verify(wheel_ready(120,1,1)==true&&wheel_ready(120,2,1)==false,"threshold one restores one-notch steps while default two waits");
  checks.Verify(wheel_ready(600,5,1)==true&&wheel_ready(599,5,1)==false,"maximum threshold requires five notches");
- checks.Verify(wheel_travel_accumulate(120,120,2)==240&&wheel_travel_accumulate(240,-120,2)==120,"same-direction travel adds and reverse travel cancels");
- checks.Verify(wheel_travel_accumulate(120,-120,2)==0,"opposite equal travel cancels to zero");
- checks.Verify(wheel_travel_accumulate(240,480,2)==480&&wheel_travel_accumulate(240,480,1)==240,"travel is capped at twice the threshold");
- checks.Verify(wheel_travel_accumulate(-240,-1200,5)==-1200,"negative travel is capped symmetrically");
+ checks.Verify(wheel_travel_accumulate(120,120,2,true)==240&&wheel_travel_accumulate(240,-120,2,true)==120&&
+  wheel_travel_accumulate(120,120,2,false)==240&&wheel_travel_accumulate(240,-120,2,false)==120,
+  "same-direction travel adds and reverse travel cancels in both modes");
+ checks.Verify(wheel_travel_accumulate(120,-120,2,true)==0&&wheel_travel_accumulate(120,-120,2,false)==0,
+  "opposite equal travel cancels to zero in both modes");
+ checks.Verify(wheel_travel_accumulate(240,480,2,true)==480&&wheel_travel_accumulate(240,480,1,true)==240,
+  "discard mode caps travel at twice the threshold");
+ checks.Verify(wheel_travel_accumulate(-240,-1200,5,true)==-1200,
+  "negative travel is capped symmetrically in discard mode");
+ checks.Verify(wheel_travel_accumulate(4740,120,2,true)==480&&wheel_travel_accumulate(-4740,-120,2,true)==-480,
+  "discard cap still bounds large travel at twice the threshold");
+ checks.Verify(wheel_travel_accumulate(240,480,2,false)==720&&
+  wheel_travel_accumulate(4740,120,2,false)==4800&&wheel_travel_accumulate(0,100000,2,false)==4800,
+  "carry mode keeps excess and caps at forty notches");
+ checks.Verify(wheel_travel_accumulate(-4740,-120,2,false)==-4800&&wheel_travel_accumulate(0,-100000,1,false)==-4800,
+  "carry cap is symmetric and independent of the threshold");
+ checks.Verify(WheelStepWaitMinimumMs==0&&WheelStepWaitMaximumMs==5000&&DefaultWheelStepWaitMs==300&&
+  WheelTravelCapNotches==40,"wheel step option constants");
+ checks.Verify(wheel_step_wait_ms(0)==0&&wheel_step_wait_ms(1)==1&&wheel_step_wait_ms(300)==300&&
+  wheel_step_wait_ms(5000)==5000,"configured step wait inside 0..5000 ms is preserved");
+ checks.Verify(wheel_step_wait_ms(5001)==300&&wheel_step_wait_ms(0xffffffffu)==300,
+  "out-of-range step wait falls back to the default");
+ checks.Verify(wheel_cooldown_active(299,0,300)==true&&wheel_cooldown_active(300,0,300)==false&&
+  wheel_cooldown_active(301,0,300)==false,"step cooldown 300 ms boundary");
+ checks.Verify(wheel_cooldown_active(0,0,300)==true&&wheel_cooldown_active(0,0,0)==false&&
+  wheel_cooldown_active(0x100,0,0)==false,"zero wait disables the cooldown");
+ checks.Verify(wheel_cooldown_active(0x40,0xffffff80u,300)==true&&wheel_cooldown_active(0xab,0xffffff80u,300)==true&&
+  wheel_cooldown_active(0xac,0xffffff80u,300)==false&&wheel_cooldown_active(0x100,0xffffff80u,300)==false,
+  "step cooldown is correct across tick wrap");
+ checks.Verify(wheel_cooldown_active(0x10,0xfffffffau,300)==true&&wheel_cooldown_active(0x10,0xfffffffau,10)==false,
+  "a wrapped timestamp just before now is active only inside the wait");
+ checks.Verify(wheel_cooldown_active(4999,0,5000)==true&&wheel_cooldown_active(5000,0,5000)==false,
+  "maximum step wait boundary");
+ checks.Verify(wheel_cooldown_active(299,0,wheel_step_wait_ms(5001))==true&&
+  wheel_cooldown_active(300,0,wheel_step_wait_ms(5001))==false,
+  "out-of-range wait falls back to the 300 ms cooldown");
+ checks.Verify(wheel_step_consume(240,2,true)==0&&wheel_step_consume(-480,2,true)==0&&wheel_step_consume(600,5,true)==0,
+  "discard mode consumes the whole gesture");
+ checks.Verify(wheel_step_consume(240,2,false)==0&&wheel_step_consume(360,2,false)==120&&
+  wheel_step_consume(480,2,false)==240,"carry mode subtracts the threshold and keeps the remainder");
+ checks.Verify(wheel_step_consume(-240,2,false)==0&&wheel_step_consume(-360,2,false)==-120&&
+  wheel_step_consume(-480,2,false)==-240,"carry mode keeps a negative remainder");
+ checks.Verify(wheel_step_consume(120,1,false)==0&&wheel_step_consume(240,1,false)==120&&
+  wheel_step_consume(600,5,false)==0&&wheel_step_consume(720,5,false)==120,
+  "carry consume follows the configured threshold");
+ checks.Verify(wheel_step_consume(0,2,false)==0&&wheel_step_consume(119,2,false)==0&&wheel_step_consume(-119,2,false)==0,
+  "carry consume never flips the sign below one threshold");
  checks.Verify(wheel_gesture_expired(299,0)==false&&wheel_gesture_expired(300,0)==false&&wheel_gesture_expired(301,0)==true,"300 ms gesture window boundary");
  checks.Verify(!wheel_gesture_expired(0x40u,0xffffff80u)&&wheel_gesture_expired(0x100u,0xffffff80u),"gesture window survives tick wrap");
  for(unsigned count=3;count<=8;++count){

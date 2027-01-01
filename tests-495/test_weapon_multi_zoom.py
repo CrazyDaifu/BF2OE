@@ -35,6 +35,8 @@ class WeaponMultiZoomSource(unittest.TestCase):
         enabled = self.fields['weapon-multi-zoom.enabled']
         key = self.fields['weapon-multi-zoom.key']
         wheel = self.fields['weapon-multi-zoom.wheel-threshold']
+        discard = self.fields['weapon-multi-zoom.wheel-discard-excess']
+        wait = self.fields['weapon-multi-zoom.wheel-step-wait-ms']
         self.assertEqual(enabled['featureId'], 'weapon-multi-zoom')
         self.assertEqual(enabled['currentProperty'], 'WeaponMultiZoomEnabled')
         self.assertEqual((enabled['type'], enabled['default']), ('bool', True))
@@ -56,8 +58,37 @@ class WeaponMultiZoomSource(unittest.TestCase):
             'configVersion': 149, 'offset': 824, 'bytes': 4,
             'member': 'WeaponMultiZoomWheelThreshold', 'kind': 'u32-le',
             'sourceInitializer': 2, 'transform': 'identity', 'group': 'weapon-multi-zoom'})
+        self.assertEqual(discard['featureId'], 'weapon-multi-zoom')
+        self.assertEqual(discard['currentProperty'], 'WeaponMultiZoomWheelDiscardExcess')
+        self.assertEqual((discard['type'], discard['default'], discard['minimum'], discard['maximum'], discard['step']),
+                         ('bool', True, 0, 1, 1))
+        self.assertEqual((discard['unit'], discard['allowZero'], discard['disabledRetention'], discard['persist'],
+                          discard['canonicalRole']), ('boolean', True, True, True, 'stored'))
+        self.assertEqual(discard['nativeEncoding'], {
+            'configVersion': 150, 'offset': 828, 'bytes': 4,
+            'member': 'WeaponMultiZoomWheelDiscardExcess', 'kind': 'bool-u32-le',
+            'sourceInitializer': 1, 'transform': 'identity', 'group': 'weapon-multi-zoom'})
+        self.assertEqual((discard['legacyRead']['minimumSourceCv'], discard['legacyRead']['candidateSourceCvs']), (150, [150]))
+        self.assertEqual(discard['migrationRule']['currentLegacyClassification'], 'new-key')
+        self.assertEqual(discard['migrationRule']['missingDefault'], True)
+        self.assertEqual(wait['featureId'], 'weapon-multi-zoom')
+        self.assertEqual(wait['currentProperty'], 'WeaponMultiZoomWheelStepWaitMs')
+        self.assertEqual((wait['type'], wait['default'], wait['minimum'], wait['maximum'], wait['step']),
+                         ('int', 300, 0, 5000, 10))
+        self.assertEqual((wait['unit'], wait['allowZero'], wait['disabledRetention'], wait['persist'],
+                          wait['canonicalRole']), ('millisecond', True, True, True, 'stored'))
+        self.assertEqual(wait['nativeEncoding'], {
+            'configVersion': 150, 'offset': 832, 'bytes': 4,
+            'member': 'WeaponMultiZoomWheelStepWaitMs', 'kind': 'u32-le',
+            'sourceInitializer': 300, 'transform': 'identity', 'group': 'weapon-multi-zoom'})
+        self.assertEqual((wait['legacyRead']['minimumSourceCv'], wait['legacyRead']['candidateSourceCvs']), (150, [150]))
+        self.assertEqual(wait['migrationRule']['currentLegacyClassification'], 'new-key')
+        self.assertEqual(wait['migrationRule']['missingDefault'], 300)
         self.assertEqual(self.registry['runtimeAbi'],
-                         {'configVersion': 149, 'configBytes': 828, 'configWords': 207})
+                         {'configVersion': 150, 'configBytes': 836, 'configWords': 209})
+        self.assertEqual(self.registry['counts']['allRows'], 225)
+        self.assertEqual(self.registry['counts']['persistedCanonicalKeys'], 221)
+        self.assertEqual(self.registry['counts']['nativeConfigFields'], 209)
         self.assertEqual(self.registry['featurePredicates']['weapon-multi-zoom'],
                          {'key': 'weapon-multi-zoom.enabled', 'eq': True})
         dispatch = next(row for row in self.registry['sharedDispatchExpressions']
@@ -65,28 +96,38 @@ class WeaponMultiZoomSource(unittest.TestCase):
         self.assertEqual(dispatch['sourceExpression'], 's.WeaponMultiZoomEnabled')
         self.assertEqual(dispatch['declaredFeatureOwners'], ['weapon-multi-zoom'])
         self.assertEqual(self.contracts['Groups']['weapon-multi-zoom']['Owners'], ['weapon-multi-zoom'])
-        self.assertEqual((self.contracts['ConfigVersion'], self.contracts['ConfigBytes']), (149, 828))
+        self.assertEqual((self.contracts['ConfigVersion'], self.contracts['ConfigBytes']), (150, 836))
         self.assertTrue(any(row['Name'] == 'WeaponMultiZoomWheelThreshold' and row['Offset'] == 824
                             and row['Bytes'] == 4 and row['Owners'] == ['weapon-multi-zoom']
                             for row in self.contracts['Fields']))
+        for name, offset in (('WeaponMultiZoomWheelDiscardExcess', 828), ('WeaponMultiZoomWheelStepWaitMs', 832)):
+            self.assertTrue(any(row['Name'] == name and row['Offset'] == offset and row['Bytes'] == 4
+                                and row['Owners'] == ['weapon-multi-zoom'] for row in self.contracts['Fields']))
         self.assertEqual(self.contracts['Dependencies']['weapon-multi-zoom'], [])
         self.assertIn('weapon-multi-zoom', self.contracts['FeatureIds'])
         module = next(row for row in self.catalog['Modules'] if row['Id'] == 'weapon-multi-zoom')
         self.assertEqual(module['Name'], '多级变焦（默认 V + 滚轮）')
         self.assertIn('混合瞄准时不可用', module['Description'])
-        self.assertEqual(self.generated['ConfigVersion'], 149)
+        self.assertIn('丢弃切档超出部分', module['Description'])
+        self.assertIn('每次切档等待时间', module['Description'])
+        self.assertIn('R188S4', module['Validation'])
+        self.assertEqual(self.generated['ConfigVersion'], 150)
         self.assertEqual(self.generated['Offsets']['WeaponMultiZoomEnabled'], 816)
         self.assertEqual(self.generated['Offsets']['WeaponMultiZoomKey'], 820)
         self.assertEqual(self.generated['Offsets']['WeaponMultiZoomWheelThreshold'], 824)
+        self.assertEqual(self.generated['Offsets']['WeaponMultiZoomWheelDiscardExcess'], 828)
+        self.assertEqual(self.generated['Offsets']['WeaponMultiZoomWheelStepWaitMs'], 832)
         header = text('work/native/runtime_config.generated.hpp')
         self.assertIn('WeaponMultiZoomEnabled', header)
         self.assertIn('WeaponMultiZoomWheelThreshold', header)
-        self.assertIn('static const u32 RuntimeConfigVersion=149;', header)
-        self.assertEqual(self.project['BuildOutputSubdirectory'], 'BF2OE_R188S3')
-        self.assertEqual(self.project['SettingsKeys'], 219)
-        self.assertEqual(self.project['NativeConfigVersion'], 149)
-        self.assertEqual(self.project['NativeConfigWords'], 207)
-        self.assertEqual(self.project['NativeConfigBytes'], 828)
+        self.assertIn('WeaponMultiZoomWheelDiscardExcess', header)
+        self.assertIn('WeaponMultiZoomWheelStepWaitMs', header)
+        self.assertIn('static const u32 RuntimeConfigVersion=150;', header)
+        self.assertEqual(self.project['BuildOutputSubdirectory'], 'BF2OE_R188S4')
+        self.assertEqual(self.project['SettingsKeys'], 221)
+        self.assertEqual(self.project['NativeConfigVersion'], 150)
+        self.assertEqual(self.project['NativeConfigWords'], 209)
+        self.assertEqual(self.project['NativeConfigBytes'], 836)
         self.assertEqual(self.project['SettingsSemanticsVersion'], 31)
 
     def test_native_input_ownership_and_mode_gate(self):
@@ -139,8 +180,15 @@ class WeaponMultiZoomSource(unittest.TestCase):
             'static constexpr unsigned WheelThresholdMaximum = 5;',
             'static constexpr unsigned DefaultWheelThreshold = 2;',
             'static constexpr unsigned WheelGestureWindowMs = 300;',
+            'static constexpr unsigned WheelStepWaitMinimumMs = 0;',
+            'static constexpr unsigned WheelStepWaitMaximumMs = 5000;',
+            'static constexpr unsigned DefaultWheelStepWaitMs = 300;',
+            'static constexpr unsigned WheelTravelCapNotches = 40;',
             'inline unsigned wheel_threshold(unsigned configured)',
-            'inline int wheel_travel_accumulate(int travel, int delta, unsigned threshold)',
+            'inline unsigned wheel_step_wait_ms(unsigned configured)',
+            'inline bool wheel_cooldown_active(unsigned now, unsigned lastStep, unsigned waitMs)',
+            'inline int wheel_travel_accumulate(int travel, int delta, unsigned threshold, bool discardExcess)',
+            'inline int wheel_step_consume(int travel, unsigned threshold, bool discardExcess)',
             'inline bool wheel_gesture_expired(unsigned now, unsigned last)',
             'inline bool wheel_ready(int travel, unsigned threshold, int direction)',
         ):
@@ -153,11 +201,23 @@ class WeaponMultiZoomSource(unittest.TestCase):
             'static u32  weapon_multi_zoom_wheel_last_ms=0;',
             'static bool weapon_multi_zoom_wheel_swallow[2]={false,false};',
             'static bool weapon_multi_zoom_wheel_stepped=false;',
+            'static u32  weapon_multi_zoom_wheel_step_ms=0;',
             'extern "C" void __fastcall WeaponMultiZoomWheelEvent(void* queue,void*,void* event)',
             'engine<Enqueue>(0x6ae4c0)(queue,event);',
             'if(type!=8u)return;',
+            'if(!delta) {',
             'const u32 now=clock_ms();',
+            'const bool discard=RuntimeConfig.WeaponMultiZoomWheelDiscardExcess!=0;',
+            'const unsigned wait=bf2oe_weapon_zoom::wheel_step_wait_ms(RuntimeConfig.WeaponMultiZoomWheelStepWaitMs);',
+            'if(discard) {',
+            'bf2oe_weapon_zoom::wheel_cooldown_active(now,weapon_multi_zoom_wheel_step_ms,wait)',
+            'weapon_multi_zoom_wheel_step_ms=now;',
+            'weapon_multi_zoom_wheel_step_ms=0;',
             'weapon_multi_zoom_wheel_travel=bf2oe_weapon_zoom::wheel_travel_accumulate(',
+            'weapon_multi_zoom_wheel_travel,delta,threshold,discard);',
+            'if(!weapon_multi_zoom_wheel_travel&&!weapon_multi_zoom_wheel_stepped)return false;',
+            'bf2oe_weapon_zoom::wheel_step_consume(',
+            'weapon_multi_zoom_wheel_travel,threshold,discard);',
             'if(weapon_multi_zoom_wheel_stepped) {',
             'if(!WeaponMultiZoomKeyDown()) {',
             'if(raw)swallow=true; else swallow=false;',
@@ -187,14 +247,28 @@ class WeaponMultiZoomSource(unittest.TestCase):
         # event wrapper (a pause must start a new gesture without HUD help).
         event = header[header.index('extern "C" void __fastcall WeaponMultiZoomWheelEvent'):]
         event = event[:event.index('// ABI-compatible replacement for the six native')]
+        self.assertLess(event.index('if(discard) {'),
+                        event.index('wheel_cooldown_active(now,weapon_multi_zoom_wheel_step_ms,wait)'))
+        self.assertLess(event.index('wheel_cooldown_active(now,weapon_multi_zoom_wheel_step_ms,wait)'),
+                        event.index('if(weapon_multi_zoom_wheel_stepped) {'))
         self.assertLess(event.index('wheel_gesture_expired(now,weapon_multi_zoom_wheel_last_ms)'),
                         event.index('weapon_multi_zoom_wheel_last_ms=now;'))
         self.assertLess(event.index('weapon_multi_zoom_wheel_last_ms=now;'),
-                        event.index('if(weapon_multi_zoom_wheel_stepped) {'))
+                        event.index('wheel_travel_accumulate('))
+        self.assertIn('weapon_multi_zoom_wheel_travel,delta,threshold,discard);', event)
         self.assertLess(hud.index('if(weapon_multi_zoom_wheel_stepped) {'),
                         hud.index('bf2oe_weapon_zoom::wheel_ready('))
         self.assertLess(hud.index('if(!WeaponMultiZoomKeyDown()) {'),
                         hud.index('if(raw)swallow=true; else swallow=false;'))
+        pending = hud.index('if(weapon_multi_zoom_pending.direction==0) {')
+        consume = hud.index('bf2oe_weapon_zoom::wheel_step_consume(')
+        stepped = hud.index('weapon_multi_zoom_wheel_stepped=true;')
+        stepped_at = hud.index('weapon_multi_zoom_wheel_step_ms=now;')
+        self.assertLess(pending, consume)
+        self.assertLess(consume, stepped)
+        self.assertLess(stepped, stepped_at)
+        self.assertIn('weapon_multi_zoom_wheel_travel,threshold,discard);', hud)
+        self.assertNotIn('wheel_travel_accumulate', hud)
         self.assertIn('const bool raw=engine<Test>(0x4dc880)(packet,action);', hud)
         self.assertIn('return swallow?false:raw;', hud)
 
@@ -237,14 +311,20 @@ class WeaponMultiZoomSource(unittest.TestCase):
         module = text('work/bf2-native/WeaponActionModule.cs')
         self.assertIn('new WeaponActionCapability("weapon-multi-zoom","多级变焦（默认 V + 滚轮）"', module)
         self.assertIn('MultiZoomWheelThresholdLabel', module)
+        self.assertIn('MultiZoomWheelDiscardLabel', module)
+        self.assertIn('MultiZoomWheelDiscardNote', module)
+        self.assertIn('MultiZoomWheelWaitLabel', module)
+        self.assertIn('MultiZoomWheelWaitNote', module)
         self.assertIn('s.WeaponMultiZoomWheelThreshold=d.WeaponMultiZoomWheelThreshold;', module)
+        self.assertIn('s.WeaponMultiZoomWheelDiscardExcess=d.WeaponMultiZoomWheelDiscardExcess;', module)
+        self.assertIn('s.WeaponMultiZoomWheelStepWaitMs=d.WeaponMultiZoomWheelStepWaitMs;', module)
         self.assertIn('return key!="weapon-multi-zoom"||settings.AimMode!=2;', module)
         self.assertIn('if(Enabled(settings,"weapon-multi-zoom")){', module)
         self.assertIn('混合瞄准启用时，多级变焦不可用。', module)
         self.assertIn('变焦按键与热成像开关按键相同，多级变焦不可用。', module)
         main = text('work/bf2-native/MainForm.cs')
         self.assertIn('case "weapon-multi-zoom":settingsDraft.WeaponMultiZoomEnabled=choice==1;break;', main)
-        self.assertIn('case "weapon-multi-zoom":return settingsDraft.WeaponMultiZoomKey!=disk.WeaponMultiZoomKey||settingsDraft.WeaponMultiZoomWheelThreshold!=disk.WeaponMultiZoomWheelThreshold;', main)
+        self.assertIn('case "weapon-multi-zoom":return settingsDraft.WeaponMultiZoomKey!=disk.WeaponMultiZoomKey||settingsDraft.WeaponMultiZoomWheelThreshold!=disk.WeaponMultiZoomWheelThreshold||settingsDraft.WeaponMultiZoomWheelDiscardExcess!=disk.WeaponMultiZoomWheelDiscardExcess||settingsDraft.WeaponMultiZoomWheelStepWaitMs!=disk.WeaponMultiZoomWheelStepWaitMs;', main)
         self.assertNotIn('WeaponActionModule.Available(settingsDraft,"weapon-multi-zoom")', main)
         dialog = text('work/bf2-native/WeaponActionsDialog.cs')
         for marker in ('Name="weaponMultiZoomKey"', 'Name="weaponMultiZoomKeyWarning"',
@@ -254,21 +334,44 @@ class WeaponMultiZoomSource(unittest.TestCase):
                        'value.WeaponMultiZoomKey=SelectedZoomKey();',
                        'zoomKey.SelectedIndex=ZoomKeyIndex(draft.WeaponMultiZoomKey);',
                        'Name="weaponMultiZoomWheelThreshold"',
-                       'wheelThreshold.Enabled=WeaponActionModule.Available(draft,capability.Key);',
+                       'Name="weaponMultiZoomWheelDiscardExcess"',
+                       'Name="weaponMultiZoomWheelStepWaitMs"',
+                       'Minimum=0,Maximum=5,Increment=.05M,DecimalPlaces=2,Width=100',
+                       'wheelThreshold.Enabled=available;',
+                       'wheelDiscardExcess.Enabled=available;',
+                       'wheelStepWait.Enabled=available&&wheelDiscardExcess.Checked;',
+                       'UpdateWheelOptionsEnabled(WeaponActionModule.Available(draft,capability.Key));',
+                       'wheelDiscardExcess.CheckedChanged+=(s,e)=>{wheelStepWait.Enabled=WeaponActionModule.Available(draft,"weapon-multi-zoom")&&wheelDiscardExcess.Checked;};',
                        'block.Controls.Add(wheelThresholdRow,0,5);',
+                       'block.Controls.Add(wheelDiscardExcess,0,7);',
+                       'block.Controls.Add(wheelWaitRow,0,9);',
                        'value.WeaponMultiZoomWheelThreshold=(int)wheelThreshold.Value;',
+                       'value.WeaponMultiZoomWheelDiscardExcess=wheelDiscardExcess.Checked;',
+                       'value.WeaponMultiZoomWheelStepWaitMs=(int)Math.Round(wheelStepWait.Value*1000m);',
                        'wheelThreshold.Value=WheelThresholdValue(draft.WeaponMultiZoomWheelThreshold);',
-                       'static int WheelThresholdValue(int value){return value>=1&&value<=5?value:2;}'):
+                       'wheelDiscardExcess.Checked=draft.WeaponMultiZoomWheelDiscardExcess;',
+                       'wheelStepWait.Value=WheelStepWaitSeconds(draft.WeaponMultiZoomWheelStepWaitMs);',
+                       'UpdateWheelOptionsEnabled(WeaponActionModule.Available(draft,"weapon-multi-zoom"));UpdateWeaponMultiZoomWarning();',
+                       'static int WheelThresholdValue(int value){return value>=1&&value<=5?value:2;}',
+                       'static decimal WheelStepWaitSeconds(int value){return value>=0&&value<=5000?(decimal)value/1000m:0.30m;}'):
             self.assertIn(marker, dialog)
         review = text('work/bf2-native/MainForm.WorkspaceReview.cs')
         self.assertIn('if(key=="weapon-multi-zoom.key")return WeaponActionsDialog.ZoomKeyLabel(number);', review)
         self.assertIn('if(key=="weapon-multi-zoom.wheel-threshold")return number.ToString(CultureInfo.CurrentCulture)+UiLanguage.Translate(" 格");', review)
+        self.assertIn('if(key=="weapon-multi-zoom.wheel-step-wait-ms")return (number/1000m).ToString("0.00",CultureInfo.CurrentCulture)+UiLanguage.Translate(" 秒");', review)
+        self.assertIn('if(field.Key=="weapon-multi-zoom.wheel-discard-excess")return (bool)value?UiLanguage.Translate("开启"):UiLanguage.Translate("关闭");', review)
         self.assertIn('if(field.Key=="weapon-multi-zoom.wheel-threshold")return UiLanguage.Translate(row.Name)+UiLanguage.Translate(" · 滚轮阈值");', review)
+        self.assertIn('if(field.Key=="weapon-multi-zoom.wheel-discard-excess")return UiLanguage.Translate(row.Name)+UiLanguage.Translate(" · 丢弃切档超出部分");', review)
+        self.assertIn('if(field.Key=="weapon-multi-zoom.wheel-step-wait-ms")return UiLanguage.Translate(row.Name)+UiLanguage.Translate(" · 切档等待");', review)
         english = text('work/bf2-native/Host/Localization/EnglishText.cs')
         for marker in ('"多级变焦（默认 V + 滚轮）"', '"Zoom modifier key"',
                        '"Multi-level zoom (default V + wheel)"',
                        '"滚轮切档阈值（格，默认 2）"', '"Wheel zoom-step threshold (notches, default 2)"',
+                       '"切档后丢弃超出部分（默认开启）"', '"Discard excess travel after a step (on by default)"',
+                       '"每次切档等待时间（秒，默认 0.30）"', '"Wait after each zoom step (seconds, default 0.30)"',
                        '" · 滚轮阈值"', '" · Wheel threshold"', '" 格"', '" notches"',
+                       '" · 丢弃切档超出部分"', '" · Discard excess after a step"',
+                       '" · 切档等待"', '" · Step wait"', '" 秒"', '" seconds"',
                        'Aim is currently set to Hybrid aim: multi-level zoom is unavailable.',
                        'This key is the same as the thermal toggle key: multi-level zoom is unavailable.'):
             self.assertIn(marker, english)
@@ -282,7 +385,24 @@ class WeaponMultiZoomSource(unittest.TestCase):
                        'wheel threshold is bounded to 1..5 with default 2',
                        'dialog copies the chosen wheel threshold',
                        'dialog defaults restore the default wheel threshold',
-                       'hybrid aim disables the wheel threshold but retains the stored value'):
+                       'hybrid aim disables the wheel threshold but retains the stored value',
+                       'hybrid aim disables discard excess but retains the stored value',
+                       'hybrid aim disables the step wait but retains the stored value',
+                       'wheel discard excess defaults to on and is enabled with toggle aim',
+                       'wheel step wait is bounded to 0.00..5.00 seconds with default 0.30',
+                       'clearing discard excess disables the step wait and keeps its value',
+                       're-checking discard excess re-enables the step wait',
+                       'dialog copies discard on and 2.50 seconds as 2500 ms',
+                       'dialog copies discard off while preserving the step wait value',
+                       'editing the wheel options does not mutate the source settings',
+                       'an out-of-range saved step wait falls back to the 0.30 second default',
+                       'dialog defaults restore discard excess on',
+                       'dialog defaults restore the 0.30 second step wait and enable it',
+                       'review shows discard excess on as enabled',
+                       'review shows discard excess off as disabled',
+                       'review shows the step wait in seconds with two decimals',
+                       'review titles the discard excess option',
+                       'review titles the step wait option'):
             self.assertIn(marker, fixture)
         # Every catalog/help string used by the feature has an English entry.
         for source, label in (
@@ -293,8 +413,22 @@ class WeaponMultiZoomSource(unittest.TestCase):
             ('此按键与热成像开关按键相同：多级变焦不可用。请更换变焦按键，或先修改热成像开关按键。', 'key conflict'),
             ('可选按键：A–Z、0–9、F1–F12；默认 V。修改在应用并重新启动游戏后生效。避免选择移动、开火、瞄准等常用键。', 'key note'),
             ('滚轮切档阈值（格，默认 2）', 'wheel threshold label'),
-            ('每格按标准滚轮 120 增量计；累计滚动达到此距离才切换一档，超出部分在切档后丢弃。一次连续手势最多切换一档；继续切下一档需停止约 0.3 秒、松开再按变焦键或重新进入 ADS。默认 2 比旧的 1 格更稳；范围 1–5。只影响按住变焦键时的滚轮切档，不影响普通滚轮切枪。修改在应用并重新启动游戏后生效。', 'wheel threshold note'),
+            ('每格按标准滚轮 120 增量计；累计滚动达到此距离才切换一档。默认 2 比旧的 1 格更稳；范围 1–5。只影响按住变焦键时的滚轮切档，不影响普通滚轮切枪。修改在应用并重新启动游戏后生效。', 'wheel threshold note'),
         ):
+            escaped = source.replace('\\', '\\\\').replace('"', '\\"').replace('\r', '\\r').replace('\n', '\\n')
+            self.assertIn('"' + escaped + '"', english, label)
+        extra = [
+            (' · 丢弃切档超出部分', 'discard title'),
+            (' · 切档等待', 'wait title'),
+            (' 秒', 'seconds'),
+        ]
+        for name, label in (('MultiZoomWheelDiscardLabel', 'discard label'),
+                            ('MultiZoomWheelDiscardNote', 'discard note'),
+                            ('MultiZoomWheelWaitLabel', 'wait label'),
+                            ('MultiZoomWheelWaitNote', 'wait note')):
+            value = re.search(r'internal const string ' + name + r'="([^"]+)";', module).group(1)
+            extra.append((value, label))
+        for source, label in extra:
             escaped = source.replace('\\', '\\\\').replace('"', '\\"').replace('\r', '\\r').replace('\n', '\\n')
             self.assertIn('"' + escaped + '"', english, label)
 

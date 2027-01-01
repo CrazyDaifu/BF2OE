@@ -261,6 +261,7 @@ namespace BF2Patcher {
 
         static string WorkspaceReviewValue(SettingDefinition field,FeatureUiRow nativeRow,object value) {
             if(value is bool){
+                if(field.Key=="weapon-multi-zoom.wheel-discard-excess")return (bool)value?UiLanguage.Translate("开启"):UiLanguage.Translate("关闭");
                 if(field.Feature=="quick-fast"||field.Feature=="melee-fast")return (bool)value?UiLanguage.Translate("利落节奏"):UiLanguage.Translate("原版节奏");
                 return (bool)value?UiLanguage.Translate("开启"):UiLanguage.Translate("关闭");
             }
@@ -282,6 +283,7 @@ namespace BF2Patcher {
             if(key=="lens.thermal-palette")return UiLanguage.Translate(LensEffectsDialog.ThermalPaletteName(number));
             if(key=="weapon-multi-zoom.key")return WeaponActionsDialog.ZoomKeyLabel(number);
             if(key=="weapon-multi-zoom.wheel-threshold")return number.ToString(CultureInfo.CurrentCulture)+UiLanguage.Translate(" 格");
+            if(key=="weapon-multi-zoom.wheel-step-wait-ms")return (number/1000m).ToString("0.00",CultureInfo.CurrentCulture)+UiLanguage.Translate(" 秒");
             if(nativeRow!=null&&(key.EndsWith(".mode",StringComparison.Ordinal)||key=="movement.sprint-direction-mode")&&
                 key!="crawl.mode"&&number>=0&&number<nativeRow.Choices.Length)
                 return UiLanguage.Translate(nativeRow.Choices[number]);
@@ -310,6 +312,8 @@ namespace BF2Patcher {
             if(field.Key=="handheld-ammo.counting-mode")return UiLanguage.Translate(row.Name);
             if(field.Key=="weapon-multi-zoom.key")return UiLanguage.Translate(row.Name)+UiLanguage.Translate(" · 变焦按键");
             if(field.Key=="weapon-multi-zoom.wheel-threshold")return UiLanguage.Translate(row.Name)+UiLanguage.Translate(" · 滚轮阈值");
+            if(field.Key=="weapon-multi-zoom.wheel-discard-excess")return UiLanguage.Translate(row.Name)+UiLanguage.Translate(" · 丢弃切档超出部分");
+            if(field.Key=="weapon-multi-zoom.wheel-step-wait-ms")return UiLanguage.Translate(row.Name)+UiLanguage.Translate(" · 切档等待");
             if(field.Key=="movement.infinite-sprint-stamina")return UiLanguage.Translate(row.Name);
             if(field.Key=="ads-fov-timing.delay-percent")return UiLanguage.Translate(row.Name)+UiLanguage.Translate(" · 入瞄延后比例");
             if(Settings.IsLensEnemyHighlightParameter(field))return UiLanguage.Translate(WorkspaceLensPostProcessName)+UiLanguage.Translate(" · 敌人高亮颜色");

@@ -14,9 +14,9 @@
   "counts": {
     "inventoryRows": 94,
     "extraDerivedRows": 4,
-    "allRows": 223,
-    "persistedCanonicalKeys": 219,
-    "nativeConfigFields": 207,
+    "allRows": 225,
+    "persistedCanonicalKeys": 221,
+    "nativeConfigFields": 209,
     "nativeConfigMappedInventoryFields": 92,
     "staticInventoryFields": 6,
     "hostOnlyPersistentFields": 11
@@ -16820,7 +16820,7 @@
         "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
         "missingDefault": 2
       },
-      "notes": "Multi-level zoom wheel step threshold in standard wheel notches (1..5, default 2; one notch = DInput dwData 120). The wheel must accumulate this travel before one zoom level changes; excess travel is discarded after each step. Only affects wheel zoom while the modifier key is held; normal wheel weapon switching is unchanged. Invalid values fall back to 2. Applies next game start.",
+      "notes": "Multi-level zoom wheel step threshold in standard wheel notches (1..5, default 2; one notch = DInput dwData 120). The wheel must accumulate this travel before one zoom level changes; whether excess travel is discarded and whether a per-step wait applies are controlled by the wheel-discard-excess and wheel-step-wait-ms options. Only affects wheel zoom while the modifier key is held; normal wheel weapon switching is unchanged. Invalid values fall back to 2. Applies next game start.",
       "sourceRefs": [
         {
           "path": "native/runtime.cpp",
@@ -16829,6 +16829,126 @@
         {
           "path": "bf2-native/WeaponActionsDialog.cs",
           "symbol": "WeaponMultiZoomWheelThreshold"
+        }
+      ]
+    },
+    {
+      "stableKey": "weapon-multi-zoom.wheel-discard-excess",
+      "featureId": "weapon-multi-zoom",
+      "featureIds": [
+        "weapon-multi-zoom"
+      ],
+      "currentProperty": "WeaponMultiZoomWheelDiscardExcess",
+      "type": "bool",
+      "valueKind": "bool",
+      "unit": "boolean",
+      "default": true,
+      "sourceDefault": true,
+      "minimum": 0,
+      "maximum": 1,
+      "step": 1,
+      "allowZero": true,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "SOURCE_INTEGRATED_PENDING_WINDOWS_AND_GAME_VALIDATION",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 150,
+        "offset": 828,
+        "bytes": 4,
+        "member": "WeaponMultiZoomWheelDiscardExcess",
+        "kind": "bool-u32-le",
+        "sourceInitializer": 1,
+        "transform": "identity",
+        "group": "weapon-multi-zoom"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 150,
+        "candidateSourceCvs": [
+          150
+        ],
+        "offset": 828,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": true
+      },
+      "notes": "Whether a multi-level zoom wheel step discards all accumulated travel beyond the threshold and starts the configured wait after changing one level. Default on. When off, the threshold is subtracted from the travel and the remainder carries over; the step wait has no effect. Only affects wheel zoom while the modifier key is held; normal wheel weapon switching is unchanged. Missing/invalid fields use the current default. Applies next game start.",
+      "sourceRefs": [
+        {
+          "path": "native/runtime.cpp",
+          "symbol": "WeaponMultiZoomHudAction"
+        },
+        {
+          "path": "bf2-native/WeaponActionsDialog.cs",
+          "symbol": "WeaponMultiZoomWheelDiscardExcess"
+        }
+      ]
+    },
+    {
+      "stableKey": "weapon-multi-zoom.wheel-step-wait-ms",
+      "featureId": "weapon-multi-zoom",
+      "featureIds": [
+        "weapon-multi-zoom"
+      ],
+      "currentProperty": "WeaponMultiZoomWheelStepWaitMs",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "millisecond",
+      "default": 300,
+      "sourceDefault": 300,
+      "minimum": 0,
+      "maximum": 5000,
+      "step": 10,
+      "allowZero": true,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "SOURCE_INTEGRATED_PENDING_WINDOWS_AND_GAME_VALIDATION",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 150,
+        "offset": 832,
+        "bytes": 4,
+        "member": "WeaponMultiZoomWheelStepWaitMs",
+        "kind": "u32-le",
+        "sourceInitializer": 300,
+        "transform": "identity",
+        "group": "weapon-multi-zoom"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 150,
+        "candidateSourceCvs": [
+          150
+        ],
+        "offset": 832,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 300
+      },
+      "notes": "Multi-level zoom wheel step wait in milliseconds (0..5000, 10 ms validation granularity, default 300). With discard excess on, after a step all accumulated travel is discarded and wheel travel is ignored until this wait elapses; once it elapses, scrolling can accumulate again. With discard excess off, this wait has no effect and travel beyond the threshold carries over. Only affects wheel zoom while the modifier key is held; normal wheel weapon switching is unchanged. Missing/invalid fields use the current default. Applies next game start.",
+      "sourceRefs": [
+        {
+          "path": "native/runtime.cpp",
+          "symbol": "WeaponMultiZoomHudAction"
+        },
+        {
+          "path": "bf2-native/WeaponActionsDialog.cs",
+          "symbol": "WeaponMultiZoomWheelStepWaitMs"
         }
       ]
     }
@@ -18691,9 +18811,9 @@
     ]
   },
   "runtimeAbi": {
-    "configVersion": 149,
-    "configBytes": 828,
-    "configWords": 207
+    "configVersion": 150,
+    "configBytes": 836,
+    "configWords": 209
   },
   "reservedNativeSlots": [
     {

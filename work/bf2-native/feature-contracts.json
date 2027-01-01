@@ -1,7 +1,7 @@
 {
   "Schema": 1,
-  "ConfigVersion": 149,
-  "ConfigBytes": 828,
+  "ConfigVersion": 150,
+  "ConfigBytes": 836,
   "FeatureIds": [
     "slide",
     "prone-dive",
@@ -2238,6 +2238,22 @@
     {
       "Name": "WeaponMultiZoomWheelThreshold",
       "Offset": 824,
+      "Bytes": 4,
+      "Owners": [
+        "weapon-multi-zoom"
+      ]
+    },
+    {
+      "Name": "WeaponMultiZoomWheelDiscardExcess",
+      "Offset": 828,
+      "Bytes": 4,
+      "Owners": [
+        "weapon-multi-zoom"
+      ]
+    },
+    {
+      "Name": "WeaponMultiZoomWheelStepWaitMs",
+      "Offset": 832,
       "Bytes": 4,
       "Owners": [
         "weapon-multi-zoom"
