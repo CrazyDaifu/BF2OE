@@ -1,7 +1,7 @@
 {
   "Schema": 1,
-  "ConfigVersion": 146,
-  "ConfigBytes": 788,
+  "ConfigVersion": 150,
+  "ConfigBytes": 836,
   "FeatureIds": [
     "slide",
     "prone-dive",
@@ -57,7 +57,9 @@
     "hud-widescreen",
     "infantry-vault",
     "infantry-swim",
-    "infinite-sprint-stamina"
+    "infinite-sprint-stamina",
+    "coop-bot-cap",
+    "weapon-multi-zoom"
   ],
   "Groups": {
     "*": {
@@ -325,9 +327,10 @@
         "modern-reload",
         "ads-reload",
         "mcx-chamber",
-        "slide"
+        "slide",
+        "coop-bot-cap"
       ],
-      "SharedReason": "One engine-allowed archive registration window for crawl/drop/Kit, lifecycle and independently enabled slide presentation references."
+      "SharedReason": "One engine-allowed archive registration window for crawl/drop/Kit, lifecycle, independently enabled slide presentation references, and the fixed coop-bot-cap menu overlay."
     },
     "custom-kit": {
       "Owners": [
@@ -518,6 +521,23 @@
       ],
       "SharedReason": "Concrete Kit destructor releases custom inventory provenance independently of optional drop bookkeeping.",
       "Installation": "RealEquipmentDropEnabled || CustomKitEnabled; only 597690"
+    },
+    "coop-bot-cap": {
+      "Owners": [
+        "core"
+      ],
+      "SharedReason": "",
+      "MandatoryInfrastructure": true,
+      "StateSource": "BF2 1.5 B420 engine clamp sites; independent of any optional setting",
+      "Installation": "always; optional consumer settings still gate behavior"
+    },
+    "weapon-multi-zoom": {
+      "Owners": [
+        "weapon-multi-zoom"
+      ],
+      "SharedReason": "",
+      "StateSource": "RuntimeConfig.WeaponMultiZoomEnabled; hybrid aim fails open",
+      "Installation": "six HUD c_PINextItem/c_PIPrevItem action-test sites plus the first mouse-poll wheel enqueue site (0x6d86c4); optional feature gate"
     }
   },
   "Fields": [
@@ -2144,6 +2164,102 @@
       ]
     },
     {
+      "Name": "LensThermalWhiteHotContrastPercent",
+      "Offset": 788,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensThermalWhiteHotStrengthPercent",
+      "Offset": 792,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensThermalWhiteHotDetailPercent",
+      "Offset": 796,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensThermalBlackHotContrastPercent",
+      "Offset": 800,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensThermalBlackHotStrengthPercent",
+      "Offset": 804,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensThermalBlackHotDetailPercent",
+      "Offset": 808,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "LensThermalToggleKey",
+      "Offset": 812,
+      "Bytes": 4,
+      "Owners": [
+        "lens-magnification-prototype"
+      ]
+    },
+    {
+      "Name": "WeaponMultiZoomEnabled",
+      "Offset": 816,
+      "Bytes": 4,
+      "Owners": [
+        "weapon-multi-zoom"
+      ]
+    },
+    {
+      "Name": "WeaponMultiZoomKey",
+      "Offset": 820,
+      "Bytes": 4,
+      "Owners": [
+        "weapon-multi-zoom"
+      ]
+    },
+    {
+      "Name": "WeaponMultiZoomWheelThreshold",
+      "Offset": 824,
+      "Bytes": 4,
+      "Owners": [
+        "weapon-multi-zoom"
+      ]
+    },
+    {
+      "Name": "WeaponMultiZoomWheelDiscardExcess",
+      "Offset": 828,
+      "Bytes": 4,
+      "Owners": [
+        "weapon-multi-zoom"
+      ]
+    },
+    {
+      "Name": "WeaponMultiZoomWheelStepWaitMs",
+      "Offset": 832,
+      "Bytes": 4,
+      "Owners": [
+        "weapon-multi-zoom"
+      ]
+    },
+    {
       "Name": "reservedFirstPersonTransitionFadeThreshold",
       "Offset": 488,
       "Bytes": 4,
@@ -2207,7 +2323,8 @@
     "force-recoil-return": [],
     "sprint-fire": [],
     "jump-fire": [],
-    "persistent-weapon-crosshair": []
+    "persistent-weapon-crosshair": [],
+    "weapon-multi-zoom": []
   },
   "ParameterEncoding": "fixed offsets are a native ABI; adding fields requires a schema change, no implicit offset reuse",
   "AppendToggleSites": [

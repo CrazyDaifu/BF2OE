@@ -103,6 +103,7 @@ def export(directory):
         raise ValueError('Commit tracked changes before exporting HEAD')
     project = json.loads(git('show', commit + ':' + meta.PROJECT))
     revision = meta.round_name(project)
+    label = meta.build_label(project)
     prefix = project['BuildOutputSubdirectory']
     target = directory / (prefix + '_Source.zip')
     receipt = target.with_suffix('.json')
@@ -118,7 +119,7 @@ def export(directory):
                 raise ValueError('Archive commit mismatch')
             stats = verifier.audit(archive, tree(commit))
         data = path.read_bytes()
-        record = dict(round=revision, sourceCommit=commit, file=target.name,
+        record = dict(round=revision, buildLabel=label, sourceCommit=commit, file=target.name,
                       sha256=hashlib.sha256(data).hexdigest(), **stats)
         with target.open('xb') as out:
             out.write(data)

@@ -188,6 +188,7 @@ def main(host):
       'lens-marker-help.png':S/'Assets/lens-marker-help.png',
       'catalog.bfc':O/'catalog.bfc', 'stock-bf2-150-gzip':O/'stock-bf2-150.gz',
       'BF2OE.resources.zip':O/'BF2OE.resources.zip',
+      'BF2OEMenu.zip':O/'BF2OEMenu.zip',
       'AIService.runtime.zip':O/'AIService.runtime.zip',
       'SmokeSupport.zip':S/'Assets/SmokeSupport.zip',
       'BF2OE.CustomKit.Experimental.zip':W/'custom-kit/BF2OE.CustomKit.Experimental.zip',

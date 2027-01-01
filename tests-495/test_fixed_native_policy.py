@@ -70,7 +70,18 @@ class FixedNativeStructure(unittest.TestCase):
         self.assertNotIn('McxProfileRejectedWeapon', side)
         for guard in ('if(default_side.presentationOnly&&!RuntimeConfig.slideEnabled)return false;', '!NativeIdentityLive(default_side.owner.actor,a)', 'if(!DefaultSideCapability(weapon,contract,true))'):
             self.assertIn(guard, side)
-        self.assertRegex(side,r'if\(edge\)\{[^{}]*SlideSideDefaultUserEdge\(\);\s*default_side\.motion\.side=!default_side\.motion\.side;')
+        # FB-03 moved the manual SIDE enter/exit into named helpers; the edge
+        # still consumes SlideSideDefaultUserEdge and only toggles the
+        # presentation state (never a native/global mode).
+        enter=side[side.index('static void DefaultSideEnterSide(void* weapon,bool trackingNative){'):]
+        enter=enter[:enter.index('\n}')]
+        leave=side[side.index('static void DefaultSideExitSide(void* weapon){'):]
+        leave=leave[:leave.index('\n}')]
+        self.assertIn('SlideSideDefaultUserEdge();', enter)
+        self.assertIn('default_side.motion.side=true;', enter)
+        self.assertIn('SlideSideDefaultUserEdge();', leave)
+        self.assertIn('default_side.motion.side=false;', leave)
+        self.assertRegex(side,r'if\(edge\)\{[^{}]*if\(!default_side\.motion\.side\)DefaultSideEnterSide\(weapon,trackingNative\);\s*else DefaultSideExitSide\(weapon\);')
 
     def test_n1_and_unrelated_mouse_policy_remain_optional(self):
         transition = (CORE / 'NativeTransitionRuntime.h').read_text(encoding='utf-8-sig')

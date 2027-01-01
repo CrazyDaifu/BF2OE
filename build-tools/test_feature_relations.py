@@ -155,7 +155,7 @@ class Relations(unittest.TestCase):
         source=f.ROOT/'work/bf2-native'
         registry=f.read(source/'settings-registry.json');contracts=f.read(source/'feature-contracts.json')
         result=f.fixed_contracts(registry,contracts)
-        self.assertEqual(result['fields'],10)
+        self.assertEqual(result['fields'],11)
         self.assertTrue({'modern-reload','weapon-visual','inspect','quick-fast','mcx-chamber'} <= set(result['groups']))
         self.assertIn('zoom-lod-shared',result['groups'])
         self.assertNotIn('radial-gestures',result['groups'])
@@ -195,8 +195,8 @@ class Relations(unittest.TestCase):
         self.assertNotEqual(f.layout_digest(registry),self.manifest['preservedLayoutSHA256'])
     def test_approved_native_tail_append(self):
         registry=f.reviewed_smoke_host_additions(f.read(f.ROOT/'work/bf2-native/settings-registry.json'))
-        self.assertEqual(f.approved_layout_append(registry,self.manifest),32)
-        self.assertEqual(registry['runtimeAbi'],dict(configVersion=146,configBytes=788,configWords=197))
+        self.assertEqual(f.approved_layout_append(registry,self.manifest),44)
+        self.assertEqual(registry['runtimeAbi'],dict(configVersion=150,configBytes=836,configWords=209))
 
     def test_hud_layout_renderer_and_crosshair_impact(self):
         nodes={n['id']:n for n in self.manifest['nodes']}

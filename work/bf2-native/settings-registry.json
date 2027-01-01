@@ -14,12 +14,12 @@
   "counts": {
     "inventoryRows": 94,
     "extraDerivedRows": 4,
-    "allRows": 212,
-    "persistedCanonicalKeys": 208,
-    "nativeConfigFields": 197,
+    "allRows": 225,
+    "persistedCanonicalKeys": 221,
+    "nativeConfigFields": 209,
     "nativeConfigMappedInventoryFields": 92,
     "staticInventoryFields": 6,
-    "hostOnlyPersistentFields": 10
+    "hostOnlyPersistentFields": 11
   },
   "generationPolicy": "This registry is the proposed single settings authority. CSV and JSON schema are projections. nativeEncoding is the R18 implementation adapter, never an on-disk table address contract; future ABI may replace this adapter without renaming stable keys.",
   "wireValuePolicy": {
@@ -16258,6 +16258,699 @@
           "symbol": "BF2OEDebugHotkeysEnabled"
         }
       ]
+    },
+    {
+      "stableKey": "coop-bot-cap.enabled",
+      "featureId": "coop-bot-cap",
+      "featureIds": [
+        "coop-bot-cap"
+      ],
+      "currentProperty": "CoopBotCapEnabled",
+      "type": "bool",
+      "valueKind": "bool",
+      "unit": "boolean",
+      "default": true,
+      "sourceDefault": true,
+      "minimum": 0,
+      "maximum": 1,
+      "step": 1,
+      "allowZero": false,
+      "disabledRetention": true,
+      "canonicalRole": "stored-host-only",
+      "persist": true,
+      "status": "fixed-feature-v1",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "kind": "host-only",
+        "offset": null,
+        "bytes": 0,
+        "member": null
+      },
+      "legacyRead": {
+        "kind": "not-present"
+      },
+      "notes": "固定开启；应用时写入三处 BF2 引擎 COOP BOT clamp，并挂载 BF2OEMenu.zip 覆盖 mainMenu.swf。",
+      "sourceRefs": [
+        {
+          "path": "work/native/assemble.py",
+          "line": 71,
+          "symbol": "F-00 COOP 255 BOT engine clamps"
+        },
+        {
+          "path": "work/crawl/startup_mount.hpp",
+          "symbol": "MenuOverlayStartupMount"
+        }
+      ]
+    },
+    {
+      "stableKey": "lens.thermal-whitehot-contrast-percent",
+      "featureId": "lens-magnification-prototype",
+      "featureIds": [
+        "lens-magnification-prototype"
+      ],
+      "currentProperty": "LensThermalWhiteHotContrastPercent",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "percent",
+      "default": 100,
+      "sourceDefault": 100,
+      "minimum": 50,
+      "maximum": 150,
+      "step": 1,
+      "allowZero": false,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "N01-source-build-pending",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 147,
+        "offset": 788,
+        "bytes": 4,
+        "member": "LensThermalWhiteHotContrastPercent",
+        "kind": "u32-le",
+        "sourceInitializer": 100,
+        "transform": "identity",
+        "group": "lens-magnification-prototype"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 147,
+        "candidateSourceCvs": [
+          147
+        ],
+        "offset": 788,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 100
+      },
+      "notes": "White-hot cold-background contrast percent, 50..150, default 100. Missing/invalid fields use current default. Applies next game start."
+    },
+    {
+      "stableKey": "lens.thermal-whitehot-strength-percent",
+      "featureId": "lens-magnification-prototype",
+      "featureIds": [
+        "lens-magnification-prototype"
+      ],
+      "currentProperty": "LensThermalWhiteHotStrengthPercent",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "percent",
+      "default": 100,
+      "sourceDefault": 100,
+      "minimum": 50,
+      "maximum": 150,
+      "step": 1,
+      "allowZero": false,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "N01-source-build-pending",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 147,
+        "offset": 792,
+        "bytes": 4,
+        "member": "LensThermalWhiteHotStrengthPercent",
+        "kind": "u32-le",
+        "sourceInitializer": 100,
+        "transform": "identity",
+        "group": "lens-magnification-prototype"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 147,
+        "candidateSourceCvs": [
+          147
+        ],
+        "offset": 792,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 100
+      },
+      "notes": "White-hot heat-source strength percent, 50..150, default 100. Missing/invalid fields use current default. Applies next game start."
+    },
+    {
+      "stableKey": "lens.thermal-whitehot-detail-percent",
+      "featureId": "lens-magnification-prototype",
+      "featureIds": [
+        "lens-magnification-prototype"
+      ],
+      "currentProperty": "LensThermalWhiteHotDetailPercent",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "percent",
+      "default": 35,
+      "sourceDefault": 35,
+      "minimum": 0,
+      "maximum": 100,
+      "step": 1,
+      "allowZero": true,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "N01-source-build-pending",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 147,
+        "offset": 796,
+        "bytes": 4,
+        "member": "LensThermalWhiteHotDetailPercent",
+        "kind": "u32-le",
+        "sourceInitializer": 35,
+        "transform": "identity",
+        "group": "lens-magnification-prototype"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 147,
+        "candidateSourceCvs": [
+          147
+        ],
+        "offset": 796,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 35
+      },
+      "notes": "White-hot image-detail strength percent, 0..100, default 35. Missing/invalid fields use current default. Applies next game start."
+    },
+    {
+      "stableKey": "lens.thermal-blackhot-contrast-percent",
+      "featureId": "lens-magnification-prototype",
+      "featureIds": [
+        "lens-magnification-prototype"
+      ],
+      "currentProperty": "LensThermalBlackHotContrastPercent",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "percent",
+      "default": 100,
+      "sourceDefault": 100,
+      "minimum": 50,
+      "maximum": 150,
+      "step": 1,
+      "allowZero": false,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "N01-source-build-pending",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 147,
+        "offset": 800,
+        "bytes": 4,
+        "member": "LensThermalBlackHotContrastPercent",
+        "kind": "u32-le",
+        "sourceInitializer": 100,
+        "transform": "identity",
+        "group": "lens-magnification-prototype"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 147,
+        "candidateSourceCvs": [
+          147
+        ],
+        "offset": 800,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 100
+      },
+      "notes": "Black-hot cold-background contrast percent, 50..150, default 100. Missing/invalid fields use current default. Applies next game start."
+    },
+    {
+      "stableKey": "lens.thermal-blackhot-strength-percent",
+      "featureId": "lens-magnification-prototype",
+      "featureIds": [
+        "lens-magnification-prototype"
+      ],
+      "currentProperty": "LensThermalBlackHotStrengthPercent",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "percent",
+      "default": 100,
+      "sourceDefault": 100,
+      "minimum": 50,
+      "maximum": 150,
+      "step": 1,
+      "allowZero": false,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "N01-source-build-pending",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 147,
+        "offset": 804,
+        "bytes": 4,
+        "member": "LensThermalBlackHotStrengthPercent",
+        "kind": "u32-le",
+        "sourceInitializer": 100,
+        "transform": "identity",
+        "group": "lens-magnification-prototype"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 147,
+        "candidateSourceCvs": [
+          147
+        ],
+        "offset": 804,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 100
+      },
+      "notes": "Black-hot heat-source strength percent, 50..150, default 100. Missing/invalid fields use current default. Applies next game start."
+    },
+    {
+      "stableKey": "lens.thermal-blackhot-detail-percent",
+      "featureId": "lens-magnification-prototype",
+      "featureIds": [
+        "lens-magnification-prototype"
+      ],
+      "currentProperty": "LensThermalBlackHotDetailPercent",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "percent",
+      "default": 35,
+      "sourceDefault": 35,
+      "minimum": 0,
+      "maximum": 100,
+      "step": 1,
+      "allowZero": true,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "N01-source-build-pending",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 147,
+        "offset": 808,
+        "bytes": 4,
+        "member": "LensThermalBlackHotDetailPercent",
+        "kind": "u32-le",
+        "sourceInitializer": 35,
+        "transform": "identity",
+        "group": "lens-magnification-prototype"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 147,
+        "candidateSourceCvs": [
+          147
+        ],
+        "offset": 808,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 35
+      },
+      "notes": "Black-hot image-detail strength percent, 0..100, default 35. Missing/invalid fields use current default. Applies next game start."
+    },
+    {
+      "stableKey": "lens.thermal-toggle-key",
+      "featureId": "lens-magnification-prototype",
+      "featureIds": [
+        "lens-magnification-prototype"
+      ],
+      "currentProperty": "LensThermalToggleKey",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "virtual-key-code",
+      "default": 84,
+      "sourceDefault": 84,
+      "minimum": 8,
+      "maximum": 255,
+      "step": 1,
+      "allowZero": false,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "N01-source-build-pending",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 147,
+        "offset": 812,
+        "bytes": 4,
+        "member": "LensThermalToggleKey",
+        "kind": "u32-le",
+        "sourceInitializer": 84,
+        "transform": "identity",
+        "group": "lens-magnification-prototype"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 147,
+        "candidateSourceCvs": [
+          147
+        ],
+        "offset": 812,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 84
+      },
+      "notes": "Thermal post-processing toggle virtual-key code, 8..255, default 84 (VK_T); zero is not allowed. Missing/invalid fields use current default. Applies next game start."
+    },
+    {
+      "stableKey": "weapon-multi-zoom.enabled",
+      "featureId": "weapon-multi-zoom",
+      "featureIds": [
+        "weapon-multi-zoom"
+      ],
+      "currentProperty": "WeaponMultiZoomEnabled",
+      "type": "bool",
+      "valueKind": "bool",
+      "unit": "boolean",
+      "default": true,
+      "sourceDefault": true,
+      "minimum": 0,
+      "maximum": 1,
+      "step": 1,
+      "allowZero": true,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "SOURCE_INTEGRATED_PENDING_WINDOWS_AND_GAME_VALIDATION",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 148,
+        "offset": 816,
+        "bytes": 4,
+        "member": "WeaponMultiZoomEnabled",
+        "kind": "bool-u32-le",
+        "sourceInitializer": 1,
+        "transform": "identity",
+        "group": "weapon-multi-zoom"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 148,
+        "candidateSourceCvs": [
+          148
+        ],
+        "offset": 816,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": true
+      },
+      "notes": "Weapon multi-level zoom option, default on. Only available when AimMode is toggle (0) or hold (1); hybrid aim keeps native behavior. Requires the configured modifier key to be held with the mouse wheel. Missing/invalid fields use the current default. Applies next game start.",
+      "sourceRefs": [
+        {
+          "path": "native/runtime.cpp",
+          "symbol": "WeaponMultiZoomActive"
+        },
+        {
+          "path": "bf2-native/WeaponActionModule.cs",
+          "symbol": "weapon-multi-zoom"
+        }
+      ]
+    },
+    {
+      "stableKey": "weapon-multi-zoom.key",
+      "featureId": "weapon-multi-zoom",
+      "featureIds": [
+        "weapon-multi-zoom"
+      ],
+      "currentProperty": "WeaponMultiZoomKey",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "virtual-key-code",
+      "default": 86,
+      "sourceDefault": 86,
+      "minimum": 8,
+      "maximum": 255,
+      "step": 1,
+      "allowZero": false,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "SOURCE_INTEGRATED_PENDING_WINDOWS_AND_GAME_VALIDATION",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 148,
+        "offset": 820,
+        "bytes": 4,
+        "member": "WeaponMultiZoomKey",
+        "kind": "u32-le",
+        "sourceInitializer": 86,
+        "transform": "identity",
+        "group": "weapon-multi-zoom"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 148,
+        "candidateSourceCvs": [
+          148
+        ],
+        "offset": 820,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 86
+      },
+      "notes": "Multi-level zoom modifier virtual-key code, 8..255, default 86 (VK_V); zero is not allowed. Must differ from the thermal toggle key; a collision fails open to native behavior. Missing/invalid fields use current default. Applies next game start.",
+      "sourceRefs": [
+        {
+          "path": "native/runtime.cpp",
+          "symbol": "WeaponMultiZoomKeyDown"
+        },
+        {
+          "path": "bf2-native/WeaponActionsDialog.cs",
+          "symbol": "WeaponMultiZoomKey"
+        }
+      ]
+    },
+    {
+      "stableKey": "weapon-multi-zoom.wheel-threshold",
+      "featureId": "weapon-multi-zoom",
+      "featureIds": [
+        "weapon-multi-zoom"
+      ],
+      "currentProperty": "WeaponMultiZoomWheelThreshold",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "wheel-notch",
+      "default": 2,
+      "sourceDefault": 2,
+      "minimum": 1,
+      "maximum": 5,
+      "step": 1,
+      "allowZero": false,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "SOURCE_INTEGRATED_PENDING_WINDOWS_AND_GAME_VALIDATION",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 149,
+        "offset": 824,
+        "bytes": 4,
+        "member": "WeaponMultiZoomWheelThreshold",
+        "kind": "u32-le",
+        "sourceInitializer": 2,
+        "transform": "identity",
+        "group": "weapon-multi-zoom"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 149,
+        "candidateSourceCvs": [
+          149
+        ],
+        "offset": 824,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 2
+      },
+      "notes": "Multi-level zoom wheel step threshold in standard wheel notches (1..5, default 2; one notch = DInput dwData 120). The wheel must accumulate this travel before one zoom level changes; whether excess travel is discarded and whether a per-step wait applies are controlled by the wheel-discard-excess and wheel-step-wait-ms options. Only affects wheel zoom while the modifier key is held; normal wheel weapon switching is unchanged. Invalid values fall back to 2. Applies next game start.",
+      "sourceRefs": [
+        {
+          "path": "native/runtime.cpp",
+          "symbol": "WeaponMultiZoomHudAction"
+        },
+        {
+          "path": "bf2-native/WeaponActionsDialog.cs",
+          "symbol": "WeaponMultiZoomWheelThreshold"
+        }
+      ]
+    },
+    {
+      "stableKey": "weapon-multi-zoom.wheel-discard-excess",
+      "featureId": "weapon-multi-zoom",
+      "featureIds": [
+        "weapon-multi-zoom"
+      ],
+      "currentProperty": "WeaponMultiZoomWheelDiscardExcess",
+      "type": "bool",
+      "valueKind": "bool",
+      "unit": "boolean",
+      "default": true,
+      "sourceDefault": true,
+      "minimum": 0,
+      "maximum": 1,
+      "step": 1,
+      "allowZero": true,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "SOURCE_INTEGRATED_PENDING_WINDOWS_AND_GAME_VALIDATION",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 150,
+        "offset": 828,
+        "bytes": 4,
+        "member": "WeaponMultiZoomWheelDiscardExcess",
+        "kind": "bool-u32-le",
+        "sourceInitializer": 1,
+        "transform": "identity",
+        "group": "weapon-multi-zoom"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 150,
+        "candidateSourceCvs": [
+          150
+        ],
+        "offset": 828,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": true
+      },
+      "notes": "Whether a multi-level zoom wheel step discards all accumulated travel beyond the threshold and starts the configured wait after changing one level. Default on. When off, the threshold is subtracted from the travel and the remainder carries over; the step wait has no effect. Only affects wheel zoom while the modifier key is held; normal wheel weapon switching is unchanged. Missing/invalid fields use the current default. Applies next game start.",
+      "sourceRefs": [
+        {
+          "path": "native/runtime.cpp",
+          "symbol": "WeaponMultiZoomHudAction"
+        },
+        {
+          "path": "bf2-native/WeaponActionsDialog.cs",
+          "symbol": "WeaponMultiZoomWheelDiscardExcess"
+        }
+      ]
+    },
+    {
+      "stableKey": "weapon-multi-zoom.wheel-step-wait-ms",
+      "featureId": "weapon-multi-zoom",
+      "featureIds": [
+        "weapon-multi-zoom"
+      ],
+      "currentProperty": "WeaponMultiZoomWheelStepWaitMs",
+      "type": "int",
+      "valueKind": "integer",
+      "unit": "millisecond",
+      "default": 300,
+      "sourceDefault": 300,
+      "minimum": 0,
+      "maximum": 5000,
+      "step": 10,
+      "allowZero": true,
+      "disabledRetention": true,
+      "canonicalRole": "stored",
+      "persist": true,
+      "status": "SOURCE_INTEGRATED_PENDING_WINDOWS_AND_GAME_VALIDATION",
+      "inventoryIndex": null,
+      "nativeEncoding": {
+        "configVersion": 150,
+        "offset": 832,
+        "bytes": 4,
+        "member": "WeaponMultiZoomWheelStepWaitMs",
+        "kind": "u32-le",
+        "sourceInitializer": 300,
+        "transform": "identity",
+        "group": "weapon-multi-zoom"
+      },
+      "legacyRead": {
+        "kind": "registered-config-layout",
+        "minimumSourceCv": 150,
+        "candidateSourceCvs": [
+          150
+        ],
+        "offset": 832,
+        "layoutRegistry": "native-config-generated.json",
+        "readOnly": true,
+        "requiresIdentityAndRawMapValidation": true,
+        "transform": "identity"
+      },
+      "migrationRule": {
+        "currentLegacyClassification": "new-key",
+        "newRule": "preserve-valid-explicit; missing-or-invalid-field=current-default; report-provenance",
+        "missingDefault": 300
+      },
+      "notes": "Multi-level zoom wheel step wait in milliseconds (0..5000, 10 ms validation granularity, default 300). With discard excess on, after a step all accumulated travel is discarded and wheel travel is ignored until this wait elapses; once it elapses, scrolling can accumulate again. With discard excess off, this wait has no effect and travel beyond the threshold carries over. Only affects wheel zoom while the modifier key is held; normal wheel weapon switching is unchanged. Missing/invalid fields use the current default. Applies next game start.",
+      "sourceRefs": [
+        {
+          "path": "native/runtime.cpp",
+          "symbol": "WeaponMultiZoomHudAction"
+        },
+        {
+          "path": "bf2-native/WeaponActionsDialog.cs",
+          "symbol": "WeaponMultiZoomWheelStepWaitMs"
+        }
+      ]
     }
   ],
   "featurePredicates": {
@@ -16492,6 +17185,14 @@
     "debug-hotkeys": {
       "key": "game-observation.debug-hotkeys.enabled",
       "eq": true
+    },
+    "coop-bot-cap": {
+      "key": "coop-bot-cap.enabled",
+      "eq": true
+    },
+    "weapon-multi-zoom": {
+      "key": "weapon-multi-zoom.enabled",
+      "eq": true
     }
   },
   "exclusiveModes": [
@@ -16663,6 +17364,22 @@
   ],
   "sharedDispatchExpressions": [
     {
+      "group": "coop-bot-cap",
+      "sourceExpression": "true",
+      "currentCv90Expression": "true",
+      "mandatoryInfrastructure": true,
+      "declaredFeatureOwners": [
+        "core"
+      ],
+      "sourceRefs": [
+        {
+          "path": "work/native/assemble.py",
+          "line": 71,
+          "symbol": "F-00 COOP 255 BOT engine clamps"
+        }
+      ]
+    },
+    {
       "group": "radial-gestures",
       "sourceExpression": "s.RadialGesturesEnabled",
       "currentCv90Expression": "s.RadialGesturesEnabled",
@@ -16711,7 +17428,7 @@
     },
     {
       "group": "resource-startup",
-      "sourceExpression": "s.CrawlEnabled||s.RealEquipmentDropEnabled||s.CustomKitEnabled||s.EquipmentLifecycleEnabled||s.AimModeSwitch||s.ModernReload||s.AdsReloadEnabled||s.McxChamberEnabled||s.SlideEnabled",
+      "sourceExpression": "s.CrawlEnabled||s.RealEquipmentDropEnabled||s.CustomKitEnabled||s.EquipmentLifecycleEnabled||s.AimModeSwitch||s.ModernReload||s.AdsReloadEnabled||s.McxChamberEnabled||s.SlideEnabled||s.CoopBotCapEnabled",
       "currentCv90Expression": "true",
       "declaredFeatureOwners": [
         "crawl",
@@ -16722,16 +17439,21 @@
         "modern-reload",
         "ads-reload",
         "mcx-chamber",
-        "slide"
+        "slide",
+        "coop-bot-cap"
       ],
       "sourceRefs": [
         {
           "path": "source/r18/bf2-native/FeatureDispatch.cs",
           "line": 7,
           "symbol": "ConditionalEnabled resource-startup"
+        },
+        {
+          "path": "work/crawl/startup_mount.hpp",
+          "symbol": "SharedStartupMount F-00 Menu overlay"
         }
       ],
-      "fixedFeatureSourceExpression": "s.CrawlEnabled||s.RealEquipmentDropEnabled||s.CustomKitEnabled||s.EquipmentLifecycleEnabled||s.AimModeSwitch||s.ModernReload||s.AdsReloadEnabled||s.McxChamberEnabled||s.SlideEnabled",
+      "fixedFeatureSourceExpression": "s.CrawlEnabled||s.RealEquipmentDropEnabled||s.CustomKitEnabled||s.EquipmentLifecycleEnabled||s.AimModeSwitch||s.ModernReload||s.AdsReloadEnabled||s.McxChamberEnabled||s.SlideEnabled||s.CoopBotCapEnabled",
       "fixedFeaturePolicyReason": "mandatory feature operand; runtime eligibility and unrelated consumer switches remain independent"
     },
     {
@@ -17603,6 +18325,24 @@
           "symbol": "597690 HookKitDestroy"
         }
       ]
+    },
+    {
+      "group": "weapon-multi-zoom",
+      "sourceExpression": "s.WeaponMultiZoomEnabled",
+      "currentCv90Expression": "s.WeaponMultiZoomEnabled",
+      "declaredFeatureOwners": [
+        "weapon-multi-zoom"
+      ],
+      "sourceRefs": [
+        {
+          "path": "native/assemble.py",
+          "symbol": "weapon-multi-zoom"
+        },
+        {
+          "path": "native/action_core/WeaponMultiZoom.h",
+          "symbol": "WeaponMultiZoomHudAction"
+        }
+      ]
     }
   ],
   "nonPersistedSourceConstants": [
@@ -18071,9 +18811,9 @@
     ]
   },
   "runtimeAbi": {
-    "configVersion": 146,
-    "configBytes": 788,
-    "configWords": 197
+    "configVersion": 150,
+    "configBytes": 836,
+    "configWords": 209
   },
   "reservedNativeSlots": [
     {
@@ -18143,7 +18883,7 @@
   },
   "fixedFeaturePolicy": {
     "scope": "user-approved mandatory feature availability; eligibility, compatibility and action-state guards remain required",
-    "legacyKeysAndAbi": "retain existing stable keys, value types and native slots; normalize valid saved off values on every read and write; large-address remains a host-side PE flag",
+    "legacyKeysAndAbi": "retain existing stable keys, value types and native slots; normalize valid saved off values on every read and write; large-address remains a host-side PE flag; coop-bot-cap is a fixed host-only marker with no native config slot",
     "readDecision": "FORCED_REQUIRED_FEATURE",
     "fields": [
       {
@@ -18189,6 +18929,10 @@
         "key": "equipment-lifecycle.enabled",
         "value": true,
         "introducedSettingsSemanticsVersion": 25
+      },
+      {
+        "key": "coop-bot-cap.enabled",
+        "value": true
       }
     ],
     "introducedSettingsSemanticsVersion": 20

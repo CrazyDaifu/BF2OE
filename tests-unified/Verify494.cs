@@ -24,7 +24,7 @@ class Verify494 {
   var persistedBoolFields=registryFields.Where(field=>(bool)field["persist"]&&(string)field["type"]=="bool").ToArray();
   var fixedPolicy=(Dictionary<string,object>)registry["fixedFeaturePolicy"];
   var fixedValues=((IEnumerable)fixedPolicy["fields"]).Cast<object>().Select(v=>(Dictionary<string,object>)v).ToDictionary(v=>(string)registryFields.Single(f=>(string)f["stableKey"]==(string)v["key"])["currentProperty"],v=>v["value"]);
-  Check(fixedValues.Count==10&&Equals(fixedValues["LargeAddressAware"],true)&&!fixedValues.ContainsKey("RadialGesturesEnabled"),"ten approved fixed properties with separate optional radial gestures");
+  Check(fixedValues.Count==11&&Equals(fixedValues["LargeAddressAware"],true)&&Equals(fixedValues["CoopBotCapEnabled"],true)&&!fixedValues.ContainsKey("RadialGesturesEnabled"),"eleven approved fixed properties with separate optional radial gestures");
   foreach(var field in (IEnumerable)T("SettingsRegistry").GetField("Fields",F).GetValue(null))if((string)field.GetType().GetField("TypeName",F).GetValue(field)=="bool")Call(field,"Set",settings,false);
   foreach(string name in new[]{"AimMode","SprintMode","CrouchMode","DirectionMode","AdsMode","AdsMouseMode","MouseFix","HealthRegenMode","HandheldAmmoCountingMode","CustomKitBotMode","HudWidescreenMode"})T("Settings").GetProperty(name,F).SetValue(settings,0,null);
   var engine=Static("FeatureEngine","Embedded");var catalog=engine.GetType().GetField("Catalog",F).GetValue(engine);

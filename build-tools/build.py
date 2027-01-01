@@ -56,11 +56,12 @@ def record_startup_failure():
 
 
 try:
-    from release_metadata import RAW_SHADERS, player_notes
+    from release_metadata import RAW_SHADERS, player_notes, round_name
     from source_preflight import check_sources, check_cmd_contract, read_build_target, windows_version_parts
     project_path = SRC / 'project.json'
-    DIST_NAME, BUILD_ROUND = read_build_target(project_path, requested_dist)
+    DIST_NAME, BUILD_LABEL = read_build_target(project_path, requested_dist)
     project_identity = json.loads(project_path.read_text(encoding='utf-8-sig'))
+    BUILD_ROUND = round_name(project_identity)
     PROGRAM_VERSION = project_identity['ProgramVersion']
     PACKAGE_NAME = DIST_NAME
     PRODUCT_FILENAME = PACKAGE_NAME + '.exe'
@@ -113,7 +114,7 @@ def validation_step(report, name, action, extended=False):
 
 
 def validation_report(profile, status='RUNNING', checks=None):
-    return dict(buildRound=BUILD_ROUND, outputSubdirectory=DIST_NAME, output=str(DIST),
+    return dict(buildRound=BUILD_LABEL, baseRound=BUILD_ROUND, outputSubdirectory=DIST_NAME, output=str(DIST),
                 profile=profile, status=status, checks=checks or {})
 
 
@@ -132,7 +133,8 @@ def report_build_result(result, report, report_name):
     report['componentSources'] = components
     report['artifacts'] = {name: dict(path=result[name], sha256=result[name+'Sha256'])
                            for name in ('host','zip') if name in result}
-    result.update(buildRound=report['buildRound'], outputSubdirectory=report['outputSubdirectory'],
+    result.update(buildRound=report['buildRound'], baseRound=report.get('baseRound'),
+                  outputSubdirectory=report['outputSubdirectory'],
                   validationProfile=report['profile'], validationReport=str(LOGDIR / report_name),
                   passedChecks=passed, skippedChecks=skipped, componentSources=components,
                   verification=f'{len(passed)} checks passed; {len(skipped)} skipped. '
@@ -757,7 +759,7 @@ def build_host():
     run([sys.executable, '-X', 'utf8', '-B', path], ROOT)
     project = read_json(SRC / 'project.json')
     version_tag = PROGRAM_VERSION.replace('.', '')
-    project.update(HostBuildPending=False, DevelopmentStage=f'V{version_tag}_{BUILD_ROUND}_CANDIDATE')
+    project.update(HostBuildPending=False, DevelopmentStage=f'V{version_tag}_{BUILD_LABEL}_CANDIDATE')
     write_json(SRC / 'project.json', project)
 
 
@@ -782,7 +784,7 @@ def package_and_verify(source_commit=None):
     identity = read_json(folder / 'build-identity.json')
     host = folder / PRODUCT_FILENAME
     if (identity.get('OutputFileName') != PRODUCT_FILENAME or identity.get('ProgramVersion') != PROGRAM_VERSION
-            or identity.get('CandidateRevision') != BUILD_ROUND or identity.get('BuildOutputSubdirectory') != DIST_NAME
+            or identity.get('CandidateRevision') != BUILD_LABEL or identity.get('BuildOutputSubdirectory') != DIST_NAME
             or not host.is_file()):
         raise RuntimeError(f'Expected actual {PROGRAM_VERSION} Host identity/output missing.')
     with pefile.PE(str(host)) as pe:
@@ -855,14 +857,14 @@ def package_and_verify(source_commit=None):
     shutil.copy2(SRC/'Assets/BF2OE.ProfileCheck.exe',package/'BF2OE.ProfileCheck.exe')
     shutil.copy2(ROOT/'docs/HUD_USER_GUIDE.md',package/'HUD宽屏修复说明.md')
     (package/'更新说明.md').write_text(
-        player_notes((ROOT/'CHANGELOG.md').read_text(encoding='utf-8-sig'), BUILD_ROUND), encoding='utf-8')
+        player_notes((ROOT/'CHANGELOG.md').read_text(encoding='utf-8-sig'), BUILD_ROUND, BUILD_LABEL), encoding='utf-8')
     shutil.copy2(ROOT/'docs/AI_PERFORMANCE_USER_GUIDE.md',package/'AI性能采样说明.md')
     shutil.copy2(ROOT/'docs/AudioRedux_1.3.0.html',package/'AudioRedux使用说明.html')
     shutil.copytree(ROOT/'licenses/AudioRedux',package/'licenses/AudioRedux',dirs_exist_ok=True)
     shutil.copytree(ROOT/'diagnostics/AudioRedux',package/'diagnostics/AudioRedux',dirs_exist_ok=True)
     instructions = (
-        f'BF2OE {BUILD_ROUND}\n\n'
-        f'完整解压后打开修改器，确认标题显示 {BUILD_ROUND}。在顶栏选定 BF2.exe，编辑完从底栏查看待应用项。写入前请正常退出游戏。详见更新说明.md。\n\n'
+        f'BF2OE {BUILD_LABEL}\n\n'
+        f'完整解压后打开修改器，确认标题显示 {BUILD_LABEL}。在顶栏选定 BF2.exe，编辑完从底栏查看待应用项。写入前请正常退出游戏。详见更新说明.md。\n\n'
         '首次使用、升级和恢复请看 guide.md。常见问题见 troubleshooting.md。English guide: guide.en.md。\n\n'
         '监控独立于AI异步，AI关闭时也可使用。采样工具内嵌在修改器中，不依赖系统Python。PresentMon帧采样在x64 Windows 10+按需使用；工具或ETW权限不可用时记录原因，普通CPU采样继续。DXVK/Vulkan缺少可靠CPU帧边界，CPU帧分项显示未知。报告默认保存在LocalAppData/BF2OE/AIPerformance。\n\n'
         '宽屏 HUD 适配默认关闭，可在「HUD 与镜片」设置，在「游戏实时观测」读取运行状态。详见 HUD宽屏修复说明.md。性能采样方法见 AI性能采样说明.md。\n'
@@ -878,7 +880,7 @@ def package_and_verify(source_commit=None):
     for filename in GUIDES:
         guide_text = (ROOT/'docs/user'/filename).read_text(encoding='utf-8-sig')
         (package/filename).write_text(offline_guide(guide_text), encoding='utf-8')
-    write_json(package/'BUILD-INFO.json', dict(round=BUILD_ROUND, sourceCommit=source_commit))
+    write_json(package/'BUILD-INFO.json', dict(round=BUILD_LABEL, sourceCommit=source_commit))
     if (ROOT/'diagnostics/Collect-U10Actions.ps1').is_file():
         run([sys.executable, '-X', 'utf8', ROOT/'build-tools/make_u10_collector.py'],ROOT)
         (package/'diagnostics').mkdir(exist_ok=True)
@@ -1399,7 +1401,8 @@ def supervisor(full_validation=False):
     DIST.mkdir(parents=True, exist_ok=True)
     result_path = LOGDIR / 'result.json'
     # Overwrite only this build's generated result; never use a prior success after failure.
-    write_json(result_path, dict(status='STARTING', root=str(ROOT), buildRound=BUILD_ROUND, outputSubdirectory=DIST_NAME))
+    write_json(result_path, dict(status='STARTING', root=str(ROOT), buildRound=BUILD_LABEL,
+                                 baseRound=BUILD_ROUND, outputSubdirectory=DIST_NAME))
     write_json(LOGDIR / 'validation.json', validation_report('full' if full_validation else 'core',status='NOT_RUN'))
     with BUILD_LOG.open('w', encoding='utf-8') as log:
         env = dict(os.environ, PYTHONIOENCODING='utf-8', PYTHONUTF8='1')
@@ -1413,7 +1416,9 @@ def supervisor(full_validation=False):
                 print(line.encode('ascii', 'backslashreplace').decode(), end='', flush=True)
         status = process.wait()
     if status:
-        write_json(result_path, dict(status='BUILD_FAILED', exitCode=status, buildRound=BUILD_ROUND, outputSubdirectory=DIST_NAME, log=str(BUILD_LOG), noGameLaunch=True, noDeployment=True))
+        write_json(result_path, dict(status='BUILD_FAILED', exitCode=status, buildRound=BUILD_LABEL,
+                                     baseRound=BUILD_ROUND, outputSubdirectory=DIST_NAME, log=str(BUILD_LOG),
+                                     noGameLaunch=True, noDeployment=True))
     archive = DIST / 'BF2OE_build_diagnostics.zip'
     # Only bounded logs/metadata, never source payloads, stock images or game data.
     with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_DEFLATED) as z:
@@ -1435,7 +1440,9 @@ if __name__ == '__main__':
         if len(sys.argv) == 3 and sys.argv[1] == '--stage':
             stage(sys.argv[2])
         elif sys.argv[1:] == ['--describe-output']:
-            print(json.dumps(dict(mode='READ_ONLY_OUTPUT_DESCRIPTION', root=str(ROOT), output=str(DIST.resolve()), outputSubdirectory=DIST_NAME, buildRound=BUILD_ROUND, requestedEnvironment=requested_dist, python=sys.executable), ensure_ascii=True, indent=2))
+            print(json.dumps(dict(mode='READ_ONLY_OUTPUT_DESCRIPTION', root=str(ROOT), output=str(DIST.resolve()),
+                                  outputSubdirectory=DIST_NAME, buildRound=BUILD_LABEL, baseRound=BUILD_ROUND,
+                                  requestedEnvironment=requested_dist, python=sys.executable), ensure_ascii=True, indent=2))
         elif sys.argv[1:] == ['--host-only']:
             host_update()
         elif sys.argv[1:] == ['--components-only']:
@@ -1450,5 +1457,3 @@ if __name__ == '__main__':
         record_startup_failure()
         traceback.print_exc()
         sys.exit(1)
-
-

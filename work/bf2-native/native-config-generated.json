@@ -1,10 +1,10 @@
 {
-  "ConfigVersion": 146,
-  "ConfigBytes": 788,
-  "ConfigWords": 197,
+  "ConfigVersion": 150,
+  "ConfigBytes": 836,
+  "ConfigWords": 209,
   "Defaults": [
     843269698,
-    146,
+    150,
     2,
     180,
     1,
@@ -199,9 +199,21 @@
     75,
     1,
     0,
-    0
+    0,
+    100,
+    100,
+    35,
+    100,
+    100,
+    35,
+    84,
+    1,
+    86,
+    2,
+    1,
+    300
   ],
-  "RegistryDigest": "87c721e3d35d658fd26c187939270e410069d798c12d0661c1dba58dec528954",
+  "RegistryDigest": "fb64c644481455a622fd5781961bedd3cc9ce092d890e6a08a2f7e14b238e739",
   "ReservedSlots": [
     {
       "offset": 488,
@@ -417,6 +429,18 @@
     "ChamberCapacityMaximum": 772,
     "InfiniteSprintStamina": 776,
     "AiTrajectoryEnabled": 780,
-    "DebugHotkeysEnabled": 784
+    "DebugHotkeysEnabled": 784,
+    "LensThermalWhiteHotContrastPercent": 788,
+    "LensThermalWhiteHotStrengthPercent": 792,
+    "LensThermalWhiteHotDetailPercent": 796,
+    "LensThermalBlackHotContrastPercent": 800,
+    "LensThermalBlackHotStrengthPercent": 804,
+    "LensThermalBlackHotDetailPercent": 808,
+    "LensThermalToggleKey": 812,
+    "WeaponMultiZoomEnabled": 816,
+    "WeaponMultiZoomKey": 820,
+    "WeaponMultiZoomWheelThreshold": 824,
+    "WeaponMultiZoomWheelDiscardExcess": 828,
+    "WeaponMultiZoomWheelStepWaitMs": 832
   }
 }

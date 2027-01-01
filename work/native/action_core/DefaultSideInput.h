@@ -13,6 +13,70 @@ static u32 DefaultSideConsumerZoom(void* z){
  return unified_zoom_request&&unified_zoom_request->complete==(u8*)z-0x10?
   unified_zoom_request->level:field<u32>(z,0xc);
 }
+// FB-03: temporary main ADS level saved while SIDE runs at level 1. The key
+// follows the live weapon instance and actor/player/kit; it is cleared when
+// ADS is left, the owner changes, or the restore commits. Kept in this header
+// so WeaponMultiZoom's memory observer can protect mainLevel without owning
+// the side state machine.
+struct DefaultSideMainState {void* weapon;u32 weaponId;void* actor;void* player;void* kit;u32 mainLevel;bool pendingEntry,pendingRestore;};
+static DefaultSideMainState default_side_main={0};
+static void DefaultSideMainClear(){default_side_main=DefaultSideMainState();}
+static bool DefaultSideMainSync(void* actor,void* weapon){
+ if(!actor||!weapon){DefaultSideMainClear();return false;}
+ void* player=LocalInfantryAccess::currentLocalPlayer();if(!player){DefaultSideMainClear();return false;}
+ const u32 id=field<u32>(weapon,0x10);void* kit=field<void*>(actor,0x1f0);
+ if(default_side_main.actor||default_side_main.weapon){
+  if(default_side_main.actor!=actor||default_side_main.player!=player||default_side_main.kit!=kit||
+     default_side_main.weapon!=weapon||default_side_main.weaponId!=id)DefaultSideMainClear();
+ }
+ if(!default_side_main.actor){default_side_main.actor=actor;default_side_main.player=player;default_side_main.kit=kit;default_side_main.weapon=weapon;default_side_main.weaponId=id;}
+ return true;
+}
+static bool DefaultSideSavedMainLevel(void* weapon,u32& level){
+ level=0;if(!weapon||!default_side_main.mainLevel)return false;
+ void* actor=local_actor();void* player=LocalInfantryAccess::currentLocalPlayer();
+ if(!actor||!player||default_side_main.actor!=actor||default_side_main.player!=player||
+    default_side_main.kit!=field<void*>(actor,0x1f0)||default_side_main.weapon!=weapon||
+    default_side_main.weaponId!=field<u32>(weapon,0x10))return false;
+ level=default_side_main.mainLevel;return level>0;
+}
+static bool DefaultSideTemporaryMainActive(){
+ if(!default_side_main.mainLevel)return false;
+ u32 level=0;return DefaultSideSavedMainLevel(default_side_main.weapon,level);
+}
+// FB-04 bridge: the first packet after the temporary downgrade has already
+// committed level 1, but SIDE motion.side is not set until the next packet.
+// LensSideAimActive should treat this pre-entry state as SIDE before its
+// !nativeOnly / DefaultSideLive checks. Requires live identity and level 1.
+static bool DefaultSideEntryPending(void* actor,void* weapon){
+ if(!actor||!weapon||!default_side_main.mainLevel||!default_side_main.pendingEntry)return false;
+ if(default_side_main.actor!=actor||default_side_main.weapon!=weapon||
+    default_side_main.weaponId!=field<u32>(weapon,0x10)||default_side_main.kit!=field<void*>(actor,0x1f0))return false;
+ void* player=LocalInfantryAccess::currentLocalPlayer();
+ void* z=DefaultSideZoomComponent(weapon);
+ return player&&default_side_main.player==player&&z&&field<u32>(z,0xc)==1;
+}
+static bool DefaultSideSetMainLevel(void* weapon,void* z,u32 target){
+ if(!weapon||!z||!target)return false;
+ const u32 before=field<u32>(z,0xc);
+ if(before==target)return false;
+ engine<SetZoomMethod>(0x606c20)((u8*)z-0x10,target,false);
+ const u32 after=field<u32>(z,0xc);
+ if(after!=before){void* animation=field<void*>(weapon,0x190);if(animation)method<VoidMethod>(animation,0x88)(animation);}
+ return after==target;
+}
+// FB-03 level policy: level 0/1 keeps every existing path. A higher main ADS
+// level is admitted only for click/hold aim (not hybrid) and only where the
+// caller explicitly asks for the temporary SIDE downgrade.
+static bool DefaultSideLevelEligible(u32 level,u32 aimMode,bool allowHigherLevels){
+ if(level<=1)return true;
+ return allowHigherLevels&&aimMode<=1;
+}
+// A multi-level main sight without an explicit side FOV uses 1x (hip FOV).
+// Single-level weapons keep their existing inherit/ratio fallback.
+static bool DefaultSideMultiLevelHipFov(u32 configured,u32 levelCount){
+ return levelCount>=3&&(configured==WeaponProfile::SideZoomFovInherit||configured==WeaponProfile::SideZoomFovUnconfigured);
+}
 static bool DefaultSideVisualZoomReady(){
  void* z=DefaultSideZoomComponent(default_side.weapon);return z&&DefaultSideConsumerZoom(z)<=1;
 }
@@ -157,7 +221,7 @@ static bool DefaultSideEndpointDurations(void* hip,void* aim,float& entry,float&
 // Fixed-size passive diagnosis; no I/O, process polling or unbounded log.
 struct DefaultSideEligibilityData {volatile u32 sequence;u32 stage,actor,weapon,context,pose,root,transition,still,hipStill,hipIdle,animation,hipAnimation,rootType,stillType,hipType,hipMax,aimMax,hipTracks,aimTracks,referenceOnly,hipSource;};
 extern "C" DefaultSideEligibilityData DefaultSideEligibilityDebug={0};
-static bool DefaultSideCapability(void* weapon,DefaultSideContract& out,bool dedicatedAlreadyRejected=false){
+static bool DefaultSideCapability(void* weapon,DefaultSideContract& out,bool dedicatedAlreadyRejected=false,bool allowHigherLevels=false){
  ++DefaultSideEligibilityDebug.sequence;struct FinishEligibility {~FinishEligibility(){++DefaultSideEligibilityDebug.sequence;}} finishEligibility;
  for(u32 k=1;k<22;k++)((u32*)&DefaultSideEligibilityDebug)[k]=0;
  DefaultSideEligibilityDebug.stage=1;DefaultSideEligibilityDebug.weapon=(u32)weapon;
@@ -219,7 +283,9 @@ static bool DefaultSideCapability(void* weapon,DefaultSideContract& out,bool ded
  const float hipFade=endpoint?field<float>(normal,0x28):0;
  const bool bundleBlend=endpoint&&(!duration||!hipFade);
  float exitDuration=duration;
- void* z=DefaultSideZoomComponent(weapon);if(!z||DefaultSideConsumerZoom(z)>1)return false;
+ void* z=DefaultSideZoomComponent(weapon);if(!z)return false;
+ const u32 level=DefaultSideConsumerZoom(z);
+ if(!DefaultSideLevelEligible(level,RuntimeConfig.aimMode,allowHigherLevels))return false;
  float difference=duration-length;if(difference<0)difference=-difference;if(!endpoint&&difference>.001f)return false;
  if((!bundleBlend&&!(duration>.001f&&duration<=30))||!(length>.001f&&length<=30)||!field<u8>(animation,0))return false;
  DefaultSideEligibilityDebug.stage=6;
@@ -373,7 +439,48 @@ static bool DefaultSideFreshMelee(bool held,bool observed){
 }
 static void SideZoomLodAdoptDisplayedFull(void* z);
 static void BoltAimBeforeSideSwitch(void* context);
+static void DefaultSideEnterSide(void* weapon,bool trackingNative){
+ BoltAimBeforeSideSwitch(default_side.contract.context);
+ SlideSideDefaultUserEdge();
+ default_side.motion.side=true;
+ // The native level can commit before its scoped model. Use the model
+ // still on screen when SIDE takes over an entry in progress.
+ if(!default_side.owns&&(trackingNative||default_side.motion.phase<.5f))
+  SideZoomLodAdoptDisplayedFull(DefaultSideZoomComponent(weapon));
+ default_side.owns=1;
+ AimModeMemorySlot* remembered=aim_memory_store_slot(weapon);
+ if(remembered){remembered->side=1;remembered->defaultSide=1;}
+ default_side_main.pendingEntry=false;
+ default_side_main.pendingRestore=false;
+ AimModeFovHandover();AimModeNotifyGuiIndex();
+}
+static void DefaultSideExitSide(void* weapon){
+ BoltAimBeforeSideSwitch(default_side.contract.context);
+ SlideSideDefaultUserEdge();
+ default_side.motion.side=false;
+ default_side.owns=1;
+ AimModeMemorySlot* remembered=aim_memory_store_slot(weapon);
+ if(remembered){remembered->side=0;remembered->defaultSide=1;}
+ AimModeFovHandover();AimModeNotifyGuiIndex();
+}
 static bool DefaultSideInput(void* ring,void* packet,void* actor,void* weapon,bool down,bool edge,bool freshEdge=false){
+ const bool mainIdentity=DefaultSideMainSync(actor,weapon);
+ void* sideZoom=actor&&weapon?DefaultSideZoomComponent(weapon):0;
+ u32 currentLevel=sideZoom?field<u32>(sideZoom,0xc):0;
+ // Leaving ADS or changing the live weapon/actor drops the temporary main
+ // level. The frame that commits the exit already ran its memory observer
+ // while this value was still saved; clearing here is one packet later.
+ if(!currentLevel&&default_side_main.mainLevel>1&&mainIdentity&&weapon){
+  // High-level SIDE is not sticky across an ADS exit: the next ADS entry
+  // follows the remembered main level (N-03a memory), not level-1 SIDE.
+  // Level-1 SIDE keeps its existing sticky behaviour because no main value
+  // above 1 was saved for it.
+  AimModeMemorySlot* remembered=aim_memory_find(weapon);
+  if(remembered){remembered->side=0;remembered->defaultSide=1;}
+  default_side.motion.side=false;
+ }
+ if(!mainIdentity||!currentLevel)DefaultSideMainClear();
+ if(default_side_main.pendingEntry&&down&&packet)*((float*)packet+14)=0;
  // The slide-only provider owns no key, FOV, HUD or permanent mode. Keep its
  // live lease intact while the manual dispatcher independently returns native.
  if(default_side.presentationOnly){if(DefaultSideCanonical())return false;DefaultSideReset();}
@@ -392,6 +499,44 @@ static bool DefaultSideInput(void* ring,void* packet,void* actor,void* weapon,bo
  AimModeContract dedicated;if(aim_mode_capability(weapon,dedicated)){DefaultSideReset();return false;}
  bool keep=DefaultSideCanonical();if(default_side.valid&&!keep)DefaultSideReset();
  void* ac=field<void*>(weapon,0x1a4);void* context=ac&&field<void*>(ac,0)==engine<void*>(0x8f6ca0)?field<void*>(ac,4):0;
+ // A temporary downgrade that was refused by the native setter is retried
+ // only while the main level is still above 1. The key stays consumed.
+ if(default_side_main.pendingEntry&&default_side_main.mainLevel>1&&currentLevel>1){
+  if(DefaultSideSetMainLevel(weapon,sideZoom,1))currentLevel=field<u32>(sideZoom,0xc);
+  else{if(down&&packet)*((float*)packet+14)=0;return true;}
+ }
+ // FB-03: SIDE can be entered from any main ADS level in click/hold aim.
+ // The native level is lowered to 1 first; pendingEntry hands over to SIDE
+ // on the next packet through the ordinary level-1 state machine. Hybrid
+ // aim keeps its previous behaviour (capability rejects level>1 there).
+ if(currentLevel>1&&DefaultSideLevelEligible(currentLevel,RuntimeConfig.aimMode,true)&&!default_side.presentationOnly&&
+    !EquipmentReloadBlockedFor(actor,weapon)&&!other_selection(packet,14)&&!SlideBlocksAim(actor)&&
+    !(context&&(field<u32>(context,8)&16))){
+  DefaultSideContract highContract;
+  if(DefaultSideCapability(weapon,highContract,true,true)){
+   if(edge){
+    default_side_main.mainLevel=currentLevel;
+    default_side_main.pendingEntry=true;
+    default_side_main.pendingRestore=false;
+    DefaultSideSetMainLevel(weapon,sideZoom,1);
+   }
+   if(down&&packet)*((float*)packet+14)=0;
+   return true;
+  }
+ }
+ // After SIDE has finished returning to MAIN, restore the saved main level.
+ // Reload sessions are allowed to finish at level 1 first; their own keep
+ // logic must not be interrupted by a level jump.
+ if(default_side_main.pendingRestore&&!edge){
+  if(currentLevel==0||currentLevel>1)DefaultSideMainClear();
+  else if(!default_side.motion.side&&!default_side.owns&&!SlideSideDefaultOwns()&&
+          !ReloadReentrySession(actor,weapon)&&!playing_reload(context)){
+   u32 saved=0;
+   if(DefaultSideSavedMainLevel(weapon,saved)&&saved>1&&DefaultSideSetMainLevel(weapon,sideZoom,saved)){
+    DefaultSideMainClear();return true;
+   }
+  }
+ }
  if(!default_side.valid||context!=default_side.contract.context||!DefaultSideLive()){
   DefaultSideContract contract;
   if(!DefaultSideCapability(weapon,contract,true)){if(default_side.valid)DefaultSideStamp();return default_side.valid!=0;}
@@ -423,23 +568,27 @@ static bool DefaultSideInput(void* ring,void* packet,void* actor,void* weapon,bo
  const bool trackingNative=DefaultSideTrackNative();
  if(!admitted)return true;
  if(down)*((float*)packet+14)=0;
+ if(default_side_main.pendingEntry&&default_side_main.mainLevel>1){
+  if(!default_side.motion.side)DefaultSideEnterSide(weapon,trackingNative);
+  else{
+   default_side.owns=1;
+   AimModeMemorySlot* remembered=aim_memory_store_slot(weapon);
+   if(remembered){remembered->side=1;remembered->defaultSide=1;}
+   default_side_main.pendingRestore=false;
+   AimModeFovHandover();AimModeNotifyGuiIndex();
+  }
+  default_side_main.pendingEntry=false;
+  return true;
+ }
  if(edge){
-  BoltAimBeforeSideSwitch(default_side.contract.context);
-  SlideSideDefaultUserEdge();
-  default_side.motion.side=!default_side.motion.side;
-  // The native level can commit before its scoped model. Use the model
-  // still on screen when SIDE takes over an entry in progress.
-  if(!default_side.owns&&default_side.motion.side&&(trackingNative||default_side.motion.phase<.5f))
-   SideZoomLodAdoptDisplayedFull(DefaultSideZoomComponent(weapon));
-  default_side.owns=1;
-  AimModeMemorySlot* remembered=aim_memory_store_slot(weapon);
-  if(remembered){remembered->side=default_side.motion.side?1:0;remembered->defaultSide=1;}
-  AimModeFovHandover();AimModeNotifyGuiIndex();
+  if(!default_side.motion.side)DefaultSideEnterSide(weapon,trackingNative);
+  else DefaultSideExitSide(weapon);
+  if(!default_side.motion.side&&default_side_main.mainLevel>1)default_side_main.pendingRestore=true;
  }
  return true;
 }
 // The HUD has already tested the dedicated capability in this input packet.
-static bool DefaultSideAvailable(void* weapon){DefaultSideContract c;return DefaultSideCapability(weapon,c,true);}
+static bool DefaultSideAvailable(void* weapon){DefaultSideContract c;return DefaultSideCapability(weapon,c,true,true);}
 static bool DefaultSideVisualOwns(){return default_side.owns||SlideSideDefaultOwns();}
 static float DefaultSideVisualPhase(){return SlideSideDefaultPhase(default_side.motion.phase);}
 static float DefaultSideVisualLowering(){return SlideSideDefaultLowering(default_side.motion.lowering);}
@@ -547,7 +696,14 @@ static bool DefaultSideMapFov(void* player,float& target,float& duration){
  if(!default_side.motion.side||DefaultSidePendingScopeHandoff())return true;
  float native;if(!AimFovFactor(z,level,native))return true;
  float mapped;
- if(AimProfileSideFov(default_side.weapon,native,mapped)){
+ const u32 configured=WeaponProfileSideZoomFovMilli(default_side.weapon);
+ if(DefaultSideMultiLevelHipFov(configured,zoom_level_count(z))){
+  // FB-03: a multi-level main sight without an explicit side FOV returns to
+  // 1x (hip FOV) in generic SIDE instead of inheriting the current main FOV.
+  if(!target)return true;
+  mapped=PlayerFovAccess::resolveNativeFov(p,0);
+  if(!(mapped>0))return true;
+ }else if(AimProfileSideFov(default_side.weapon,native,mapped)){
   if(!target)return true;
  }else{
   float base=PlayerFovAccess::resolveNativeFov(p,0),main=PlayerFovAccess::resolveNativeFov(p,native);

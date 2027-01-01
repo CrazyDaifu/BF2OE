@@ -33,6 +33,21 @@ class BuildReleaseReport(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'does not match'):
             build.read_build_target(project, f'{name}-other')
 
+    def test_feature_build_suffix_identity(self):
+        temporary = ROOT / 'temp'
+        temporary.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix='feature-target-', dir=temporary) as directory:
+            project = Path(directory) / 'project.json'
+            project.write_text(json.dumps(dict(BuildOutputSubdirectory='BF2OE_R180S1')), encoding='utf-8')
+            self.assertEqual(('BF2OE_R180S1', 'R180S1'), build.read_build_target(project))
+            self.assertEqual('R180', build.round_name(json.loads(project.read_text(encoding='utf-8'))))
+            for bad in ('BF2OE_R180S0', 'BF2OE_R180S', 'BF2OE_R180S01', 'BF2OE_R180S1x',
+                        'BF2OE_5.2.0_R201'):
+                with self.subTest(bad=bad):
+                    project.write_text(json.dumps(dict(BuildOutputSubdirectory=bad)), encoding='utf-8')
+                    with self.assertRaisesRegex(RuntimeError, 'must be a round directory'):
+                        build.read_build_target(project)
+
     def test_two_rounds_and_two_actual_report_paths(self):
         temporary = ROOT / 'temp'
         temporary.mkdir(exist_ok=True)
@@ -43,11 +58,13 @@ class BuildReleaseReport(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'must be a round directory'):
                 build.read_build_target(project)
             actual_step = build.validation_step
-            for label, host_only in (('R201', False), ('R202', True)):
+            for label, host_only in (('R201', False), ('R202S1', True)):
                 name = f'BF2OE_{label}'
+                base = label.split('S', 1)[0]
                 with self.subTest(label=label, host_only=host_only):
                     project.write_text(json.dumps(dict(BuildOutputSubdirectory=name)), encoding='utf-8')
-                    output, round_name = build.read_build_target(project, name)
+                    output, build_label = build.read_build_target(project, name)
+                    self.assertEqual((name, label), (output, build_label))
                     dist = folder / 'dist' / output
                     logs = folder / label
                     artifacts = dict(
@@ -61,7 +78,7 @@ class BuildReleaseReport(unittest.TestCase):
                         return actual_step(report, step, lambda: dict(artifacts) if
                                            step == 'embedded-content-and-final-package' else None, extended)
 
-                    with mock.patch.multiple(build, DIST_NAME=output, BUILD_ROUND=round_name,
+                    with mock.patch.multiple(build, DIST_NAME=output, BUILD_ROUND=base, BUILD_LABEL=build_label,
                                              DIST=dist, LOGDIR=logs, validation_step=fixture_step):
                         with contextlib.redirect_stdout(io.StringIO()):
                             if host_only:
@@ -73,6 +90,8 @@ class BuildReleaseReport(unittest.TestCase):
                     report = build.read_json(result['validationReport'])
                     self.assertEqual((label, output), (result['buildRound'], result['outputSubdirectory']))
                     self.assertEqual((label, output, str(dist)), (report['buildRound'], report['outputSubdirectory'], report['output']))
+                    self.assertEqual(base, result['baseRound'])
+                    self.assertEqual(base, report['baseRound'])
                     self.assertEqual(result['host'], artifacts['host'])
                     self.assertEqual(report['artifacts']['host']['path'], artifacts['host'])
                     self.assertEqual(result['passedChecks'], [n for n, v in report['checks'].items() if v['status'] == 'PASS'])

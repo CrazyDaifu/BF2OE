@@ -2,6 +2,18 @@
 
 ## R188
 
+- 多级变焦的滚轮切档新增两项可调选项：是否丢弃切档超出部分（默认开启）与每次切档等待时间（默认 0.30 秒，范围 0.00–5.00，步进 0.05）。开启丢弃时，切一档后丢弃全部累计量并开始等待，等待期间滚轮量丢弃，等待结束后即使持续滚动也可重新累计；关闭丢弃时，切档后扣减阈值并保留余量，累计达到阈值即可继续切档，等待时间完全不生效。只影响按住变焦键时的滚轮切档，不影响普通滚轮切枪；恢复默认会重置两项；修改在应用并重新启动游戏后生效。
+  The multi-level zoom wheel now has two adjustable options: whether excess travel is discarded after a step (on by default) and the wait time after each step (0.30 seconds by default, range 0.00–5.00 in 0.05 steps). With discard on, a step discards all accumulated travel and starts the wait; wheel travel during the wait is discarded, and once the wait ends travel can accumulate again even while scrolling continuously. With discard off, a step subtracts the threshold and keeps the remainder, so reaching the threshold again changes another level, and the wait time has no effect. Only affects wheel zoom while the zoom key is held, not normal wheel weapon switching; restoring defaults resets both options; changes take effect after applying and restarting the game.
+
+- 修正多级变焦与其他武器动作的联动：任意 ADS 档位下换弹保持当前档位与瞄准状态；可从任意主瞄档位进入侧瞄，返回时恢复原主档；多档主瞄的通用侧瞄未填 Aim.side.zoomFov 时统一使用 1× 腰射视野。高倍率下的第一人称动作、晃动与后坐幅度与第一档 ADS 一致；进入侧瞄时关闭全屏热成像，回到主瞄后恢复。
+  Fixed multi-level zoom interactions: ADS reloads at every level keep the current level and aim state; side aim can be entered from any main sight level and returns to the previous main level; generic side aim uses the 1x hip-fire FOV when Aim.side.zoomFov is blank on a multi-level main sight. First-person weapon motion, sway and recoil keep the first-ADS amplitude at higher levels, and full-screen thermal turns off in side aim and returns on main aim.
+
+- 多级变焦的滚轮切档阈值可在武器动作对话框调整：默认 2 格、范围 1–5；累计滚动达到阈值才切一档，一次连续手势最多切一档，继续切档需停顿约 0.3 秒或松开再按变焦键。只影响按住变焦键时的滚轮切档，不影响普通滚轮切枪；恢复默认会重置该值。
+  The wheel zoom-step threshold is configurable in the weapon actions dialog: 2 notches by default, range 1–5. The wheel must accumulate the configured travel before one level changes, and one continuous gesture changes at most one level; the next step needs a pause of about 0.3 seconds or releasing and pressing the zoom key again. This only affects wheel zoom while the zoom key is held, not normal wheel weapon switching, and restoring defaults resets it.
+
+- 武器动作新增「多级变焦（默认 V + 滚轮）」：在单击切换或按住瞄准时，ADS 中按住变焦键（默认 V）滚动滚轮，按武器原生档位放大或缩小；按住期间滚轮不切换武器，变焦键原绑定暂不生效。可在武器动作对话框更换按键；混合瞄准时不可用。单击切换瞄准下，ADS 中再次点击右键直接退出 ADS。退出 ADS 后按当前武器保留主瞄档位。
+  Weapon actions add “Multi-level zoom (default V + wheel)”: with Click-to-toggle or Hold aim, hold the zoom key (default V) in ADS and scroll the wheel to step through the weapon's native zoom levels. While held, the wheel does not switch weapons and the key's original binding is suspended. The key is configurable in the weapon actions dialog; the option is unavailable with Hybrid aim. With Click-to-toggle aim, right-clicking again exits ADS directly. The main sight level is remembered per weapon after leaving ADS.
+
 - 轮盘手势默认延长到 1.4 秒，从 1.1 秒起可接续下一条指令。「发现敌人」恢复更直接的指向，低帧率下抬手更平缓。
   Radial gestures now last 1.4 seconds by default and can chain into the next command after 1.1 seconds. Enemy spotting uses a more direct point, and the hand lifts more smoothly at low frame rates.
 

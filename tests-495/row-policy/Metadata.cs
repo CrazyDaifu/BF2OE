@@ -10,6 +10,7 @@ namespace BF2Patcher {
  static class HudProductComponentInfo {public const int DllLength=1,LoaderLength=1;public const string DllSHA256="",LoaderSHA256="",NativeTemplateProvenanceSHA256="";}
  static class InputFocusDiagnosticInfo {public const int ImageSize=0,RawOffset=0,Rva=0;}
  static class LensMvpComponentInfo {public const int Length=3;public const string SHA256="lens";}
+ static class MenuPackInfo {public const int Length=1;public const string SHA256="menu";}
  static class NativeErrorWrapperInfo {public static byte[] Bytes={};public const int RawOffset=0,RelocationOffset=0,Rva=0;public const string CallAfter="",RelocationAfter="";}
  static class ReleaseInfo {public const string ProgramVersion="5.2.0",CandidateRevision="R158";}
  static class ResourcePackInfo {public const int Length=0;public const string SHA256="";}

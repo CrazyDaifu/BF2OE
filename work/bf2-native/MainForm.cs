@@ -465,6 +465,7 @@ namespace BF2Patcher {
                 case "real-equipment-drop":settingsDraft.RealEquipmentDropEnabled=choice==1;break;
                 case "ads-reload":settingsDraft.AdsReloadEnabled=choice==1;break;
                 case "fire-ads":settingsDraft.FireAdsEnabled=choice==1;break;
+                case "weapon-multi-zoom":settingsDraft.WeaponMultiZoomEnabled=choice==1;break;
                 case "crawl":settingsDraft.CrawlEnabled=choice==1;break;
                 case "radial-gestures":settingsDraft.RadialGesturesEnabled=choice==1;break;
                 case "custom-kit":settingsDraft.CustomKitEnabled=choice==1;break;
@@ -785,6 +786,7 @@ namespace BF2Patcher {
                 case "equipment-lifecycle":return settingsDraft.FirstDeployTriggerMode!=disk.FirstDeployTriggerMode;
                 case "generic-holster":return !settingsDraft.GenericHolsterParametersEqual(disk);
                 case "aim-mode-switch":return !settingsDraft.DefaultSideParametersEqual(disk);
+                case "weapon-multi-zoom":return settingsDraft.WeaponMultiZoomKey!=disk.WeaponMultiZoomKey||settingsDraft.WeaponMultiZoomWheelThreshold!=disk.WeaponMultiZoomWheelThreshold||settingsDraft.WeaponMultiZoomWheelDiscardExcess!=disk.WeaponMultiZoomWheelDiscardExcess||settingsDraft.WeaponMultiZoomWheelStepWaitMs!=disk.WeaponMultiZoomWheelStepWaitMs;
                 case "ads-fov-timing":return settingsDraft.AdsFovDelayPercent!=disk.AdsFovDelayPercent;
                 case "mcx-chamber":return settingsDraft.ChamberCapacityThreshold!=disk.ChamberCapacityThreshold||
                     settingsDraft.ChamberCapacityMaximum!=disk.ChamberCapacityMaximum;

@@ -66,6 +66,8 @@ def check_name(name):
     if name in FIXED or name in ('work/audio-redux/openal-inputs/BF2OpenAL.dll',
                                   'work/audio-redux/openal-inputs/BF2OpenAL_EAXBase.dll'):
         return
+    if name == 'work/bf2-native/Assets/BF2OEMenu.zip':
+        return
     if name.startswith('work/ai-service/runtime/python/') and path.suffix in ('.exe', '.dll'):
         return
     if re.fullmatch(r'work/bf2-native/Host/Resources/SmokeSupport/BF2OE_PW_HGR_(private_)?(client|server)\.zip', name):

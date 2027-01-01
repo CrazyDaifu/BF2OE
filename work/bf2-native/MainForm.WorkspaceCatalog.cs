@@ -32,7 +32,7 @@ namespace BF2Patcher {
             new[]{"hud-widescreen","dynamic-crosshair","persistent-weapon-crosshair",WorkspaceLensRegionKey,WorkspaceLensMagnificationKey,WorkspaceLensPostProcessKey},
             new[]{"ai-enhancement","ai-commander","vehicle-ai-spawn","smoke"},
             new[]{"fullscreen-native-error","audio-enhancement"},
-            new[]{"large-address"},new string[0],new string[0]
+            new[]{"large-address","coop-bot-cap"},new string[0],new string[0]
         };
 
         const int FirstPrerequisiteRow=-3;
